@@ -1,6 +1,6 @@
 ---
 name: gerar-hld
-description: Criar ou atualizar o desenho macro de serviços, integrações e fluxos relevantes.
+description: Use quando houver novo serviço/módulo, integração ou mudança de fluxo/atributo arquitetural — desenho macro de componentes, fronteiras, dados e trade-offs.
 ---
 
 # gerar-hld

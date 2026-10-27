@@ -1,6 +1,6 @@
 ---
 name: pr-audit
-description: Revisar PR/diff com evidências antes da decisão de merge.
+description: Use ao revisar um PR ou diff antes da decisão de merge (papel do Yoda) — auditoria híbrida: CI decide itens mecânicos, diff em dois tempos, achados com evidência.
 ---
 
 # pr-audit

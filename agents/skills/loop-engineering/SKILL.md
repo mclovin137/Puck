@@ -1,6 +1,6 @@
 ---
 name: loop-engineering
-description: Conduzir correção iterativa com sucesso mensurável e tentativas limitadas.
+description: Use quando a correção exigir várias iterações contra uma meta numérica ou observável (latência, taxa de flake, contagem de erros) — hipótese, comando de sucesso e no máximo três tentativas por caminho.
 ---
 
 # loop-engineering

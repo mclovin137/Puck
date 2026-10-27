@@ -1,6 +1,6 @@
 ---
 name: criar-migration
-description: Planejar, criar e verificar migrações SQL com recuperação explícita.
+description: Use quando a mudança alterar schema ou dados — migração versionada e imutável com recuperação explícita, sem Undo pago nem operação destrutiva não autorizada.
 ---
 
 # criar-migration

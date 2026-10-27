@@ -74,7 +74,7 @@ def main() -> None:
                 continue
             passos = [s["name"] for s in job["steps"] if s["conclusion"] == "failure"]
             print(f"\n== run {rid} ({jobs['name']}, {jobs['headSha'][:7]}) job '{job['name']}' passos: {passos}")
-            log = gh("api", f"repos/{{owner}}/{{repo}}/actions/jobs/{job['databaseId']}/logs", *repo)
+            log = gh("api", f"repos/{a.repo or '{owner}/{repo}'}/actions/jobs/{job['databaseId']}/logs")
             with tempfile.NamedTemporaryFile("w", prefix=f"ci-{job['databaseId']}-", suffix=".log", delete=False) as f:
                 f.write(log)
             print(f"   log completo: {f.name} ({log.count(chr(10))} linhas)")

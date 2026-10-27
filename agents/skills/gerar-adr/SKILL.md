@@ -1,6 +1,6 @@
 ---
 name: gerar-adr
-description: Registrar decisões arquiteturais, alternativas e trade-offs sem inventar aceite.
+description: Use quando houver decisão arquitetural ou de tecnologia nova ou substituída — registra contexto, alternativas e custo aceito sem inventar aceite.
 ---
 
 # gerar-adr

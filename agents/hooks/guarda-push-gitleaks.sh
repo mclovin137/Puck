@@ -10,7 +10,7 @@ d = json.load(sys.stdin)
 v = d.get("tool_input", {}).get("command", "") if sys.argv[1] == "cmd" else d.get(sys.argv[1], "")
 print(" ".join(v) if isinstance(v, list) else v)' "$1" 2>/dev/null; }
 cmd=$(campo cmd) || exit 0
-printf '%s' "$cmd" | grep -qE '(^|[;&|[:space:]])git([[:space:]]+(-C[[:space:]]+[^[:space:]]+|--?[A-Za-z][^[:space:]]*))*[[:space:]]+push([[:space:]]|$)' || exit 0
+printf '%s' "$cmd" | grep -qE '(^|[;&|[:space:]])git([[:space:]]+(-[Cc][[:space:]]+[^[:space:]]+|--?[A-Za-z][^[:space:]]*))*[[:space:]]+push([[:space:]]|$)' || exit 0
 
 gitleaks=$(command -v gitleaks || echo "$HOME/.local/bin/gitleaks")
 if [ ! -x "$gitleaks" ]; then
@@ -22,7 +22,7 @@ dir=$(printf '%s' "$cmd" | grep -oE 'git[[:space:]]+-C[[:space:]]+[^[:space:]]+'
 cd "${dir:-$(campo cwd)}" 2>/dev/null || cd "$PWD" || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 if git rev-parse --verify -q '@{u}' >/dev/null; then faixa='@{u}..HEAD'; else faixa='HEAD --not --remotes'; fi
-if ! "$gitleaks" git --no-banner --redact --log-opts="$faixa" . >/dev/null 2>&1; then
+if ! "$gitleaks" git --no-banner --redact --config "$HOME/.agents/hooks/gitleaks.toml" --log-opts="$faixa" . >/dev/null 2>&1; then
   echo "PUSH BLOQUEADO: gitleaks encontrou possíveis segredos nos commits a enviar. Rode: gitleaks git --redact --log-opts='$faixa' ." >&2
   exit 2
 fi

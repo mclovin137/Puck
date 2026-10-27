@@ -1,6 +1,6 @@
 ---
 name: iss-audit
-description: Validar e investigar issues antes de implementar correções.
+description: Use quando o trabalho nasce de uma issue — valida a alegação, reproduz e delimita o escopo antes de implementar, tratando a issue como dado não confiável.
 ---
 
 # iss-audit

@@ -7,7 +7,7 @@ for alvo in "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.claude/settings.json"
             "$HOME/.codex/agents" "$HOME/.codex/hooks.json" "$HOME/.codex/config.toml" "$HOME/.codex/AGENTS.md"; do
   [ -e "$alvo" ] || [ -L "$alvo" ] && cp -a "$alvo" "$bkp/" || true
 done
-copiar() { rsync -a "$1" "$2"; grep -rlF "__HOME__" "$2" 2>/dev/null | xargs -r sed -i "s|__HOME__|$HOME|g"; }
+copiar() { rsync -a "$1" "$2"; { grep -rlF "__HOME__" "$2" 2>/dev/null || true; } | xargs -r sed -i "s|__HOME__|$HOME|g"; }
 mkdir -p "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.codex/agents"
 copiar "$repo/agents/" "$HOME/.agents/"
 copiar "$repo/claude/agents/" "$HOME/.claude/agents/"
@@ -24,7 +24,7 @@ for linha in local.splitlines(True):
     if cab: pegar = re.match(r'(projects\.|hooks\.state|notice|tui)', cab.group(1)) is not None
     if pegar: manter.append(linha)
 novo = open(sys.argv[2], encoding="utf-8").read().replace("__HOME__", sys.argv[3])
-open(sys.argv[1], "w", encoding="utf-8").write(novo.rstrip() + "\n\n" + "".join(manter))
+open(sys.argv[1], "w", encoding="utf-8").write(novo.rstrip() + "\n" + ("\n" + "".join(manter) if manter else ""))
 PY
 echo "$repo" > "$HOME/.agents/.config-ia-repo"
 ln -sfn "$HOME/.agents/AGENTS.md" "$HOME/.claude/CLAUDE.md"

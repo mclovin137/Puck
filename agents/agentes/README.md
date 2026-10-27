@@ -34,6 +34,8 @@ Em uma frase cada:
 
 ## Regras de convivência
 
+> A primeira regra abaixo ("a sessão principal só delega") segue a [adaptação](#adaptação): vale integralmente quando o projeto exigir delegação; *mudança pequena* pode ser feita pela sessão principal.
+
 **A sessão principal só delega.** O Oráculo não altera, não cria e não apaga arquivo — inclusive por shell (`>`, `rm`, `mv`, `sed -i`, mutações de git). Toda mudança de arquivo acontece dentro de um subagente. Não existe mudança pequena demais para delegar.
 
 **Ninguém aprova o próprio trabalho.** Um agente cuja responsabilidade é `planejar / revisar` pode auditar qualquer entrega — exceto uma que ele mesmo tenha implementado. Um agente cuja responsabilidade é `implementar` nunca aprova nem faz merge do próprio PR.
@@ -48,6 +50,7 @@ Em uma frase cada:
 
 - **Papéis nativos:** cada ferramenta executa os agentes com o próprio mecanismo de subagente; nenhum LLM encaminha trabalho para o outro via shell (as seções "Como é executado" e "Modelo" do Minerva foram removidas por isso).
 - **Esforço medium** para todos os subagentes; high só por pedido do usuário.
+- **Ferramentas:** Yoda e Neo são somente leitura por definição. No Codex isso é imposto pelo sandbox `read-only`; no Claude eles têm Bash (para `git diff`, `gh`, testes de leitura) e a restrição vale por instrução.
 - **Trio de validação:** revisão = Yoda, QA = Patrick Jane, segurança = Neo, separados entre si e de quem implementou. Refinamento: os mesmos três; Jarvis com gatilho operacional. Na via rápida, basta o agente do tema dominante.
 - **Delegação em segundo plano autorizada** para assuntos independentes (skill `paralelizar-agentes`, modo conversa).
 

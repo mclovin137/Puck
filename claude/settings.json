@@ -168,7 +168,7 @@
         "source": "github",
         "repo": "blader/humanizer"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     },
     "pessoal": {
       "source": {

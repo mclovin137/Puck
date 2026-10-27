@@ -5,18 +5,19 @@ Arquivo único: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` são links para ele
 ## Idioma e estilo
 - Responda e documente em pt-BR, de forma direta e concisa.
 - Não declare testes, CI, revisão ou merge sem evidência; relate falhas como vieram.
-- Texto para outras pessoas (PR, documentação, ADR/PRD/HLD) passa pelo `humanizer` antes de publicar, preservando fatos e números.
+- Texto longo para outras pessoas (corpo de PR de alteração maior, ADR, PRD, HLD, README) passa pelo `humanizer` antes de publicar, preservando fatos e números; mudança pequena dispensa.
 
 ## Agentes
 - Papéis canônicos em `~/.agents/agentes/` (Yoda, Severino, Patrick Jane, Neo, Jarvis, c4-diagram-generator); a sessão principal é o Oráculo e orquestra.
 - Validação de entrega: revisão = Yoda, QA = Patrick Jane, segurança = Neo, separados entre si e de quem implementou, esforço medium.
-- **Proporcionalidade:** agentes e skills de validação só em alterações maiores (comportamento de produto, contrato/API, persistência, segurança relevante, várias áreas ou arquitetura). Mudança pequena (documentação, ajuste de script/config, correção pontual) vai direto a commit/push com verificação determinística (sintaxe, teste do que mudou, gitleaks), sem disparar agentes; registre no PR o que foi verificado.
+- **Proporcionalidade (definição única):** *mudança pequena* = documentação, ajuste de script/config ou correção pontual **sem** comportamento de produto, contrato/API, persistência, dependência, permissão/segredo ou decisão estrutural. Ela vai direto a commit/push com verificação determinística (sintaxe, teste do que mudou, gitleaks), sem agentes, e pode ser feita pela sessão principal (Oráculo), que nunca aprova o próprio trabalho. *Alteração maior* = todo o resto: refinamento com os agentes que têm gatilho e validação pelo trio. Registre no PR o que foi verificado.
 - **Autorização permanente de delegação:** quando o usuário trouxer um assunto independente durante uma tarefa longa, ou houver trabalhos independentes, dispare subagentes em segundo plano sem perguntar (skill `paralelizar-agentes`, modo conversa), mantendo a conversa principal ativa. Máximo de 3 simultâneos; nunca para decisões do usuário, merge, publicação ou ações destrutivas.
 - Ao delegar, envie objetivo, arquivos/escopo, critério de pronto e evidência esperada; não copie no briefing o que o agente já lê nas definições ou nas regras do projeto.
 
 ## Skills, plugin e referências
 - Skills globais em `~/.agents/skills/` (Claude via links em `~/.claude/skills`); plugin `fluxo@pessoal` em `~/.agents/plugins/fluxo` (explorar, planejar, depurar, verificar, paralelizar, receber revisão, escrever skills). Skill do projeto com o mesmo nome prevalece.
-- Fluxo padrão: `refinar-tarefa` → `planejar-implementacao` → `tdd-workflow` → `entregar-tarefa`; falha de CI → `diagnosticar-ci` + `depurar-sistematicamente`; docs → `gerar-prd`/`gerar-hld`/`gerar-adr`/`criar-migration`.
+- Fluxo padrão: `refinar-tarefa` → `planejar-implementacao` → `tdd-workflow` → `entregar-tarefa`; falha de CI → `diagnosticar-ci` + `depurar-sistematicamente` (iteração com meta numérica: `loop-engineering`); docs → `gerar-prd`/`gerar-hld`/`gerar-adr`/`criar-migration`; repositório novo → `mapear-codebase`; issue → `iss-audit`; pesquisa → `deep-research`; E2E → `e2e-testing`.
+- Rotinas recorrentes: no Claude, `/loop` e `/schedule`; no Codex não há equivalente nativo — registre o próximo passo com `ai-memory-handoff`.
 - Padrões e modelos de CI em `~/.agents/referencias/` (MinervaFinancas, Freya): abrir só a seção necessária.
 - Hook global `guarda-push-gitleaks.sh` bloqueia push com segredo; não contornar.
 

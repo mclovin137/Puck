@@ -19,7 +19,7 @@ Configuração pessoal de IA usada ao mesmo tempo pelo Claude Code e pelo Codex:
 
 ## Como funciona
 
-A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, diretamente ou por links:
+A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, diretamente ou por links (as três skills `ai-memory-*` são exceção: o instalador do ai-memory mantém uma cópia própria em cada ferramenta; `~/.claude/skills/synced/` traz as skills da conta claude.ai):
 
 ```text
 ~/.agents/
@@ -106,6 +106,8 @@ Regras que valem nos dois caminhos:
 - Lacuna de negócio vira `❓ LACUNA` e é perguntada, nunca suposta.
 - Merge, release e ações destrutivas só com autorização explícita.
 - Assuntos independentes podem ir para subagentes em segundo plano (até 3), sem perguntar.
+- Proporcionalidade: mudança pequena (documentação, ajuste de script/config ou correção pontual sem comportamento de produto, contrato, persistência, dependência, permissão ou decisão estrutural) vai direto a commit/push com verificação determinística e pode ser feita pela sessão principal; agentes só em alterações maiores. A definição única fica em `agents/AGENTS.md`.
+- Rotinas recorrentes: no Claude, `/loop` e `/schedule`; no Codex não há equivalente nativo, então o próximo passo fica registrado com `ai-memory-handoff`.
 
 ## Agentes
 
@@ -121,7 +123,7 @@ Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `doc
 | Jarvis | SRE/DevOps | implementar | Ambientes, gates de liberação, rollback e restore exercitados, observabilidade, incidentes | Feature; pipeline-as-code; custo sem aprovação | Todas / `workspace-write` |
 | c4-diagram-generator | Diagramas C4 | planejar / revisar | Gera só os níveis C1 a C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
 
-Todos rodam com esforço medium. O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
+Todos rodam com esforço medium. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
 
 Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). O trio de validação usa revisão = Yoda, QA = Patrick Jane e segurança = Neo.
 
@@ -146,7 +148,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 | `gerar-hld` | Desenho macro de serviços, integrações e fluxos | Componentes, fronteiras, dados, APIs/eventos, persistência, segurança, observabilidade, resiliência e trade-offs; distingue decidido, implementado, planejado e comprovado |
 | `gerar-adr` | Decisão arquitetural nova ou substituída | Usa o modelo e o índice de ADRs do projeto; registra alternativas e o custo aceito; decisão pendente fica como proposta |
 | `criar-migration` | Mudança de schema ou dados | Migrações versionadas e imutáveis com a ferramenta do projeto; recuperação por nova migração ou restauração documentada; nada destrutivo sem autorização; não presume Flyway Undo |
-| `humanizer` | Texto com cara de IA | Passa obrigatoriamente em PR, documentação, ADR, PRD e HLD antes de publicar, sem alterar fatos, números ou evidências |
+| `humanizer` | Texto com cara de IA | Passa em texto longo para outras pessoas (corpo de PR de alteração maior, ADR, PRD, HLD, README) antes de publicar, sem alterar fatos, números ou evidências; mudança pequena dispensa |
 
 ### Construir
 
@@ -201,8 +203,8 @@ As outras skills do superpowers ficaram de fora porque já têm equivalente aqui
 |---|---|---|---|---|
 | ai-memory | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreCompact, Stop, SessionEnd (+ SubagentStart/Stop no Claude) | ✅ binário `current` | ✅ binário fixado em `3.1.0` | Captura observações sanitizadas e entrega o handoff pendente ao iniciar |
 | marcar-memoria | SessionStart (antes do ai-memory) | ✅ | ✅ | Cria `.ai-memory.toml` na raiz do repositório Git aberto que ainda não tem marcador, com workspace e projeto tirados do remote (`upstream` ou `origin`). Não sobrescreve marcador existente e ignora pastas fora de Git e a home. Com isso, o modo allowlist do ai-memory passa a capturar todo projeto novo |
-| sincronizar-config | SessionEnd | ✅ | ✅ | Ao fim de cada sessão, em segundo plano: roda `exportar.sh`; se a configuração mudou, passa o gitleaks e faz commit (`Sincroniza configuração de IA (<áreas>)`) e push neste repositório. Usa trava contra execução simultânea, ignora preferências voláteis (modelo, tema, esforço) e registra em `~/.local/state/config-ia/sincronizar.log`. Se o gitleaks acusar algo, não commita |
-| guarda-push-gitleaks | PreToolUse (Bash/shell) | ✅ | ✅ | Em `git push`, roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`) e bloqueia (exit 2) se achar segredo. Respeita `git -C <dir>` e o `cwd` do hook. Adaptado do Freya |
+| sincronizar-config | SessionEnd | ✅ | ✅ | Ao fim de cada sessão, em segundo plano: roda `exportar.sh`; se a configuração mudou, passa o gitleaks e faz commit (`Sincroniza configuração de IA (<áreas>)`) e push neste repositório. Só adiciona os caminhos gerenciados (`agents`, `claude`, `codex`, `infra`, `scripts`, `README.md`, `.gitignore`), aborta acima de 60 arquivos alterados, usa trava contra execução simultânea, ignora preferências voláteis (modelo, tema, esforço) e registra em `~/.local/state/config-ia/sincronizar.log`. Se o gitleaks acusar algo, não commita |
+| guarda-push-gitleaks | PreToolUse (Bash/shell) | ✅ | ✅ | Em `git push` (inclusive `git -C` e `git -c … push`), roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`), com a configuração fixa `hooks/gitleaks.toml` e ignorando o `.gitleaks.toml` do repositório auditado; bloqueia (exit 2) se achar segredo. Respeita o `cwd` do hook. Adaptado do Freya |
 
 ### Servidor de memória
 
@@ -214,7 +216,7 @@ A captura funciona em modo allowlist: só repositórios com `.ai-memory.toml` gr
 
 | Item | Claude Code | Codex | Observação |
 |---|---|---|---|
-| MCP `ai-memory` (local) | ✅ | ✅ | Token em `AI_MEMORY_AUTH_TOKEN` (fora do repositório) |
+| MCP `ai-memory` (local) | ✅ | ✅ | Exige token (MCP e API respondem 401 sem ele) e recusa Host externo (403); token em `AI_MEMORY_AUTH_TOKEN`, fora do repositório |
 | MCP `context7` | ✅ pelo claude.ai | ✅ via script do projeto Horus | Documentação atualizada de bibliotecas |
 | MCP `neon` | não | ✅ | Postgres remoto; token em `NEON_API_KEY` |
 | Google Drive, Claude Docs | ✅ pelo claude.ai | não | Conectores da conta |

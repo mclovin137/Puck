@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: Preparar briefing de pesquisa e reorganizar pesquisa já fornecida.
+description: Use quando o usuário pedir pesquisa aprofundada ou reorganização de pesquisa fornecida — briefing em duas fases, fontes primárias, sem inventar pesquisa ausente.
 ---
 
 # deep-research

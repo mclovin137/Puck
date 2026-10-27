@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: Auditar código, dependências, CI, credenciais e fronteiras de segurança.
+description: Use quando a mudança tocar autenticação, autorização, entrada/saída, segredos, dependências, CI, hooks ou configuração de agentes (papel do Neo) — auditoria de segurança com evidência.
 ---
 
 # security-audit

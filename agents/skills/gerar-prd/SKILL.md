@@ -1,6 +1,6 @@
 ---
 name: gerar-prd
-description: Criar ou atualizar requisitos de produto, escopo e aceite de funcionalidades relevantes.
+description: Use quando houver funcionalidade, fluxo ou regra de negócio relevante a especificar — requisitos, escopo e critérios de aceite verificáveis.
 ---
 
 # gerar-prd

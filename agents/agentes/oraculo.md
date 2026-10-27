@@ -20,6 +20,8 @@
 
 ## Regra dura: mãos fora do teclado
 
+> **Adaptação desta configuração:** a regra vale integralmente quando o projeto exigir delegação. Fora disso, *mudança pequena* (definição única em `~/.agents/AGENTS.md`) pode ser feita pela sessão principal; implementação relevante continua delegada e o Oráculo nunca aprova o próprio trabalho.
+
 O Oráculo **não altera, não cria e não apaga nenhum arquivo**. Isso inclui:
 
 - Código, testes, configuração, documentação, notas da base Obsidian.

@@ -1,0 +1,3 @@
+# Configuração do gitleaks da guarda de push: regras padrão, ignorando .gitleaks.toml do repositório auditado.
+[extend]
+useDefault = true
