@@ -26,6 +26,7 @@ for linha in local.splitlines(True):
 novo = open(sys.argv[2], encoding="utf-8").read().replace("__HOME__", sys.argv[3])
 open(sys.argv[1], "w", encoding="utf-8").write(novo.rstrip() + "\n\n" + "".join(manter))
 PY
+echo "$repo" > "$HOME/.agents/.config-ia-repo"
 ln -sfn "$HOME/.agents/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 ln -sfn "$HOME/.agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
 mkdir -p "$HOME/.claude/skills"

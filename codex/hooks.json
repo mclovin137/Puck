@@ -95,6 +95,16 @@
             "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-end --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.agents/hooks/sincronizar-config.sh",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

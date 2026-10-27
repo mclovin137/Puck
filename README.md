@@ -67,7 +67,7 @@ O `instalar.sh`:
 
 Depois, reinicie o Claude Code e o Codex. Na primeira execução, o Codex pode pedir aprovação do hook novo.
 
-Para salvar mudanças feitas na máquina:
+O hook `sincronizar-config` faz isso sozinho ao fim de cada sessão. Para salvar na hora:
 
 ```bash
 scripts/exportar.sh      # máquina → repositório
@@ -201,6 +201,7 @@ As outras skills do superpowers ficaram de fora porque já têm equivalente aqui
 |---|---|---|---|---|
 | ai-memory | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreCompact, Stop, SessionEnd (+ SubagentStart/Stop no Claude) | ✅ binário `current` | ✅ binário fixado em `3.1.0` | Captura observações sanitizadas e entrega o handoff pendente ao iniciar |
 | marcar-memoria | SessionStart (antes do ai-memory) | ✅ | ✅ | Cria `.ai-memory.toml` na raiz do repositório Git aberto que ainda não tem marcador, com workspace e projeto tirados do remote (`upstream` ou `origin`). Não sobrescreve marcador existente e ignora pastas fora de Git e a home. Com isso, o modo allowlist do ai-memory passa a capturar todo projeto novo |
+| sincronizar-config | SessionEnd | ✅ | ✅ | Ao fim de cada sessão, em segundo plano: roda `exportar.sh`; se a configuração mudou, passa o gitleaks e faz commit (`Sincroniza configuração de IA (<áreas>)`) e push neste repositório. Usa trava contra execução simultânea, ignora preferências voláteis (modelo, tema, esforço) e registra em `~/.local/state/config-ia/sincronizar.log`. Se o gitleaks acusar algo, não commita |
 | guarda-push-gitleaks | PreToolUse (Bash/shell) | ✅ | ✅ | Em `git push`, roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`) e bloqueia (exit 2) se achar segredo. Respeita `git -C <dir>` e o `cwd` do hook. Adaptado do Freya |
 
 ### Servidor de memória

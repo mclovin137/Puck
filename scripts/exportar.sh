@@ -3,10 +3,10 @@
 # Exclui credenciais, históricos, caches, arquivo morto e dados específicos da máquina.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-rsync -a --delete --exclude '_arquivo/' --exclude '.git/' "$HOME/.agents/" "$repo/agents/"
+rsync -a --delete --exclude '_arquivo/' --exclude '.git/' --exclude '.config-ia-repo' "$HOME/.agents/" "$repo/agents/"
 mkdir -p "$repo/claude/agents" "$repo/codex/agents"
 rsync -a --delete "$HOME/.claude/agents/" "$repo/claude/agents/"
-jq 'del(.skipDangerousModePermissionPrompt)' "$HOME/.claude/settings.json" > "$repo/claude/settings.json"
+jq 'del(.skipDangerousModePermissionPrompt, .model, .effortLevel, .theme, .agentPushNotifEnabled)' "$HOME/.claude/settings.json" > "$repo/claude/settings.json"
 rsync -a --delete "$HOME/.codex/agents/" "$repo/codex/agents/"
 cp "$HOME/.codex/hooks.json" "$repo/codex/hooks.json"
 # config.toml sem confiança de projetos, estado de hooks, avisos e preferências de TUI (específicos da máquina).

@@ -2,7 +2,6 @@
   "env": {
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
   },
-  "model": "opus",
   "skillOverrides": {
     "anthropic-skills:internal-comms": "off",
     "anthropic-skills:deep-research": "off",
@@ -123,6 +122,16 @@
             "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-end --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.agents/hooks/sincronizar-config.sh",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [
@@ -167,8 +176,5 @@
         "path": "__HOME__/.agents/plugins/fluxo"
       }
     }
-  },
-  "effortLevel": "high",
-  "theme": "dark",
-  "agentPushNotifEnabled": true
+  }
 }
