@@ -1,6 +1,6 @@
 # config-ia
 
-Configuração pessoal de IA usada ao mesmo tempo pelo **Claude Code** e pelo **Codex**: instruções globais, agentes, skills, o plugin `fluxo`, hooks, MCPs e material de referência. O objetivo é ter **poucas skills, mas úteis**, um **fluxo de trabalho igual nas duas ferramentas**, **gasto de tokens controlado** e **continuidade entre sessões e entre agentes** via ai-memory.
+Configuração pessoal de IA usada ao mesmo tempo pelo Claude Code e pelo Codex: instruções globais, agentes, skills, o plugin `fluxo`, hooks, MCPs e material de referência. A ideia é manter poucas skills, o mesmo fluxo de trabalho nas duas ferramentas, pouco gasto de tokens e continuidade entre sessões e entre agentes pelo ai-memory.
 
 - [Como funciona](#como-funciona)
 - [Instalação e sincronização](#instalação-e-sincronização)
@@ -19,7 +19,7 @@ Configuração pessoal de IA usada ao mesmo tempo pelo **Claude Code** e pelo **
 
 ## Como funciona
 
-A fonte de verdade na máquina é **`~/.agents/`**. As duas ferramentas leem dela, diretamente ou por links:
+A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, diretamente ou por links:
 
 ```text
 ~/.agents/
@@ -37,7 +37,7 @@ A fonte de verdade na máquina é **`~/.agents/`**. As duas ferramentas leem del
 └── referencias/           ← playbooks e modelos de CI (MinervaFinancas, Freya)
 ```
 
-**Precedência**, da maior para a menor: instruções atuais do usuário → regras do projeto (`AGENTS.md`/`CLAUDE.md` do repositório) → skill ou agente do projeto com o mesmo nome → esta configuração global. Cada skill global começa dizendo para usar a versão do projeto, se existir.
+Precedência, da maior para a menor: instruções atuais do usuário → regras do projeto (`AGENTS.md`/`CLAUDE.md` do repositório) → skill ou agente do projeto com o mesmo nome → esta configuração global. Cada skill global começa dizendo para usar a versão do projeto, se existir.
 
 | Pasta do repositório | Destino | Conteúdo |
 |---|---|---|
@@ -47,7 +47,7 @@ A fonte de verdade na máquina é **`~/.agents/`**. As duas ferramentas leem del
 | `codex/config.toml` | `~/.codex/config.toml` | Modelo, plugins, agentes, MCPs e marketplace local (sem a confiança de projetos) |
 | `codex/hooks.json` | `~/.codex/hooks.json` | Hooks do ai-memory e a guarda de push |
 | `codex/agents/` | `~/.codex/agents/` | Adaptadores dos agentes (esforço `medium`, sandbox) |
-| `scripts/` | — | `exportar.sh` e `instalar.sh` |
+| `scripts/` | fica no repositório | `exportar.sh` e `instalar.sh` |
 
 ## Instalação e sincronização
 
@@ -92,14 +92,14 @@ retomar contexto ─► refinar-tarefa ─► (explorar-ideia) ─► docs ─�
      push protegido pelo gitleaks · registrar handoff no ai-memory ao pausar
 ```
 
-**Classificação da mudança** (em `refinar-tarefa`, vinda do MinervaFinancas):
+A `refinar-tarefa` classifica cada mudança em um de dois caminhos, regra trazida do MinervaFinancas:
 
 | Caminho | Quando | O que exige |
 |---|---|---|
-| **Via rápida** | Documentação, governança, adaptador, automação mecânica ou manutenção **sem** comportamento de produto, endpoint, contrato, persistência, integração, dependência ou decisão estrutural | Tarefa curta, validação determinística e um revisor do tema dominante |
-| **Fluxo completo** | Qualquer outro caso | Requisitos verificáveis, HLD/ADR quando for estrutural, os três pareceres e o trio de validação |
+| Via rápida | Documentação, governança, adaptador, automação mecânica ou manutenção sem comportamento de produto, endpoint, contrato, persistência, integração, dependência ou decisão estrutural | Tarefa curta, validação determinística e um revisor do tema dominante |
+| Fluxo completo | Qualquer outro caso | Requisitos verificáveis, HLD/ADR quando for estrutural, os três pareceres e o trio de validação |
 
-**Regras transversais**
+Regras que valem nos dois caminhos:
 - Ninguém aprova o próprio trabalho.
 - Só achado bloqueante reabre o ciclo: vazamento, falso verde, comportamento errado, perda de dado ou regressão. O resto vira correção barata ou `⚠️ DÍVIDA` junto ao código.
 - No máximo duas rodadas de correção por PR; a terceira sobe para o usuário.
@@ -113,28 +113,28 @@ Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `doc
 
 | Agente | Papel | Responsabilidade | Faz | Não faz | Ferramentas (Claude / Codex) |
 |---|---|---|---|---|---|
-| **Oráculo** | Orquestração | orquestrar | É a sessão principal: interpreta o pedido, classifica, delega com contexto e mantém o estado | Aprovar ou fazer merge; decidir stack sozinho | Sessão principal |
-| **Yoda** | Arquitetura | planejar / revisar | HLD, ADR, camadas e DDD, fronteiras, revisão de aderência de PR, corte de overengineering | Escrever código de produção; alterar arquivos | Leitura + Bash / `read-only` |
-| **Severino** | Implementação | implementar | Código, testes de integração, migrações, documentação da mudança, PR com evidências | Aprovar o próprio PR; decidir arquitetura; ampliar escopo | Todas / `workspace-write` |
-| **Patrick Jane** | QA | planejar / revisar | Matriz de casos, cobertura por fluxo, idempotência, conferência de evidências; RED/GREEN quando o projeto atribuir QA exclusivo | Implementar a funcionalidade; aprovar sem evidência | Todas / `workspace-write` |
-| **Neo** | Investigação de sistemas/redes e segurança | planejar / revisar | Diagnóstico por hipótese e evidência (A0/A1), parecer de segurança de diff, CI, credenciais e dependências | Corrigir, mudar ambiente, fazer varredura aberta | Leitura + Bash / `read-only` |
-| **Jarvis** | SRE/DevOps | implementar | Ambientes, gates de liberação, rollback e restore exercitados, observabilidade, incidentes | Feature; pipeline-as-code; custo sem aprovação | Todas / `workspace-write` |
-| **c4-diagram-generator** | Diagramas C4 | planejar / revisar | Gera só os níveis C1–C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
+| Oráculo | Orquestração | orquestrar | É a sessão principal: interpreta o pedido, classifica, delega com contexto e mantém o estado | Aprovar ou fazer merge; decidir stack sozinho | Sessão principal |
+| Yoda | Arquitetura | planejar / revisar | HLD, ADR, camadas e DDD, fronteiras, revisão de aderência de PR, corte de overengineering | Escrever código de produção; alterar arquivos | Leitura + Bash / `read-only` |
+| Severino | Implementação | implementar | Código, testes de integração, migrações, documentação da mudança, PR com evidências | Aprovar o próprio PR; decidir arquitetura; ampliar escopo | Todas / `workspace-write` |
+| Patrick Jane | QA | planejar / revisar | Matriz de casos, cobertura por fluxo, idempotência, conferência de evidências; RED/GREEN quando o projeto atribuir QA exclusivo | Implementar a funcionalidade; aprovar sem evidência | Todas / `workspace-write` |
+| Neo | Investigação de sistemas/redes e segurança | planejar / revisar | Diagnóstico por hipótese e evidência (A0/A1), parecer de segurança de diff, CI, credenciais e dependências | Corrigir, mudar ambiente, fazer varredura aberta | Leitura + Bash / `read-only` |
+| Jarvis | SRE/DevOps | implementar | Ambientes, gates de liberação, rollback e restore exercitados, observabilidade, incidentes | Feature; pipeline-as-code; custo sem aprovação | Todas / `workspace-write` |
+| c4-diagram-generator | Diagramas C4 | planejar / revisar | Gera só os níveis C1 a C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
 
-Todos rodam com esforço **medium**. O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
+Todos rodam com esforço medium. O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
 
-**Como chamar:** no Claude, pela ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). O trio de validação usa revisão = Yoda, QA = Patrick Jane e segurança = Neo.
+Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). O trio de validação usa revisão = Yoda, QA = Patrick Jane e segurança = Neo.
 
 ## Skills
 
-São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descrição de cada uma diz **quando** a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
 | Skill | Descrição | Como é usada |
 |---|---|---|
 | `refinar-tarefa` | Antes de cada tarefa de roadmap ou mudança relevante | Lê regras, roadmap, PRD/HLD/ADRs e a memória; classifica a mudança (via rápida ou fluxo completo); manda o mesmo brief a Yoda, Patrick Jane e Neo (Jarvis só com gatilho operacional); consolida `SEGUIR`/`REFORMULAR` e fecha critérios de aceite antes do código |
-| `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até ~80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
+| `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
 
@@ -146,7 +146,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 | `gerar-hld` | Desenho macro de serviços, integrações e fluxos | Componentes, fronteiras, dados, APIs/eventos, persistência, segurança, observabilidade, resiliência e trade-offs; distingue decidido, implementado, planejado e comprovado |
 | `gerar-adr` | Decisão arquitetural nova ou substituída | Usa o modelo e o índice de ADRs do projeto; registra alternativas e o custo aceito; decisão pendente fica como proposta |
 | `criar-migration` | Mudança de schema ou dados | Migrações versionadas e imutáveis com a ferramenta do projeto; recuperação por nova migração ou restauração documentada; nada destrutivo sem autorização; não presume Flyway Undo |
-| `humanizer` | Texto com cara de IA | Passa obrigatoriamente em PR, documentação, ADR, PRD e HLD **antes de publicar**, sem alterar fatos, números ou evidências |
+| `humanizer` | Texto com cara de IA | Passa obrigatoriamente em PR, documentação, ADR, PRD e HLD antes de publicar, sem alterar fatos, números ou evidências |
 
 ### Construir
 
@@ -161,7 +161,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 | Skill | Descrição | Como é usada |
 |---|---|---|
 | `entregar-tarefa` | Da tarefa refinada até o merge | Branch `tipo/escopo`, plano de evidências, TDD, trio de validação em auditoria híbrida, triagem por severidade, PR revisado pelo `humanizer`, CI no SHA exato, merge só autorizado; também traz as regras de release |
-| `pr-audit` | Revisão de PR/diff (usada pelo Yoda) | **Auditoria híbrida:** o CI decide os itens mecânicos e não é reexecutado. **Diff em dois tempos:** `--stat` primeiro, depois só os arquivos de risco. Contexto mínimo; revalida só o item reprovado |
+| `pr-audit` | Revisão de PR/diff (usada pelo Yoda) | Auditoria híbrida: o CI decide os itens mecânicos e não é reexecutado. Diff em dois tempos: `--stat` primeiro, depois só os arquivos de risco. Contexto mínimo; revalida só o item reprovado |
 | `security-audit` | Segurança de código, dependências, CI e credenciais (usada pelo Neo) | Checklist pertinente ao ecossistema. Também audita a configuração dos agentes (`AGENTS.md`, `.claude/`, `.codex/`, hooks, MCPs, plugins). AgentShield `ecc-agentshield@1.6.0` é opcional e só serve como evidência auxiliar, sem `--fix` nem `--opus` |
 
 ### Falhas
@@ -185,22 +185,22 @@ O plugin fica em `agents/plugins/fluxo`, com manifestos `.claude-plugin` e `.cod
 
 | Skill | Origem | Como é usada |
 |---|---|---|
-| `explorar-ideia` | brainstorming | Antes de construir algo indefinido: uma pergunta por vez, 2–3 abordagens com trade-offs, desenho aprovado antes de código |
-| `planejar-implementacao` | writing-plans + executing-plans | Plano com tarefas de 2–5 min (arquivos exatos, teste que falha, comando de verificação e resultado esperado) e execução com pontos de parada |
+| `explorar-ideia` | brainstorming | Antes de construir algo indefinido: uma pergunta por vez, 2 ou 3 abordagens com trade-offs, desenho aprovado antes de código |
+| `planejar-implementacao` | writing-plans + executing-plans | Plano com tarefas de 2 a 5 min (arquivos exatos, teste que falha, comando de verificação e resultado esperado) e execução com pontos de parada |
 | `depurar-sistematicamente` | systematic-debugging | Sem causa raiz, sem correção: reproduzir, comparar com o que funciona, testar uma hipótese por vez, teste que reproduz antes do conserto; três falhas seguidas pedem nova hipótese |
 | `verificar-antes-de-concluir` | verification-before-completion | Rodar o comando que prova a afirmação e ler a saída antes de dizer "pronto", "passou" ou "corrigido"; declarar o que não foi verificado |
-| `paralelizar-agentes` | dispatching-parallel-agents | Tarefas independentes em subagentes paralelos com briefing mínimo; **modo conversa**: assunto novo durante tarefa longa vai para subagente em segundo plano (até 3) |
+| `paralelizar-agentes` | dispatching-parallel-agents | Tarefas independentes em subagentes paralelos com briefing mínimo; modo conversa: assunto novo durante tarefa longa vai para subagente em segundo plano (até 3) |
 | `receber-revisao` | receiving-code-review | Verifica cada achado no código, classifica como bloqueante ou não, discorda com evidência e revalida no menor escopo |
 | `escrever-skills` | writing-skills | Onde fica cada skill, como manter o catálogo pequeno, formato, teste com e sem a skill, proveniência |
 
-As outras skills do superpowers ficaram de fora por sobreposição: `test-driven-development` → `tdd-workflow`; `finishing-a-development-branch` e `requesting-code-review` → `entregar-tarefa`/`pr-audit`; `subagent-driven-development` → agentes; `using-git-worktrees` → `entregar-tarefa`. A `using-superpowers` também ficou de fora, porque injetava texto em toda sessão.
+As outras skills do superpowers ficaram de fora porque já têm equivalente aqui: `test-driven-development` é coberta pela `tdd-workflow`; `finishing-a-development-branch` e `requesting-code-review`, pela `entregar-tarefa` e pela `pr-audit`; `subagent-driven-development`, pelos agentes; `using-git-worktrees`, pela `entregar-tarefa`. A `using-superpowers` também saiu, porque injetava texto em toda sessão.
 
 ## Hooks
 
 | Hook | Eventos | Claude | Codex | O que faz |
 |---|---|---|---|---|
-| **ai-memory** | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreCompact, Stop, SessionEnd (+ SubagentStart/Stop no Claude) | ✅ binário `current` | ✅ binário fixado em `3.1.0` | Captura observações sanitizadas e entrega o handoff pendente ao iniciar |
-| **guarda-push-gitleaks** | PreToolUse (Bash/shell) | ✅ | ✅ | Em `git push`, roda o gitleaks **só nos commits ainda não enviados** (`@{u}..HEAD`) e bloqueia (exit 2) se achar segredo. Respeita `git -C <dir>` e o `cwd` do hook. Adaptado do Freya |
+| ai-memory | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreCompact, Stop, SessionEnd (+ SubagentStart/Stop no Claude) | ✅ binário `current` | ✅ binário fixado em `3.1.0` | Captura observações sanitizadas e entrega o handoff pendente ao iniciar |
+| guarda-push-gitleaks | PreToolUse (Bash/shell) | ✅ | ✅ | Em `git push`, roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`) e bloqueia (exit 2) se achar segredo. Respeita `git -C <dir>` e o `cwd` do hook. Adaptado do Freya |
 
 ## MCPs e plugins de terceiros
 
@@ -208,20 +208,20 @@ As outras skills do superpowers ficaram de fora por sobreposição: `test-driven
 |---|---|---|---|
 | MCP `ai-memory` (local) | ✅ | ✅ | Token em `AI_MEMORY_AUTH_TOKEN` (fora do repositório) |
 | MCP `context7` | ✅ pelo claude.ai | ✅ via script do projeto Horus | Documentação atualizada de bibliotecas |
-| MCP `neon` | — | ✅ | Postgres remoto; token em `NEON_API_KEY` |
-| Google Drive, Claude Docs | ✅ pelo claude.ai | — | Conectores da conta |
-| Plugin `github@openai-curated` | — | ✅ | No Claude, usa-se o `gh` CLI |
-| Plugins `superpowers` e `humanizer` | instalados e **desativados** | — | Substituídos pelo plugin `fluxo` e pela skill `humanizer` |
+| MCP `neon` | não | ✅ | Postgres remoto; token em `NEON_API_KEY` |
+| Google Drive, Claude Docs | ✅ pelo claude.ai | não | Conectores da conta |
+| Plugin `github@openai-curated` | não | ✅ | No Claude, usa-se o `gh` CLI |
+| Plugins `superpowers` e `humanizer` | instalados e desativados | não | Substituídos pelo plugin `fluxo` e pela skill `humanizer` |
 
 ## Playbooks e referências
 
-Ficam em `agents/referencias/`. São material de **consulta**, não regras: ADRs e regras do projeto prevalecem. A orientação é abrir só a seção necessária, que a skill `padroes-backend` indica.
+Ficam em `agents/referencias/` e servem para consulta; ADRs e regras do projeto prevalecem sobre elas. Abra só a seção necessária, que a skill `padroes-backend` indica.
 
 ### MinervaFinancas (`referencias/minervafinancas/`)
 
 | Playbook | Resumo |
 |---|---|
-| `playbook-backend.md` | **Sistemas (§1–19):** idempotência, transações distribuídas (outbox/saga), consistência eventual, réplicas, CAP, processamento efetivamente único, backpressure, efeito manada, invalidação de cache, linhas quentes, disjuntor, feature flags, evolução de esquema, backfill, escritas duplas, tabelas espelho, rate limit, cold start. **Checklist de arquitetura (§20)** com 8 perguntas antes de cada fluxo. **Anti-overengineering (§21).** **Aplicação (§A–E):** camadas REST→Actor→{Service, Helper, Builder, DAO}, pastas por entidade/função, nomes, fábrica, DDD tático, DTO/erros/códigos HTTP, Object Calisthenics proporcional, OpenAPI, i18n |
+| `playbook-backend.md` | Sistemas (§1 a §19): idempotência, transações distribuídas (outbox/saga), consistência eventual, réplicas, CAP, processamento efetivamente único, backpressure, efeito manada, invalidação de cache, linhas quentes, disjuntor, feature flags, evolução de esquema, backfill, escritas duplas, tabelas espelho, rate limit, cold start. Checklist de arquitetura (§20) com 8 perguntas antes de cada fluxo. Anti-overengineering (§21). Aplicação (§A a §E): camadas REST→Actor→{Service, Helper, Builder, DAO}, pastas por entidade/função, nomes, fábrica, DDD tático, DTO/erros/códigos HTTP, Object Calisthenics proporcional, OpenAPI, i18n |
 | `playbook-database.md` | N+1, índices ausentes ou em excesso, deadlock, contenção de lock, pool esgotado, race check-then-act, isolamento, paginação por OFFSET, armadilhas de NULL e outros |
 | `playbook-security.md` | SQL injection, XSS, CSRF, senhas, brute force, sessão e cookies, autorização e IDOR, segredos, webhooks, integridade de valores, tokens, mass assignment e outros |
 | `playbook-documentacao.md` | Mapa de quais documentos criar por categoria (produto, arquitetura, referência, operação) |
@@ -262,7 +262,7 @@ Ficam em `agents/referencias/`. São material de **consulta**, não regras: ADRs
 
 ## Economia de tokens
 
-- Instruções globais curtas (~35 linhas), lidas em toda sessão.
+- Instruções globais curtas (cerca de 35 linhas), lidas em toda sessão.
 - Detalhes das skills ficam em arquivos de apoio (`UPSTREAM.md`, `references/`), carregados só quando necessários.
 - Auditoria híbrida e diff em dois tempos: não se reexecuta o que o CI já provou e não se despeja o patch inteiro.
 - `diagnosticar-ci` substitui cerca de 10 chamadas de leitura de log por uma.
@@ -272,11 +272,11 @@ Ficam em `agents/referencias/`. São material de **consulta**, não regras: ADRs
 
 ## Manutenção
 
-- **Nova skill:** use `escrever-skills`. Primeiro veja se uma existente cobre o caso; crie em `~/.agents/skills/<nome>/`, crie o link em `~/.claude/skills/` e rode `exportar.sh`.
-- **Plugin `fluxo`:** edite em `~/.agents/plugins/fluxo`, aumente a `version` nos dois `plugin.json`, faça commit no repositório do plugin e depois rode `claude plugin marketplace update pessoal && claude plugin update fluxo@pessoal` e `codex plugin add fluxo@pessoal`.
-- **Agentes:** edite o canônico em `~/.agents/agentes/`. Adaptadores só mudam se mudar descrição, ferramentas ou sandbox.
-- **Referências:** são cópias fixadas por commit. Atualize de propósito, nunca no meio de uma tarefa.
-- **O que foi removido:** fica em `~/.agents/_arquivo/<data>/`, fora do repositório, para quem quiser reverter.
+- Nova skill: use `escrever-skills`. Primeiro veja se uma existente cobre o caso; crie em `~/.agents/skills/<nome>/`, crie o link em `~/.claude/skills/` e rode `exportar.sh`.
+- Plugin `fluxo`: edite em `~/.agents/plugins/fluxo`, aumente a `version` nos dois `plugin.json`, faça commit no repositório do plugin e depois rode `claude plugin marketplace update pessoal && claude plugin update fluxo@pessoal` e `codex plugin add fluxo@pessoal`.
+- Agentes: edite o canônico em `~/.agents/agentes/`. Adaptadores só mudam se mudar descrição, ferramentas ou sandbox.
+- Referências: são cópias fixadas por commit. Atualize de propósito, nunca no meio de uma tarefa.
+- O que foi removido: fica em `~/.agents/_arquivo/<data>/`, fora do repositório, para quem quiser reverter.
 
 ## O que fica fora do repositório
 
