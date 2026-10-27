@@ -1,0 +1,208 @@
+# CI do backend Go — assume os itens mecânicos da auditoria (roles.md §6.4.2).
+# Actions pinadas por SHA e permissions mínimas (exigência security, refinamento E01).
+# Validação de migrations: roda no job build-test contra um service Postgres 16 (task 0007).
+# Herdada da 0004, que fechou sem ela — os testes de integração faziam t.Skip() e passavam
+# verdes SEM executar. O guard de SKIP abaixo impede que essa regressão volte.
+#
+# workflow_call: reusado como job "quality" pela pipeline de deploy
+# (cd-production.yml) — o deploy em produção só roda se este workflow passar.
+name: backend-ci
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'e2e/**', 'curadoria/**', '.github/workflows/backend-ci.yml', '.github/workflows/e2e.yml']
+  pull_request:
+    paths: ['backend/**', 'e2e/**', 'curadoria/**', '.github/workflows/backend-ci.yml', '.github/workflows/e2e.yml']
+  workflow_call: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: freya
+          POSTGRES_PASSWORD: freya
+          POSTGRES_DB: freya
+        options: >-
+          --health-cmd "pg_isready -U freya -d freya"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+        ports:
+          - 5440:5432
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false # sem go.sum ainda (zero dependências de código)
+      - name: Build
+        run: go build ./...
+      - name: Guard anti-destrutivo — testes (task 0016)
+        # O guard protege produção; se ele quebrar, o CI precisa avisar antes de alguém depender
+        # dele. Bash puro, sem banco: roda em segundos.
+        working-directory: ${{ github.workspace }}
+        run: .github/scripts/guard-migrations-destrutivas_test.sh
+      - name: Migrations test (validação up/down/up contra Postgres 16 real)
+        # `shell: bash` habilita pipefail — sem ele o `| tee` mascararia a falha do go test.
+        shell: bash
+        env:
+          DATABASE_URL: postgres://freya:freya@localhost:5440/freya?sslmode=disable
+        run: |
+          go test -v ./migrations/ 2>&1 | tee migrations-test.log
+          # Guarda estrutural (CA20 do PRD 0007): migrations_test.go faz t.Skip() quando
+          # DATABASE_URL está ausente — um teste pulado passa VERDE e dá falsa confiança.
+          # Foi exatamente esse o bug da task 0004: os testes nunca rodaram no CI. Definir
+          # a env acima resolve enquanto ninguém a remover; este guard torna a regressão
+          # impossível em vez de improvável.
+          if grep -q -- '--- SKIP' migrations-test.log; then
+            echo "::error::Teste de migration PULOU (t.Skip). Causa provável: DATABASE_URL ausente ou service Postgres indisponível. Teste pulado não é teste passando."
+            exit 1
+          fi
+      - name: Vet
+        run: go vet ./...
+      - name: Testes (race)
+        env:
+          DATABASE_URL: postgres://freya:freya@localhost:5440/freya?sslmode=disable
+        run: go test -race ./...
+      - name: Cobertura (internal — bootstrap cmd/ fora do gate)
+        env:
+          DATABASE_URL: postgres://freya:freya@localhost:5440/freya?sslmode=disable
+        run: go test -coverprofile=coverage.out ./internal/...
+      - name: Gate — todo pacote de domínio tem teste
+        # SUBSTITUI o antigo piso de 80% de cobertura (decisão do PO, 2026-08-01).
+        #
+        # Por que o percentual saiu: era número mágico. Um piso global é satisfeito escrevendo
+        # teste no que é fácil de testar — DTO, getter, mapeamento — enquanto a regra de negócio
+        # difícil fica descoberta e o número continua verde. Pior: convida a escrever teste para
+        # subir a métrica em vez de para provar comportamento, e a punir refatoração que remove
+        # código trivial (a cobertura CAI quando você apaga um getter testado).
+        #
+        # O que entra no lugar responde à pergunta que interessa de fato: existe pacote de domínio
+        # SEM NENHUM teste? Isso é binário, não admite negociação de decimal, e falha exatamente no
+        # caso que importa — alguém adicionar lógica nova sem nenhuma prova de que funciona.
+        #
+        # A cobertura continua sendo medida e IMPRESSA, como sinal para leitura humana. Ela só não
+        # decide mais nada sozinha.
+        run: |
+          echo "cobertura (informativa, não é gate):"
+          go tool cover -func=coverage.out | tail -1
+
+          echo
+          echo "verificando que todo pacote de domínio tem teste..."
+          sem_teste=""
+          # `go list` já ignora diretórios sem código Go e respeita build tags.
+          while read -r pkg dir; do
+            # Pacotes só de tipos (dto/) e helpers de teste (testdb) não carregam comportamento a
+            # provar — testá-los seria exatamente o teatro que o percentual incentivava.
+            case "$pkg" in
+              */api/dto|*/platform/testdb) continue ;;
+            esac
+            if ! ls "$dir"/*_test.go >/dev/null 2>&1; then
+              sem_teste="${sem_teste}\n  - ${pkg}"
+            fi
+          done < <(go list -f '{{.ImportPath}} {{.Dir}}' ./internal/...)
+
+          if [ -n "$sem_teste" ]; then
+            echo "::error::Pacote(s) de domínio sem nenhum arquivo _test.go:$(printf "$sem_teste")"
+            exit 1
+          fi
+          echo "  ✓ todos os pacotes de domínio têm teste"
+      - name: Guard estrutural do conteúdo curado (task 0028)
+        # `--dry-run` valida a estrutura SEM banco: é a metade do gate de curadoria que dá para
+        # automatizar. A metade clínica continua sendo a revisão da veterinária, que nenhum CI
+        # substitui. Cobre também os fixtures do e2e — um fixture inválido derrubaria a suíte de
+        # ponta a ponta com erro obscuro; aqui a mensagem é direta.
+        run: |
+          go run ./cmd/curar-casos --casos ../curadoria/casos/dermatologia --dry-run
+          go run ./cmd/curar-casos --casos ../e2e/fixtures/casos --dry-run
+
+      - name: Gate estrutural das trilhas de estudo (task 0096)
+        # Mesmo papel do passo acima: `--validar` roda o gate de completude e os sinais de conteúdo
+        # (PII, cópia do livro, gabarito previsível) SEM banco.
+        #
+        # O `find` existe porque a esteira chegou antes do conteúdo: enquanto a 0097 não escrever as
+        # trilhas, o diretório só tem README, e `curar-trilha` sai com erro quando não acha .json —
+        # o que é o certo para o operador e errado para o CI. Reprovar por ausência de conteúdo que
+        # ainda não existe ensinaria o time a ignorar a reprovação.
+        run: |
+          if find ../curadoria/trilhas/dermatologia -name '*.json' -print -quit | grep -q .; then
+            go run ./cmd/curar-trilha --trilhas ../curadoria/trilhas/dermatologia --validar
+          else
+            echo "  ✓ nenhuma trilha .json ainda (o conteúdo é a task 0097)"
+          fi
+          # A trilha-fixture do e2e passa pelo MESMO gate, sem `find`: ela existe desde a 0100 e
+          # sumir dali é defeito, não espera por conteúdo. Sem este passo, um fixture quebrado só
+          # apareceria no seed do e2e — depois de subir Postgres e imagem, com erro a três camadas
+          # de distância da causa.
+          go run ./cmd/curar-trilha --trilhas ../e2e/fixtures/trilhas --validar
+
+      - name: govulncheck (CVEs Go)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+  # Suíte fim-a-fim (task 0028). Só em pull request: quando este workflow é REUSADO pelo
+  # cd-production (evento `push`), quem roda o e2e é o job dedicado de lá, na posição certa da
+  # cadeia de deploy — rodar aqui também seria a mesma suíte duas vezes no mesmo commit.
+  e2e:
+    name: E2E fim-a-fim (PR)
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/e2e.yml
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          working-directory: backend
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git --no-banner --redact .
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build imagem Docker
+        run: docker build -t freya-api:ci backend
+      - name: Rodar container
+        run: docker run -d --name freya-smoke -e PORT=8080 -p 8080:8080 freya-api:ci
+      - name: Aguardar health check (até 10s)
+        run: |
+          for i in {1..10}; do
+            if curl -fs http://localhost:8080/health > /dev/null; then
+              echo "Health check passou"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Health check falhou após 10s"
+          exit 1
+      - name: Validar resposta HTTP 200
+        run: curl -f http://localhost:8080/health
+      - name: Cleanup
+        if: always()
+        run: docker rm -f freya-smoke || true

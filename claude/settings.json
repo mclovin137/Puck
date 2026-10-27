@@ -1,0 +1,164 @@
+{
+  "env": {
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
+  },
+  "model": "opus",
+  "skillOverrides": {
+    "anthropic-skills:internal-comms": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:algorithmic-art": "off",
+    "anthropic-skills:web-artifacts-builder": "off",
+    "anthropic-skills:doc-coauthoring": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:slack-gif-creator": "off",
+    "anthropic-skills:mcp-builder": "off",
+    "anthropic-skills:learn": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:brand-guidelines": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:xlsx": "off",
+    "anthropic-skills:canvas-design": "off"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-start --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event user-prompt-submit --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.agents/hooks/guarda-push-gitleaks.sh",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event post-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-compact --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event stop --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-end --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event subagent-start --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event subagent-stop --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": false,
+    "humanizer@humanizer": false,
+    "fluxo@pessoal": true
+  },
+  "extraKnownMarketplaces": {
+    "humanizer": {
+      "source": {
+        "source": "github",
+        "repo": "blader/humanizer"
+      },
+      "autoUpdate": true
+    },
+    "pessoal": {
+      "source": {
+        "source": "directory",
+        "path": "__HOME__/.agents/plugins/fluxo"
+      }
+    }
+  },
+  "effortLevel": "high",
+  "theme": "dark",
+  "agentPushNotifEnabled": true
+}

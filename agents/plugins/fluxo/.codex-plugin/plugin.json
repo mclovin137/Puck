@@ -1,0 +1,16 @@
+{
+  "name": "fluxo",
+  "version": "1.1.0",
+  "description": "Fluxo de desenvolvimento comum ao Claude Code e ao Codex: explorar, planejar, depurar, verificar, paralelizar e tratar revisões. Adaptado do obra/superpowers.",
+  "author": { "name": "mclovin137" },
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": {},
+  "interface": {
+    "displayName": "Fluxo",
+    "shortDescription": "Explorar, planejar, depurar, verificar e revisar",
+    "developerName": "mclovin137",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Read", "Write"]
+  }
+}

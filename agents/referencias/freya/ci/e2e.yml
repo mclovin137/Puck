@@ -1,0 +1,167 @@
+# Suíte E2E de API contra a imagem REAL do Cloud Run + um Postgres 16 real (task 0028).
+#
+# Workflow REUSÁVEL, de propósito: até a 0028 o e2e só existia dentro do cd-production, que roda
+# no push para a `main` — ou seja, um PR podia quebrar o loop de simulação e isso só apareceria
+# depois do merge. Governança exige CI verde ANTES do merge (roles.md §6.4), então a definição
+# vive aqui uma vez só e é chamada pelo `backend-ci.yml` (pull request) e pelo `cd-production.yml`
+# (cadeia de deploy).
+#
+# Nada aqui toca produção: o container e o banco são do runner e morrem com ele.
+# Actions pinadas por SHA e permissions mínimas (mesmo padrão do backend-ci.yml).
+name: e2e
+
+on:
+  workflow_call: {}
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E (Playwright, API + Postgres real)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: freya
+          POSTGRES_PASSWORD: freya
+          POSTGRES_DB: freya
+        options: >-
+          --health-cmd "pg_isready -U freya -d freya"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+        ports:
+          - 5440:5432
+    env:
+      # A chave é efêmera e por execução: o e2e prova o gate X-App-Key sem que exista um segredo
+      # de longa duração no CI (o segredo de produção nunca entra neste job).
+      APP_KEY: e2e-${{ github.run_id }}-${{ github.run_attempt }}
+      DATABASE_URL: postgres://freya:freya@localhost:5440/freya?sslmode=disable
+      # Pepper do hashing de senha (E05, ADR-0009 §2). Também efêmero e por execução, pelo mesmo
+      # motivo da APP_KEY: o segredo de produção nunca entra neste job.
+      #
+      # É OBRIGATÓRIO desde o E05: com `DATABASE_URL` definida, a API faz fail-fast se o pepper
+      # estiver vazio (decisão D10 do PRD do E05) — sem esta variável o container não sobe, e o
+      # sintoma seria um health check estourando 20 s sem dizer por quê.
+      SENHA_PEPPER: pepper-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - name: Preparar banco (migrations + dados de apoio + casos-fixture)
+        # MESMO script que se roda na máquina local — se ele quebrar, quebra nos dois lugares,
+        # que é exatamente o que se quer de um passo de setup.
+        run: e2e/scripts/seed-e2e.sh
+
+      - name: Build da imagem Docker (a mesma que vai pro Cloud Run)
+        run: docker build -t freya-api:e2e backend
+
+      - name: Subir container ligado ao Postgres do runner
+        # `--network host`: o container precisa alcançar o Postgres do runner, e `localhost`
+        # dentro do container é o próprio container. Em Linux (o runner) isto resolve sem
+        # inventar rede nem depender de host.docker.internal.
+        #
+        # RATE_LIMIT_*: a suíte inteira sai de um único IP e roda em ~2s, então os padrões de
+        # produção (burst 60, 2/s — task 0068) a estrangulam por construção: a partir da 16ª spec
+        # tudo virava 429 e as asserções de domínio (409/404) falhavam com o código errado. Não é
+        # bug do limitador nem da suíte; é tráfego de teste com forma que nenhum cliente real tem.
+        # Valores altos, e NÃO `0`: com `0` o `ratelimit.Novo` devolve nil e o middleware some da
+        # cadeia — a suíte deixaria de exercitar o caminho que a imagem de produção realmente serve.
+        # O comportamento do teto (429, Retry-After, expurgo, isenção do /health) é provado nos
+        # testes do pacote, com relógio fake.
+        #
+        # `LOGIN_LIMITE_POR_IP`: mesmo problema, um nível abaixo. O rate limit de LOGIN do E05 conta
+        # 5/min por conta e 20/min por IP; a suíte abre uma dezena de contas e faz mais de vinte
+        # logins em segundos, todos do mesmo IP. Na PRIMEIRA execução passa; na SEGUNDA — a prova de
+        # idempotência, logo abaixo — a janela do minuto ainda está cheia e tudo vira 429. Foi
+        # exatamente o que reprovou o PR #44.
+        # Afrouxa-se **só o componente por IP**: o **por conta** fica em 5, que é o valor de produção
+        # e o que a spec do 429 de fato prova. Relaxar os dois esconderia o gate que importa.
+        run: |
+          docker run -d --name freya-api-e2e \
+            --network host \
+            -e PORT=8080 \
+            -e APP_KEY="${APP_KEY}" \
+            -e APP_VERSION="${{ github.sha }}" \
+            -e DATABASE_URL="${DATABASE_URL}" \
+            -e SENHA_PEPPER="${SENHA_PEPPER}" \
+            -e RATE_LIMIT_BURST=5000 \
+            -e RATE_LIMIT_POR_SEGUNDO=500 \
+            -e LOGIN_LIMITE_POR_IP=5000 \
+            freya-api:e2e
+
+      - name: Aguardar health check (até 20s)
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fs http://localhost:8080/health > /dev/null; then
+              echo "Health check passou"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Health check falhou após 20s — container não subiu"
+          docker logs freya-api-e2e || true
+          exit 1
+
+      - name: Guarda — a API precisa estar FALANDO com o banco
+        # Sem esta guarda, um DATABASE_URL errado faria os endpoints responderem 503 e boa parte
+        # da suíte falharia com mensagens confusas sobre catálogo vazio. Aqui a causa aparece
+        # numa linha só. (É o mesmo espírito do guard de SKIP do backend-ci.)
+        run: |
+          codigo=$(curl -s -o /dev/null -w '%{http_code}' -H "X-App-Key: ${APP_KEY}" http://localhost:8080/casos)
+          if [ "$codigo" != "200" ]; then
+            echo "::error::GET /casos respondeu $codigo (esperado 200). Banco não conectado ou seed não aplicado."
+            docker logs freya-api-e2e || true
+            exit 1
+          fi
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Instalar dependências do e2e
+        run: npm ci
+        working-directory: e2e
+
+      - name: Rodar suíte E2E
+        env:
+          E2E_BASE_URL: http://localhost:8080
+          E2E_APP_KEY: ${{ env.APP_KEY }}
+        run: npm test
+        working-directory: e2e
+
+      - name: Rodar a suíte DE NOVO (prova de idempotência — RNF-E2E-01)
+        # O banco NÃO é resetado entre as duas execuções. Uma suíte que só passa em banco limpo
+        # esconde acoplamento a estado residual; esta segunda rodada é o teste desse teste.
+        env:
+          E2E_BASE_URL: http://localhost:8080
+          E2E_APP_KEY: ${{ env.APP_KEY }}
+        run: npm test
+        working-directory: e2e
+
+      - name: Publicar relatório do Playwright (sempre, mesmo em falha)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-report-${{ github.run_attempt }}
+          path: |
+            e2e/playwright-report/
+            e2e/playwright-results.xml
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Log do container em caso de falha
+        if: failure()
+        run: docker logs freya-api-e2e || true
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f freya-api-e2e || true

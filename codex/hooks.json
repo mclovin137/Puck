@@ -1,0 +1,91 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-start --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event user-prompt-submit --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-tool-use --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.agents/hooks/guarda-push-gitleaks.sh",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event post-tool-use --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-compact --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event stop --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-end --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+          }
+        ]
+      }
+    ]
+  }
+}

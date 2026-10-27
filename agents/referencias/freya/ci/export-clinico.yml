@@ -1,0 +1,303 @@
+# Export diário do estado clínico (task 0082, épico E07).
+#
+# Faz TRÊS coisas que costumam ser confundidas com uma só:
+#
+#   1. **Backup fora do Neon.** Com RPO de 6 h no plano free e detecção humana de fim de semana, o
+#      PITR frequentemente já terá expirado quando o incidente for notado. O snapshot commitado é o
+#      que sobra.
+#   2. **Controle de calibragem.** A partir do E07 a base é editável pelo app. O diff das fichas
+#      exportadas, revisado num PR, é a ÚNICA coisa no sistema capaz de mostrar "todos os pesos
+#      viraram 1.0" (achado F7 do refinamento). Revisão humana de dado clínico pelo mesmo mecanismo
+#      que o projeto já usa para revisar código.
+#   3. **Detecção.** Divergência entre banco e git SEM evento de auditoria por trás só pode ter
+#      vindo de escrita fora da API — trigger derrubado, restauração de dump, console do Neon.
+#
+# O destino é a branch `dados/export`, NUNCA a `main` (decisão D9 do PRD): commit automático na
+# main colidiria com roles.md §6.5 e poluiria o detector de commit direto da 0064. O que chega à
+# main é o PR — aberto por este workflow, mergeado por gente.
+name: export-clinico
+
+on:
+  schedule:
+    # 07:00 UTC = 04:00 GMT-3. O PR fica pronto antes do dia começar.
+    - cron: "0 7 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  # Duas execuções simultâneas empurrariam commits conflitantes para a mesma branch.
+  group: export-clinico
+  cancel-in-progress: false
+
+jobs:
+  exportar:
+    name: Exportar estado clínico
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # commita na branch dados/export
+      pull-requests: write # abre/atualiza o PR de revisão
+      id-token: write # necessário para OIDC/WIF; permissions do job substitui o do topo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+
+      - name: Autenticar com Google Cloud (WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Compilar exportar-fichas
+        working-directory: backend
+        run: go build -o "$RUNNER_TEMP/exportar-fichas" ./cmd/exportar-fichas
+
+      # A connection string nunca vira env do job nem output: cada passo a lê do Secret Manager e a
+      # mascara antes de qualquer coisa poder ecoá-la — mesma disciplina do cd-production.yml,
+      # inclusive a máscara sem o esquema (achado da auditoria de 2026-07-21).
+      - name: Verificação banco × git (antes de sobrescrever)
+        id: verificar
+        continue-on-error: true
+        run: |
+          set +e
+          URL=$(gcloud secrets versions access latest --secret=freya-database-url)
+          codigo=$?
+          if [ "$codigo" -ne 0 ]; then
+            echo "resultado=erro" >> "$GITHUB_OUTPUT"
+            echo "erro ao obter a conexão do banco" >&2
+            exit "$codigo"
+          fi
+          echo "::add-mask::$URL"
+          echo "::add-mask::${URL#*://}"
+          cd backend
+          # O `--meta` é a ÂNCORA da verificação: sem ele a contagem olharia a trilha inteira, e
+          # como toda ficha carrega eventos da ingestão original, nada apareceria como inexplicado.
+          # Foi o drill de recuperação que descobriu isso — ver playbook-sre.md.
+          set +e
+          DATABASE_URL="$URL" "$RUNNER_TEMP/exportar-fichas" \
+            --verificar ../curadoria/fichas/dermatologia \
+            --meta ../curadoria/snapshots/export-meta.json > /tmp/divergencias.md
+          codigo=$?
+          case "$codigo" in
+            0) resultado=limpo ;;
+            3) resultado=divergente ;;
+            *) resultado=erro ;;
+          esac
+          echo "resultado=$resultado" >> "$GITHUB_OUTPUT"
+          if [ "$resultado" = "erro" ]; then
+            echo "erro ao verificar — não é divergência" >&2
+            exit "$codigo"
+          fi
+          if [ "$resultado" = "divergente" ]; then
+            exit 3
+          fi
+
+      - name: Falhar se houver erro ao verificar
+        if: steps.verificar.outputs.resultado != 'limpo' && steps.verificar.outputs.resultado != 'divergente'
+        run: |
+          echo "erro ao verificar — não é divergência" >&2
+          exit 1
+
+      - name: Digest da auditoria (24 h)
+        if: steps.verificar.outputs.resultado == 'limpo' || steps.verificar.outputs.resultado == 'divergente'
+        run: |
+          URL=$(gcloud secrets versions access latest --secret=freya-database-url)
+          echo "::add-mask::$URL"
+          echo "::add-mask::${URL#*://}"
+          cd backend
+          DATABASE_URL="$URL" "$RUNNER_TEMP/exportar-fichas" --digest 24 > /tmp/digest.md
+          cat /tmp/digest.md >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/divergencias.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Exportar fichas
+        if: steps.verificar.outputs.resultado == 'limpo' || steps.verificar.outputs.resultado == 'divergente'
+        run: |
+          URL=$(gcloud secrets versions access latest --secret=freya-database-url)
+          echo "::add-mask::$URL"
+          echo "::add-mask::${URL#*://}"
+          mkdir -p curadoria/snapshots
+          cd backend
+          DATABASE_URL="$URL" "$RUNNER_TEMP/exportar-fichas" \
+            --destino ../curadoria/fichas/dermatologia \
+            --meta ../curadoria/snapshots/export-meta.json
+
+      # O dump cobre o que a ficha não carrega: `validado`, ids de catálogo, categorias de sinal.
+      # É o artefato de RESTAURAÇÃO; a ficha é o artefato de REVISÃO. Diff de pg_dump é ruidoso
+      # demais para servir de revisão de calibragem — por isso os dois existem, e não um só.
+      #
+      # `pg_dump` roda em container pinado na mesma major 18 do banco por digest: o cliente do
+      # runner muda sem aviso, cliente antigo recusa dump de servidor novo, e tag mutável não pode
+      # receber credencial de produção.
+      - name: Snapshot pg_dump das tabelas clínicas
+        if: steps.verificar.outputs.resultado == 'limpo' || steps.verificar.outputs.resultado == 'divergente'
+        run: |
+          URL=$(gcloud secrets versions access latest --secret=freya-database-url)
+          echo "::add-mask::$URL"
+          echo "::add-mask::${URL#*://}"
+          mkdir -p curadoria/snapshots
+          # A allowlist é EXPLÍCITA e a escolha de cada tabela é deliberada. Duas regras:
+          #
+          #  1. **Conteúdo entra, progresso NUNCA.** `trilha_progresso`,
+          #     `trilha_avaliacao` e `trilha_resposta_avaliacao` são dado pessoal ligado à conta.
+          #     Histórico de git é imutável e passa por PR: uma linha exportada por engano tornaria
+          #     o direito de eliminação (LGPD art. 18) inexequível para sempre.
+          #  2. **O gabarito entra**, e é risco ACEITO POR ESCRITO (playbook-security §20.2,
+          #     decisão do PO em 2026-08-12, 3 gatilhos de reavaliação — o primeiro é o repositório
+          #     deixar de ser privado). A alternativa era um backup que restaura conteúdo sem
+          #     gabarito e ainda assim passa verde: a evidência de DR mentindo sobre a própria
+          #     cobertura, que é o defeito exato que a regra "contagem não é conteúdo" existe para
+          #     impedir.
+          PGURL="$URL" docker run --rm -e PGURL postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873 \
+            sh -c 'pg_dump "$PGURL" --data-only --no-owner --no-privileges \
+                     --table=especie --table=categoria_sinal --table=sinal \
+                     --table=sinal_sinonimo --table=doenca --table=doenca_sinal \
+                     --table=trilha --table=trilha_versao --table=trilha_unidade \
+                     --table=trilha_questao --table=trilha_alternativa --table=trilha_gabarito' \
+            > curadoria/snapshots/clinico-ultimo.sql
+          # Arquivo ÚNICO, sobrescrito: o histórico de versões é o do git. Um arquivo por dia
+          # incharia o repositório para guardar o que o git já guarda de graça.
+          wc -c curadoria/snapshots/clinico-ultimo.sql
+
+      - name: Commitar na branch dados/export
+        id: commit
+        if: steps.verificar.outputs.resultado == 'limpo' || steps.verificar.outputs.resultado == 'divergente'
+        env:
+          RESULTADO: ${{ steps.verificar.outputs.resultado }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          case "$RESULTADO" in
+            limpo) DESTINO="dados/export" ;;
+            divergente) DESTINO="dados/export-suspeito-${{ github.run_id }}" ;;
+            *) echo "erro: resultado inválido" >&2; exit 1 ;;
+          esac
+          git checkout -B "$DESTINO"
+          git add curadoria/fichas/dermatologia curadoria/snapshots/clinico-ultimo.sql curadoria/snapshots/export-meta.json
+          if git rev-parse --verify --quiet origin/dados/export >/dev/null; then
+            BASE=origin/dados/export
+          else
+            BASE=HEAD
+          fi
+          set +e
+          git diff --cached --quiet -I'^\\(un)?restrict ' "$BASE" -- curadoria/fichas/dermatologia curadoria/snapshots/clinico-ultimo.sql
+          mudou_status=$?
+          set -e
+          if [ "$mudou_status" -eq 0 ]; then
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+            echo "Nenhuma mudança no estado clínico." >> "$GITHUB_STEP_SUMMARY"
+            git reset -q
+            exit 0
+          fi
+          if [ "$mudou_status" -ne 1 ]; then
+            echo "erro ao comparar o snapshot com $BASE" >&2
+            exit "$mudou_status"
+          fi
+          echo "mudou=true" >> "$GITHUB_OUTPUT"
+          git commit -m "chore(dados): export do estado clínico $(date -u +%Y-%m-%d)"
+          git push --force-with-lease origin "$DESTINO"
+          echo "branch=$DESTINO" >> "$GITHUB_OUTPUT"
+
+      - name: Abrir ou atualizar o PR de revisão
+        if: steps.verificar.outputs.resultado == 'limpo' && steps.commit.outputs.mudou == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Export automático do estado clínico (task 0082)."
+            echo
+            echo "**Revise o diff das fichas como conteúdo clínico, não como código.** Procure por:"
+            echo "pesos migrando para 1.0, \`conduta\` alterada sem justificativa, ficha perdendo sinais."
+            echo
+            cat /tmp/digest.md
+            echo
+            cat /tmp/divergencias.md
+          } > /tmp/corpo-pr.md
+
+          EXISTENTE=$(gh pr list --head dados/export --state open --json number --jq '.[0].number')
+          if [ -n "$EXISTENTE" ]; then
+            gh pr edit "$EXISTENTE" --body-file /tmp/corpo-pr.md
+            echo "PR #$EXISTENTE atualizado." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh pr create --base main --head dados/export \
+              --title "chore(dados): export do estado clínico" \
+              --body-file /tmp/corpo-pr.md
+          fi
+
+      # Falha DEPOIS de o PR existir: o diff é a evidência, e um job vermelho sem PR só esconderia
+      # o que precisa ser olhado.
+      - name: Falhar se houver divergência inexplicada
+        if: always() && steps.verificar.outputs.resultado == 'divergente'
+        env:
+          BRANCH: ${{ steps.commit.outputs.branch }}
+        run: |
+          echo "Divergência entre banco e git SEM evento de auditoria." >&2
+          cat /tmp/divergencias.md >&2
+          if [ -n "$BRANCH" ]; then
+            echo "Snapshot suspeito empurrado para a branch $BRANCH; dados/export não foi alterada." >&2
+          else
+            echo "Snapshot suspeito não foi empurrado; dados/export não foi alterada." >&2
+          fi
+          echo "Escrita fora da API, restauração de dump ou trigger derrubado — investigar." >&2
+          exit 1
+
+  notificar-falha:
+    needs: [exportar]
+    if: always() && (needs.exportar.result == 'failure' || needs.exportar.result == 'cancelled') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, issues: write }
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const data = new Date().toISOString();
+            const body = [
+              'O backup externo do conteúdo clínico NÃO foi gerado nesta execução.',
+              '',
+              `Data: ${data}`,
+              `SHA: ${context.sha}`,
+              `Run: ${runUrl}`,
+              '',
+              'Possíveis causas:',
+              '- falha de autenticação/infraestrutura;',
+              "- o passo 'Falhar se houver divergência inexplicada' detectou escrita fora da API.",
+              '',
+              'Recomendação: ler o log do run para investigar a causa.',
+              '',
+              'Este export não cobre accounts (usuario/sessao).',
+            ].join('\n');
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: ['export-clinico'],
+            });
+            const issue = issues.find(({ pull_request }) => !pull_request);
+            if (issue) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner,
+                repo,
+                title: 'Export diário do estado clínico falhou',
+                body,
+                labels: ['pipeline-failure', 'export-clinico'],
+              });
+            }

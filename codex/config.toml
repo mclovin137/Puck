@@ -1,0 +1,49 @@
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+service_tier = "default"
+[plugins."github@openai-curated"]
+enabled = true
+
+[plugins."fluxo@pessoal"]
+enabled = true
+
+[agents.yoda]
+description = "Arquiteto: ADR, HLD, aderência arquitetural, revisão de PR/diff e corte de escopo. Delegue para revisão de código e decisões estruturais. Não altera arquivos."
+config_file = "agents/yoda.toml"
+
+[agents.severino]
+description = "Implementador: código, testes de integração, migrações e documentação da mudança. Delegue a implementação de uma tarefa definida. Não aprova o próprio trabalho."
+config_file = "agents/severino.toml"
+
+[agents.patrick_jane]
+description = "QA: matriz de casos, cobertura por fluxo, idempotência, evidência e testes RED/GREEN quando o projeto atribuir QA exclusivo. Delegue a verificação de testes de uma entrega."
+config_file = "agents/patrick_jane.toml"
+
+[agents.neo]
+description = "Investigação de sistemas/redes e segurança contextual: diagnóstico por evidência e parecer de segurança de diff, CI, credenciais e dependências. Não corrige nem muda ambiente."
+config_file = "agents/neo.toml"
+
+[agents.jarvis]
+description = "Operação SRE/DevOps: ambientes locais/CI, gates de liberação, rollback, observabilidade e incidentes. Não escreve funcionalidade."
+config_file = "agents/jarvis.toml"
+
+[agents.c4_diagram_generator]
+description = "Gera diagramas C4 somente nos níveis sustentados pelas fontes, sem inventar arquitetura."
+config_file = "agents/c4_diagram_generator.toml"
+
+[mcp_servers.context7]
+command = "bash"
+args = ["/mnt/c/Users/mclov/IdeaProjects/Horus/scripts/context7-mcp.sh"]
+
+[mcp_servers.neon]
+url = "https://mcp.neon.tech/mcp"
+bearer_token_env_var = "NEON_API_KEY"
+
+[mcp_servers.ai-memory]
+url = "http://127.0.0.1:49374/mcp"
+default_tools_approval_mode = "approve"
+bearer_token_env_var = "AI_MEMORY_AUTH_TOKEN"
+
+[marketplaces.pessoal]
+source_type = "local"
+source = "__HOME__/.agents/plugins/fluxo"

@@ -1,0 +1,407 @@
+# Pipeline de deploy contínuo para produção (Cloud Run), via Workload Identity
+# Federation. Gatilho: push na main (merge) tocando backend/** ou e2e/**.
+#
+# Gate de bloqueio: os jobs formam uma cadeia de dependência (`needs`) —
+# 1 quality → 2 e2e → 3 migrate → 4 deploy → 5 smoke-pos-deploy. Se qualquer etapa
+# falhar, o GitHub Actions cancela automaticamente as etapas seguintes: o deploy
+# NUNCA roda sem quality+e2e verdes NEM com migration pendente que falhou.
+# Ver spec completa em docs/playbook-sre.md (§5.1 para o estágio de migrations).
+#
+# Actions pinadas por SHA e permissions mínimas por job (exigência security,
+# refinamento E01 — mesmo padrão do backend-ci.yml).
+name: cd-production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'e2e/**'
+      - '.github/workflows/cd-production.yml'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  # 1. Verificações rigorosas de qualidade — reusa o backend-ci.yml inteiro
+  # (build, vet, testes com race detector, gate de cobertura 60%, govulncheck,
+  # golangci-lint, gitleaks, docker smoke test). Ver docs/playbook-sre.md
+  # para o detalhamento de cada check.
+  quality:
+    name: 1. Quality gate
+    uses: ./.github/workflows/backend-ci.yml
+
+  # 2. Suíte E2E (Playwright, API) contra a imagem real que vai pro Cloud Run + Postgres real,
+  # rodando localmente no runner — nenhuma chamada a produção nesta etapa.
+  #
+  # Desde a task 0028 a definição vive em `e2e.yml` (workflow reusável) e é compartilhada com o
+  # `backend-ci.yml`, que a roda em pull request. Antes disso o e2e só existia aqui, no push para
+  # a `main`: um PR podia quebrar o loop e isso só aparecia depois do merge.
+  e2e:
+    name: 2. Testes E2E (Playwright)
+    needs: quality
+    uses: ./.github/workflows/e2e.yml
+
+  # 3. Migrations em produção — roda ANTES do deploy (task 0016).
+  # Ordem deliberada: schema novo primeiro, código novo depois. Como a revisão ANTIGA continua
+  # servindo tráfego durante esta janela, toda migration precisa ser compatível com ela
+  # (expand-contract — ver docs/playbook-sre.md). Falhou aqui, o deploy não começa.
+  migrate:
+    name: 3. Migrations (produção)
+    needs: e2e
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+
+      - name: Autenticar com Google Cloud (WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # A connection string NUNCA é guardada em output nem em env do job: cada passo que precisa
+      # dela lê do Secret Manager na hora e a mascara antes de qualquer coisa poder ecoá-la
+      # (RNF01). O que trafega entre passos é só o NÚMERO da versão, que não é segredo.
+      - name: Versão do schema antes
+        id: antes
+        run: |
+          URL=$(gcloud secrets versions access latest --secret=freya-database-url)
+          echo "::add-mask::$URL"
+          # Mascara também sem o esquema: se algo reescrever postgres:// para pgx5://, a máscara
+          # por igualdade de string não pegaria a variante — e foi assim que um erro de parse
+          # quase vazou a credencial em log (achado da auditoria, 2026-07-21).
+          echo "::add-mask::${URL#*://}"
+          V=$(cd backend && DATABASE_URL="$URL" go run ./cmd/migrate version)
+          echo "Versão atual do schema em produção: $V"
+          echo "versao=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Guard anti-destrutivo das migrations pendentes
+        run: .github/scripts/guard-migrations-destrutivas.sh "${{ steps.antes.outputs.versao }}"
+
+      - name: Aplicar migrations e registrar versão final
+        env:
+          VERSAO_ANTES: ${{ steps.antes.outputs.versao }}
+        run: |
+          URL=$(gcloud secrets versions access latest --secret=freya-database-url)
+          echo "::add-mask::$URL"
+          echo "::add-mask::${URL#*://}"
+          cd backend
+          DATABASE_URL="$URL" go run ./cmd/migrate up
+          V=$(DATABASE_URL="$URL" go run ./cmd/migrate version)
+          echo "Schema de produção: versão $VERSAO_ANTES -> $V"
+
+  # 4. Deploy real no Cloud Run — só chega aqui se 1, 2 e 3 passaram.
+  deploy:
+    name: 4. Deploy Cloud Run (produção)
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      service_url: ${{ steps.describe.outputs.service_url }}
+      previous_revision: ${{ steps.previous-revision.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Autenticar com Google Cloud (WIF)
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          token_format: access_token
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Registrar revisão ativa antes do deploy (referência p/ rollback)
+        id: previous-revision
+        run: |
+          PREV=$(gcloud run services describe freya-api --region ${{ vars.GCP_REGION }} --format='value(status.traffic[0].revisionName)' 2>/dev/null || echo "")
+          echo "revision=${PREV}" >> "$GITHUB_OUTPUT"
+          if [ -n "$PREV" ]; then
+            echo "## Revisão ativa antes deste deploy (referência para rollback)" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`${PREV}\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Login Docker no Artifact Registry (token federado)
+        run: echo '${{ steps.auth.outputs.access_token }}' | docker login -u oauth2accesstoken --password-stdin https://${{ vars.GCP_REGION }}-docker.pkg.dev
+
+      - name: Build e push de imagem Docker
+        run: |
+          docker build \
+            -t ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/freya/api:${{ github.sha }} \
+            backend
+          docker push ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/freya/api:${{ github.sha }}
+
+      # A identidade do runtime é FIXADA aqui de propósito (achado F-02 da auditoria de
+      # 2026-07-30). Sem `--service-account`, o Cloud Run cai na service account padrão do
+      # Compute, que carregava `roles/editor` no projeto inteiro: qualquer execução de código
+      # no container viraria controle do projeto via metadata server. A `freya-runtime` não tem
+      # papel nenhum no projeto — só `secretmanager.secretAccessor` nos secrets abaixo.
+      #
+      # ⚠️ `SENHA_PEPPER` entrou com o E05 e é **condição para o container subir**: com
+      # `DATABASE_URL` presente, a API faz fail-fast sem o pepper (decisão D10 do PRD do E05) —
+      # isto é, um deploy sem este secret **derruba a produção inteira**, não só as rotas de conta.
+      #
+      # Antes do primeiro merge do E05 na `main`, o secret precisa EXISTIR e o SA de runtime
+      # precisa ter acesso a ele. `deploy/setup-gcp.sh` provisiona os dois; exige credencial GCP,
+      # então é ação humana. O smoke pós-deploy não substitui essa verificação: ele roda depois de
+      # o serviço já ter sido trocado.
+      - name: Deploy no Cloud Run
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
+        with:
+          service: freya-api
+          image: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/freya/api:${{ github.sha }}
+          region: ${{ vars.GCP_REGION }}
+          # Task 0118: --set-env-vars substitui TODAS as variáveis do serviço e apagava EDICAO_HABILITADA (ligada por fora, como o kill switch deve ser); --update-env-vars preserva o que já existe.
+          flags: |
+            --allow-unauthenticated
+            --max-instances=2
+            --service-account=freya-runtime@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+            --set-secrets=APP_KEY=freya-app-key:latest,DATABASE_URL=freya-database-url:latest,SENHA_PEPPER=freya-senha-pepper:latest
+            --update-env-vars=APP_VERSION=${{ github.sha }}
+
+      - name: Publicar URL do serviço
+        id: describe
+        run: |
+          SERVICE_URL=$(gcloud run services describe freya-api --region ${{ vars.GCP_REGION }} --format='value(status.url)')
+          echo "service_url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
+          echo "## Deploy bem-sucedido" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Serviço disponível em: ${SERVICE_URL}" >> "$GITHUB_STEP_SUMMARY"
+
+  # 4. Smoke test contra produção real — confirma que o que subiu está de pé.
+  #
+  # Task 0028: além do /health (que não toca banco de propósito), o smoke agora bate na superfície
+  # do E06. Um /health verde só prova que o processo subiu; `GET /casos` prova que a revisão nova
+  # autentica e conversa com o Neon — que é onde um deploy costuma morrer de verdade.
+  smoke-pos-deploy:
+    name: 5. Smoke test pós-deploy
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # necessário para ler a APP_KEY do Secret Manager via WIF
+    steps:
+      - name: Validar /health em produção (até 30s)
+        run: |
+          URL="${{ needs.deploy.outputs.service_url }}/health"
+          for i in $(seq 1 10); do
+            if curl -fs "$URL" > /dev/null; then
+              echo "produção respondendo: OK"
+              curl -s "$URL"; echo
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Smoke pós-deploy falhou — produção não respondeu em 30s. Revisão anterior para rollback: ${{ needs.deploy.outputs.previous_revision }}"
+          exit 1
+
+      - name: Autenticar com Google Cloud (WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Validar GET /casos em produção (superfície do E06)
+        run: |
+          # A chave é lida na hora e mascarada antes de qualquer uso, como no job de migrations —
+          # nunca vira output nem env do job (RNF01).
+          KEY=$(gcloud secrets versions access latest --secret=freya-app-key)
+          echo "::add-mask::$KEY"
+
+          URL="${{ needs.deploy.outputs.service_url }}/casos?limite=1"
+          CORPO=$(mktemp)
+          CODIGO=$(curl -s -o "$CORPO" -w '%{http_code}' -H "X-App-Key: $KEY" "$URL")
+
+          if [ "$CODIGO" != "200" ]; then
+            echo "::error::GET /casos respondeu $CODIGO (esperado 200). 401 = chave/secret errados; 503 = revisão sem banco. Revisão anterior para rollback: ${{ needs.deploy.outputs.previous_revision }}"
+            exit 1
+          fi
+
+          # O corpo precisa ter a forma do contrato. NÃO se exige catálogo não vazio: os casos
+          # curados só entram em produção depois do aval clínico da veterinária (task 0027), e
+          # reprovar um deploy correto por falta de conteúdo seria testar a curadoria, não o deploy.
+          if ! grep -q '"paginacao"' "$CORPO"; then
+            echo "::error::GET /casos respondeu 200 mas sem o envelope esperado (campo paginacao ausente)."
+            cat "$CORPO"
+            exit 1
+          fi
+
+          TOTAL=$(grep -o '"total":[0-9]*' "$CORPO" | head -1 | cut -d: -f2)
+          echo "## Smoke do E06" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`GET /casos\` respondeu 200 — casos publicados em produção: ${TOTAL:-0}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validar a superfície do E13 em produção (leitura aberta, escrita com conta)
+        # Task 0100. Duas checagens, e a NEGATIVA é a que importa: `GET /trilhas` 200 só prova que a
+        # rota subiu; o que precisa valer em produção é que marcar progresso EXIGE conta (D13). O
+        # servidor não tem linha de convidado — se essa rota respondesse 200 sem sessão, o progresso
+        # de todo mundo cairia na mesma linha, que é exatamente o vetor que a decisão fechou.
+        #
+        # Como no smoke do E06, NÃO se exige catálogo não vazio: o conteúdo das trilhas entra pela
+        # curadoria (task 0097), e reprovar um deploy correto por falta de conteúdo seria testar a
+        # curadoria, não o deploy.
+        run: |
+          KEY=$(gcloud secrets versions access latest --secret=freya-app-key)
+          echo "::add-mask::$KEY"
+
+          BASE="${{ needs.deploy.outputs.service_url }}"
+          CORPO=$(mktemp)
+
+          CODIGO=$(curl -s -o "$CORPO" -w '%{http_code}' -H "X-App-Key: $KEY" "$BASE/trilhas")
+          if [ "$CODIGO" != "200" ]; then
+            echo "::error::GET /trilhas respondeu $CODIGO (esperado 200). 404 = rota não registrada nesta revisão; 503 = revisão sem banco. Revisão anterior para rollback: ${{ needs.deploy.outputs.previous_revision }}"
+            cat "$CORPO"
+            exit 1
+          fi
+          if ! grep -q '"trilhas"' "$CORPO"; then
+            echo "::error::GET /trilhas respondeu 200 sem o envelope esperado (campo trilhas ausente)."
+            cat "$CORPO"
+            exit 1
+          fi
+
+          # CAMINHO NEGATIVO — obrigatório: sucesso sozinho não prova controle nenhum.
+          NEG=$(mktemp)
+          CODIGO_NEG=$(curl -s -o "$NEG" -w '%{http_code}' -X POST \
+            -H "X-App-Key: $KEY" "$BASE/trilhas/smoke-sem-sessao/conteudo/concluir")
+          if [ "$CODIGO_NEG" != "401" ]; then
+            echo "::error::POST de progresso SEM sessão respondeu $CODIGO_NEG (esperado 401). Progresso de trilha sem conta não pode ser aceito (D13). Revisão anterior para rollback: ${{ needs.deploy.outputs.previous_revision }}"
+            cat "$NEG"
+            exit 1
+          fi
+          if ! grep -q '"sem_sessao"' "$NEG"; then
+            echo "::error::A recusa veio com 401 mas sem o código sem_sessao — o 401 pode estar vindo do gate da App Key, não da regra de conta."
+            cat "$NEG"
+            exit 1
+          fi
+
+          TOTAL_TRILHAS=$(grep -o '"doenca_id"' "$CORPO" | wc -l)
+          echo "## Smoke do E13" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`GET /trilhas\` respondeu 200 — trilhas publicadas em produção: ${TOTAL_TRILHAS}" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`POST /trilhas/{id}/conteudo/concluir\` sem sessão respondeu **401 sem_sessao** (caminho negativo)." >> "$GITHUB_STEP_SUMMARY"
+
+  # 6. Relatório de deriva da base clínica (task 0087, épico E07) — RELATÓRIO, NUNCA GATE.
+  #
+  # A decisão de não ser gate é do refinamento do E07 e tem razão específica: o objetivo do épico é
+  # justamente MUDAR o ranking da base. Qualquer critério que a compare com um retrato anterior
+  # reprovaria toda edição legítima, por construção — e gate que reprova o uso normal do produto é
+  # desabilitado em duas semanas e vira dívida. Por isso este job:
+  #
+  #   - tem `continue-on-error: true` (falha aqui não reprova a pipeline);
+  #   - NÃO entra no `needs`/`if` do notify-failure (não abre issue);
+  #   - vem DEPOIS do smoke, para não atrasar em nada a validação do deploy.
+  #
+  # Ele mede o F7 (inflação de peso): a base tende a `peso = 1.0` porque, na dúvida, todo mundo
+  # marca 10 — e quando isso acontece um terço do modelo do ADR-0007 morre sem erro e sem alerta.
+  deriva-base-clinica:
+    name: 6. Deriva da base clínica (relatório)
+    # `deploy` entra no needs porque o `if` lê `needs.deploy.result` — o contexto `needs` só enxerga
+    # os jobs declarados aqui. E o `always()` é deliberado: se o smoke falhou mas o deploy subiu, a
+    # base continua no ar e medir o conteúdo dela segue valendo.
+    needs: [deploy, smoke-pos-deploy]
+    if: always() && needs.deploy.result == 'success'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+
+      - name: Autenticar com Google Cloud (WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Medir a base e escrever no job summary
+        run: |
+          # Mesma disciplina do job de migrations: a connection string é lida na hora, mascarada
+          # antes de qualquer uso, e nunca vira output nem env do job (RNF01). `verificar-base` só
+          # LÊ — nenhuma consulta dele escreve.
+          URL=$(gcloud secrets versions access latest --secret=freya-database-url)
+          echo "::add-mask::$URL"
+          echo "::add-mask::${URL#*://}"
+
+          cd backend
+          if DATABASE_URL="$URL" go run ./cmd/verificar-base >> "$GITHUB_STEP_SUMMARY"; then
+            echo "relatório de deriva escrito no job summary"
+          else
+            # Não conseguir MEDIR é diferente de ter medido e achado deriva — e nem isso reprova a
+            # pipeline: o deploy já passou pelo smoke e está de pé.
+            echo "## Deriva da base clínica — não medida" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`verificar-base\` não conseguiu ler a base. Isto é um relatório, não um gate: o deploy segue válido. Ver o log deste job." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Log de falha centralizado: abre uma issue apontando a etapa e o run,
+  # sem depender de nenhum serviço pago de alerta (ADR-0003, custo zero).
+  # `deriva-base-clinica` fica de fora DE PROPÓSITO: é relatório e não pode abrir issue.
+  notify-failure:
+    name: Notificar falha da pipeline
+    needs: [quality, e2e, migrate, deploy, smoke-pos-deploy]
+    if: always() && (needs.quality.result == 'failure' || needs.e2e.result == 'failure' || needs.migrate.result == 'failure' || needs.deploy.result == 'failure' || needs.smoke-pos-deploy.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const results = {
+              quality: '${{ needs.quality.result }}',
+              e2e: '${{ needs.e2e.result }}',
+              migrate: '${{ needs.migrate.result }}',
+              deploy: '${{ needs.deploy.result }}',
+              'smoke-pos-deploy': '${{ needs.smoke-pos-deploy.result }}',
+            };
+            const [stage] = Object.entries(results).find(([, r]) => r === 'failure') || ['desconhecida'];
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const rollbackHint = results.deploy === 'success'
+              ? '\n\n**Atenção:** o deploy chegou a rodar — produção pode estar servindo uma versão ruim. Rode o workflow `rollback` (aba Actions → rollback → Run workflow) para voltar à revisão anterior.'
+              : '';
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `Pipeline de deploy falhou na etapa "${stage}" — ${context.sha.substring(0, 7)}`,
+              body: [
+                'A pipeline `cd-production` falhou.',
+                '',
+                `**Etapa:** ${stage}`,
+                `**Commit:** ${context.sha}`,
+                `**Run:** ${runUrl}`,
+                rollbackHint,
+                '',
+                'Ver o log da etapa no link acima para a causa detalhada. Corrigir e revalidar apenas o item reprovado (roles.md §6.4.4).',
+              ].join('\n'),
+              labels: ['pipeline-failure', 'production'],
+            });

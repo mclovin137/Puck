@@ -1,0 +1,5 @@
+{
+  "name": "pessoal",
+  "owner": { "name": "mclovin137" },
+  "plugins": [{ "name": "fluxo", "source": "./", "description": "Fluxo de desenvolvimento comum ao Claude Code e ao Codex." }]
+}

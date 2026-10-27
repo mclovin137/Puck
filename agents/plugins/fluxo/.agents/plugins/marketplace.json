@@ -1,0 +1,5 @@
+{
+  "name": "pessoal",
+  "interface": { "displayName": "Pessoal" },
+  "plugins": [{ "name": "fluxo", "source": { "source": "url", "url": "./" }, "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" }, "category": "Developer Tools" }]
+}
