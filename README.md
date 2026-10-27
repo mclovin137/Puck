@@ -200,7 +200,14 @@ As outras skills do superpowers ficaram de fora porque já têm equivalente aqui
 | Hook | Eventos | Claude | Codex | O que faz |
 |---|---|---|---|---|
 | ai-memory | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreCompact, Stop, SessionEnd (+ SubagentStart/Stop no Claude) | ✅ binário `current` | ✅ binário fixado em `3.1.0` | Captura observações sanitizadas e entrega o handoff pendente ao iniciar |
+| marcar-memoria | SessionStart (antes do ai-memory) | ✅ | ✅ | Cria `.ai-memory.toml` na raiz do repositório Git aberto que ainda não tem marcador, com workspace e projeto tirados do remote (`upstream` ou `origin`). Não sobrescreve marcador existente e ignora pastas fora de Git e a home. Com isso, o modo allowlist do ai-memory passa a capturar todo projeto novo |
 | guarda-push-gitleaks | PreToolUse (Bash/shell) | ✅ | ✅ | Em `git push`, roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`) e bloqueia (exit 2) se achar segredo. Respeita `git -C <dir>` e o `cwd` do hook. Adaptado do Freya |
+
+### Servidor de memória
+
+O servidor ai-memory roda em Docker a partir de `infra/memoria/compose.yml` (projeto `ia-memoria`, imagem `akitaonrails/ai-memory:3.1.0` fixada por digest, porta `127.0.0.1:49374`, `restart: unless-stopped`, 192 MiB). Os dados ficam no host em `~/.local/share/prospero-ai-memory` (variável `AI_MEMORY_DIR`) e não entram no repositório. O `instalar.sh` sobe o container; manualmente: `docker compose -f infra/memoria/compose.yml up -d --wait`.
+
+A captura funciona em modo allowlist: só repositórios com `.ai-memory.toml` gravam memória, e o hook `marcar-memoria` cria esse arquivo na primeira sessão. O marcador fica fora do `.gitignore` de propósito, para você decidir se faz commit dele (o Próspero versiona o seu). Como o hook roda em paralelo ao do ai-memory, o primeiro evento da primeira sessão de um projeto pode não ser gravado; os seguintes são.
 
 ## MCPs e plugins de terceiros
 

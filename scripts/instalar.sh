@@ -36,4 +36,8 @@ p="$HOME/.agents/plugins/fluxo"
 [ -d "$p/.git" ] || { git -C "$p" init -q -b main && git -C "$p" add -A && git -C "$p" -c user.name=config-ia -c user.email=config-ia@local commit -qm "Plugin fluxo"; }
 claude plugin marketplace add "$p" >/dev/null 2>&1 || true; claude plugin install fluxo@pessoal --scope user >/dev/null 2>&1 || true
 codex plugin marketplace add "$p" >/dev/null 2>&1 || true; codex plugin add fluxo@pessoal >/dev/null 2>&1 || true
+# Servidor ai-memory compartilhado (dados no host, fora do repositório).
+if command -v docker >/dev/null 2>&1; then
+  docker compose -f "$repo/infra/memoria/compose.yml" up -d --wait >/dev/null 2>&1 || echo "Aviso: não foi possível subir infra/memoria; rode: docker compose -f $repo/infra/memoria/compose.yml up -d" >&2
+fi
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."
