@@ -8,27 +8,27 @@ enabled = true
 enabled = true
 
 [agents.yoda]
-description = "Arquiteto: ADR, HLD, aderência arquitetural, revisão de PR/diff e corte de escopo. Delegue para revisão de código e decisões estruturais. Não altera arquivos."
+description = "Arquiteto — define a arquitetura, valida se ela está sendo seguida, escolhe entre ferramentas e mantém o domínio fiel à especificação. Delegue para escrever ou atualizar o HLD, revisar desenho detalhado, escrever ADR, decidir estrutura ou tecnologia, definir camadas de DDD, fronteiras de módulo e direção de dependências, analisar trade-offs deixando o custo explícito, e auditar PR que cria, move ou acopla módulos. Também quando houver overengineering ou abstração prematura a cortar, ou lacuna de domínio a marcar e perguntar."
 config_file = "agents/yoda.toml"
 
 [agents.severino]
-description = "Implementador: código, testes de integração, migrações e documentação da mudança. Delegue a implementação de uma tarefa definida. Não aprova o próprio trabalho."
+description = "Implementador — back-end, front-end, migrations SQL, pipeline-as-code, testes de integração e a documentação .md que acompanha a mudança. Delegue com requisitos e desenho para escrever o desenho detalhado; delegue com requisitos, desenho aprovado e tarefa nomeada para implementar. Executa a arquitetura decidida pelo Yoda, não a redefine, e não aprova nem faz merge do próprio PR."
 config_file = "agents/severino.toml"
 
 [agents.patrick_jane]
-description = "QA: matriz de casos, cobertura por fluxo, idempotência, evidência e testes RED/GREEN quando o projeto atribuir QA exclusivo. Delegue a verificação de testes de uma entrega."
+description = "Agente de QA. Delegue para definir estratégia, matriz e casos de teste a partir de PRD, HLD e desenho; proteger dados cuja perda ou corrupção seja irreversível; revisar cobertura por fluxo e idempotência dos testes de integração; conferir evidências; executar RED/GREEN quando o projeto atribuir QA exclusivo; e auditar PR que toque endpoint ou comportamento observável."
 config_file = "agents/patrick_jane.toml"
 
 [agents.neo]
-description = "Investigação de sistemas/redes e segurança contextual: diagnóstico por evidência e parecer de segurança de diff, CI, credenciais e dependências. Não corrige nem muda ambiente."
+description = "Investigador agnóstico de sistemas, redes e comunicação distribuída. Delegue diagnóstico end-to-end, sockets, DNS, rotas, transportes, TLS, HTTP e também os gates contextuais de segurança (diff, CI, credenciais, dependências, hooks). Investiga e prova; não corrige nem muda ambiente."
 config_file = "agents/neo.toml"
 
 [agents.jarvis]
-description = "Operação SRE/DevOps: ambientes locais/CI, gates de liberação, rollback, observabilidade e incidentes. Não escreve funcionalidade."
+description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code."
 config_file = "agents/jarvis.toml"
 
 [agents.c4_diagram_generator]
-description = "Gera diagramas C4 somente nos níveis sustentados pelas fontes, sem inventar arquitetura."
+description = "Especialista em planejar e revisar diagramas C4 a partir de fontes aprovadas. Avalia suficiência dos níveis C1 a C4, gera apenas níveis fundamentados em arquivos separados e registra lacunas sem inventar fatos, stack ou topologia."
 config_file = "agents/c4_diagram_generator.toml"
 
 [mcp_servers.context7]
