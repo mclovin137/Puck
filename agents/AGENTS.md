@@ -10,6 +10,7 @@ Arquivo único: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` são links para ele
 ## Agentes
 - Papéis canônicos em `~/.agents/agentes/` (Yoda, Severino, Patrick Jane, Neo, Jarvis, c4-diagram-generator); a sessão principal é o Oráculo e orquestra.
 - Validação de entrega: revisão = Yoda, QA = Patrick Jane, segurança = Neo, separados entre si e de quem implementou, esforço medium.
+- **Proporcionalidade:** agentes e skills de validação só em alterações maiores (comportamento de produto, contrato/API, persistência, segurança relevante, várias áreas ou arquitetura). Mudança pequena (documentação, ajuste de script/config, correção pontual) vai direto a commit/push com verificação determinística (sintaxe, teste do que mudou, gitleaks), sem disparar agentes; registre no PR o que foi verificado.
 - **Autorização permanente de delegação:** quando o usuário trouxer um assunto independente durante uma tarefa longa, ou houver trabalhos independentes, dispare subagentes em segundo plano sem perguntar (skill `paralelizar-agentes`, modo conversa), mantendo a conversa principal ativa. Máximo de 3 simultâneos; nunca para decisões do usuário, merge, publicação ou ações destrutivas.
 - Ao delegar, envie objetivo, arquivos/escopo, critério de pronto e evidência esperada; não copie no briefing o que o agente já lê nas definições ou nas regras do projeto.
 
