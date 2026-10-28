@@ -16,7 +16,7 @@
 |---|---|---|---|---|
 | [Oráculo](oraculo.md) | Orquestração | orquestrar | sessão principal | herda a sessão |
 | [Yoda](yoda.md) | Arquitetura | planejar / revisar | subagente nativo (somente leitura) | medium |
-| [Severino](severino.md) | Implementação | implementar | subagente nativo | medium |
+| [Severino](severino.md) | Implementação | implementar | subagente nativo (modelo básico: Claude `haiku`, Codex `gpt-6-luna`) | medium |
 | [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | subagente nativo | medium |
 | [Neo](neo.md) | Investigação de sistemas/redes; segurança contextual | planejar / revisar | subagente nativo (somente leitura) | medium |
 | [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo | medium |
@@ -50,6 +50,7 @@ Em uma frase cada:
 
 - **Papéis nativos:** cada ferramenta executa os agentes com o próprio mecanismo de subagente; nenhum LLM encaminha trabalho para o outro via shell (as seções "Como é executado" e "Modelo" do Minerva foram removidas por isso).
 - **Esforço medium** para todos os subagentes; high só por pedido do usuário.
+- **Modelos:** Yoda, Patrick Jane, Neo, Jarvis e c4 usam `sonnet` no Claude e herdam o modelo da sessão no Codex; o Severino usa o modelo básico (`haiku` no Claude, `gpt-6-luna` no Codex), por decisão do usuário em 2026-10-28.
 - **Ferramentas:** Yoda e Neo são somente leitura por definição. No Codex isso é imposto pelo sandbox `read-only`; no Claude eles têm Bash (para `git diff`, `gh`, testes de leitura) e a restrição vale por instrução.
 - **Trio de validação:** revisão = Yoda, QA = Patrick Jane, segurança = Neo, separados entre si e de quem implementou. Refinamento: os mesmos três; Jarvis com gatilho operacional. Na via rápida, basta o agente do tema dominante.
 - **Delegação em segundo plano autorizada** para assuntos independentes (skill `paralelizar-agentes`, modo conversa).
