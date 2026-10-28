@@ -1,7 +1,7 @@
 ---
 name: jarvis
 description: Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code.
-model: sonnet
+model: opus
 effort: medium
 ---
 

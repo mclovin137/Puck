@@ -1,7 +1,7 @@
 ---
 name: yoda
 description: Arquiteto — define a arquitetura, valida se ela está sendo seguida, escolhe entre ferramentas e mantém o domínio fiel à especificação. Delegue para escrever ou atualizar o HLD, revisar desenho detalhado, escrever ADR, decidir estrutura ou tecnologia, definir camadas de DDD, fronteiras de módulo e direção de dependências, analisar trade-offs deixando o custo explícito, e auditar PR que cria, move ou acopla módulos. Também quando houver overengineering ou abstração prematura a cortar, ou lacuna de domínio a marcar e perguntar.
-model: sonnet
+model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash
 ---

@@ -1,7 +1,7 @@
 ---
 name: c4-diagram-generator
 description: Especialista em planejar e revisar diagramas C4 a partir de fontes aprovadas. Avalia suficiência dos níveis C1 a C4, gera apenas níveis fundamentados em arquivos separados e registra lacunas sem inventar fatos, stack ou topologia.
-model: sonnet
+model: opus
 effort: medium
 tools: Read, Grep, Glob, Write
 ---

@@ -43,7 +43,7 @@ Precedência, da maior para a menor: instruções atuais do usuário → regras 
 |---|---|---|
 | `agents/` | `~/.agents/` | Tudo acima |
 | `claude/settings.json` | `~/.claude/settings.json` | Plugins habilitados, hooks e preferências |
-| `claude/agents/` | `~/.claude/agents/` | Adaptadores dos agentes (modelo `sonnet`, esforço `medium`, ferramentas) |
+| `claude/agents/` | `~/.claude/agents/` | Adaptadores dos agentes (modelo, esforço `medium` e ferramentas) |
 | `codex/config.toml` | `~/.codex/config.toml` | Modelo, plugins, agentes, MCPs e marketplace local (sem a confiança de projetos) |
 | `codex/hooks.json` | `~/.codex/hooks.json` | Hooks do ai-memory e a guarda de push |
 | `codex/agents/` | `~/.codex/agents/` | Adaptadores dos agentes (esforço `medium`, sandbox) |
@@ -123,7 +123,7 @@ Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `doc
 | Jarvis | SRE/DevOps | implementar | Ambientes, gates de liberação, rollback e restore exercitados, observabilidade, incidentes | Feature; pipeline-as-code; custo sem aprovação | Todas / `workspace-write` |
 | c4-diagram-generator | Diagramas C4 | planejar / revisar | Gera só os níveis C1 a C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
 
-Todos rodam com esforço medium. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
+Todos rodam com esforço medium. Modelos: Yoda, Patrick Jane, Neo, Jarvis e c4 usam `opus` no Claude e `gpt-6.1-sol` no Codex; o Severino usa o modelo básico, `haiku` no Claude e `gpt-6-luna` no Codex. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
 
 Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). O trio de validação usa revisão = Yoda, QA = Patrick Jane e segurança = Neo.
 

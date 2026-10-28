@@ -1,7 +1,7 @@
 ---
 name: patrick-jane
 description: Agente de QA. Delegue para definir estratégia, matriz e casos de teste a partir de PRD, HLD e desenho; proteger dados cuja perda ou corrupção seja irreversível; revisar cobertura por fluxo e idempotência dos testes de integração; conferir evidências; executar RED/GREEN quando o projeto atribuir QA exclusivo; e auditar PR que toque endpoint ou comportamento observável.
-model: sonnet
+model: opus
 effort: medium
 ---
 
