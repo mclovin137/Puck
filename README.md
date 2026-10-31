@@ -2,6 +2,12 @@
 
 Configuração pessoal de IA usada ao mesmo tempo pelo Claude Code e pelo Codex: instruções globais, agentes, skills, o plugin `fluxo`, hooks, MCPs e material de referência. A ideia é manter poucas skills, o mesmo fluxo de trabalho nas duas ferramentas, pouco gasto de tokens e continuidade entre sessões e entre agentes pelo ai-memory.
 
+## Visão visual da governança
+
+![Mapa de governança dos agentes](assets/governanca-agentes.svg)
+
+O **Oráculo** orquestra Yoda, Severino, Patrick Jane, Neo, Jarvis e C4 Generator. O modelo se apoia em conhecimento compartilhado, guardrails, qualidade baseada em evidências e integrações Claude Code/Codex. Consulte o [mapa detalhado de governança](docs/governanca-agentes.md); as regras normativas permanecem em [agents/AGENTS.md](agents/AGENTS.md) e [agents/agentes/README.md](agents/agentes/README.md).
+
 - [Como funciona](#como-funciona)
 - [Instalação e sincronização](#instalação-e-sincronização)
 - [Fluxo de trabalho](#fluxo-de-trabalho)
