@@ -141,7 +141,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 
 | Skill | Descrição | Como é usada |
 |---|---|---|
-| `refinar-tarefa` | Antes de cada tarefa ou mudança relevante | Lê regras, PRD/HLD/ADRs e a memória; classifica a mudança (via rápida ou fluxo completo); manda o mesmo brief a Yoda, Patrick Jane e Neo (Jarvis só com gatilho operacional); consolida `SEGUIR`/`REFORMULAR` e fecha critérios de aceite antes do código |
+| `refinar-tarefa` | Antes de cada tarefa de roadmap ou mudança relevante | Lê regras, roadmap, PRD/HLD/ADRs e a memória; classifica a mudança (via rápida ou fluxo completo); manda o mesmo brief a Yoda, Patrick Jane e Neo (Jarvis só com gatilho operacional); consolida `SEGUIR`/`REFORMULAR` e fecha critérios de aceite antes do código |
 | `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
