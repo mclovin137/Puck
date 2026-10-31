@@ -145,3 +145,7 @@ Aplicação das fontes ao padrão, sem atribuir a elas nossas medidas de raio, f
 Ao voltar de uma ficha à listagem, preservar filtro, ordenação e página quando fizer parte da jornada. Busca vazia, sem resultado e falha são situações distintas. Contagem e filtros ativos devem ser visíveis. Feedback fica próximo da ação; informação necessária não pode desaparecer apenas em toast. Esses comportamentos são aplicações locais das heurísticas, não novas funcionalidades automáticas de cada produto.
 
 Estado da base: as imagens incluem login/cadastro/listagem; o catálogo executável demonstra componentes e tema. Ele ainda não implementa um cadastro completo multiaba, login real ou listagem com paginação de servidor. O Figma não tem biblioteca finalizada. O projeto consumidor só declara componente pronto depois de implementar e verificar o contrato pertinente.
+
+## Mensagens, orientação e escrita
+
+Aplicar o [guia de conteúdo de interface](conteudo-interface.md) ao criar/alterar avisos, erros, ajuda e textos. Explicar estado verdadeiro e ação possível, preservar dados, preferir ajuda contextual e linguagem clara; sem tutorial obrigatório ou nova documentação por ajuste local.
