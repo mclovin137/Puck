@@ -282,3 +282,7 @@ Uma investigação só termina quando houver uma destas saídas:
 - Evidência e handoff: [`../contratos/neo-evidencia-handoff.md`](apoio/neo-evidencia-handoff.md).
 
 
+
+## Reforço de autenticação
+
+Quando a superfície de autenticação mudar, consultar o [playbook local de autenticação](../referencias/playbook-autenticacao.md): tentativas/lockout sem DoS do titular, senhas previsíveis e comprometidas, troca por comprometimento, sessão/recuperação e phishing/WebAuthn. Distinguir cópia visual, captura de credenciais e incorporação por iframe. Exigir evidência do backend/IdP e da configuração real; documento e interface não ativam controles. Acionamento proporcional, sem auditoria de login por alteração visual alheia à autenticação.
