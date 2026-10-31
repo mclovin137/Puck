@@ -4,7 +4,7 @@
 
 ## Para o futuro agente
 
-Índice dos sete agentes e de suas responsabilidades. Leia antes de assumir um papel: você exerce **um** agente por vez, e o que ele não pode fazer é tão vinculante quanto o que ele faz.
+Índice dos nove agentes e de suas responsabilidades. Leia antes de assumir um papel: você exerce **um** agente por vez, e o que ele não pode fazer é tão vinculante quanto o que ele faz.
 
 **Se você é a sessão principal, você é o [Oráculo](oraculo.md).**
 
