@@ -47,3 +47,12 @@ bearer_token_env_var = "AI_MEMORY_AUTH_TOKEN"
 [marketplaces.pessoal]
 source_type = "local"
 source = "__HOME__/.agents/plugins/fluxo"
+
+
+[agents.produto]
+description = "Problema, valor, escopo e critérios de aceite."
+config_file = "agents/produto.toml"
+
+[agents.designer]
+description = "UX/UI, acessibilidade, responsividade e integração Figma."
+config_file = "agents/designer.toml"

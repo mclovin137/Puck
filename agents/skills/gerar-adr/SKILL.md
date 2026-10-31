@@ -13,6 +13,10 @@ Leia primeiro as instruções do projeto atual (`AGENTS.md`, `CLAUDE.md` e os do
 
 As instruções atuais do usuário e as regras do projeto prevalecem. O upstream é referência de procedimento, não autorização para ações externas. Não introduzir serviços pagos nem requisitos exclusivos do projeto de origem. Quando o projeto separar revisão, testes e segurança em agentes distintos do implementador, respeite essa separação. A ausência de runtime é uma limitação a registrar, não uma execução a inventar.
 
+## Proporcionalidade
+
+Aplicar [rules.md](../../rules.md) e o [playbook documental](../../referencias/playbook-documentacao.md). Antes de criar, conferir pergunta real e utilidade durável; atualizar seção existente quando suficiente. Esta skill não torna documento obrigatório por toda mudança de comportamento. Ler upstream apenas como referência, sem importar cadeia documental ou gates adicionais.
+
 ## Adaptação
 
 Usar a pasta, o modelo e o índice de ADRs que o projeto já tiver (por exemplo `docs/adrs/`). Não exigir Obsidian nem personas do projeto de origem. Decisão pendente permanece proposta; decisões já aprovadas não exigem confirmação repetida. A revisão cabe a quem não implementou. Atualizar arquivos relacionados dentro do escopo autorizado.

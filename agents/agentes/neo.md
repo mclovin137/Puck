@@ -2,6 +2,8 @@
 
 > **Adaptação global** de [neo.md](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes/neo.md) (Minerva, Cristóvão Augusto), usada no Claude Code e no Codex. Texto original preservado; removidas apenas as seções de modelo, encaminhamento entre ferramentas, histórico e pendências. Leia o [glossário de adaptação](README.md#adaptação) para os termos do Minerva.
 
+**Política local:** aplicar [rules.md](../rules.md); segurança por superfície, sem trio universal.
+
 **Autor:** Cristóvão Augusto
 
 ## Para o futuro agente
@@ -278,4 +280,5 @@ Uma investigação só termina quando houver uma destas saídas:
 - Metodologia: [`../skills/investigar-sistemas-redes.md`](apoio/investigar-sistemas-redes.md).
 - Fundamentos e adapters: [`../playbooks/playbook-sistemas-redes.md`](apoio/playbook-sistemas-redes.md).
 - Evidência e handoff: [`../contratos/neo-evidencia-handoff.md`](apoio/neo-evidencia-handoff.md).
+
 

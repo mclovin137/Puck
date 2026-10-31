@@ -34,17 +34,7 @@ Em uma frase cada:
 
 ## Regras de convivência
 
-> A primeira regra abaixo ("a sessão principal só delega") segue a [adaptação](#adaptação): vale integralmente quando o projeto exigir delegação; *mudança pequena* pode ser feita pela sessão principal.
-
-**A sessão principal só delega.** O Oráculo não altera, não cria e não apaga arquivo — inclusive por shell (`>`, `rm`, `mv`, `sed -i`, mutações de git). Toda mudança de arquivo acontece dentro de um subagente. Não existe mudança pequena demais para delegar.
-
-**Ninguém aprova o próprio trabalho.** Um agente cuja responsabilidade é `planejar / revisar` pode auditar qualquer entrega — exceto uma que ele mesmo tenha implementado. Um agente cuja responsabilidade é `implementar` nunca aprova nem faz merge do próprio PR.
-
-**Um agente por atividade.** A regra 4 exige que toda atividade pertença a exatamente uma das três responsabilidades. Se você precisou trocar de chapéu no meio de uma atividade, ela era duas atividades.
-
-**Especialidade não é hierarquia.** Yoda não manda no Severino, e o Oráculo não decide no lugar de ninguém — ele roteia. Cada agente recusa dentro do próprio escopo, e desacordo que não se resolve **sobe para o usuário** em vez de virar decisão tácita.
-
-**Pipeline tem fronteira explícita.** Quando uma task atribui pipeline-as-code ao Severino, ele cria e mantém os arquivos conforme ADR/HLD. Jarvis define as garantias que o pipeline deve cumprir antes de liberar o deploy e é dono do deploy e da operação depois da liberação.
+A sessão principal pode implementar e delega por necessidade. Aplicar os níveis e gatilhos de [rules.md](../rules.md). Ninguém aprova a própria implementação como revisão independente. Especialistas mantêm suas fronteiras; um papel não cria etapas obrigatórias adicionais.
 
 ## Decisões desta configuração
 
@@ -52,7 +42,7 @@ Em uma frase cada:
 - **Esforço medium** para todos os subagentes; high só por pedido do usuário.
 - **Modelos** (decisão do usuário em 2026-10-28): Yoda, Patrick Jane, Neo, Jarvis e c4 usam `opus` no Claude e `gpt-6.1-sol` no Codex; o Severino usa o modelo básico (`haiku` no Claude, `gpt-6-luna` no Codex). Todos com esforço medium.
 - **Ferramentas:** Yoda e Neo são somente leitura por definição. No Codex isso é imposto pelo sandbox `read-only`; no Claude eles têm Bash (para `git diff`, `gh`, testes de leitura) e a restrição vale por instrução.
-- **Trio de validação:** revisão = Yoda, QA = Patrick Jane, segurança = Neo, separados entre si e de quem implementou. Refinamento: os mesmos três; Jarvis com gatilho operacional. Na via rápida, basta o agente do tema dominante.
+- **Validação:** conforme nível e gatilhos de rules.md; sem trio universal.
 - **Delegação em segundo plano autorizada** para assuntos independentes (skill `paralelizar-agentes`, modo conversa).
 
 ## Adaptação
@@ -67,10 +57,18 @@ Termos do Minerva que aparecem no texto preservado e como interpretá-los aqui:
 | FDD, LLD, task `T-NNN` | desenho detalhado e tarefa quando o projeto os usar; não criar por ritual |
 | skill `security-review` | skill `security-audit` |
 | playbooks `docs/playbooks/` | playbooks do projeto; na falta, `~/.agents/referencias/` (`padroes-backend`) |
-| Oráculo "mãos fora do teclado" | vale integralmente quando o projeto exigir delegação; caso contrário, a sessão principal pode fazer mudanças pequenas e mecânicas, mas nunca aprova o próprio trabalho e delega implementação relevante e as validações |
+| Oráculo "mãos fora do teclado" | a sessão principal pode implementar; respeitar delegação local explícita e revisão independente exigida pelo nível |
 | aplicação consumidora | o projeto em que o agente está trabalhando |
 
 ## Apoio
 
 - `prompts/neo-system-prompt.md` — prompt operacional do Neo.
 - `apoio/neo-evidencia-handoff.md`, `apoio/investigar-sistemas-redes.md`, `apoio/playbook-sistemas-redes.md` — contrato de evidência, método e playbook de redes usados pelo Neo.
+
+
+## Produto e design
+
+- [Produto](produto.md): problema, valor, escopo e critérios de aceite; acionamento por ambiguidade de produto, não por toda tarefa.
+- [Designer](designer.md): UX/UI, estados, responsividade, acessibilidade e Figma; acionamento por fluxo ou direção visual relevante, não por toda mudança de CSS.
+
+Ambos usam adaptadores Claude/Codex com esforço medium. Não aprovam a própria contribuição nem inventam decisões do usuário. Designer pode escrever no Figma apenas no escopo autorizado e quando a integração estiver disponível.
