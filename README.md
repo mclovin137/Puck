@@ -300,3 +300,5 @@ Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integ
 ## Padrão visual compartilhado
 
 [Direção visual e acessibilidade](agents/referencias/padrao-visual.md), [tokens CSS](agents/design/tokens.css) e [catálogo interativo](agents/design/catalogo.html). Base clara com ação azul, componentes por contrato e movimento funcional. Meta WCAG 2.2 AA, sem alegação de conformidade já certificada. Não modifica automaticamente interfaces dos projetos.
+
+Referências aprovadas: [dashboard](agents/design/referencias/visao-geral.webp), [listagem](agents/design/referencias/listagem.webp), [login e cadastro](agents/design/referencias/login-cadastro.webp). Consulte a [curadoria](agents/design/referencias/README.md) antes de implementar: imagens definem direção, não regras de negócio. Tema Sistema/Claro/Escuro é demonstrado no catálogo. Testes: `python3 -B -m unittest discover -s agents/design/tests -v` e `node --test agents/design/tests/theme.test.mjs`. Para módulos locais, servir a raiz por `python3 -m http.server 8000` e abrir `/agents/design/catalogo.html`.

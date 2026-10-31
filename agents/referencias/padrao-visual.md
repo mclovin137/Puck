@@ -98,6 +98,50 @@ Pesquisa de fontes primárias consultadas em 31/10/2026; síntese, sem alegar le
 
 ## Verificações reproduzíveis da base
 
-Executar `python3 -B -m unittest discover -s agents/design/tests -v` para os pares de contraste prescritos. Abrir `agents/design/catalogo.html` no navegador para experimentar abas, busca, modal, tema e movimento reduzido. Os testes de tokens não cobrem cores compostas/transparência nem todas as combinações que um produto pode criar.
+Executar `python3 -B -m unittest discover -s agents/design/tests -v` para os pares de contraste prescritos. Servir a raiz do repositório por `python3 -m http.server 8000` e abrir `http://localhost:8000/agents/design/catalogo.html` para experimentar abas, busca, modal, tema e movimento reduzido. Não usar file://: o módulo de tema externo pode ser bloqueado pelo navegador. Os testes de tokens não cobrem cores compostas/transparência nem todas as combinações que um produto pode criar.
 
 Antes de adotar em um produto, verificar pelo menos: jornada por Tab/Shift+Tab/Enter/Escape; retorno de foco do modal; leitor de tela apropriado à plataforma; larguras 320/390/768/1440, zoom e ampliação; modo reduzido; estados de erro/vazio/sucesso. Conferir com conteúdo real, inclusive títulos longos, e sem depender de hover. Não são gates universais para toda manutenção: reaplicar à superfície alterada.
+
+## Acervo visual e prioridade
+
+As [três pranchas aprovadas](../design/referencias/README.md) formam nossa referência de identidade: dashboard/acompanhamento, listagem e login/cadastro com abas. Usá-las no handoff do Designer e na implementação. São propostas gráficas, não prova de comportamento ou medição. Contrato local define campos e regras; tokens e critérios deste padrão prevalecem sobre cores/textos aproximados da imagem. Não reproduzir ilustração ou menu diferente a cada tela: manter a mesma família visual.
+
+## Claro, escuro e preferência do usuário
+
+Novas interfaces desta base oferecem Sistema, Claro e Escuro. Sistema é o inicial; escolha explícita prevalece e pode ser guardada localmente sem dados pessoais. Acompanhar mudanças do sistema somente no modo Sistema. Aplicar antes da primeira pintura quando a arquitetura permitir, sem bloquear renderização; falha de armazenamento não pode impedir uso. Troca preserva formulário, foco, rota e estado.
+
+Usar tokens por papel (superfície, texto, borda, ação, erro, sucesso e seleção), não inversão automática de cores. Ajustar `color-scheme` ao tema efetivo para controles nativos. Conferir texto secundário, placeholders, ícones, gráficos, overlays e estados nos dois temas; não supor que branco sobre o azul claro do escuro passa. Ilustrações e fotos mantêm legibilidade sem inverter conteúdo indiscriminadamente.
+
+Respeitar cores forçadas/alto contraste: não aplicar `forced-color-adjust:none` global; bordas, seleção e foco devem continuar identificáveis com cores de sistema quando necessário. Testar a superfície afetada. Sistema/Claro/Escuro e persistência são escolhas deste padrão, não critérios WCAG. Mecanismos: [CSS Color Adjustment](https://www.w3.org/TR/css-color-adjust-1/) e [prefers-color-scheme](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-color-scheme).
+
+## Login, cadastro e listagem intuitivos
+
+- Login preserva os campos exigidos pelo produto; permitir colar/gerenciadores, autocomplete correto e mostrar senha com nome/estado acessíveis. Erro genérico de credenciais não revela qual conta existe. Sem autoinscrição/recuperação inventada por conveniência visual.
+- Cadastro com abas é divisão de conteúdo, não wizard. Manter rascunho ao alternar; uma aba entra na sequência de Tab e setas percorrem a tablist. Ativação automática só sem atraso perceptível; caso contrário Enter/Espaço ativa. Ao salvar, validar todas as seções pertinentes e revelar aba/resumo/campo com erro; não esconder erro em painel invisível. [APG Tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) orienta implementação, não cria por si só critério WCAG.
+- Não repetir entrada já fornecida no mesmo processo quando puder ser reaproveitada/selecionada, observadas exceções (3.3.7 A). Isso não obriga persistir informações entre sessões. [Redundant Entry](https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html).
+- Busca/filtros indicam aplicação, contagem, vazio e forma de limpar. Não mover foco a cada resultado nem anunciar cada tecla. Status relevante é anunciado discretamente (4.1.3 AA); mensagem de erro crítica permanece disponível. [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).
+- Paginação preserva filtros/ordenação; ações de linha têm contexto acessível. Seleção em lote informa alcance e quantidade. Exportação esclarece se abrange página, seleção ou filtro; nunca exportar dados além da autorização.
+- Em telas estreitas, reorganizar conteúdo sem perder ação principal. Tabela pode ter região rolável rotulada; cards são opção quando preservam relações e ações. Abas não escondem campos necessários para comparação simultânea; usar outra composição se essa for a tarefa.
+
+## Testes adicionais pertinentes
+
+Espaçamento de texto (1.4.12 AA): verificar conteúdo sem corte quando usuário ajustar linha 1,5×, parágrafo 2×, letras 0,12× e palavras 0,16×. São condições de teste, não valores tipográficos obrigatórios. [Text Spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html).
+
+Se houver drag-and-drop, fornecer alternativa por ponteiro sem arrastar, salvo exceções; alternativa apenas por teclado não cobre sozinha 2.5.7 AA. [Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html).
+
+Modal tem foco contido e retorno; drawer só recebe esse comportamento quando realmente modal. Não usar tabindex positivo para remendar ordem. Para mudança de cor: pares/estados afetados. Para componente novo: semântica, foco/teclado e alvos. Para fluxo novo: rascunho, erros entre abas e ida/volta de foco. Para infraestrutura de tema: Sistema/Claro/Escuro, preferência, controles nativos e cores forçadas. Sem auditoria global repetida a cada ajuste.
+
+## Síntese da pesquisa de UX e temas
+
+Aplicação das fontes ao padrão, sem atribuir a elas nossas medidas de raio, fonte ou duração:
+
+| Fonte complementar | Decisão derivada |
+| --- | --- |
+| Evan Sunwall, NN/g, [Tabs, Used Right](https://www.nngroup.com/articles/tabs-used-right/) | Poucas seções bem nomeadas do mesmo registro; evitar esconder conteúdo que precisa de comparação simultânea |
+| [Apple HIG: Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) | Adaptar superfícies, ativos e hierarquia ao escuro; borda/superfície distinguem elevação sem depender só de sombra |
+| [Material: Color roles](https://m3.material.io/m3/pages/color-roles) | Definir pares conteúdo/superfície e papéis de estado, sem copiar uma paleta do framework por obrigação |
+| [Apple HIG: Motion](https://developer.apple.com/design/human-interface-guidelines/motion) e NN/g motion | Animação comunica resposta/orientação; sem atraso artificial ou movimento universal em abas/navegação |
+
+Ao voltar de uma ficha à listagem, preservar filtro, ordenação e página quando fizer parte da jornada. Busca vazia, sem resultado e falha são situações distintas. Contagem e filtros ativos devem ser visíveis. Feedback fica próximo da ação; informação necessária não pode desaparecer apenas em toast. Esses comportamentos são aplicações locais das heurísticas, não novas funcionalidades automáticas de cada produto.
+
+Estado da base: as imagens incluem login/cadastro/listagem; o catálogo executável demonstra componentes e tema. Ele ainda não implementa um cadastro completo multiaba, login real ou listagem com paginação de servidor. O Figma não tem biblioteca finalizada. O projeto consumidor só declara componente pronto depois de implementar e verificar o contrato pertinente.

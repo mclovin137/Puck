@@ -3,3 +3,8 @@
 input,select{border-color:var(--control)}:focus-visible{outline:3px solid var(--focus);outline-offset:3px}button{min-height:44px}.dark .tag.blue{color:#aec8ff}.dark .danger{background:#452626;color:#ffb4b4}.dark #error-help{color:#ffb4b4!important}.skip{position:fixed;top:-100px;left:15px;z-index:5;background:var(--surface);padding:12px}.skip:focus{top:12px}.intro>div{min-width:0}.eyebrow{overflow-wrap:anywhere}html{scroll-padding-top:20px}
 
 body{font-size:var(--font-body)}.primary{border-color:var(--brand)}.dark .logo{color:#14203a}.dark .tag{background:#e8f5ef;color:#147755}.dark nav button[aria-current]{color:#aec8ff}button,input,select{border-radius:var(--radius-control)}.card{border-radius:var(--radius-card)}
+
+/* Cores forçadas preservam as preferências do usuário. */
+@media(forced-colors:active){button,input,select,.tag{border:1px solid ButtonText}a{color:LinkText}:focus-visible{outline:3px solid Highlight}.bar span{background:Highlight}nav button[aria-current],.tabs button[aria-selected=true]{border-bottom:3px solid Highlight}}
+/* Navegação/abas indicam seleção sem deslocar alvos. */
+nav button:hover,.tabs button:hover{transform:none}
