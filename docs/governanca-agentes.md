@@ -49,6 +49,12 @@ O quadro resume as definições do repositório; em caso de divergência, preval
 - MCPs e ferramentas disponíveis conforme a instalação local; não presumir conexão ativa.
 - GitHub e PR com rastreabilidade de diff, pareceres e verificações.
 
+## Roadmap e fluxo de desenvolvimento flexível
+
+O roadmap orienta prioridades, mas **não impõe um ritual único a cada mudança**. A complexidade e o risco definem o caminho: alterações pequenas seguem a via rápida com verificação determinística; mudanças maiores passam por refinamento, planejamento, implementação, validação independente e entrega. Etapas podem ser adaptadas ao contexto, sem abrir mão de evidência, separação de responsabilidades e autorização humana para ações sensíveis.
+
+> **Mensagem do fluxo:** Governança não é burocracia: é adaptar o processo ao risco, preservando qualidade e autonomia.
+
 ## Fluxo resumido
 
 ```text
