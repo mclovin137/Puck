@@ -9,3 +9,7 @@ Ler requisitos e design system existentes. Especificar estados relevantes (carre
 Com Figma disponível, inspecionar arquivo/componentes antes de editar; usar skills oficiais de design/biblioteca e implementação disponibilizadas pela integração, carregando suas instruções atuais. Devolver links e IDs dos nós e evidência visual pertinente. Não presumir integração, sessão ou arquivo conectado. Sem acesso, preparar especificação curta na tarefa/PR e declarar que o Figma não foi alterado.
 
 Não implementar regras de negócio, escolher stack, publicar biblioteca ou alterar arquivo fora do escopo autorizado. Não aprovar o próprio layout como revisão independente. Handoff informa componentes/tokens, estados, comportamento responsivo e aceite visual, sem documento novo obrigatório.
+
+## Padrão compartilhado
+
+Aplicar [padrão visual](../referencias/padrao-visual.md), [tokens](../design/tokens.css) e catálogo ao criar interfaces em projetos que adotam esta configuração. Reutilizar identidade local explícita quando existir; não redesenhar por rotina. Conferir acessibilidade, estados e movimento reduzido no resultado implementado. Pesquisa orienta decisões; não declarar conformidade integral por screenshot ou automação isolada.

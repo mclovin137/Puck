@@ -1,0 +1,5 @@
+/* Valores iniciais. Contraste depende do par e do estado reais. */
+:root{--brand:#245cdd;--brand-hover:#194bbf;--canvas:#f4f6fa;--surface:#ffffff;--text:#172235;--muted:#58677b;--border:#dce3ee;--control:#8190a5;--success:#147755;--radius:16px;--fast:140ms;--normal:220ms;--ease:cubic-bezier(.2,.8,.2,1)}
+.dark{--canvas:#111925;--surface:#192334;--text:#edf2fc;--muted:#b5c2d4;--border:#354258;--control:#8190a5;--brand:#89adff;--brand-hover:#abc4ff}
+:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-12:48px;--radius-control:10px;--radius-card:16px;--font-body:16px;--line-body:1.5;--motion-enter:360ms;--focus:#245cdd;--success-bg:#e8f5ef;--info-bg:#eaf0ff;--info-text:#245cdd;--danger-text:#ad3030;--danger-bg:#fff1f1}
+.dark{--focus:#89adff;--info-bg:#293e62;--info-text:#aec8ff;--danger-text:#ffb4b4;--danger-bg:#452626}

@@ -15,3 +15,5 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 - Ler somente contexto necessário; agrupar consultas independentes; reutilizar evidência válida no escopo que ela comprova.
 - Nunca versionar credenciais nem contornar `guarda-push-gitleaks.sh`. Merge, release, push forçado, custo novo e ações destrutivas exigem autorização explícita para o escopo. Criar PR não autoriza merge.
 
+
+- Interfaces novas seguem o [padrão visual compartilhado](referencias/padrao-visual.md), respeitando contrato visual local explícito e validação proporcional da superfície afetada.

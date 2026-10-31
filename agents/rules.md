@@ -99,3 +99,7 @@ Definir incremento de versão pela política do produto, sem impor SemVer a proj
 ## Adoção em projetos existentes
 
 Seguir [migração de regras](https://github.com/mclovin137/config-ia/blob/main/docs/migracao-rules.md) no repositório config-ia para adaptar Minerva/Prospero. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
+
+## Interfaces compartilhadas
+
+Projetos que adotam esta configuração usam o [padrão visual](referencias/padrao-visual.md) como base para novas interfaces, com tokens e componentes reutilizáveis. Contrato visual local explícito prevalece. Semântica, teclado, foco, legibilidade e movimento acessível são obrigatórios na superfície afetada; não exigem redesenho ou auditoria integral em cada tarefa.

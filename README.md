@@ -296,3 +296,7 @@ Credenciais (`~/.codex/auth.json` e os valores de `AI_MEMORY_AUTH_TOKEN`, `NEON_
 Produto delimita problema/valor/aceite; Designer trata UX/UI e Figma. São papéis configurados, não prova de que uma conexão Figma esteja ativa. O catálogo de agentes contém os gatilhos e limites.
 
 Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integração Figma para design, biblioteca, tokens e design-to-code; e2e-testing para jornadas e acessibilidade verificável; diagnosticar-ci para falhas; security-audit para superfícies de segurança. Não criar agentes de banco, frontend e documentação por rotina: Severino, Yoda, Neo e Jarvis já cobrem esses temas. Especializar somente quando houver trabalho recorrente e fronteira distinta.
+
+## Padrão visual compartilhado
+
+[Direção visual e acessibilidade](agents/referencias/padrao-visual.md), [tokens CSS](agents/design/tokens.css) e [catálogo interativo](agents/design/catalogo.html). Base clara com ação azul, componentes por contrato e movimento funcional. Meta WCAG 2.2 AA, sem alegação de conformidade já certificada. Não modifica automaticamente interfaces dos projetos.
