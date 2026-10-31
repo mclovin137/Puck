@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1160" viewBox="0 0 1000 1160" role="img" aria-labelledby="title desc"><title id="title">Governança de agentes de IA — config-ia</title><desc id="desc">Oráculo coordena seis agentes especialistas. Quatro pilares: conhecimento, guardrails, qualidade e integrações.</desc><rect width="1000" height="1160" fill="#0b1220"/>
+<text x="65" y="68" fill="#608dff" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" text-anchor="start">AGENTIC ENGINEERING</text>
+<text x="65" y="126" fill="#eef2fa" font-family="Arial,Helvetica,sans-serif" font-size="40" font-weight="700" text-anchor="start">Minha governança de agentes de IA</text>
+<text x="65" y="168" fill="#9ca9bd" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="400" text-anchor="start">7 agentes · Claude Code + Codex · responsabilidades e evidências</text>
+<rect x="205" y="210" width="590" height="100" rx="12" fill="#19263d" stroke="#548dff" stroke-width="2"/>
+<text x="500" y="251" fill="#eef2fa" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="700" text-anchor="middle">Oráculo · Orquestração da sessão</text>
+<text x="500" y="280" fill="#9ca9bd" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="middle">Contexto, classificação, delegação e continuidade</text>
+<path d="M500 310V340M152 340H848M152 340V375M500 340V375M848 340V375M326 340V375M674 340V375" stroke="#334259" fill="none" stroke-width="2"/>
+<text x="65" y="367" fill="#34c5b1" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" text-anchor="start">AGENTES ESPECIALIZADOS</text>
+<rect x="65" y="391" width="280" height="108" rx="12" fill="#131d30" stroke="#2b4f58" stroke-width="2"/>
+<rect x="65" y="391" width="280" height="5" rx="2" fill="#24bfa9"/>
+<text x="205" y="438" fill="#e8edf8" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" text-anchor="middle">Yoda</text>
+<text x="205" y="471" fill="#34c5b1" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="middle">Arquitetura</text>
+<rect x="360" y="391" width="280" height="108" rx="12" fill="#131d30" stroke="#2b4f58" stroke-width="2"/>
+<rect x="360" y="391" width="280" height="5" rx="2" fill="#24bfa9"/>
+<text x="500" y="438" fill="#e8edf8" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" text-anchor="middle">Severino</text>
+<text x="500" y="471" fill="#34c5b1" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="middle">Implementação</text>
+<rect x="655" y="391" width="280" height="108" rx="12" fill="#131d30" stroke="#2b4f58" stroke-width="2"/>
+<rect x="655" y="391" width="280" height="5" rx="2" fill="#24bfa9"/>
+<text x="795" y="438" fill="#e8edf8" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" text-anchor="middle">Patrick Jane</text>
+<text x="795" y="471" fill="#34c5b1" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="middle">QA</text>
+<rect x="65" y="518" width="280" height="108" rx="12" fill="#131d30" stroke="#2b4f58" stroke-width="2"/>
+<rect x="65" y="518" width="280" height="5" rx="2" fill="#24bfa9"/>
+<text x="205" y="565" fill="#e8edf8" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" text-anchor="middle">Neo</text>
+<text x="205" y="598" fill="#34c5b1" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="middle">Segurança / redes</text>
+<rect x="360" y="518" width="280" height="108" rx="12" fill="#131d30" stroke="#2b4f58" stroke-width="2"/>
+<rect x="360" y="518" width="280" height="5" rx="2" fill="#24bfa9"/>
+<text x="500" y="565" fill="#e8edf8" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" text-anchor="middle">Jarvis</text>
+<text x="500" y="598" fill="#34c5b1" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="middle">SRE / DevOps</text>
+<rect x="655" y="518" width="280" height="108" rx="12" fill="#131d30" stroke="#2b4f58" stroke-width="2"/>
+<rect x="655" y="518" width="280" height="5" rx="2" fill="#24bfa9"/>
+<text x="795" y="565" fill="#e8edf8" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" text-anchor="middle">C4 Generator</text>
+<text x="795" y="598" fill="#34c5b1" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="middle">Diagramas C4</text>
+<text x="65" y="690" fill="#f3c254" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" text-anchor="start">O QUE SUSTENTA O TIME</text>
+<rect x="65" y="710" width="425" height="143" rx="12" fill="#131d30" stroke="#263349" stroke-width="2"/>
+<rect x="65" y="726" width="5" height="110" fill="#568cff" rx="2"/>
+<text x="93" y="746" fill="#edf2fc" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" text-anchor="start">Base de conhecimento</text>
+<circle cx="96" cy="775" r="3.5" fill="#568cff"/>
+<text x="110" y="780" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">ADRs, playbooks e skills</text>
+<circle cx="96" cy="798" r="3.5" fill="#568cff"/>
+<text x="110" y="803" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">Regras globais compartilhadas</text>
+<circle cx="96" cy="821" r="3.5" fill="#568cff"/>
+<text x="110" y="826" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">ai-memory: contexto e handoff</text>
+<rect x="512" y="710" width="425" height="143" rx="12" fill="#131d30" stroke="#263349" stroke-width="2"/>
+<rect x="512" y="726" width="5" height="110" fill="#ed668f" rx="2"/>
+<text x="540" y="746" fill="#edf2fc" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" text-anchor="start">Guardrails fail-closed</text>
+<circle cx="543" cy="775" r="3.5" fill="#ed668f"/>
+<text x="557" y="780" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">Gitleaks bloqueia push com segredo</text>
+<circle cx="543" cy="798" r="3.5" fill="#ed668f"/>
+<text x="557" y="803" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">Merge e destrutivos: autorização</text>
+<circle cx="543" cy="821" r="3.5" fill="#ed668f"/>
+<text x="557" y="826" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">Papéis e revisões separados</text>
+<rect x="65" y="865" width="425" height="143" rx="12" fill="#131d30" stroke="#263349" stroke-width="2"/>
+<rect x="65" y="881" width="5" height="110" fill="#29c7ac" rx="2"/>
+<text x="93" y="901" fill="#edf2fc" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" text-anchor="start">Qualidade com evidências</text>
+<circle cx="96" cy="930" r="3.5" fill="#29c7ac"/>
+<text x="110" y="935" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">TDD e validação proporcional</text>
+<circle cx="96" cy="953" r="3.5" fill="#29c7ac"/>
+<text x="110" y="958" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">Yoda · Patrick Jane · Neo</text>
+<circle cx="96" cy="976" r="3.5" fill="#29c7ac"/>
+<text x="110" y="981" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">CI e testes sem alegações falsas</text>
+<rect x="512" y="865" width="425" height="143" rx="12" fill="#131d30" stroke="#263349" stroke-width="2"/>
+<rect x="512" y="881" width="5" height="110" fill="#eab852" rx="2"/>
+<text x="540" y="901" fill="#edf2fc" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" text-anchor="start">Integrações e ferramentas</text>
+<circle cx="543" cy="930" r="3.5" fill="#eab852"/>
+<text x="557" y="935" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">Claude Code e Codex</text>
+<circle cx="543" cy="953" r="3.5" fill="#eab852"/>
+<text x="557" y="958" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">MCPs conforme conexão local</text>
+<circle cx="543" cy="976" r="3.5" fill="#eab852"/>
+<text x="557" y="981" fill="#a8b4c7" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" text-anchor="start">GitHub e histórico de PRs</text>
+<path d="M65 1030H935" stroke="#2c3548"/>
+<text x="500" y="1078" fill="#e9eef9" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="middle">IA não substitui engenharia.</text>
+<text x="500" y="1117" fill="#6596ff" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="middle">Ela exige mais engenharia.</text>
+</svg>
