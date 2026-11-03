@@ -6,7 +6,7 @@ Configuração pessoal de IA usada ao mesmo tempo pelo Claude Code e pelo Codex:
 
 ![Mapa de governança dos agentes](assets/governanca-agentes.svg)
 
-O **Oráculo** orquestra Yoda, Severino, Patrick Jane, Neo, Jarvis e C4 Generator. O modelo se apoia em conhecimento compartilhado, guardrails, qualidade baseada em evidências e integrações Claude Code/Codex. Consulte o [mapa detalhado de governança](docs/governanca-agentes.md); as regras normativas permanecem em [agents/AGENTS.md](agents/AGENTS.md) e [agents/agentes/README.md](agents/agentes/README.md).
+O **Oráculo** orquestra Yoda, Severino, Patrick Jane, Neo, Jarvis C4 Generator, Produto e Designer. O modelo se apoia em conhecimento compartilhado, guardrails, qualidade baseada em evidências e integrações Claude Code/Codex. Consulte o [mapa detalhado de governança](docs/governanca-agentes.md); as regras normativas ficam em [agents/rules.md](agents/rules.md).
 
 - [Como funciona](#como-funciona)
 - [Instalação e sincronização](#instalação-e-sincronização)
@@ -32,7 +32,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── AGENTS.md              ← instruções globais únicas
 │     ├── ~/.claude/CLAUDE.md   (link)
 │     └── ~/.codex/AGENTS.md    (link)
-├── agentes/               ← definições canônicas dos 7 agentes
+├── agentes/               ← definições canônicas dos 9 agentes
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
 ├── skills/                ← 20 skills globais
@@ -83,41 +83,20 @@ git commit -am "…" && git push   # a guarda de push roda o gitleaks antes
 
 ## Fluxo de trabalho
 
-O mesmo nas duas ferramentas:
+A [política canônica](agents/rules.md) define três níveis: leve, normal e crítica. Oráculo classifica intenção; script calcula pisos por caminhos; o maior rigor prevalece. Especialistas entram por gatilho, com revisão independente quando exigida. Documentos só quando necessários, conforme o [playbook](agents/referencias/playbook-documentacao.md).
 
-```text
-retomar contexto ─► refinar-tarefa ─► (explorar-ideia) ─► docs ─► planejar-implementacao ─► tdd-workflow
- ai-memory           classifica e        quando a          gerar-prd    tarefas pequenas        RED → GREEN →
- handoff             colhe pareceres     solução não       gerar-hld    e verificáveis          REFACTOR
-                     (Yoda/PJ/Neo)       está clara        gerar-adr                            padroes-backend
-                                                           criar-migration
-
- ─► entregar-tarefa ─────────────────────────────────────────────────────────────► merge autorizado
-     trio de validação (Yoda · Patrick Jane · Neo) · receber-revisao · verificar-antes-de-concluir
-     PR revisado pelo humanizer · CI no SHA exato · falha → diagnosticar-ci + depurar-sistematicamente
-     push protegido pelo gitleaks · registrar handoff no ai-memory ao pausar
+```bash
+python3 ~/.agents/scripts/classificar-mudanca.py --base BASE --head HEAD --nivel normal
+python3 -B -m unittest discover -s agents/scripts/tests -v
 ```
 
-A `refinar-tarefa` classifica cada mudança em um de dois caminhos, regra trazida do MinervaFinancas:
+BASE e HEAD são refs existentes; em PR, fornecer como BASE o merge-base com a base atual. O script apenas retorna checks mínimos em JSON: não executa testes nem altera a CI do produto. A política local opcional acrescenta regras; nunca remove pisos. Caminho desconhecido recebe análise normal; diff vazio/inválido bloqueia seleção. Mapear domínios financeiros locais antes de usar a seleção para dispensar jobs.
 
-| Caminho | Quando | O que exige |
-|---|---|---|
-| Via rápida | Documentação, governança, adaptador, automação mecânica ou manutenção sem comportamento de produto, endpoint, contrato, persistência, integração, dependência ou decisão estrutural | Tarefa curta, validação determinística e um revisor do tema dominante |
-| Fluxo completo | Qualquer outro caso | Requisitos verificáveis, HLD/ADR quando for estrutural, os três pareceres e o trio de validação |
-
-Regras que valem nos dois caminhos:
-- Ninguém aprova o próprio trabalho.
-- Só achado bloqueante reabre o ciclo: vazamento, falso verde, comportamento errado, perda de dado ou regressão. O resto vira correção barata ou `⚠️ DÍVIDA` junto ao código.
-- No máximo duas rodadas de correção por PR; a terceira sobe para o usuário.
-- Lacuna de negócio vira `❓ LACUNA` e é perguntada, nunca suposta.
-- Merge, release e ações destrutivas só com autorização explícita.
-- Assuntos independentes podem ir para subagentes em segundo plano (até 3), sem perguntar.
-- Proporcionalidade: mudança pequena (documentação, ajuste de script/config ou correção pontual sem comportamento de produto, contrato, persistência, dependência, permissão ou decisão estrutural) vai direto a commit/push com verificação determinística e pode ser feita pela sessão principal; agentes só em alterações maiores. A definição única fica em `agents/AGENTS.md`.
-- Rotinas recorrentes: no Claude, `/loop` e `/schedule`; no Codex não há equivalente nativo, então o próximo passo fica registrado com `ai-memory-handoff`.
+Ajuste, incidente e lançamento são rotinas independentes do nível. Lançamento exige validar candidato integrado e riscos pertinentes, notas curtas e autorização para publicar. Instalação global não substitui regras locais: consultar [migração de rules.md](docs/migracao-rules.md).
 
 ## Agentes
 
-Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `docs/agentes`](https://github.com/Cris042/Minerva/tree/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes). O texto original foi preservado. Só saíram as seções de modelo, de encaminhamento entre ferramentas, de histórico e de pendências. O [glossário de adaptação](agents/agentes/README.md#adaptação) traduz termos do Minerva (Obsidian, free tier, regras de ferro).
+Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `docs/agentes`](https://github.com/Cris042/Minerva/tree/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes). As definições foram adaptadas para execução proporcional ao risco. O [glossário de adaptação](agents/agentes/README.md#adaptação) traduz termos do Minerva (Obsidian, free tier, regras de ferro).
 
 | Agente | Papel | Responsabilidade | Faz | Não faz | Ferramentas (Claude / Codex) |
 |---|---|---|---|---|---|
@@ -131,7 +110,7 @@ Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `doc
 
 Todos rodam com esforço medium. Modelos: Yoda, Patrick Jane, Neo, Jarvis e c4 usam `opus` no Claude e `gpt-6.1-sol` no Codex; o Severino usa o modelo básico, `haiku` no Claude e `gpt-6-luna` no Codex. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
 
-Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). O trio de validação usa revisão = Yoda, QA = Patrick Jane e segurança = Neo.
+Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). Os especialistas são convocados pelos gatilhos de agents/rules.md.
 
 ## Skills
 
@@ -141,7 +120,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 
 | Skill | Descrição | Como é usada |
 |---|---|---|
-| `refinar-tarefa` | Antes de cada tarefa de roadmap ou mudança relevante | Lê regras, roadmap, PRD/HLD/ADRs e a memória; classifica a mudança (via rápida ou fluxo completo); manda o mesmo brief a Yoda, Patrick Jane e Neo (Jarvis só com gatilho operacional); consolida `SEGUIR`/`REFORMULAR` e fecha critérios de aceite antes do código |
+| `refinar-tarefa` | Ambiguidade material ou mudança complexa | Classificar nível e fechar aceite/testes por bloco, com especialistas por gatilho |
 | `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
@@ -168,7 +147,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 
 | Skill | Descrição | Como é usada |
 |---|---|---|
-| `entregar-tarefa` | Da tarefa refinada até o merge | Branch `tipo/escopo`, plano de evidências, TDD, trio de validação em auditoria híbrida, triagem por severidade, PR revisado pelo `humanizer`, CI no SHA exato, merge só autorizado; também traz as regras de release |
+| `entregar-tarefa` | Implementar e entregar | Testes/revisão conforme risco, evidências pertinentes e merge/release autorizados |
 | `pr-audit` | Revisão de PR/diff (usada pelo Yoda) | Auditoria híbrida: o CI decide os itens mecânicos e não é reexecutado. Diff em dois tempos: `--stat` primeiro, depois só os arquivos de risco. Contexto mínimo; revalida só o item reprovado |
 | `security-audit` | Segurança de código, dependências, CI e credenciais (usada pelo Neo) | Checklist pertinente ao ecossistema. Também audita a configuração dos agentes (`AGENTS.md`, `.claude/`, `.codex/`, hooks, MCPs, plugins). AgentShield `ecc-agentshield@1.6.0` é opcional e só serve como evidência auxiliar, sem `--fix` nem `--opus` |
 
@@ -282,7 +261,7 @@ Ficam em `agents/referencias/` e servem para consulta; ADRs e regras do projeto 
 - Detalhes das skills ficam em arquivos de apoio (`UPSTREAM.md`, `references/`), carregados só quando necessários.
 - Auditoria híbrida e diff em dois tempos: não se reexecuta o que o CI já provou e não se despeja o patch inteiro.
 - `diagnosticar-ci` substitui cerca de 10 chamadas de leitura de log por uma.
-- Agentes proporcionais: via rápida com um revisor e fluxo completo com o trio; Jarvis só com gatilho.
+- Agentes e testes proporcionais aos níveis; Produto e Designer só por necessidade.
 - Briefings de delegação não repetem o que o agente já lê nas definições.
 - Uma cópia por skill; duplicatas e skills sobrepostas foram arquivadas.
 
@@ -310,3 +289,10 @@ Credenciais (`~/.codex/auth.json` e os valores de `AI_MEMORY_AUTH_TOKEN`, `NEON_
 | `humanizer` | [blader/humanizer](https://github.com/blader/humanizer) 3.1.0 |
 | `e2e-testing` | ECC (everything-claude-code) |
 | Skills `ai-memory-*` | Ferramenta ai-memory |
+
+
+## Produto, design e skills complementares
+
+Produto delimita problema/valor/aceite; Designer trata UX/UI e Figma. São papéis configurados, não prova de que uma conexão Figma esteja ativa. O catálogo de agentes contém os gatilhos e limites.
+
+Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integração Figma para design, biblioteca, tokens e design-to-code; e2e-testing para jornadas e acessibilidade verificável; diagnosticar-ci para falhas; security-audit para superfícies de segurança. Não criar agentes de banco, frontend e documentação por rotina: Severino, Yoda, Neo e Jarvis já cobrem esses temas. Especializar somente quando houver trabalho recorrente e fronteira distinta.

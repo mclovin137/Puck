@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1420" viewBox="0 0 1100 1420" role="img" aria-labelledby="title desc"><title id="title">Minha governança de IA</title><desc id="desc">Sete agentes, roadmap e fluxo flexível, base de conhecimento, guardrails, qualidade e integrações.</desc><rect width="1100" height="1420" fill="#0a1425"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1420" viewBox="0 0 1100 1420" role="img" aria-labelledby="title desc"><title id="title">Minha governança de IA</title><desc id="desc">Nove agentes, roadmap e fluxo flexível, base de conhecimento, guardrails, qualidade e integrações.</desc><rect width="1100" height="1420" fill="#0a1425"/>
 <text x="55" y="52" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#61a1ff" text-anchor="start">A G E N T I C   E N G I N E E R I N G</text>
 <text x="55" y="112" font-family="Arial,Helvetica,sans-serif" font-size="47" font-weight="700" fill="#f0f5fe" text-anchor="start">Minha governança de IA</text>
-<text x="55" y="153" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" fill="#aebddd" text-anchor="start">7 agentes especializados, fluxo flexível e guardrails para Claude Code e Codex</text>
+<text x="55" y="153" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" fill="#aebddd" text-anchor="start">7 agentes base + Produto e Designer sob demanda</text>
 <rect x="225" y="185" width="650" height="113" rx="14" stroke="#468fff" fill="#122541" stroke-width="2"/>
 <text x="550" y="226" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="700" fill="#f2f5fc" text-anchor="middle">Oráculo · Orquestração da sessão</text>
 <text x="550" y="256" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="middle">Escolhe o fluxo, delega quando necessário e mantém</text>
@@ -55,8 +55,8 @@
 <text x="838" y="774" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#aebddd" text-anchor="middle">›</text>
 <rect x="844" y="742" width="179" height="54" rx="8" stroke="#29cda7" fill="#122744" stroke-width="2"/>
 <text x="933.5" y="775" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Entregar</text>
-<text x="83" y="837" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="400" fill="#aebddd" text-anchor="start">• Via rápida para mudanças pequenas</text>
-<text x="83" y="869" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="400" fill="#aebddd" text-anchor="start">• Fluxo completo para mudanças maiores</text>
+<text x="83" y="837" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="400" fill="#aebddd" text-anchor="start">• Níveis: leve, normal e crítica</text>
+<text x="83" y="869" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="400" fill="#aebddd" text-anchor="start">• Produto e Designer por necessidade</text>
 <text x="535" y="837" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">• Subagentes em paralelo quando fizer sentido</text>
 <text x="535" y="869" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">• Decisões e lacunas sobem para o usuário</text>
 <text x="55" y="936" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#edc657" text-anchor="start">O QUE SUSTENTA O TIME</text>
@@ -76,7 +76,7 @@
 <rect x="55" y="1127" width="5" height="116" rx="2" fill="#2cd4b5"/>
 <text x="80" y="1149" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Qualidade proporcional</text>
 <text x="83" y="1179" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• TDD quando aplicável</text>
-<text x="83" y="1203" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Yoda, Patrick Jane e Neo</text>
+<text x="83" y="1203" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Revisores conforme o risco</text>
 <text x="83" y="1227" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Evidência antes de concluir</text>
 <rect x="559" y="1114" width="486" height="144" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="559" y="1127" width="5" height="116" rx="2" fill="#f0c553"/>

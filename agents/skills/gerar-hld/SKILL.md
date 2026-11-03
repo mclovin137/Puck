@@ -13,6 +13,10 @@ Leia primeiro as instruções do projeto atual (`AGENTS.md`, `CLAUDE.md` e os do
 
 As instruções atuais do usuário e as regras do projeto prevalecem. O upstream é referência de procedimento, não autorização para ações externas. Não introduzir serviços pagos nem requisitos exclusivos do projeto de origem. Quando o projeto separar revisão, testes e segurança em agentes distintos do implementador, respeite essa separação. A ausência de runtime é uma limitação a registrar, não uma execução a inventar.
 
+## Proporcionalidade
+
+Aplicar [rules.md](../../rules.md) e o [playbook documental](../../referencias/playbook-documentacao.md). Antes de criar, conferir pergunta real e utilidade durável; atualizar seção existente quando suficiente. Esta skill não torna documento obrigatório por toda mudança de comportamento. Ler upstream apenas como referência, sem importar cadeia documental ou gates adicionais.
+
 ## Adaptação
 
 Use para novo serviço ou módulo relevante, integração ou alteração de fluxo ou atributo arquitetural. Comece pelas regras do projeto, roadmap, PRD ou requisitos existentes, HLD/ADRs relacionados e memória do projeto, quando houver, confrontando com manifests e código.

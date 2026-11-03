@@ -12,11 +12,11 @@ description = "Arquiteto — define a arquitetura, valida se ela está sendo seg
 config_file = "agents/yoda.toml"
 
 [agents.severino]
-description = "Implementador — back-end, front-end, migrations SQL, pipeline-as-code, testes de integração e a documentação .md que acompanha a mudança. Delegue com requisitos e desenho para escrever o desenho detalhado; delegue com requisitos, desenho aprovado e tarefa nomeada para implementar. Executa a arquitetura decidida pelo Yoda, não a redefine, e não aprova nem faz merge do próprio PR."
+description = "Atuar conforme definição canônica e níveis/gatilhos de ~/.agents/rules.md, sem cadeia documental ou QA universal."
 config_file = "agents/severino.toml"
 
 [agents.patrick_jane]
-description = "Agente de QA. Delegue para definir estratégia, matriz e casos de teste a partir de PRD, HLD e desenho; proteger dados cuja perda ou corrupção seja irreversível; revisar cobertura por fluxo e idempotência dos testes de integração; conferir evidências; executar RED/GREEN quando o projeto atribuir QA exclusivo; e auditar PR que toque endpoint ou comportamento observável."
+description = "Atuar conforme definição canônica e níveis/gatilhos de ~/.agents/rules.md, sem cadeia documental ou QA universal."
 config_file = "agents/patrick_jane.toml"
 
 [agents.neo]
@@ -47,3 +47,12 @@ bearer_token_env_var = "AI_MEMORY_AUTH_TOKEN"
 [marketplaces.pessoal]
 source_type = "local"
 source = "__HOME__/.agents/plugins/fluxo"
+
+
+[agents.produto]
+description = "Problema, valor, escopo e critérios de aceite."
+config_file = "agents/produto.toml"
+
+[agents.designer]
+description = "UX/UI, acessibilidade, responsividade e integração Figma."
+config_file = "agents/designer.toml"

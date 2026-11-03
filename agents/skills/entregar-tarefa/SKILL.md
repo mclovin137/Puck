@@ -1,22 +1,24 @@
 ---
 name: entregar-tarefa
-description: Use para levar uma tarefa refinada até o merge — branch/worktree, implementação com TDD, trio de validação, PR com evidências, CI no SHA exato, triagem de achados e merge somente autorizado; inclui regras de release.
+description: Use para implementar, verificar e entregar uma mudança com esforço proporcional ao risco, PR com evidências pertinentes e merge ou release somente autorizados.
 ---
 
-# entregar-tarefa
+# Entregar tarefa
 
-Regras do projeto prevalecem sobre este roteiro.
+Aplicar [rules.md](../../rules.md); regras locais explícitas prevalecem.
 
-1. **Isolar:** branch nova a partir da base atual, com nome `tipo/escopo-curto` (`feat/`, `fix/`, `docs/`, `chore/`); worktree só se houver trabalho paralelo ou risco. Preserve alterações existentes; nunca `stash` sem tag nem remoção destrutiva.
-2. **Planejar evidências:** para cada critério de aceite, defina o comando que o prova e quem o executa; reaproveite evidência válida.
-3. **Implementar:** `tdd-workflow` (RED → GREEN → REFACTOR), padrões do projeto (`padroes-backend`), migração por `criar-migration`, documentação afetada no mesmo commit.
-4. **Validar:** *mudança pequena* (definição em `~/.agents/AGENTS.md`) fica só com a verificação determinística. *Alteração maior* passa pelo trio em agentes separados de quem implementou (medium) — Yoda (`pr-audit`), Patrick Jane (testes, mutação quando couber) e Neo (`security-audit`) — em auditoria híbrida (CI decide itens mecânicos; diff em dois tempos). Trate os pareceres com `receber-revisao`.
-5. **Triagem:** só achado **bloqueante** reabre o ciclo (vazamento, falso verde, comportamento errado, perda de dado, regressão). Não bloqueante vira correção barata ou `⚠️ DÍVIDA` junto ao ponto do código. Máximo de duas rodadas; a terceira sobe ao usuário.
-6. **PR:** em alteração maior, revise o corpo do PR e a documentação longa com `humanizer` antes de publicar, sem alterar fatos, números ou evidências. Conteúdo: motivo, mudanças, trade-offs, evidências com contagens, limites do que não foi verificado e imagens se houver mudança visual. Commits curtos.
-7. **CI:** confira os gates no SHA final; falha → `diagnosticar-ci` e `depurar-sistematicamente`. Revalidação proporcional: rode o gate que falhou no menor escopo e entregue ao CI.
-8. **Merge:** somente com autorização do usuário (pontual ou registrada) e gates verdes no head final. Atualize roadmap/memória conforme o impacto e registre handoff se a sessão for terminar.
+1. Preservar trabalho existente. Usar branch própria conforme projeto; worktree só por paralelismo/isolamento útil.
+2. Confirmar nível/motivo e aceite; escolher provas pelo impacto. Refinar/planejar apenas quando necessário.
+3. Implementar com testes pertinentes e TDD quando aplicável; atualizar somente documentação afetada.
+4. Validar pelo nível: leve com verificação do autor; normal com uma revisão independente; crítica com revisão e QA independentes, mais especialistas com gatilho. Não apresentar autoinspeção como aprovação independente.
+5. Corrigir bloqueios e revalidar escopo afetado; reutilizar evidência válida. Melhoria fora do escopo não reabre o ciclo.
+6. Abrir PR com resultado, nível/motivo, verificações/limites e imagem quando útil para mudança visual. Texto longo passa pelo humanizer sem alterar fatos.
+7. Conferir checks exigidos no candidato pertinente. CI que falhou exige diagnóstico, não repetição indiscriminada. Classificador não é teste nem aprovação.
+8. Merge exige autorização e validações exigidas. Atualizar estado e handoff somente quando útil. Revisão indisponível fica pendente explicitamente; abrir PR não exige fingir conclusão.
 
-Antes do push, a guarda global `~/.agents/hooks/guarda-push-gitleaks.sh` verifica segredos nos commits a enviar; se bloquear, corrija o commit — nunca contorne o hook.
+A guarda global de segredos continua obrigatória antes do push; nunca contornar bloqueio.
 
-## Release
-Instalação desta skill não autoriza release, tag ou publicação. Exige pedido explícito atual e CI verde no SHA exato.
+## Lançamento
+
+Seguir a rotina de lançamento em rules.md: candidato integrado, critérios de versão, compatibilidade/migrações/recuperação pertinentes, notas curtas e autorização antes de release/tag/publicação. Patch pode ser crítico; lançamento não exige que todo ajuste seja crítico. Instalar esta skill não autoriza publicar.
+

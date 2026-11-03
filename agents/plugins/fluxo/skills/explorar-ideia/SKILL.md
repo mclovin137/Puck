@@ -1,18 +1,19 @@
 ---
 name: explorar-ideia
-description: Use antes de construir algo novo ou mudar comportamento quando a solução ainda não está definida — explora intenção, requisitos e alternativas com o usuário e fecha um desenho aprovado antes de qualquer código.
+description: Use quando intenção, alternativas ou aceite ainda tiverem ambiguidade material; esclarecer decisões que mudam a solução, sem brainstorming para pedido claro e local.
 ---
 
-# explorar-ideia
+# Explorar ideia
 
-1. Leia o contexto real: regras do projeto, roadmap, documentos e código pertinentes, e consulte a memória do projeto (`ai-memory-retrieval`). Não pergunte o que os arquivos já respondem.
-2. Pergunte **uma coisa por vez**, preferindo múltipla escolha, só sobre lacunas que mudam a solução (propósito, restrições, critério de sucesso).
-3. Proponha 2–3 abordagens com trade-offs e recomende uma. Aplique anti-overengineering: a menor solução correta.
-4. Apresente o desenho em seções curtas e valide cada uma. Decisão estrutural vira ADR (`gerar-adr`); requisito de produto vai para `gerar-prd`; desenho macro para `gerar-hld`.
-5. Com o desenho aprovado, siga para `planejar-implementacao` ou, em tarefa de roadmap, para `refinar-tarefa`.
+Aplicar a política global em `~/.agents/rules.md` e regras locais explícitas.
 
-Não escreva código, não crie arquivos de implementação e não presuma aprovação antes do aceite explícito. Em tarefa trivial e bem definida, pule esta skill.
+1. Ler contexto pertinente e decisões existentes; não perguntar o que os arquivos já respondem.
+2. Perguntar somente sobre lacunas materiais; agrupar perguntas relacionadas quando reduzir idas e voltas.
+3. Comparar alternativas quando houver escolha real. Recomendar a menor solução correta, sem fabricar três opções.
+4. Validar decisões novas de negócio/arquitetura material com o usuário; não pedir aceite separado de cada seção nem reconfirmar autorização vigente.
+5. Registrar o suficiente na tarefa/PR. Criar PRD/HLD/ADR somente pelos gatilhos documentais; planejar se houver sequência relevante.
 
-Detalhes opcionais do original: [UPSTREAM.md](UPSTREAM.md) e [visual-companion.md](visual-companion.md).
+Pode avançar trabalho independente enquanto uma decisão bloqueante estiver pendente. Não presumir resposta nem implementar o que depende dela. Pedido claro e de baixo risco dispensa esta skill.
 
-Adaptado de [obra/superpowers 7.0.0](https://github.com/obra/superpowers) (MIT, ver `../../LICENSE-superpowers`). Original preservado como referência; as regras do usuário e do projeto prevalecem sobre ele.
+Origem: [obra/superpowers 7.0.0](https://github.com/obra/superpowers), MIT ([licença](../../LICENSE-superpowers)). [Upstream](UPSTREAM.md) e [apoio visual](visual-companion.md) são referências opcionais.
+
