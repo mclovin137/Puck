@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.agents/hooks/marcar-memoria.sh",
+            "command": "/home/mclovin/.agents/hooks/marcar-memoria.sh",
             "timeout": 15
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-start --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+            "command": "/home/mclovin/.local/lib/ai-memory/3.1.0/ai-memory --data-dir /home/mclovin/.local/share/prospero-ai-memory hook --event session-start --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       }
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event user-prompt-submit --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+            "command": "/home/mclovin/.local/lib/ai-memory/3.1.0/ai-memory --data-dir /home/mclovin/.local/share/prospero-ai-memory hook --event user-prompt-submit --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       }
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-tool-use --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+            "command": "/home/mclovin/.local/lib/ai-memory/3.1.0/ai-memory --data-dir /home/mclovin/.local/share/prospero-ai-memory hook --event pre-tool-use --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       },
@@ -47,7 +47,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.agents/hooks/guarda-push-gitleaks.sh",
+            "command": "/home/mclovin/.agents/hooks/guarda-push-gitleaks.sh",
             "timeout": 120
           }
         ]
@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event post-tool-use --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+            "command": "/home/mclovin/.local/lib/ai-memory/3.1.0/ai-memory --data-dir /home/mclovin/.local/share/prospero-ai-memory hook --event post-tool-use --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       }
@@ -70,7 +70,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-compact --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+            "command": "/home/mclovin/.local/lib/ai-memory/3.1.0/ai-memory --data-dir /home/mclovin/.local/share/prospero-ai-memory hook --event pre-compact --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       }
@@ -81,7 +81,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event stop --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+            "command": "/home/mclovin/.local/lib/ai-memory/3.1.0/ai-memory --data-dir /home/mclovin/.local/share/prospero-ai-memory hook --event stop --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       }
@@ -92,7 +92,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-end --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
+            "command": "/home/mclovin/.local/lib/ai-memory/3.1.0/ai-memory --data-dir /home/mclovin/.local/share/prospero-ai-memory hook --event session-end --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       },
@@ -101,7 +101,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.agents/hooks/sincronizar-config.sh",
+            "command": "/home/mclovin/.agents/hooks/sincronizar-config.sh",
             "timeout": 10
           }
         ]
