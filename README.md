@@ -73,6 +73,8 @@ O `instalar.sh`:
 
 Depois, reinicie o Claude Code e o Codex. Na primeira execução, o Codex pode pedir aprovação do hook novo.
 
+O `instalar.sh` também ativa o timer systemd de usuário `config-ia-sincronizar.timer`, que roda `scripts/sincronizar-diario.sh` uma vez por dia (com `Persistent=true`, recupera a execução perdida se o WSL estava desligado). A rotina exporta a máquina, commita mudanças locais após o gitleaks, integra o remoto com rebase, envia o que ficou à frente e, se o remoto trouxe commits novos, roda o `instalar.sh`. Conflito ou bloqueio aborta sem perder nada. Log em `~/.local/state/config-ia/sincronizar-diario.log`; estado com `systemctl --user list-timers config-ia-sincronizar.timer`; execução manual com `systemctl --user start config-ia-sincronizar.service`.
+
 O hook `sincronizar-config` faz isso sozinho ao fim de cada sessão. Para salvar na hora:
 
 ```bash

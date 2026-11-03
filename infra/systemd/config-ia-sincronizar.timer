@@ -1,0 +1,10 @@
+[Unit]
+Description=Sincroniza config-ia a cada 24h
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

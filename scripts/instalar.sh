@@ -41,4 +41,13 @@ codex plugin marketplace add "$p" >/dev/null 2>&1 || true; codex plugin add flux
 if command -v docker >/dev/null 2>&1; then
   docker compose -f "$repo/infra/memoria/compose.yml" up -d --wait >/dev/null 2>&1 || echo "Aviso: não foi possível subir infra/memoria; rode: docker compose -f $repo/infra/memoria/compose.yml up -d" >&2
 fi
+# Rotina diária de sincronização (timer systemd de usuário), se houver systemd.
+if systemctl --user show-environment >/dev/null 2>&1; then
+  ud="$HOME/.config/systemd/user"; mkdir -p "$ud"
+  for u in config-ia-sincronizar.service config-ia-sincronizar.timer; do
+    sed -e "s|__HOME__|$HOME|g" -e "s|__REPO__|$repo|g" "$repo/infra/systemd/$u" > "$ud/$u"
+  done
+  systemctl --user daemon-reload && systemctl --user enable --now config-ia-sincronizar.timer >/dev/null 2>&1 \
+    || echo "Aviso: não foi possível ativar config-ia-sincronizar.timer" >&2
+fi
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."

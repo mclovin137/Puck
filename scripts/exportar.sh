@@ -22,5 +22,5 @@ for linha in open(sys.argv[1], encoding="utf-8"):
 open(sys.argv[2], "w", encoding="utf-8").write("".join(saida))
 PY
 # Caminho do usuário vira marcador portável.
-grep -rlF "$HOME" "$repo/agents" "$repo/claude" "$repo/codex" 2>/dev/null | xargs -r sed -i "s|$HOME|__HOME__|g"
+grep -rlF "$HOME" "$repo/agents" "$repo/claude" "$repo/codex" 2>/dev/null | xargs -r -d '\n' sed -i "s|$HOME|__HOME__|g"
 echo "Exportado para $repo. Revise com: git -C $repo status && git -C $repo diff"

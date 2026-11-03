@@ -1,0 +1,9 @@
+[Unit]
+Description=Sincroniza config-ia (máquina <-> GitHub)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=__HOME__/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart="__REPO__/scripts/sincronizar-diario.sh"
