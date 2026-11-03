@@ -57,7 +57,7 @@ Precedência, da maior para a menor: instruções atuais do usuário → regras 
 
 ## Instalação e sincronização
 
-Pré-requisitos: `claude`, `codex`, `gh`, `jq`, `rsync`, `python3`, `git`, `gitleaks` (em `PATH` ou `~/.local/bin`) e o servidor ai-memory local, para os hooks e o MCP de memória.
+Pré-requisitos: `claude`, `codex`, `gh`, `jq`, `rsync`, `python3`, `git`, `gitleaks` (em `PATH` ou `~/.local/bin`), o servidor ai-memory local (hooks e MCP de memória) e, para a skill `agent-browser`, o CLI `agent-browser` (`npm i -g agent-browser && agent-browser install`).
 
 ```bash
 git clone https://github.com/mclovin137/config-ia.git && cd config-ia
@@ -126,6 +126,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 | `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
+| `grill-me` / `grilling` | Testar a fundo um plano, decisão ou ideia | `/grill-me` (só manual) chama `grilling`: entrevista em rodadas numeradas, cada pergunta com resposta recomendada, até não sobrar decisão implícita. Fatos do ambiente o agente busca sozinho; decisões ficam com o usuário |
 
 ### Documentar
 
@@ -144,6 +145,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 | `tdd-workflow` | Funcionalidade, bug ou refatoração | Teste que falha pelo motivo certo (RED), implementação mínima (GREEN) e refatoração com testes verdes. Cobertura medida por fluxo, não por percentual. Com QA exclusivo, o Patrick Jane escreve o RED |
 | `padroes-backend` | Projetar, implementar ou revisar backend | Padrões REST → Actor → {Service, Helper, Builder, DAO}, pastas por entidade/função, nomes, DTO com allowlist, erros tipados, fábrica só com 2+ implementações e anti-overengineering. Abre só a seção necessária dos playbooks |
 | `e2e-testing` | Testes Playwright | Page Object Model, configuração, artefatos, CI e estratégia para testes intermitentes |
+| `agent-browser` | Automação de navegador pelo CLI | Navegar, preencher formulários, clicar, capturar tela, extrair dados e testar exploratoriamente uma aplicação web. A skill é um ponteiro: o guia real vem de `agent-browser skills get core`. Exige `npm i -g agent-browser && agent-browser install` |
 
 ### Validar e entregar
 
@@ -290,6 +292,8 @@ Credenciais (`~/.codex/auth.json` e os valores de `AI_MEMORY_AUTH_TOKEN`, `NEON_
 | Plugin `fluxo` | [obra/superpowers](https://github.com/obra/superpowers) 7.0.0, MIT |
 | `humanizer` | [blader/humanizer](https://github.com/blader/humanizer) 3.1.0 |
 | `e2e-testing` | ECC (everything-claude-code) |
+| `grill-me`, `grilling` | [mattpocock/skills](https://github.com/mattpocock/skills), commit `4ae2317`, MIT |
+| `agent-browser` | [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser), commit `2d1271b`, Apache-2.0 |
 | Skills `ai-memory-*` | Ferramenta ai-memory |
 
 
