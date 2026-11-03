@@ -46,7 +46,7 @@ bearer_token_env_var = "AI_MEMORY_AUTH_TOKEN"
 
 [marketplaces.pessoal]
 source_type = "local"
-source = "/home/mclovin/.agents/plugins/fluxo"
+source = "__HOME__/.agents/plugins/fluxo"
 
 
 [agents.produto]
