@@ -17,8 +17,9 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 | Neo | Diagnóstico e segurança contextual |
 | Jarvis | Operação, recuperação e liberação |
 | Produto | Problema, valor, recorte e aceite |
-| Designer | UX/UI, Figma, estados e acessibilidade |
+| Zima Blue | UX/UI, Figma, estados e acessibilidade |
 | C4 | Diagramas necessários e fundamentados |
+| Ultron | Métricas de tokens, qualidade observada e propostas de melhoria |
 
 | Nível | Validação |
 | --- | --- |
@@ -35,3 +36,15 @@ Ajuste, incidente e lançamento são rotinas distintas do risco. Lançamento val
 Segredos, integridade, independência da revisão e evidência verdadeira permanecem obrigatórios. Merge, release, custo novo e ações destrutivas respeitam autorização explícita.
 
 Para projetos com regras antigas, seguir o [guia de migração](migracao-rules.md); instalação global não modifica regras nem CI locais. Atualizar este mapa/SVG quando mudar a política ou o conjunto de papéis.
+
+## Ultron e economia de tokens
+
+Esforço máximo medium. Reutilizar contexto útil no mesmo bloco; tarefas independentes no Codex recebem briefing autocontido, sem histórico integral por rotina. O coletor guarda somente metadados locais e não faz chamadas a modelo.
+
+Às segundas-feiras, 00:00 America/Sao_Paulo, a rotina do Ultron analisa agregados e prepara PR de achados no config-ia quando houver evidência. O documento inclui métricas por agente/tarefa/skill quando disponíveis, assertividade com amostras e método, logs sanitizados e propostas verificáveis. Lacunas ficam explícitas; associação com skill não é atribuição causal de custo. Sem merge automático nem divulgação de conversas.
+
+## Sincronização da configuração
+
+A sincronização é da configuração compartilhada, sem código dos produtos. Máquina → repositório usa `exportar.sh`, revisão do diff, gitleaks, commit e push; GitHub → máquina usa fetch/integração e `instalar.sh`, com backup, preservação das preferências locais e atualização dos clientes.
+
+Hook de fim de sessão e rotina diária coletam métricas em qualquer branch; exportação e mutações automáticas de Git ocorrem somente na main. O hook não faz pull; a rotina diária integra o remoto e reinstala quando recebe mudanças. Conflito ou scanner bloqueado interrompe a sincronização. Branch de trabalho exige publicação explícita por PR. O [README](../README.md#sincronização-local--git) contém comandos e caminhos dos logs.

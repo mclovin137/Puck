@@ -29,12 +29,20 @@ Exemplos: cor do botão Cancelar = leve; habilitação por estado já contratado
 
 Uma dependência não implica crítica automaticamente; avaliar privilégios, origem, vulnerabilidade e compatibilidade. Migração de dados começa crítica. Mudança de pipeline exige revisão da superfície de permissões e da capacidade de detectar falhas.
 
+## Esforço, modelos e custo
+
+- Esforços permitidos nesta configuração: `low` e `medium`; `medium` é o teto. Use `low` para tarefas mecânicas quando a ferramenta permitir e a qualidade esperada não cair. Não aumente a configuração global medium por rotina.
+- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda e Neo em análise arquitetural ou de segurança difícil. QA, C4, Jarvis, Produto e Zima Blue usam Sonnet em medium quando acionados.
+- Codex: Severino usa Luna em medium; especialistas usam Sol em medium. Manter essa escolha proporcional à tarefa.
+- Escolha modelo e esforço no começo de cada bloco de trabalho, pelo risco e pela competência. Evite repetir decisões de configuração durante fatias do mesmo bloco.
+- Quando Severino puder implementar, não use worker genérico mais caro. Economia é avaliada por custo observado por tarefa concluída; não há percentual garantido.
+
 ## Especialistas e execução
 
 | Especialista | Acionar quando |
 | --- | --- |
 | Produto | Intenção, escopo, prioridade ou critérios de produto indefinidos |
-| Designer | Fluxo visual relevante, UX/UI, estados, acessibilidade ou Figma |
+| Zima Blue | Fluxo visual relevante, UX/UI, estados, acessibilidade ou Figma |
 | Yoda | Estrutura, fronteiras, contratos, tecnologia ou governança material |
 | Patrick Jane | Estratégia incerta, fluxo complexo, invariantes, concorrência ou QA de mudança crítica |
 | Neo | Entrada não confiável, autorização, segredos, dependências, hooks, permissões ou redução de checks |
@@ -43,11 +51,14 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 
 Um especialista pode ser o único revisor de uma mudança normal, conforme competência e escopo; não convocar três agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
 
-Refinar uma vez por bloco com objetivo e aceite comuns; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
+Refinar uma vez por bloco com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
 A sessão principal pode implementar em qualquer nível dentro do escopo autorizado; revisão independente permanece quando exigida. Quando projeto exigir delegação, respeitar a regra local. Sem agente disponível, registrar revisão pendente e preparar PR; não simular consenso nem declarar pronto para merge.
 
 ## Testes e evidências
+
+- Reutilizar testes e relatórios pelo SHA e pelas entradas relevantes; registrar a origem da evidência. Não repetir execução se código, dependências e contexto comprovado forem iguais.
+- Preferir resumos de ferramentas e salvar saída extensa em arquivo, citando caminho e trechos pertinentes. Evitar polling quando houver notificações/eventos disponíveis.
 
 - TDD para regra de negócio e bug reproduzível quando viável. Mudança visual, configuração ou refatoração pode usar verificação adequada e testes existentes. Não criar teste que apenas espelha a implementação.
 - Selecionar escopo por dependências e risco: crítica em um módulo não implica todos os testes de interface. Backend alterado exige provas do backend e dos consumidores afetados; fronteira alterada exige produtor/consumidor.
@@ -75,7 +86,17 @@ Não exigir cadeia inteira PRD→HLD→FDD→LLD para toda tarefa. Tipo de docum
 
 Ao criar documento durável, registrar brevemente pergunta/categoria, fontes, dono e revisor quando exigido pelo nível; indicar nível omitido somente quando sua ausência causar ambiguidade. Manter links recíprocos para decisões estruturais e estado atual explícito. Corrigir documento contraditório afetado; marcar legado/substituído em vez de usá-lo como verdade.
 
+## Arquivos padrão por projeto
+
+- `AGENTS.md` aponta para o contrato canônico `docs/rules.md`; um `CLAUDE.md` local, quando existir, aponta para a mesma fonte. Todo projeto mantém `docs/rules.md` com governança, restrições e particularidades locais; não duplicar regras em adaptadores nem importar stack de outro produto.
+- Todo projeto mantém **`docs/lib.md`**: inventário das bibliotecas/dependências diretas e transitivas críticas, com nome, versão ou faixa conferida no manifesto/lockfile, finalidade e estado. Distinguir dependências efetivamente usadas, ferramentas e referências. Adição, remoção ou alteração de dependência atualiza inventário na mesma mudança; manifests/lockfiles são fonte de versão, não estimativas de memória. Se só houver stdlib, registrar esse fato.
+- `docs/verificacao.md` reúne comandos de build, testes, lint/análise estática, segurança e arquitetura por superfície, com pré-requisitos e alcance. É padrão dos novos projetos; em migração, pode apontar para comandos já mantidos no README para não duplicar fonte. Não guardar logs, status de testes ou aprovação nesse arquivo.
+- Defaults de CI verificam os artefatos e a coerência que puder ser provada por scripts, com adaptadores para os manifests reais. Falha de leitura/configuração ou stack não coberta é lacuna explícita, não inventário vazio aprovado.
+- A skill `adequar-projeto` migra cerimônias e arquivos locais sem substituir regras de negócio/ADRs, ampliar permissões ou declarar compatibilidade/CI sem prova. Mudança de controle mantém classificação e revisão pertinentes.
+
 ## CI proporcional
+
+Transferir para scripts determinísticos os itens mecânicos de code review, segurança, testes e arquitetura: sintaxe, formatação, manifests/inventário, fronteiras declaradas, dependências, permissões e resultados da suíte. Os agentes consultam a evidência do candidato e revisam semântica, riscos e lacunas; CI não substitui automaticamente revisão/QA independente exigida pelo nível. Nenhum modelo de IA é necessário nesses jobs. Consumir minutos de runner/infraestrutura continua sujeito ao orçamento do projeto.
 
 Manter um gate final estável que verifica os checks selecionados e distingue executado, dispensado pela política, falho e cancelado. Cancelado/falho não é aprovação; check obrigatório não selecionado indevidamente bloqueia. Classificação não pode depender só de label escolhida pelo autor.
 
@@ -99,3 +120,9 @@ Definir incremento de versão pela política do produto, sem impor SemVer a proj
 ## Adoção em projetos existentes
 
 Seguir [migração de regras](https://github.com/mclovin137/config-ia/blob/main/docs/migracao-rules.md) no repositório config-ia para adaptar Minerva/Prospero. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
+
+## Métricas do fluxo e Ultron
+
+O Ultron consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito.
+
+A rotina autorizada roda segunda-feira 00:00 America/Sao_Paulo, Luna/medium, e prepara somente relatório/PR de achados sustentados no config-ia. Não aplica correções, faz merge, expõe conversas ou troca destino Git por inferência.

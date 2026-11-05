@@ -1,0 +1,16 @@
+# Comandos de verificação
+
+Este arquivo guarda comandos e alcance, não histórico de resultados. Evidências executadas pertencem ao PR, com SHA e limitações. Pré-requisitos: Python >= 3.11, Bash, Git e gitleaks; clientes autenticados só para instalação e rotina semanal efetiva.
+
+| Comando, na raiz | O que comprova | Limite |
+| --- | --- | --- |
+| `python3 -B -m unittest discover -s agents/scripts/tests -v` | Classificação, configuração, coleta e rotinas com fixtures | Não comprova API externa, disponibilidade de cliente nem qualidade geral do código |
+| `python3 scripts/verificar-config.py` | Configurações/invariantes determinísticas declaradas | Flags e superfícies verificadas estão no --help e na implementação; não é revisão semântica |
+| `python3 scripts/revisar-arquitetura.py --help` | Interface do verificador arquitetural próprio | Execução base/head deve usar refs válidas; cobertura e método constam do relatório |
+| `bash -n scripts/instalar.sh scripts/exportar.sh scripts/sincronizar-diario.sh agents/hooks/*.sh` | Sintaxe shell | Não executa instalação, rede ou efeitos dos hooks |
+| `gitleaks dir --redact --config agents/hooks/gitleaks.toml .` | Scanner de segredos no diretório | Não substitui a guarda de commits antes do push |
+| `python3 agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7` | Agregados persistidos e lacunas de coleta | Não coleta nem chama modelo; ausência de dados não é ausência de uso |
+| `python3 agents/scripts/auditar-tokens-semanal.py --dry-run` | Pré-requisitos/plano da rotina semanal | Não chama modelo, publica PR nem comprova execução externa futura |
+| `systemd-analyze calendar 'Mon *-*-* 00:00:00 America/Sao_Paulo'` | Agenda da rotina Ultron | Execução exige host/WSL e credenciais; Persistent recupera execução perdida |
+
+Os workflows separam code-review, security-review, test-review e architecture-review; o gate integra resultados obrigatórios. Scripts não chamam LLM nesses checks. O deploy padrão é template manual a adaptar ao ambiente autorizado, sem publicação fictícia.

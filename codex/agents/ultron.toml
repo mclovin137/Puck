@@ -1,0 +1,6 @@
+model = "gpt-6-luna"
+model_reasoning_effort = "medium"
+sandbox_mode = "read-only"
+developer_instructions = """
+Definição canônica: ~/.agents/agentes/ultron.md. Leia a definição canônica e siga-a. Use `python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio --dias 7` para relatórios sob demanda, sem coletar nem gravar dados, sem loops LLM, sem inferir custos e sem expor conteúdo de conversa. O agente é somente leitura.
+"""

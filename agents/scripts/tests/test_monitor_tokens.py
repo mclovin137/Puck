@@ -1,0 +1,284 @@
+import importlib.util
+import contextlib
+import io
+import json
+import sqlite3
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+
+SCRIPT = Path(__file__).parents[1] / "monitor-tokens.py"
+spec = importlib.util.spec_from_file_location("monitor_tokens", SCRIPT)
+monitor = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(monitor)
+
+
+def line(obj):
+    return (json.dumps(obj) + "\n").encode()
+
+
+class MonitorTokensTests(unittest.TestCase):
+    def test_codex_fork_usage_ignores_parent_and_incremental_upsert_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "codex"
+            root.mkdir()
+            db = sqlite3.connect(Path(tmp) / "usage.sqlite3")
+            monitor.init_db(db)
+            now = datetime.now(timezone.utc).isoformat()
+            child_id = "22222222-2222-4222-8222-222222222222"
+            path = root / f"rollout-{child_id}.jsonl"
+            path.write_bytes(b"".join([
+                line({"type": "session_meta", "payload": {"id": "11111111-1111-4111-8111-111111111111"}}),
+                line({"type": "turn_context", "payload": {"turn_id": "parent-turn", "model": "parent-model", "effort": "high", "agent_role": "parent-role"}}),
+                line({"type": "response_item", "payload": {"type": "function_call", "name": "exec_command", "call_id": "inherited-tool", "arguments": "cat /opt/skills/old-skill/SKILL.md", "turn_id": "parent-turn"}}),
+                line({"type": "token_usage_record", "payload": {"thread_id": "11111111-1111-4111-8111-111111111111", "turn_id": "parent-turn", "id": "parent-response", "usage": {"input_tokens": 900}}}),
+                line({"type": "session_meta", "payload": {"id": child_id, "agent_role": "worker", "task_id": "T-42"}}),
+                line({"type": "turn_context", "payload": {"turn_id": "child-turn", "model": "gpt-test", "effort": "medium", "agent_role": "worker"}}),
+                line({"type": "response_item", "payload": {"type": "function_call", "name": "exec_command", "call_id": "not-read", "arguments": "touch /opt/skills/not-read/SKILL.md", "turn_id": "child-turn"}}),
+                line({"type": "response_item", "payload": {"type": "function_call", "name": "exec_command", "call_id": "own-tool", "arguments": "cat /opt/skills/real-skill/SKILL.md", "turn_id": "child-turn"}}),
+                line({"type": "token_usage_record", "timestamp": now, "payload": {"thread_id": child_id, "turn_id": "child-turn", "id": "response-1", "usage": {"input_tokens": 120, "cached_input_tokens": 30, "cache_write_input_tokens": 9, "output_tokens": 40, "reasoning_output_tokens": 10}}}),
+            ]))
+            self.assertEqual(monitor.ingest(db, "codex", root), (1, 0))
+            self.assertEqual(monitor.ingest(db, "codex", root), (0, 0))
+            self.assertEqual(db.execute("SELECT COUNT(*), SUM(input_tokens), SUM(cache_read_tokens), SUM(cache_write_tokens), model, effort, role,task_id FROM usage").fetchone(), (1, 120, 30, 9, "gpt-test", "medium", "worker", "T-42"))
+            self.assertEqual(db.execute("SELECT skill,provenance,confidence FROM skill_events").fetchall(), [("real-skill", "codex_skill_md_path", "heuristica")])
+            self.assertNotIn("cat /opt/skills/real-skill/SKILL.md", repr(db.execute("SELECT * FROM skill_events").fetchall()))
+            db.close()
+
+    def test_codex_session_meta_role_parent_enrich_existing_rows_on_reprocess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "codex"
+            root.mkdir()
+            db = sqlite3.connect(Path(tmp) / "usage.sqlite3")
+            # Existing production DB shape from before metadata enrichment.
+            db.execute("CREATE TABLE usage (client TEXT NOT NULL,event_id TEXT NOT NULL,timestamp TEXT,session_id TEXT,parent_id TEXT,role TEXT,model TEXT,effort TEXT,input_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,output_tokens INTEGER,reasoning_tokens INTEGER,PRIMARY KEY(client,event_id))")
+            db.execute("CREATE TABLE cursors (file_key TEXT PRIMARY KEY,offset INTEGER NOT NULL,prefix_sig TEXT)")
+            db.execute("CREATE TABLE file_meta (file_key TEXT PRIMARY KEY,thread_id TEXT)")
+            db.execute("CREATE TABLE turn_meta (file_key TEXT NOT NULL,turn_id TEXT NOT NULL,model TEXT,effort TEXT,role TEXT,parent_agent TEXT,PRIMARY KEY(file_key,turn_id))")
+            monitor.init_db(db)
+            thread = "44444444-4444-4444-8444-444444444444"
+            now = datetime.now(timezone.utc).isoformat()
+            path = root / f"rollout-{thread}.jsonl"
+            path.write_bytes(b"".join([
+                line({"type": "session_meta", "payload": {"id": thread, "agent_role": "worker", "parent_thread_id": "root-thread", "forked_from_id": "ignored-parent", "source": {"subagent": {"thread_spawn": {"agent_role": "nested-role"}}}}}),
+                line({"type": "turn_context", "payload": {"thread_id": thread, "turn_id": "own-turn", "model": "gpt-real-shape", "effort": "medium"}}),
+                line({"type": "token_usage_record", "timestamp": now, "payload": {"thread_id": thread, "turn_id": "own-turn", "id": "response-1", "usage": {"input_tokens": 120, "cached_input_tokens": 30, "output_tokens": 40, "reasoning_output_tokens": 10}}}),
+            ]))
+            key = monitor.hashlib.sha256(str(path.resolve()).encode()).hexdigest()
+            prefix = monitor.hashlib.sha256(path.read_bytes()[:4096]).hexdigest()
+            db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,reasoning_tokens) VALUES (?,?,?,?,?,?,?,?,?)", ("codex", f"{thread}:response-1", now, thread, 120, 30, 7, 40, 10))
+            db.execute("INSERT INTO cursors (file_key,offset,prefix_sig) VALUES (?,?,?)", (key, path.stat().st_size, prefix))
+            db.execute("INSERT INTO file_meta (file_key,thread_id) VALUES (?,?)", (key, thread))
+            db.commit()
+            self.assertEqual(monitor.ingest(db, "codex", root), (0, 0))
+            self.assertIsNone(db.execute("SELECT role FROM usage WHERE client='codex'").fetchone()[0])
+            self.assertEqual(monitor.ingest(db, "codex", root, reprocess=True), (1, 0))
+            self.assertEqual(db.execute("SELECT COUNT(*),role,parent_id,model,effort,input_tokens,cache_write_tokens,output_tokens FROM usage").fetchone(), (1, "worker", "root-thread", "gpt-real-shape", "medium", 120, 7, 40))
+            db.close()
+
+    def test_codex_nested_agent_role_and_forked_from_parent_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "codex"
+            root.mkdir()
+            db = sqlite3.connect(Path(tmp) / "usage.sqlite3")
+            monitor.init_db(db)
+            thread = "55555555-5555-4555-8555-555555555555"
+            now = datetime.now(timezone.utc).isoformat()
+            path = root / f"rollout-{thread}.jsonl"
+            path.write_bytes(b"".join([
+                line({"type": "session_meta", "payload": {"id": thread, "forked_from_id": "parent-thread", "source": {"subagent": {"thread_spawn": {"agent_role": "neo"}}}}}),
+                line({"type": "turn_context", "payload": {"turn_id": "t1", "model": "gpt-real-shape", "effort": "medium"}}),
+                line({"type": "token_usage_record", "timestamp": now, "payload": {"thread_id": thread, "turn_id": "t1", "id": "r1", "usage": {"input_tokens": 10, "output_tokens": 3}}}),
+            ]))
+            self.assertEqual(monitor.ingest(db, "codex", root), (1, 0))
+            self.assertEqual(db.execute("SELECT role,parent_id FROM usage").fetchone(), ("neo", "parent-thread"))
+            db.close()
+
+    def test_sync_scripts_collect_on_feature_branch_without_export_or_push(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            repo = tmp / "repo"
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "agents/scripts").mkdir(parents=True)
+            (repo / "agents/hooks").mkdir(parents=True)
+            marker = tmp / "collected"
+            (repo / "agents/scripts/monitor-tokens.py").write_text(
+                "from pathlib import Path\nPath(" + repr(str(marker)) + ").write_text('ok')\n")
+            export_marker = tmp / "exported"
+            (repo / "scripts/exportar.sh").write_text("#!/bin/sh\ntouch " + str(export_marker) + "\n")
+            (repo / "scripts/exportar.sh").chmod(0o755)
+            shutil.copy(Path(__file__).parents[3] / "scripts/sincronizar-diario.sh", repo / "scripts/sincronizar-diario.sh")
+            shutil.copy(Path(__file__).parents[2] / "hooks/sincronizar-config.sh", repo / "agents/hooks/sincronizar-config.sh")
+            fakebin = tmp / "bin"
+            fakebin.mkdir()
+            git_calls = tmp / "git-calls"
+            fake_git = fakebin / "git"
+            fake_git.write_text("#!/bin/sh\necho \"$*\" >> \"$GIT_CALLS\"\nif [ \"$1\" = branch ]; then echo feature/test; fi\n")
+            fake_git.chmod(0o755)
+            home = tmp / "home"
+            (home / ".agents").mkdir(parents=True)
+            (home / ".agents/.config-ia-repo").write_text(str(repo))
+            env = os.environ.copy()
+            env.update(HOME=str(home), PATH=str(fakebin) + os.pathsep + env["PATH"], GIT_CALLS=str(git_calls), XDG_STATE_HOME=str(home / ".local/state"))
+            subprocess.run(["bash", str(repo / "scripts/sincronizar-diario.sh")], env=env, check=True, timeout=10)
+            self.assertTrue(marker.exists())
+            self.assertFalse(export_marker.exists())
+            self.assertNotIn("push", git_calls.read_text())
+            marker.unlink()
+            subprocess.run(["bash", str(repo / "agents/hooks/sincronizar-config.sh")], input="{}", text=True, env=env, check=True, timeout=10)
+            deadline = time.monotonic() + 5
+            while not marker.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(marker.exists())
+            self.assertFalse(export_marker.exists())
+            self.assertNotIn("push", git_calls.read_text())
+
+    def test_claude_streaming_duplicate_uses_max_and_input_includes_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "claude"
+            root.mkdir()
+            db = sqlite3.connect(Path(tmp) / "usage.sqlite3")
+            monitor.init_db(db)
+            now = datetime.now(timezone.utc).isoformat()
+            def rec(fresh, read, created, output):
+                return {"type": "assistant", "timestamp": now, "sessionId": "s", "parentUuid": "parent-message-not-agent", "attributionAgent": "worker-agent", "agentId": "agent-id", "isSidechain": True, "message": {"id": "msg-1", "model": "claude-test", "usage": {"input_tokens": fresh, "cache_read_input_tokens": read, "cache_creation_input_tokens": created, "output_tokens": output}}}
+            (root / "session.jsonl").write_bytes(line(rec(10, 20, 5, 7)) + line(rec(10, 30, 5, 12)))
+            self.assertEqual(monitor.ingest(db, "claude", root), (2, 0))
+            self.assertEqual(db.execute("SELECT COUNT(*), input_tokens, cache_read_tokens, cache_write_tokens, output_tokens FROM usage").fetchone(), (1, 45, 30, 5, 12))
+            self.assertEqual(db.execute("SELECT role,parent_id,session_id FROM usage").fetchone(), ("worker-agent", None, "s"))
+            db.close()
+
+    def test_incomplete_final_jsonl_line_is_retried_and_report_only_does_not_create_db(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            root = tmp / "codex"
+            root.mkdir()
+            db_path = tmp / "usage.sqlite3"
+            db = sqlite3.connect(db_path)
+            monitor.init_db(db)
+            session_id = "33333333-3333-4333-8333-333333333333"
+            path = root / f"rollout-{session_id}.jsonl"
+            prefix = line({"type": "session_meta", "payload": {"id": session_id}})
+            partial = b'{"type":"token_usage_record","payload":{"thread_id":"' + session_id.encode() + b'","id":"r","usage":{"input_tokens":2}}'
+            path.write_bytes(prefix + partial)
+            self.assertEqual(monitor.ingest(db, "codex", root), (0, 0))
+            path.write_bytes(prefix + partial + b"}\n")
+            self.assertEqual(monitor.ingest(db, "codex", root), (1, 0))
+            db.close()
+            absent_db = tmp / "does-not-exist.sqlite3"
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(monitor.main(["--somente-relatorio", "--db", str(absent_db)]), 0)
+            self.assertFalse(absent_db.exists())
+
+    def test_explicit_result_flow_json_is_aggregated_safely_and_idempotently(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "usage.sqlite3"
+            session = "66666666-6666-4666-8666-666666666666"
+            common = ["--db", str(db_path)]
+            result_args = common + ["--registrar-resultado", "--cliente", "codex", "--sessao", session,
+                "--tarefa", "T-123", "--resultado", "aceito", "--agente", "ultron",
+                "--testes-passaram", "2", "--testes-falharam", "1", "--revisao", "aprovada", "--evidencia-id", "ev-abc"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(monitor.main(result_args), 0)
+                self.assertEqual(monitor.main(result_args), 0)
+            start = (datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=5)).isoformat()
+            end = (datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=4)).isoformat()
+            flow_args = common + ["--registrar-fluxo", "--cliente", "codex", "--sessao", session,
+                "--tarefa", "T-123", "--fase", "entrega", "--inicio", start, "--fim", end,
+                "--rodadas-revisao", "1", "--retrabalhos", "0", "--evidencia-id", "flow-1"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(monitor.main(flow_args), 0)
+            db = sqlite3.connect(db_path)
+            monitor.put(db, {"client": "codex", "event_id": "private-response-id", "timestamp": (datetime.fromisoformat(start) + timedelta(seconds=30)).isoformat(),
+                "session_id": session, "parent_id": None, "role": "worker", "model": "gpt-model", "effort": "medium",
+                "input_tokens": 10, "cache_read_tokens": 2, "cache_write_tokens": None, "output_tokens": 4, "reasoning_tokens": None, "task_id": "T-123"})
+            db.commit()
+            report = monitor.json_report(db, 7)
+            serialized = json.dumps(report, ensure_ascii=False)
+            self.assertNotIn(session, serialized)
+            self.assertNotIn("T-123", serialized)
+            self.assertNotIn("private-response-id", serialized)
+            self.assertEqual(report["qualidade"]["amostras"], 1)
+            self.assertEqual(report["qualidade"]["taxa_aceite"], 1.0)
+            self.assertEqual(report["fluxo"]["por_fase"][-1]["duracao_segundos"]["soma"], 60.0)
+            self.assertEqual(report["fluxo"]["tokens_por_entrega"]["tokens"]["entrada"], 10)
+            self.assertFalse(report["fluxo"]["tokens_por_entrega"]["tokens_aditivos"])
+            db.close()
+
+    def test_flow_rejects_reversed_interval_and_json_absent_database_has_schema(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "invalid.sqlite3"
+            args = ["--db", str(db_path), "--registrar-fluxo", "--cliente", "codex", "--sessao", "abc",
+                    "--tarefa", "T-1", "--fase", "validacao", "--inicio", "2026-11-04T12:00:00Z", "--fim", "2026-11-04T11:00:00Z"]
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                monitor.main(args)
+            self.assertFalse(db_path.exists())
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(monitor.main(["--db", str(db_path), "--somente-relatorio", "--json"]), 0)
+            absent = json.loads(output.getvalue())
+            self.assertFalse(absent["coleta"]["banco_disponivel"])
+            self.assertIn("fluxo", absent)
+            existing = Path(tmp) / "existing.sqlite3"
+            db = sqlite3.connect(existing)
+            monitor.init_db(db)
+            db.commit()
+            db.close()
+            before = existing.read_bytes()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(monitor.main(["--db", str(existing), "--somente-relatorio", "--json"]), 0)
+            self.assertEqual(existing.read_bytes(), before)
+
+    def test_json_reader_handles_pre_enrichment_database_without_mutating_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "legacy.sqlite3"
+            db = sqlite3.connect(db_path)
+            db.execute("CREATE TABLE usage (client TEXT NOT NULL,event_id TEXT NOT NULL,timestamp TEXT,session_id TEXT,parent_id TEXT,role TEXT,model TEXT,effort TEXT,input_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,output_tokens INTEGER,reasoning_tokens INTEGER,PRIMARY KEY(client,event_id))")
+            now = datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT INTO usage VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", ("codex", "private-response", now, "private-session", None, None, "gpt-model", "medium", 10, 2, None, 4, None))
+            db.commit()
+            db.close()
+            before = db_path.read_bytes()
+            db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            report = monitor.json_report(db, 7)
+            db.close()
+            serialized = json.dumps(report)
+            self.assertNotIn("private-response", serialized)
+            self.assertNotIn("private-session", serialized)
+            self.assertEqual(report["por_tarefa"][0]["categoria"], "desconhecida")
+            self.assertEqual(report["coleta"]["clientes"]["codex"]["eventos"], None)
+            self.assertEqual(db_path.read_bytes(), before)
+
+    def test_database_and_report_do_not_contain_conversation_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "claude"
+            root.mkdir()
+            db_path = Path(tmp) / "usage.sqlite3"
+            db = sqlite3.connect(db_path)
+            monitor.init_db(db)
+            now = datetime.now(timezone.utc).isoformat()
+            record = {"type": "assistant", "timestamp": now, "sessionId": "claude-session", "prompt": "PRIVATE_PROMPT", "message": {"id": "m", "model": "model-x", "content": [{"type": "text", "text": "PRIVATE_OUTPUT"}, {"type": "tool_use", "id": "toolu_1", "name": "Skill", "input": {"skill": "humanizer", "prompt": "PRIVATE_SKILL_ARGUMENT"}}], "usage": {"input_tokens": 4, "output_tokens": 2}}}
+            (root / "session.jsonl").write_bytes(line(record))
+            monitor.ingest(db, "claude", root)
+            report = monitor.summarize(db, 7)
+            stored = repr(db.execute("SELECT * FROM usage").fetchall())
+            stored += repr(db.execute("SELECT * FROM skill_events").fetchall())
+            public = json.dumps(monitor.json_report(db, 7), ensure_ascii=False)
+            self.assertNotIn("PRIVATE_PROMPT", report + stored)
+            self.assertNotIn("PRIVATE_OUTPUT", report + stored)
+            self.assertNotIn("PRIVATE_SKILL_ARGUMENT", report + stored)
+            self.assertNotIn("PRIVATE_PROMPT", public)
+            self.assertNotIn("claude-session", public)
+            self.assertEqual(db.execute("SELECT skill FROM skill_events").fetchone(), ("humanizer",))
+            db.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

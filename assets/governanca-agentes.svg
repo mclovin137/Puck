@@ -1,90 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1420" viewBox="0 0 1100 1420" role="img" aria-labelledby="title desc"><title id="title">Minha governança de IA</title><desc id="desc">Nove agentes, roadmap e fluxo flexível, base de conhecimento, guardrails, qualidade e integrações.</desc><rect width="1100" height="1420" fill="#0a1425"/>
-<text x="55" y="52" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#61a1ff" text-anchor="start">A G E N T I C   E N G I N E E R I N G</text>
-<text x="55" y="112" font-family="Arial,Helvetica,sans-serif" font-size="47" font-weight="700" fill="#f0f5fe" text-anchor="start">Minha governança de IA</text>
-<text x="55" y="153" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" fill="#aebddd" text-anchor="start">7 agentes base + Produto e Designer sob demanda</text>
-<rect x="225" y="185" width="650" height="113" rx="14" stroke="#468fff" fill="#122541" stroke-width="2"/>
-<text x="550" y="226" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="700" fill="#f2f5fc" text-anchor="middle">Oráculo · Orquestração da sessão</text>
-<text x="550" y="256" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="middle">Escolhe o fluxo, delega quando necessário e mantém</text>
-<text x="550" y="278" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="middle">contexto, evidências e continuidade</text>
-<path d="M550 298V317M200 317H900M200 317V348M550 317V348M900 317V348" fill="none" stroke="#38608c" stroke-width="2"/>
-<text x="55" y="340" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#32dbd1" text-anchor="start">AGENTES ESPECIALIZADOS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="2250" viewBox="0 0 1100 2250" role="img" aria-labelledby="title desc">
+<title id="title">Governança de IA — Ultron e Zima Blue</title>
+<desc id="desc">Dez papéis, cerimônias leves, normais ou críticas; esforço máximo medium. Ultron analisa métricas e propõe melhorias por PR toda segunda à meia-noite de São Paulo. Logs locais sem conteúdo de conversa.</desc>
+<rect width="1100" height="2250" fill="#0a1425"/>
+<text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start">A G E N T I C   E N G I N E E R I N G</text>
+<text x="55" y="108" font-family="Arial,Helvetica,sans-serif" font-size="46" font-weight="700" fill="#f0f5fe" text-anchor="start">Minha governança de IA</text>
+<text x="55" y="148" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="400" fill="#aebddd" text-anchor="start">10 papéis · especialistas por gatilho · esforço máximo medium</text>
+<rect x="225" y="185" width="650" height="112" rx="14" stroke="#468fff" fill="#122541" stroke-width="2"/>
+<text x="550" y="226" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="700" fill="#f2f5fc" text-anchor="middle">Oráculo · sessão principal</text>
+<text x="550" y="256" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="middle">Classifica o risco, implementa ou delega</text>
+<text x="550" y="281" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="middle">Mantém contexto útil e evidências</text>
+<path d="M550 297V316M200 316H900M200 316V342M550 316V342M900 316V342" fill="none" stroke="#38608c" stroke-width="2"/>
+<text x="55" y="342" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#32dbd1" text-anchor="start">PAPÉIS ACIONADOS CONFORME A NECESSIDADE</text>
 <rect x="55" y="365" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="55" y="365" width="320" height="5" rx="2" fill="#2eb9f1"/>
-<text x="75" y="408" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Yoda</text>
-<text x="75" y="435" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#2eb9f1" text-anchor="start">Arquitetura</text>
-<text x="75" y="459" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">ADRs · HLD · revisão</text>
+<text x="75" y="405" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Yoda</text>
+<text x="75" y="433" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#2eb9f1" text-anchor="start">Arquitetura</text>
+<text x="75" y="457" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">ADRs · fronteiras · revisão</text>
 <rect x="390" y="365" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="390" y="365" width="320" height="5" rx="2" fill="#b279ef"/>
-<text x="410" y="408" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Severino</text>
-<text x="410" y="435" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#b279ef" text-anchor="start">Implementação</text>
-<text x="410" y="459" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">código · testes · docs</text>
+<text x="410" y="405" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Severino</text>
+<text x="410" y="433" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#b279ef" text-anchor="start">Implementação</text>
+<text x="410" y="457" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">código · testes · documentação</text>
 <rect x="725" y="365" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="725" y="365" width="320" height="5" rx="2" fill="#39d6ac"/>
-<text x="745" y="408" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Patrick Jane</text>
-<text x="745" y="435" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#39d6ac" text-anchor="start">QA</text>
-<text x="745" y="459" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">casos · evidências · validação</text>
+<text x="745" y="405" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Patrick Jane</text>
+<text x="745" y="433" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#39d6ac" text-anchor="start">Qualidade</text>
+<text x="745" y="457" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">estratégia · evidências · QA</text>
 <rect x="55" y="493" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="55" y="493" width="320" height="5" rx="2" fill="#f571a4"/>
-<text x="75" y="536" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Neo</text>
-<text x="75" y="563" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#f571a4" text-anchor="start">Segurança</text>
-<text x="75" y="587" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">diagnóstico · riscos · parecer</text>
+<text x="75" y="533" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Neo</text>
+<text x="75" y="561" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#f571a4" text-anchor="start">Segurança e investigação</text>
+<text x="75" y="585" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">hipóteses · diagnóstico · parecer</text>
 <rect x="390" y="493" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="390" y="493" width="320" height="5" rx="2" fill="#f8c84b"/>
-<text x="410" y="536" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Jarvis</text>
-<text x="410" y="563" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#f8c84b" text-anchor="start">SRE / DevOps</text>
-<text x="410" y="587" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">gates · deploy · rollback</text>
+<text x="410" y="533" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Jarvis</text>
+<text x="410" y="561" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#f8c84b" text-anchor="start">SRE / DevOps</text>
+<text x="410" y="585" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">liberação · recuperação · operação</text>
 <rect x="725" y="493" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="725" y="493" width="320" height="5" rx="2" fill="#b279ef"/>
-<text x="745" y="536" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">C4 Generator</text>
-<text x="745" y="563" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#b279ef" text-anchor="start">Diagramas</text>
-<text x="745" y="587" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">C1 a C4 fundamentados</text>
-<text x="55" y="649" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#6c9ff9" text-anchor="start">ROADMAP E FLUXO DE DESENVOLVIMENTO</text>
-<rect x="55" y="670" width="990" height="224" rx="14" stroke="#447bec" fill="#0f213c" stroke-width="2"/>
-<text x="80" y="718" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="700" fill="#f2f5fc" text-anchor="start">Fluxo flexível, sem perder governança</text>
-<rect x="80" y="742" width="179" height="54" rx="8" stroke="#588ffc" fill="#122744" stroke-width="2"/>
-<text x="169.5" y="775" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Refinar tarefa</text>
-<text x="265" y="774" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#aebddd" text-anchor="middle">›</text>
-<rect x="271" y="742" width="179" height="54" rx="8" stroke="#588ffc" fill="#122744" stroke-width="2"/>
-<text x="360.5" y="775" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Planejar</text>
-<text x="456" y="774" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#aebddd" text-anchor="middle">›</text>
-<rect x="462" y="742" width="179" height="54" rx="8" stroke="#588ffc" fill="#122744" stroke-width="2"/>
-<text x="551.5" y="775" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Implementar</text>
-<text x="647" y="774" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#aebddd" text-anchor="middle">›</text>
-<rect x="653" y="742" width="179" height="54" rx="8" stroke="#588ffc" fill="#122744" stroke-width="2"/>
-<text x="742.5" y="775" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Validar</text>
-<text x="838" y="774" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#aebddd" text-anchor="middle">›</text>
-<rect x="844" y="742" width="179" height="54" rx="8" stroke="#29cda7" fill="#122744" stroke-width="2"/>
-<text x="933.5" y="775" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Entregar</text>
-<text x="83" y="837" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="400" fill="#aebddd" text-anchor="start">• Níveis: leve, normal e crítica</text>
-<text x="83" y="869" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="400" fill="#aebddd" text-anchor="start">• Produto e Designer por necessidade</text>
-<text x="535" y="837" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">• Subagentes em paralelo quando fizer sentido</text>
-<text x="535" y="869" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">• Decisões e lacunas sobem para o usuário</text>
-<text x="55" y="936" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#edc657" text-anchor="start">O QUE SUSTENTA O TIME</text>
-<rect x="55" y="956" width="486" height="144" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
-<rect x="55" y="969" width="5" height="116" rx="2" fill="#549bff"/>
-<text x="80" y="991" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Base de conhecimento</text>
-<text x="83" y="1021" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• AGENTS.md, ADRs e playbooks</text>
-<text x="83" y="1045" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Skills reutilizáveis</text>
-<text x="83" y="1069" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• ai-memory para handoff e contexto</text>
-<rect x="559" y="956" width="486" height="144" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
-<rect x="559" y="969" width="5" height="116" rx="2" fill="#f26b9a"/>
-<text x="584" y="991" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Guardrails fail-closed</text>
-<text x="587" y="1021" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Gitleaks bloqueia segredos</text>
-<text x="587" y="1045" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Destrutivos só com autorização</text>
-<text x="587" y="1069" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Ninguém aprova o próprio trabalho</text>
-<rect x="55" y="1114" width="486" height="144" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
-<rect x="55" y="1127" width="5" height="116" rx="2" fill="#2cd4b5"/>
-<text x="80" y="1149" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Qualidade proporcional</text>
-<text x="83" y="1179" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• TDD quando aplicável</text>
-<text x="83" y="1203" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Revisores conforme o risco</text>
-<text x="83" y="1227" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Evidência antes de concluir</text>
-<rect x="559" y="1114" width="486" height="144" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
-<rect x="559" y="1127" width="5" height="116" rx="2" fill="#f0c553"/>
-<text x="584" y="1149" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Integrações e execução</text>
-<text x="587" y="1179" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• Claude Code + Codex</text>
-<text x="587" y="1203" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• GitHub, hooks e plugins</text>
-<text x="587" y="1227" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#b2c0d3" text-anchor="start">• MCPs conforme disponibilidade</text>
-<path d="M55 1297H1045" stroke="#2c4163"/>
-<text x="550" y="1340" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="700" fill="#f2f5fc" text-anchor="middle">IA não substitui engenharia.</text>
-<text x="550" y="1381" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" fill="#65a2ff" text-anchor="middle">Ela exige mais engenharia e flexibilidade no fluxo.</text>
+<text x="745" y="533" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">C4 Generator</text>
+<text x="745" y="561" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#b279ef" text-anchor="start">Diagramas</text>
+<text x="745" y="585" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">C1 a C4 sustentados em fontes</text>
+<rect x="55" y="621" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
+<rect x="55" y="621" width="320" height="5" rx="2" fill="#f3986d"/>
+<text x="75" y="661" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Produto</text>
+<text x="75" y="689" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#f3986d" text-anchor="start">Problema e valor</text>
+<text x="75" y="713" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">escopo · prioridade · aceite</text>
+<rect x="390" y="621" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
+<rect x="390" y="621" width="320" height="5" rx="2" fill="#2eb9f1"/>
+<text x="410" y="661" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Zima Blue</text>
+<text x="410" y="689" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#2eb9f1" text-anchor="start">Interface e design</text>
+<text x="410" y="713" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">UX/UI · Figma · acessibilidade</text>
+<rect x="725" y="621" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
+<rect x="725" y="621" width="320" height="5" rx="2" fill="#39d6ac"/>
+<text x="745" y="661" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Ultron</text>
+<text x="745" y="689" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#39d6ac" text-anchor="start">Uso de tokens</text>
+<text x="745" y="713" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">métricas · resultados · melhorias</text>
+<text x="55" y="786" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#6c9ff9" text-anchor="start">FLUXO PROPORCIONAL AO RISCO</text>
+<rect x="55" y="806" width="990" height="255" rx="14" stroke="#447bec" fill="#0f213c" stroke-width="2"/>
+<text x="80" y="847" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Refinar e planejar quando houver necessidade</text>
+<rect x="80" y="870" width="218" height="50" rx="14" stroke="#588ffc" fill="#122744" stroke-width="2"/>
+<text x="189" y="902" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Entender o pedido</text>
+<text x="308" y="902" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" fill="#aebddd" text-anchor="middle">›</text>
+<rect x="319" y="870" width="218" height="50" rx="14" stroke="#588ffc" fill="#122744" stroke-width="2"/>
+<text x="428" y="902" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Implementar</text>
+<text x="547" y="902" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" fill="#aebddd" text-anchor="middle">›</text>
+<rect x="558" y="870" width="218" height="50" rx="14" stroke="#588ffc" fill="#122744" stroke-width="2"/>
+<text x="667" y="902" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Verificar</text>
+<text x="786" y="902" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" fill="#aebddd" text-anchor="middle">›</text>
+<rect x="797" y="870" width="218" height="50" rx="14" stroke="#588ffc" fill="#122744" stroke-width="2"/>
+<text x="906" y="902" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f4f6fc" text-anchor="middle">Entregar por PR</text>
+<text x="82" y="955" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Leve: prova pertinente; sem especialistas obrigatórios</text>
+<text x="82" y="987" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Normal: testes afetados e uma revisão independente</text>
+<text x="82" y="1019" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Crítica: revisão e QA independentes; segurança/operação por gatilho</text>
+<text x="55" y="1101" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#39d6ac" text-anchor="start">ULTRON · ROTINA SEMANAL</text>
+<rect x="55" y="1122" width="990" height="146" rx="14" stroke="#2b9f8c" fill="#0d282d" stroke-width="2"/>
+<text x="80" y="1161" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="700" fill="#f2f5fc" text-anchor="start">Segunda-feira · 00:00 · America/Sao_Paulo</text>
+<text x="80" y="1193" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Coleta local → análise Luna / medium → PR com achados fundamentados</text>
+<text x="80" y="1222" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Tokens por agente, tarefa e skill · resultados observados · logs sanitizados</text>
+<text x="80" y="1249" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">Método e lacunas explícitos · propostas verificáveis · sem merge automático</text>
+<text x="55" y="1310" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#edc657" text-anchor="start">CONTEXTO E CONTROLES</text>
+<rect x="55" y="1330" width="486" height="142" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
+<text x="79" y="1365" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#f2f5fc" text-anchor="start">Contexto útil</text>
+<text x="80" y="1397" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Continuidade no mesmo bloco</text>
+<text x="80" y="1423" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Briefings curtos em tarefas independentes</text>
+<text x="80" y="1449" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Skills e referências sob demanda</text>
+<rect x="559" y="1330" width="486" height="142" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
+<text x="583" y="1365" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#f2f5fc" text-anchor="start">Segurança preservada</text>
+<text x="584" y="1397" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Gitleaks e permissões mantidos</text>
+<text x="584" y="1423" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Nenhuma conversa publicada nos logs</text>
+<text x="584" y="1449" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Merge e custo novo só com autorização</text>
+<rect x="55" y="1490" width="486" height="142" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
+<text x="79" y="1525" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#f2f5fc" text-anchor="start">Evidência e qualidade</text>
+<text x="80" y="1557" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Testes proporcionais ao efeito</text>
+<text x="80" y="1583" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Reuso com SHA e alcance comprovados</text>
+<text x="80" y="1609" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Assertividade exige amostra e método</text>
+<rect x="559" y="1490" width="486" height="142" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
+<text x="583" y="1525" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" fill="#f2f5fc" text-anchor="start">Claude Code + Codex</text>
+<text x="584" y="1557" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Modelos escolhidos no início do bloco</text>
+<text x="584" y="1583" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Esforços permitidos: low e medium</text>
+<text x="584" y="1609" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">• Coletor sem LLM; análise só na rotina</text>
+<text x="55" y="1678" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#61a1ff" text-anchor="start">SINCRONIZAÇÃO LOCAL ↔ GIT</text>
+<rect x="55" y="1698" width="990" height="159" rx="14" stroke="#447bec" fill="#0f213c" stroke-width="2"/>
+<text x="80" y="1730" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">Local → Git: exportar → revisar → gitleaks → commit / push</text>
+<text x="80" y="1762" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">Git → local: fetch / integrar → instalar com backup → reiniciar</text>
+<text x="80" y="1792" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">Hook e rotina diária: mutações automáticas somente na main.</text>
+<text x="80" y="1819" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">Outras branches: métricas locais e publicação explícita por PR.</text>
+<text x="80" y="1845" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">Conflitos e scanner bloqueiam; credenciais e conversas ficam locais.</text>
+<text x="55" y="1903" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#39d6ac" text-anchor="start">REVISÕES DETERMINÍSTICAS NA CI</text>
+<rect x="55" y="1925" width="990" height="178" rx="14" stroke="#2b9f8c" fill="#0d282d" stroke-width="2"/>
+<text x="80" y="1962" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="700" fill="#f2f5fc" text-anchor="start">Código · Segurança · Testes · Arquitetura</text>
+<text x="80" y="1995" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Scripts e artefatos por SHA; sem LLM nos checks.</text>
+<text x="80" y="2025" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Falha, cancelamento ou ausência obrigatória bloqueiam o gate.</text>
+<text x="80" y="2054" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Agentes revisam semântica, risco e lacunas com evidências.</text>
+<text x="80" y="2082" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="start">Padrões: docs/rules.md · docs/lib.md · docs/verificacao.md</text>
+<path d="M55 2140H1045" stroke="#2c4163"/>
+<text x="550" y="2187" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#65a2ff" text-anchor="middle">As regras canônicas estão em agents/rules.md</text>
+<text x="550" y="2220" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" fill="#aebddd" text-anchor="middle">PR propõe mudanças; revisão e autorização governam a entrega.</text>
 </svg>

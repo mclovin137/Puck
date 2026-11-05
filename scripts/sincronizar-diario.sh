@@ -15,6 +15,16 @@ echo "== $(date -Is)"
 cd "$repo" || exit 1
 falha() { echo "FALHA: $*"; exit 1; }
 
+# Coleta local de metadados antes de qualquer saída por branch ou Git sem mudanças.
+if ! python3 "$repo/agents/scripts/monitor-tokens.py" --dias 7 >/dev/null; then
+  echo "AVISO: coleta de uso de tokens falhou; sincronização continua"
+fi
+branch=$(git branch --show-current 2>/dev/null || true)
+if [ "$branch" != "main" ]; then
+  echo "branch '$branch': apenas coleta de tokens; sincronização automática restrita a main"
+  exit 0
+fi
+
 "$repo/scripts/exportar.sh" >/dev/null || falha "exportar.sh"
 permitidos=(agents claude codex infra scripts assets docs README.md .gitignore)
 if [ -n "$(git status --porcelain -- "${permitidos[@]}")" ]; then

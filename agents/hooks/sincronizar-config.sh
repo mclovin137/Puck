@@ -4,15 +4,25 @@
 set -u
 cat >/dev/null  # consome a entrada do hook
 repo=$(cat "$HOME/.agents/.config-ia-repo" 2>/dev/null) || exit 0
-[ -x "$repo/scripts/exportar.sh" ] || exit 0
 log="$HOME/.local/state/config-ia/sincronizar.log"; mkdir -p "$(dirname "$log")"
 (
   exec 9>"$HOME/.local/state/config-ia/sincronizar.lock"
   flock -n 9 || exit 0
   {
     echo "== $(date -Is)"
+    if [ -f "$repo/agents/scripts/monitor-tokens.py" ]; then
+      python3 "$repo/agents/scripts/monitor-tokens.py" --dias 7 >/dev/null || echo "AVISO: coleta de uso de tokens falhou; hook continua"
+    else
+      echo "AVISO: coletor de uso de tokens indisponível"
+    fi
+    [ -x "$repo/scripts/exportar.sh" ] || { echo "exportar.sh indisponível; somente coleta executada"; exit 0; }
+    cd "$repo" || { echo "repositório indisponível; somente coleta executada"; exit 0; }
+    branch=$(git branch --show-current 2>/dev/null || true)
+    if [ "$branch" != "main" ]; then
+      echo "branch '$branch': somente coleta; export/commit/push automáticos restritos a main"
+      exit 0
+    fi
     "$repo/scripts/exportar.sh" >/dev/null
-    cd "$repo"
     if [ -z "$(git status --porcelain)" ]; then echo "sem mudanças"; exit 0; fi
     gitleaks=$(command -v gitleaks || echo "$HOME/.local/bin/gitleaks")
     if ! "$gitleaks" dir --no-banner --redact --config "$HOME/.agents/hooks/gitleaks.toml" . >/dev/null 2>&1; then
