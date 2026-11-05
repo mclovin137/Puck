@@ -22,7 +22,7 @@ Este adaptador foi desenvolvido para a configuração Python deste repositório.
 
 ## CD
 
-Não copie um workflow de publicação por padrão. Configure CD apenas após declarar o alvo, o processo de publicação e recuperação, o ambiente protegido com aprovação exigida, a validação da execução CI bem-sucedida para o mesmo SHA de 40 caracteres e o script `scripts/cd/publicar.sh`. A publicação deve receber somente esse SHA imutável. Ausência de qualquer pré-condição deve falhar; não substitua por `echo`, `true` ou deploy de exemplo. A configuração deste repositório não instala nem ativa publicação.
+Template opcional em [`cd/`](cd/README.md) (`aplicar-template-projeto.py --com-cd`): `cd-production.yml` por tag, `rollback.yml` manual e scripts `scripts/cd/*.sh` que falham até serem adaptados; referência Cloud Run em `cd/adaptadores/`. Não copie publicação fictícia: sem alvo, processo de recuperação, ambiente protegido e SHA imutável, não há CD. A configuração deste repositório não instala nem ativa publicação.
 
 ## Pentest (`pentest.yml`)
 

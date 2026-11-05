@@ -81,6 +81,22 @@ class AplicarTemplateTests(unittest.TestCase):
                         "scripts/pentest/zap-plan.py", "security/pentest/escopo.json"):
                 self.assertTrue((Path(tmp) / rel).is_file(), rel)
 
+    def test_cd_opcional_e_stubs_falham_ate_adaptar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            self.assertFalse((Path(tmp) / ".github/workflows/cd-production.yml").exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp, "--com-cd")
+            for rel in (".github/workflows/cd-production.yml", ".github/workflows/rollback.yml", "scripts/cd/publicar.sh"):
+                self.assertTrue((Path(tmp) / rel).is_file(), rel)
+            for s in ("construir", "publicar", "migrar", "smoke", "rollback"):
+                r = subprocess.run(["bash", str(Path(tmp) / f"scripts/cd/{s}.sh")], capture_output=True)
+                self.assertEqual(r.returncode, 1, s)
+            cd = (Path(tmp) / ".github/workflows/cd-production.yml").read_text()
+            self.assertRegex(cd, r"(?m)^on:\n  push:\n    tags:")
+            self.assertNotIn("workflow_dispatch", cd)
+            self.assertNotRegex((Path(tmp) / ".github/workflows/rollback.yml").read_text(), r"run:.*\$\{\{ *inputs")
+
     def test_stubs_de_ci_falham_ate_serem_adaptados(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.aplicar(tmp)

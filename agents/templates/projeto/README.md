@@ -1,7 +1,7 @@
 # Template de projeto
 
 Arquivos base para um projeto usar o Puck no Claude Code e no Codex. Aplicar com
-`python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--dry-run]`,
+`python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--com-cd] [--dry-run]`,
 que **nunca sobrescreve** arquivo existente (lista o que manteve para revisão manual) e acrescenta
 ao `.gitignore` só as linhas que faltam.
 
@@ -15,6 +15,7 @@ ao `.gitignore` só as linhas que faltam.
 | `scripts/ci/*-review.sh` | aqui | Revisões determinísticas da CI; **falham até serem adaptadas** |
 | `.github/workflows/ci.yml`, `metricas-fluxo.yml` | `../ci/` | CI com gate e métricas de eficiência do fluxo |
 | `docs/rules.md`, `docs/lib.md`, `docs/verificacao.md`, `docs/roadmap.md` | `../docs/` | Contrato, inventário de bibliotecas, comandos de verificação e roadmap (cada item = uma versão) |
+| `.github/workflows/cd-production.yml`, `rollback.yml`, `scripts/cd/*.sh` (com `--com-cd`) | `../ci/cd/` | CD por tag e rollback manual; stubs falham até adaptar |
 | `.github/workflows/pentest.yml`, `scripts/pentest/*.py`, `security/pentest/escopo.json` (com `--com-pentest`) | `../ci/` | Pentest sob demanda (Mr. Robot) |
 
 Depois de aplicar: preencher os campos `<...>` dos docs, adaptar `scripts/ci/*` à stack e abrir PR. O `.ai-memory.toml` é criado pelo hook `marcar-memoria` ao abrir a sessão.
