@@ -4,7 +4,7 @@
 # (rules.md) e é proposta por PR (manutencao/sincronizar-diario.sh); instalar o que chega a main é manual.
 set -u
 cat >/dev/null  # consome a entrada do hook
-log="$HOME/.local/state/config-ia/sincronizar.log"; mkdir -p "$(dirname "$log")"
+log="$HOME/.local/state/puck/sincronizar.log"; mkdir -p "$(dirname "$log")"
 (
   {
     echo "== $(date -Is) (fim de sessão)"

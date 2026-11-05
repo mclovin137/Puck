@@ -1,5 +1,5 @@
 [Unit]
-Description=Sincroniza config-ia (máquina <-> GitHub)
+Description=Sincroniza puck (máquina <-> GitHub)
 Wants=network-online.target
 After=network-online.target
 
@@ -7,5 +7,5 @@ After=network-online.target
 Type=oneshot
 Environment="HOME=__HOME__"
 Environment="PATH=__BIN_DIR__:__HOME__/.local/bin:/usr/local/bin:/usr/bin:/bin"
-ExecStart="__HOME__/.local/lib/config-ia/sincronizar-diario.sh"
+ExecStart="__HOME__/.local/lib/puck/sincronizar-diario.sh"
 TimeoutStartSec=900

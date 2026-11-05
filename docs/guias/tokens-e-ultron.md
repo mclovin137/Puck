@@ -23,19 +23,19 @@ python3 ~/.agents/scripts/monitor-tokens.py --dias 7
 python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio --dias 7
 ```
 
-Dados em `${XDG_STATE_HOME:-~/.local/state}/config-ia/tokens/usage.sqlite3`, fora do repositório, com metadados e contadores de uso por cliente/modelo/esforço/papel quando disponíveis. Não guarda prompts, comandos, respostas, código nem credenciais. Cache já faz parte da entrada; raciocínio já faz parte da saída conforme a origem. Não converter totais em custo ou consumo de assinatura nem atribuir custo exato por skill.
+Dados em `${XDG_STATE_HOME:-~/.local/state}/Puck/tokens/usage.sqlite3`, fora do repositório, com metadados e contadores de uso por cliente/modelo/esforço/papel quando disponíveis. Não guarda prompts, comandos, respostas, código nem credenciais. Cache já faz parte da entrada; raciocínio já faz parte da saída conforme a origem. Não converter totais em custo ou consumo de assinatura nem atribuir custo exato por skill.
 
 A primeira coleta importa o histórico suportado disponível; as seguintes leem incrementalmente. Cobertura, formatos antigos ausentes, campos desconhecidos e linhas inválidas são limites explícitos. As métricas não comprovam economia antes de comparação entre tarefas equivalentes concluídas. O monitor não mantém um agente LLM em execução contínua.
 
 ## Análise semanal Ultron de tokens
 
-Às segundas-feiras à meia-noite (America/Sao_Paulo), o timer `config-ia-tokens-semanal.timer` consulta somente agregados do coletor local em janelas móveis de 24 horas e 7 dias. O Ultron usa Codex `gpt-6-luna` em esforço `medium`, em execução efêmera e sandbox `read-only`, com entrada agregada mínima e saída limitada a JSON validado. Sem métricas ou achados sustentados, registra o resultado localmente e não abre PR.
+Às segundas-feiras à meia-noite (America/Sao_Paulo), o timer `Puck-tokens-semanal.timer` consulta somente agregados do coletor local em janelas móveis de 24 horas e 7 dias. O Ultron usa Codex `gpt-6-luna` em esforço `medium`, em execução efêmera e sandbox `read-only`, com entrada agregada mínima e saída limitada a JSON validado. Sem métricas ou achados sustentados, registra o resultado localmente e não abre PR.
 
-Com achados, prepara `docs/analises/tokens/AAAA-MM-DD.md` em branch semanal criada de `origin/main`; aplica gitleaks e a guarda habitual antes de push e abertura da PR. A mesma semana é idempotente: PR existente, branch local/remota existente ou publicação concorrente não é sobrescrita. Erros e eventos são registrados sem prompts, saídas do modelo, IDs ou tokens de autenticação em `${XDG_STATE_HOME:-~/.local/state}/config-ia/tokens/semanal/`. Execução de diagnóstico sem modelo: `python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run`.
+Com achados, prepara `docs/analises/tokens/AAAA-MM-DD.md` em branch semanal criada de `origin/main`; aplica gitleaks e a guarda habitual antes de push e abertura da PR. A mesma semana é idempotente: PR existente, branch local/remota existente ou publicação concorrente não é sobrescrita. Erros e eventos são registrados sem prompts, saídas do modelo, IDs ou tokens de autenticação em `${XDG_STATE_HOME:-~/.local/state}/Puck/tokens/semanal/`. Execução de diagnóstico sem modelo: `python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run`.
 
 O relatório mostra configuração por cliente/modelo/esforço/papel, agente, tarefa e skill apenas onde o coletor tem metadados. Relações skill-sessão podem se sobrepor e não são custo aditivo. Qualidade só usa resultados, testes e revisão explicitamente registrados; lacunas e denominadores aparecem como tais. A análise não infere conteúdo de conversas, custo financeiro ou economia percentual.
 
-O relatório semanal também traz indicadores do fluxo de desenvolvimento: etapas/duração quando registradas, rodadas de revisão, retrabalho e tokens associados às entregas. Metadados GitHub são limitados a datas, estados e contagens de PR/CI de `mclovin137/config-ia`, sem títulos, nomes de pessoas ou código. Tempo abertura→merge de PR não é lead time completo; a distinção aparece no método.
+O relatório semanal também traz indicadores do fluxo de desenvolvimento: etapas/duração quando registradas, rodadas de revisão, retrabalho e tokens associados às entregas. Metadados GitHub são limitados a datas, estados e contagens de PR/CI de `mclovin137/Puck`, sem títulos, nomes de pessoas ou código. Tempo abertura→merge de PR não é lead time completo; a distinção aparece no método.
 
 Para melhorar a cobertura futura, registrar resultado e fase explicitamente ao concluir um bloco, junto ao comando de verificação já necessário. Não inferir o ID da última sessão de outro projeto. Exemplos com IDs/timestamps ilustrativos:
 
@@ -51,9 +51,9 @@ python3 ~/.agents/scripts/monitor-tokens.py --registrar-fluxo \
 Preencher somente resultados e evidências reais. Sem medição, as taxas ficam indisponíveis; associações por sessão/tarefa/skill não são custos causais somáveis. Esse registro não substitui testes, revisão ou aceite do usuário. Para a operação:
 
 ```bash
-systemctl --user list-timers config-ia-tokens-semanal.timer
-systemctl --user status config-ia-tokens-semanal.service
+systemctl --user list-timers Puck-tokens-semanal.timer
+systemctl --user status Puck-tokens-semanal.service
 python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run
 ```
 
-`Persistent=true` recupera a execução quando o host/WSL voltar, se estava desligado. O modo dry-run não chama o modelo, muda Git nem cria PR. A rotina normal faz uma análise efêmera com dados agregados e só publica em config-ia; destinos fetch/push divergentes, conflito ou publicação repetida da semana são bloqueados.
+`Persistent=true` recupera a execução quando o host/WSL voltar, se estava desligado. O modo dry-run não chama o modelo, muda Git nem cria PR. A rotina normal faz uma análise efêmera com dados agregados e só publica em Puck; destinos fetch/push divergentes, conflito ou publicação repetida da semana são bloqueados.

@@ -1,6 +1,6 @@
 # Padrão visual
 
-Padrão para interfaces de projetos novos que adotam o config-ia. Objetivo: telas **fáceis**, com **poucos cliques**, **descritivas**, **sem burocracia** e **vivas** (movimento com propósito). Vanilla CSS/JS, sem build nem dependências.
+Padrão para interfaces de projetos novos que adotam o Puck. Objetivo: telas **fáceis**, com **poucos cliques**, **descritivas**, **sem burocracia** e **vivas** (movimento com propósito). Vanilla CSS/JS, sem build nem dependências.
 
 ## Princípios
 

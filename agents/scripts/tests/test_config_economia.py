@@ -75,7 +75,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         run("git", "init", "-q", "--bare", "-b", "main", str(tmp / "origin.git"))
         repo = tmp / "repo"
         run("git", "clone", "-q", str(tmp / "origin.git"), str(repo))
-        (home / ".agents/.config-ia-repo").write_text(str(repo))
+        (home / ".agents/.puck-repo").write_text(str(repo))
         (repo / "agents/hooks").mkdir(parents=True)
         (repo / "agents/scripts").mkdir()
         (repo / "agents/x.md").write_text("base\n")
@@ -83,7 +83,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         run("git", "add", "-A", cwd=repo); run("git", "commit", "-qm", "base", cwd=repo)
         run("git", "push", "-q", "origin", "main", cwd=repo)
         # Cópia instalada: a rotina real + exportador falso que simula mudança da máquina no alvo recebido.
-        lib = home / ".local/lib/config-ia"; lib.mkdir(parents=True)
+        lib = home / ".local/lib/puck"; lib.mkdir(parents=True)
         (lib / "sincronizar-diario.sh").write_text((ROOT / "manutencao/sincronizar-diario.sh").read_text())
         (lib / "exportar.sh").write_text('#!/bin/sh\necho maquina > "$1/agents/x.md"\n')
         for s in ("sincronizar-diario.sh", "exportar.sh"):
@@ -95,7 +95,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             (fakebin / f).chmod(0o755)
         (tmp / "pendentes").write_text("0\n")
         env.update(PATH=f"{fakebin}{os.pathsep}{env['PATH']}", GH_CALLS=str(tmp / "gh-calls"), GH_PENDENTES=str(tmp / "pendentes"))
-        estado = home / ".local/state/config-ia"; estado.mkdir(parents=True)
+        estado = home / ".local/state/puck"; estado.mkdir(parents=True)
         return env, run, repo, lib, estado
 
     def test_sincronizacao_diaria_em_main_abre_branch_e_nao_toca_main(self):

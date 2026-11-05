@@ -1,5 +1,5 @@
 [Unit]
-Description=Sincroniza config-ia a cada 24h
+Description=Sincroniza puck a cada 24h
 
 [Timer]
 OnCalendar=daily

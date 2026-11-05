@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sincronização diária (timer systemd), sem push em main e sem executar código do repositório:
-# roda da cópia INSTALADA (~/.local/lib/config-ia/, gravada por instalar.sh) e usa o repositório só como dados Git.
+# roda da cópia INSTALADA (~/.local/lib/puck/, gravada por instalar.sh) e usa o repositório só como dados Git.
 # 1. coleta metadados locais de tokens com o coletor instalado (~/.agents/scripts);
 # 2. só faz fetch de origin/main e avisa se há commits a instalar; nunca avança a cópia de trabalho nem reinstala;
 # 3. só se a máquina estiver instalada em origin/main (estado/instalado.sha), exporta a máquina numa worktree isolada e, se houver diferença, passa o gitleaks,
@@ -8,8 +8,8 @@
 # Conflito, bloqueio ou PR de sincronização pendente abortam sem perder nada; ver o log.
 set -uo pipefail
 lib="$(cd "$(dirname "$0")" && pwd)"   # exportar.sh instalado ao lado deste script
-repo=$(cat "$HOME/.agents/.config-ia-repo" 2>/dev/null) || { echo "repositório config-ia não registrado" >&2; exit 0; }
-estado="$HOME/.local/state/config-ia"; mkdir -p "$estado"
+repo=$(cat "$HOME/.agents/.puck-repo" 2>/dev/null) || { echo "repositório puck não registrado" >&2; exit 0; }
+estado="$HOME/.local/state/puck"; mkdir -p "$estado"
 log="$estado/sincronizar-diario.log"
 exec 9>"$estado/sincronizar.lock"   # evita execuções simultâneas da rotina
 flock -w 300 9 || { echo "$(date -Is) lock ocupado; tente depois" >>"$log"; exit 0; }
@@ -71,7 +71,7 @@ git show origin/main:agents/hooks/gitleaks.toml > "$cfg" || falha "gitleaks.toml
 n=$(git -C "$wt" status --porcelain -- "${permitidos[@]}" | wc -l)
 [ "$n" -le 60 ] || falha "$n arquivos alterados (limite 60); revise e commite à mão"
 git -C "$wt" add -- "${permitidos[@]}"
-git -C "$wt" -c core.hooksPath=/dev/null -c user.name="$(git config user.name || echo config-ia)" -c user.email="$(git config user.email || echo config-ia@local)" \
+git -C "$wt" -c core.hooksPath=/dev/null -c user.name="$(git config user.name || echo puck)" -c user.email="$(git config user.email || echo puck@local)" \
   commit -qm "Sincroniza configuração de IA ($host)" \
   -m "Commit automático de manutencao/sincronizar-diario.sh. Mudança de configuração de IA é crítica: revisar antes do merge." \
   || falha "commit"

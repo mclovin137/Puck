@@ -139,7 +139,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, output, "")
         with mock.patch.object(routine, "call", side_effect=fake_call):
             result = routine.collect_github()
-        self.assertEqual(set(result), {"config-ia"})
+        self.assertEqual(set(result), {"puck"})
         for row in result.values():
             self.assertTrue(row["disponivel"])
             self.assertEqual(row["prs_criados"], 1)
@@ -148,24 +148,24 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             self.assertEqual(row["ci_sucesso"], 1)
             self.assertEqual(row["ci_falha"], 1)
             self.assertEqual(row["ci_mediana_duracao_segundos"], 120.0)
-        allowed = {"mclovin137/config-ia"}
+        allowed = {"mclovin137/Puck"}
         self.assertTrue(all(any(repo in " ".join(args) for repo in allowed) for args in seen))
         self.assertTrue(all("title" not in " ".join(args) and "body" not in " ".join(args) for args in seen))
 
     def test_origin_normaliza_https_ssh_e_scp_e_rejeita_credenciais_e_destino_alheio(self):
-        for remote in ("https://github.com/mclovin137/config-ia.git",
-                       "ssh://git@github.com/mclovin137/config-ia.git",
-                       "git@github.com:mclovin137/config-ia.git"):
+        for remote in ("https://github.com/mclovin137/Puck.git",
+                       "ssh://git@github.com/mclovin137/Puck.git",
+                       "git@github.com:mclovin137/Puck.git"):
             with self.subTest(remote=remote):
-                self.assertEqual(routine.normalize_github_remote(remote), "mclovin137/config-ia")
-        for remote in ("https://user:token@github.com/mclovin137/config-ia.git",
-                       "ssh://git:token@github.com/mclovin137/config-ia.git",
-                       "https://github.com:badport/mclovin137/config-ia.git",
-                       "https://github.com/mclovin137/config-ia.git?token=secret",
+                self.assertEqual(routine.normalize_github_remote(remote), "mclovin137/puck")
+        for remote in ("https://user:token@github.com/mclovin137/Puck.git",
+                       "ssh://git:token@github.com/mclovin137/Puck.git",
+                       "https://github.com:badport/mclovin137/Puck.git",
+                       "https://github.com/mclovin137/Puck.git?token=secret",
                        "git@github.com:mclovin137/outro-repo.git",
-                       "https://example.com/mclovin137/config-ia.git"):
+                       "https://example.com/mclovin137/Puck.git"):
             with self.subTest(remote=remote):
-                self.assertNotEqual(routine.normalize_github_remote(remote), "mclovin137/config-ia")
+                self.assertNotEqual(routine.normalize_github_remote(remote), "mclovin137/puck")
 
     def test_fetch_configia_com_pushurl_alheio_aborta_antes_de_coleta_modelo_ou_pr(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -173,7 +173,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             repo.mkdir()
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             subprocess.run(["git", "-C", str(repo), "remote", "add", "origin",
-                            "https://github.com/mclovin137/config-ia.git"], check=True)
+                            "https://github.com/mclovin137/Puck.git"], check=True)
             subprocess.run(["git", "-C", str(repo), "remote", "set-url", "--push", "origin",
                             "git@github.com:mclovin137/outro-repo.git"], check=True)
             errors = io.StringIO()
@@ -207,7 +207,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             self.assertIsNone(routine.existing_pr_or_branch(Path("."), "automation/test"))
         gh_args = next(args for args in seen if args[0] == "gh")
         self.assertIn("--repo", gh_args)
-        self.assertEqual(gh_args[gh_args.index("--repo") + 1], "mclovin137/config-ia")
+        self.assertEqual(gh_args[gh_args.index("--repo") + 1], "mclovin137/Puck")
 
     def test_dry_run_nao_chama_modelo_pr_ou_grava_estado(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -260,12 +260,12 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             self.assertEqual(code, 0)
             model.assert_called_once()
             publish.assert_not_called()
-            log = next((Path(tmp) / "config-ia/tokens/semanal").glob("execucoes.jsonl")).read_text()
+            log = next((Path(tmp) / "puck/tokens/semanal").glob("execucoes.jsonl")).read_text()
             self.assertIn("skip_sem_achados", log)
-            self.assertTrue(routine.model_attempted(Path(tmp) / "config-ia/tokens/semanal", routine.get_week()[1]))
+            self.assertTrue(routine.model_attempted(Path(tmp) / "puck/tokens/semanal", routine.get_week()[1]))
             routine.main(["--repo-root", str(routine.ROOT)])
             model.assert_called_once()
-            log = (Path(tmp) / "config-ia/tokens/semanal/execucoes.jsonl").read_text()
+            log = (Path(tmp) / "puck/tokens/semanal/execucoes.jsonl").read_text()
             self.assertIn("skip_modelo_ja_executado", log)
 
     def test_reexecucao_na_semana_existente_nao_rechama_modelo_nem_publica(self):
@@ -281,7 +281,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             self.assertEqual(code, 0)
             model.assert_not_called()
             publish.assert_not_called()
-            log = next((Path(tmp) / "config-ia/tokens/semanal").glob("execucoes.jsonl")).read_text()
+            log = next((Path(tmp) / "puck/tokens/semanal").glob("execucoes.jsonl")).read_text()
             self.assertIn("pr_da_semana_existente", log)
             self.assertNotIn("PRIVATE", log)
 
@@ -308,21 +308,21 @@ class AuditarTokensSemanalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="teste sistema ") as tmp:
             root = Path(tmp) / "repo config"
             (root / "infra/systemd").mkdir(parents=True)
-            (root / "infra/systemd/config-ia-tokens-semanal.service").write_text(
+            (root / "infra/systemd/puck-tokens-semanal.service").write_text(
                 'WorkingDirectory=__REPO__\nExecStart="/usr/bin/python3" "__REPO__/run.py"\n'
                 'Environment="PATH=__BIN_DIR__:__HOME__/.local/bin:/usr/local/bin:/usr/bin:/bin"\n')
-            (root / "infra/systemd/config-ia-tokens-semanal.timer").write_text(
+            (root / "infra/systemd/puck-tokens-semanal.timer").write_text(
                 'OnCalendar=Mon *-*-* 00:00:00 America/Sao_Paulo\nPersistent=true\n')
-            (root / "infra/systemd/config-ia-sincronizar.service").write_text(
+            (root / "infra/systemd/puck-sincronizar.service").write_text(
                 'Environment="HOME=__HOME__"\nEnvironment="PATH=__BIN_DIR__:/usr/bin"\n')
-            (root / "infra/systemd/config-ia-sincronizar.timer").write_text('OnCalendar=daily\n')
+            (root / "infra/systemd/puck-sincronizar.timer").write_text('OnCalendar=daily\n')
             home = Path(tmp) / 'home user'
             dest = Path(tmp) / 'units'
             dest.mkdir()
             args = ["python3", "-", str(root), str(home), "/opt/node bin/codex", "/opt/node bin", str(dest)]
             import subprocess
             subprocess.run(args, input=body, text=True, check=True)
-            service = (dest / "config-ia-tokens-semanal.service").read_text()
+            service = (dest / "puck-tokens-semanal.service").read_text()
             self.assertIn(f'WorkingDirectory={root}\n', service)
             self.assertIn(f'Environment="PATH=/opt/node bin:{home}/.local/bin:/usr/local/bin:/usr/bin:/bin"', service)
             self.assertNotIn("__REPO__", service)
@@ -353,7 +353,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             routine.validate_findings(json.dumps({"findings": [finding]}))
 
     def test_servico_executa_copia_instalada_e_rotina_nao_executa_codigo_do_repo(self):
-        service = (routine.ROOT / "infra/systemd/config-ia-tokens-semanal.service").read_text()
+        service = (routine.ROOT / "infra/systemd/puck-tokens-semanal.service").read_text()
         exec_line = next(l for l in service.splitlines() if l.startswith("ExecStart="))
         self.assertIn("__HOME__/.agents/scripts/auditar-tokens-semanal.py", exec_line)
         self.assertNotIn("__REPO__", exec_line)
@@ -396,7 +396,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ultron systemd ") as tmp:
             root = Path(tmp) / "config repo"
             root.mkdir()
-            service = (routine.ROOT / "infra/systemd/config-ia-tokens-semanal.service").read_text()
+            service = (routine.ROOT / "infra/systemd/puck-tokens-semanal.service").read_text()
             service = service.replace("__HOME__", str(Path.home())).replace("__REPO__", str(root)).replace("__BIN_DIR__", "/usr/bin")
             unit = Path(tmp) / "ultron-path-regression.service"
             unit.write_text(service)

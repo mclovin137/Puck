@@ -204,10 +204,10 @@ Definir incremento de versão pela política do produto, sem impor SemVer a proj
 
 ## Adoção em projetos existentes
 
-Seguir o [guia de migração](https://github.com/mclovin137/config-ia/blob/main/docs/migracao-rules.md) do repositório config-ia para adequar um projeto existente. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
+Seguir o [guia de migração](https://github.com/mclovin137/Puck/blob/main/docs/migracao-rules.md) do repositório Puck para adequar um projeto existente. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
 
 ## Métricas do fluxo e Ultron
 
 O Ultron consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito.
 
-A rotina autorizada roda segunda-feira 00:00 America/Sao_Paulo, Luna/medium, e prepara somente relatório/PR de achados sustentados no config-ia. Não aplica correções, faz merge, expõe conversas ou troca destino Git por inferência.
+A rotina autorizada roda segunda-feira 00:00 America/Sao_Paulo, Luna/medium, e prepara somente relatório/PR de achados sustentados no Puck. Não aplica correções, faz merge, expõe conversas ou troca destino Git por inferência.

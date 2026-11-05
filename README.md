@@ -1,4 +1,4 @@
-# config-ia
+# Puck
 
 Template de IA para trabalhar com vários agentes: instruções, agentes, skills, hooks, fluxo de desenvolvimento, CI/CD e padrão visual, usados ao mesmo tempo pelo **Claude Code** e pelo **Codex**. Uma definição canônica serve aos dois clientes, a memória entre sessões (ai-memory) e o quadro de contexto da tarefa evitam perda de informação, e mais de um LLM pode trabalhar na mesma tarefa sem refazer o trabalho do outro. Projetos novos ou existentes se modelam em cima dele.
 
@@ -23,7 +23,7 @@ Outros diagramas: [fluxo por versão](docs/assets/fluxo-versao.svg) · [agentes]
 ## Estrutura de pastas
 
 ```text
-config-ia/
+Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
 │   ├── agentes/              11 papéis; neo/ e ultron/ com material de apoio sob demanda
@@ -52,7 +52,7 @@ Toda pasta tem um `README.md` curto com o resumo dos arquivos.
 ## Início rápido
 
 ```bash
-git clone https://github.com/mclovin137/config-ia.git && cd config-ia
+git clone https://github.com/mclovin137/Puck.git && cd Puck
 manutencao/instalar.sh                                    # repositório → máquina (com backup)
 python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design]
 ```
