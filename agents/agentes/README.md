@@ -1,6 +1,6 @@
 # Índice de agentes
 
-**Origem:** adaptado de [Cris042/Minerva `docs/agentes`](https://github.com/Cris042/Minerva/tree/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes) (autor: Cristóvão Augusto). Definição canônica única para **Claude Code** (`~/.claude/agents/*.md`) e **Codex** (`~/.codex/agents/*.toml`); os adaptadores só apontam para cá.
+**Origem:** adaptado de projeto doador público. Definição canônica única para **Claude Code** (`~/.claude/agents/*.md`) e **Codex** (`~/.codex/agents/*.toml`); os adaptadores só apontam para cá.
 
 ## Para o futuro agente
 
@@ -46,24 +46,24 @@ A sessão principal pode implementar e delega por necessidade. Aplicar os nívei
 
 ## Decisões desta configuração
 
-- **Papéis nativos:** cada ferramenta executa os agentes com o próprio mecanismo de subagente; nenhum LLM encaminha trabalho para o outro via shell (as seções "Como é executado" e "Modelo" do Minerva foram removidas por isso).
+- **Papéis nativos:** cada ferramenta executa os agentes com o próprio mecanismo de subagente; nenhum LLM encaminha trabalho para o outro via shell.
 - **Modelos e esforço:** seguir [rules.md](../rules.md#esforço-modelos-e-custo) e os adaptadores de cada cliente; esforço máximo medium, inclusive para Sherlock e Leonardo da Vinci.
 - **Ferramentas:** Yoda e Neo são somente leitura por definição. No Codex isso é imposto pelo sandbox `read-only`; no Claude eles têm Bash (para `git diff`, `gh`, testes de leitura) e a restrição vale por instrução.
 - **Validação:** conforme nível e gatilhos de rules.md; sem trio universal.
 - **Delegação em segundo plano autorizada** para assuntos independentes (skill `paralelizar-agentes`, modo conversa).
 
-## Adaptação
+## Glossário de termos
 
-Termos do Minerva que aparecem no texto preservado e como interpretá-los aqui:
+Termos herdados do projeto doador que ainda aparecem no texto e como interpretá-los:
 
 | No texto | Leia como |
 |---|---|
 | "regra de ferro N", `docs/rules.md`, `roles.md` | regras do projeto atual (`AGENTS.md`/`CLAUDE.md` e documentos indicados por eles) e `~/.agents/AGENTS.md` |
-| base Obsidian, pendência Obsidian, `continuidade.md` | memória do projeto (ai-memory: `ai-memory-handoff`/`ai-memory-durable-pages`) e a documentação versionada; não exigir Obsidian |
+| base de notas externa, `continuidade.md` | memória do projeto (ai-memory: `ai-memory-handoff`/`ai-memory-durable-pages`) e a documentação versionada |
 | free tier, custo zero | restrição de custo definida pelo projeto/usuário; nada pago sem aprovação |
 | FDD, LLD, task `T-NNN` | desenho detalhado e tarefa quando o projeto os usar; não criar por ritual |
 | skill `security-review` | skill `security-audit` |
-| playbooks `docs/playbooks/` | playbooks do projeto; na falta, `~/.agents/referencias/` (`padroes-backend`) |
+| playbooks `docs/playbooks/` | playbooks do projeto; na falta, `~/.agents/playbooks/` (`padroes-backend`) |
 | Oráculo "mãos fora do teclado" | a sessão principal pode implementar; respeitar delegação local explícita e revisão independente exigida pelo nível |
 | aplicação consumidora | o projeto em que o agente está trabalhando |
 

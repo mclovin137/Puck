@@ -131,7 +131,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
                  "updated_at": iso(routine.timedelta(minutes=-8)), "status": "completed", "conclusion": "success"},
                 {"created_at": iso(routine.timedelta(days=-1)), "run_started_at": None,
                  "updated_at": None, "status": "completed", "conclusion": "failure"}]
-        outputs = iter((json.dumps(pulls), json.dumps(runs), json.dumps(pulls), json.dumps(runs)))
+        outputs = iter((json.dumps(pulls), json.dumps(runs)))
         seen = []
         def fake_call(argv, **kwargs):
             seen.append(argv)
@@ -139,7 +139,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, output, "")
         with mock.patch.object(routine, "call", side_effect=fake_call):
             result = routine.collect_github()
-        self.assertEqual(set(result), {"config-ia", "Atena-refatorado"})
+        self.assertEqual(set(result), {"config-ia"})
         for row in result.values():
             self.assertTrue(row["disponivel"])
             self.assertEqual(row["prs_criados"], 1)
@@ -148,7 +148,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             self.assertEqual(row["ci_sucesso"], 1)
             self.assertEqual(row["ci_falha"], 1)
             self.assertEqual(row["ci_mediana_duracao_segundos"], 120.0)
-        allowed = {"mclovin137/config-ia", "mclovin137/Atena-refatorado"}
+        allowed = {"mclovin137/config-ia"}
         self.assertTrue(all(any(repo in " ".join(args) for repo in allowed) for args in seen))
         self.assertTrue(all("title" not in " ".join(args) and "body" not in " ".join(args) for args in seen))
 
@@ -162,7 +162,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
                        "ssh://git:token@github.com/mclovin137/config-ia.git",
                        "https://github.com:badport/mclovin137/config-ia.git",
                        "https://github.com/mclovin137/config-ia.git?token=secret",
-                       "git@github.com:mclovin137/Atena-refatorado.git",
+                       "git@github.com:mclovin137/outro-repo.git",
                        "https://example.com/mclovin137/config-ia.git"):
             with self.subTest(remote=remote):
                 self.assertNotEqual(routine.normalize_github_remote(remote), "mclovin137/config-ia")
@@ -175,7 +175,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "remote", "add", "origin",
                             "https://github.com/mclovin137/config-ia.git"], check=True)
             subprocess.run(["git", "-C", str(repo), "remote", "set-url", "--push", "origin",
-                            "git@github.com:mclovin137/Atena-refatorado.git"], check=True)
+                            "git@github.com:mclovin137/outro-repo.git"], check=True)
             errors = io.StringIO()
             with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(Path(tmp) / "state")}), \
                  mock.patch.object(routine, "validate_schedule"), \

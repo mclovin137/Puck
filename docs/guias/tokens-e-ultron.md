@@ -35,7 +35,7 @@ Com achados, prepara `docs/analises/tokens/AAAA-MM-DD.md` em branch semanal cria
 
 O relatório mostra configuração por cliente/modelo/esforço/papel, agente, tarefa e skill apenas onde o coletor tem metadados. Relações skill-sessão podem se sobrepor e não são custo aditivo. Qualidade só usa resultados, testes e revisão explicitamente registrados; lacunas e denominadores aparecem como tais. A análise não infere conteúdo de conversas, custo financeiro ou economia percentual.
 
-O relatório semanal também traz indicadores do fluxo de desenvolvimento: etapas/duração quando registradas, rodadas de revisão, retrabalho e tokens associados às entregas. Metadados GitHub são limitados a datas, estados e contagens de PR/CI de `mclovin137/config-ia` e `mclovin137/Atena-refatorado`, sem títulos, nomes de pessoas ou código. Tempo abertura→merge de PR não é lead time completo; a distinção aparece no método.
+O relatório semanal também traz indicadores do fluxo de desenvolvimento: etapas/duração quando registradas, rodadas de revisão, retrabalho e tokens associados às entregas. Metadados GitHub são limitados a datas, estados e contagens de PR/CI de `mclovin137/config-ia`, sem títulos, nomes de pessoas ou código. Tempo abertura→merge de PR não é lead time completo; a distinção aparece no método.
 
 Para melhorar a cobertura futura, registrar resultado e fase explicitamente ao concluir um bloco, junto ao comando de verificação já necessário. Não inferir o ID da última sessão de outro projeto. Exemplos com IDs/timestamps ilustrativos:
 

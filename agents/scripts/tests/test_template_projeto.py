@@ -1,0 +1,140 @@
+import importlib.util
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "agents/scripts/aplicar-template-projeto.py"
+METRICAS = ROOT / "agents/templates/ci/metricas/metricas-fluxo.py"
+
+
+def carregar(caminho, nome):
+    spec = importlib.util.spec_from_file_location(nome, caminho)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+aplicador = carregar(SCRIPT, "aplicar_template")
+metricas = carregar(METRICAS, "metricas_fluxo")
+BASE = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/config.toml", ".agents/skills/README.md",
+        ".gitleaks.toml", "scripts/ci/code-review.sh", "scripts/ci/security-review.sh", "scripts/ci/test-review.sh",
+        "scripts/ci/architecture-review.sh", "docs/rules.md", "docs/lib.md", "docs/verificacao.md", "docs/roadmap.md",
+        ".github/workflows/ci.yml", ".github/workflows/ci-rapida.yml", ".github/workflows/metricas-fluxo.yml",
+        "scripts/ci/metricas-fluxo.py", "scripts/ci/sintaxe.sh", ".github/dependabot.yml",
+        ".github/workflows/auditoria-dependencias.yml", "scripts/atualizar-dependencias.py"]
+
+
+class AplicarTemplateTests(unittest.TestCase):
+    def aplicar(self, destino, *extra):
+        return subprocess.run(["python3", str(SCRIPT), str(destino), "--templates", str(ROOT / "agents/templates"), *extra],
+                              capture_output=True, text=True, check=True).stdout
+
+    def test_cria_arquivos_base_para_claude_e_codex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            for rel in BASE:
+                self.assertTrue((Path(tmp) / rel).is_file(), rel)
+            self.assertEqual((Path(tmp) / "CLAUDE.md").read_text().strip(), "@AGENTS.md")
+            deny = json.loads((Path(tmp) / ".claude/settings.json").read_text())["permissions"]["deny"]
+            self.assertIn("Read(./.env)", deny)
+            self.assertFalse((Path(tmp) / ".github/workflows/pentest.yml").exists())
+            self.assertFalse((Path(tmp) / "README.md").exists())  # README do template não vai para o projeto
+            self.assertTrue(os.access(Path(tmp) / "scripts/ci/code-review.sh", os.X_OK))
+
+    def test_nunca_sobrescreve_e_e_idempotente(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "AGENTS.md").write_text("regra local\n")
+            (Path(tmp) / ".gitignore").write_text("node_modules/\n.env")
+            saida = self.aplicar(tmp)
+            self.assertIn("= AGENTS.md", saida)
+            self.assertEqual((Path(tmp) / "AGENTS.md").read_text(), "regra local\n")
+            gitignore = (Path(tmp) / ".gitignore").read_text()
+            self.assertTrue(gitignore.startswith("node_modules/\n.env\n"))
+            self.assertEqual(gitignore.count(".env\n"), 1)
+            depois = gitignore
+            self.assertIn("Criados: 0", self.aplicar(tmp))
+            self.assertEqual((Path(tmp) / ".gitignore").read_text(), depois)
+
+    def test_dry_run_nao_escreve(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIn("(dry-run)", self.aplicar(tmp, "--dry-run"))
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_design_opcional_sem_capturas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            self.assertFalse((Path(tmp) / "design").exists())
+            self.aplicar(tmp, "--com-design")
+            for rel in ("design/tokens.css", "design/componentes.css", "design/animacoes.css", "design/PADRAO-VISUAL.md"):
+                self.assertTrue((Path(tmp) / rel).is_file(), rel)
+            self.assertFalse((Path(tmp) / "design/exemplo/capturas").exists())
+            self.assertIn(".contexto/", (Path(tmp) / ".gitignore").read_text())
+
+    def test_pentest_opcional(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp, "--com-pentest")
+            for rel in (".github/workflows/pentest.yml", "scripts/pentest/validar-escopo.py",
+                        "scripts/pentest/zap-plan.py", "security/pentest/escopo.json"):
+                self.assertTrue((Path(tmp) / rel).is_file(), rel)
+
+    def test_stubs_de_ci_falham_ate_serem_adaptados(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            r = subprocess.run(["bash", str(Path(tmp) / "scripts/ci/security-review.sh")], capture_output=True)
+            self.assertEqual(r.returncode, 1)
+
+
+class GatilhosDeCiTests(unittest.TestCase):
+    def test_ci_completa_so_no_pr_de_versao_e_rapida_em_dev(self):
+        import re
+        for base in (ROOT / ".github/workflows", ROOT / "agents/templates/ci"):
+            completa = (base / "ci.yml").read_text()
+            self.assertRegex(completa, r"(?m)^  pull_request:\n    branches: \[main\]$", base)
+            rapida = (base / "ci-rapida.yml").read_text()
+            self.assertRegex(rapida, r"(?m)^  pull_request:\n    branches: \[dev\]$", base)
+            self.assertIn("gitleaks", rapida)
+            self.assertRegex(rapida, r"(?m)^permissions:\n  contents: read$")
+
+
+class MetricasFluxoTests(unittest.TestCase):
+    PR = {"number": 1, "createdAt": "2026-11-01T10:00:00Z", "mergedAt": "2026-11-02T10:00:00Z",
+          "headRefName": "feat/x", "additions": 10, "deletions": 2, "labels": [{"name": "nivel:normal"}],
+          "commits": [{"committedDate": "2026-11-01T09:00:00Z"}, {"committedDate": "2026-11-01T12:00:00Z"},
+                      {"committedDate": "2026-11-01T15:00:00Z"}],
+          "reviews": [{"submittedAt": "2026-11-01T13:00:00Z"}],
+          "files": [{"path": "src/app.py"}, {"path": "tests/test_app.py"}, {"path": "README.md"}, {"path": "docs/x.md"}]}
+
+    def test_metricas_por_pr(self):
+        runs = [{"event": "pull_request", "conclusion": "failure"}, {"event": "pull_request", "conclusion": "success"},
+                {"event": "schedule", "conclusion": "failure"}]
+        m = metricas.por_pr(self.PR, runs)
+        self.assertEqual(m["horas_ate_merge"], 24.0)
+        self.assertEqual(m["commits_apos_abertura"], 2)
+        self.assertEqual(m["retrabalho_commits"], 1)
+        self.assertEqual((m["ci_execucoes"], m["ci_falhas"]), (2, 1))
+        self.assertEqual(m["arquivos_por_categoria"], {"codigo": 1, "teste": 1, "documentacao": 2, "configuracao": 0})
+        self.assertEqual(m["nivel"], "normal")
+
+    def test_agregado_com_alertas_e_sem_amostras(self):
+        r = metricas.agregar([metricas.por_pr(self.PR, [])])
+        self.assertEqual(r["participacao_documentacao"], 0.5)
+        self.assertTrue(any("participacao_documentacao" in a for a in r["alertas"]))
+        self.assertEqual(metricas.agregar([])["amostras"], 0)
+
+    def test_cli_com_entrada(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entrada = Path(tmp) / "e.json"
+            entrada.write_text(json.dumps({"prs": [self.PR], "runs": {"feat/x": []}}))
+            resumo = Path(tmp) / "resumo.md"
+            subprocess.run(["python3", str(METRICAS), "--entrada", str(entrada), "--saida", str(Path(tmp) / "m.json"),
+                            "--resumo", str(resumo)], check=True, capture_output=True)
+            self.assertIn("Métricas do fluxo", resumo.read_text())
+            self.assertEqual(json.loads((Path(tmp) / "m.json").read_text())["resumo"]["amostras"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

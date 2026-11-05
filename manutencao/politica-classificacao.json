@@ -1,0 +1,30 @@
+{
+  "regras": [
+    {
+      "padrao": "clientes/**",
+      "nivel": "critica",
+      "area": "config-agentes",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "manutencao/*.sh",
+      "nivel": "critica",
+      "area": "instalacao-sincronizacao",
+      "checks": [
+        "seguranca"
+      ]
+    },
+    {
+      "padrao": "infra/**",
+      "nivel": "critica",
+      "area": "operacao",
+      "checks": [
+        "seguranca",
+        "operacao"
+      ]
+    }
+  ]
+}

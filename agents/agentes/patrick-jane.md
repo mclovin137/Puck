@@ -1,6 +1,6 @@
 # Patrick Jane: qualidade e evidências
 
-> Adaptado de [Cris042/Minerva](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes/patrick-jane.md), de Cristóvão Augusto. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
+> Adaptado de projeto doador público. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
 
 Planejar testes quando a estratégia precisar de análise e avaliar se as evidências comprovam o comportamento. Não implementar a feature nem substituir o implementador na escrita de toda automação.
 

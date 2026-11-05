@@ -15,16 +15,16 @@ ADRs e regras do projeto prevalecem; isto é o padrão preferido quando o projet
 - **Fábrica:** operações irmãs compartilham rota e uma fábrica escolhe o actor — só com 2+ implementações reais.
 - **Anti-overengineering:** antes de adicionar camada, padrão, fila, cache ou abstração, responda "o que quebra se eu não criar isto agora?" e "qual dado prova a necessidade?". Sem resposta objetiva, não adicione.
 
-## Consulta sob demanda (`~/.agents/referencias/doadores/minervafinancas/`)
+## Consulta sob demanda (`~/.agents/playbooks/` e `references/`)
 | Assunto | Onde |
 |---|---|
-| Camadas, pastas, nomes, fábrica, DDD tático, checklist de revisão | `playbooks/playbook-backend.md` §A |
+| Camadas, pastas, nomes, fábrica, DDD tático, checklist de revisão | `~/.agents/playbooks/playbook-backend.md` §A |
 | DTO, erros tipados, tabela de códigos HTTP | §B |
 | Object Calisthenics proporcional | §C |
 | OpenAPI e anti-drift | §D |
 | Checklist de arquitetura de 8 perguntas e anti-overengineering | §20–21 |
 | Idempotência, outbox/saga, consistência, backpressure, cache, rate limit, evolução de esquema, backfill | §1–19 |
-| Banco: modelagem, índices, migrações, concorrência | `playbooks/playbook-database.md` (migrações: skill `criar-migration`) |
-| Contrato de API (paginação, filtros, versionamento) | `skill-api-design.md` |
-| Erros, timeouts, retries, fallback, compensação | `skill-error-handling.md` |
-| Gates de CI determinísticos (direção de dependência, sem float financeiro, links) | `ci/review.yml` |
+| Banco: modelagem, índices, concorrência | `~/.agents/playbooks/playbook-database.md` (migrações: skill `criar-migration`) |
+| Segurança de área sensível | `~/.agents/playbooks/playbook-security.md` |
+| Contrato de API (paginação, filtros, versionamento) | `references/api-design.md` |
+| Erros, timeouts, retries, fallback, compensação | `references/error-handling.md` |

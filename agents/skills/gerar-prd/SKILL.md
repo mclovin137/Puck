@@ -7,11 +7,11 @@ description: Use quando houver funcionalidade, fluxo ou regra de negócio releva
 
 Se o projeto tiver skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta. Consulte antes `AGENTS.md`/`CLAUDE.md` e as regras que indicarem; instruções do usuário e do projeto prevalecem. `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal.
 
-PRD descreve **o quê e o porquê**; arquitetura e stack ficam no HLD/ADR. Aplique [rules.md](../../rules.md) e o [playbook documental](../../referencias/playbook-documentacao.md): antes de criar, confira pergunta real e utilidade durável; atualize seção existente se bastar. A skill não torna PRD obrigatório por toda mudança de comportamento.
+PRD descreve **o quê e o porquê**; arquitetura e stack ficam no HLD/ADR. Aplique [rules.md](../../rules.md) e o [playbook documental](../../playbooks/playbook-documentacao.md): antes de criar, confira pergunta real e utilidade durável; atualize seção existente se bastar. A skill não torna PRD obrigatório por toda mudança de comportamento.
 
 ## Procedimento
 
-1. **Contexto:** leia regras do projeto, roadmap, PRD existente, ADRs pertinentes e memória, quando houver, e confronte com o código atual. Sem Obsidian, personas, `continuidade.md`, FDD/LLD ou JSON obrigatórios.
+1. **Contexto:** leia regras do projeto, roadmap, PRD existente, ADRs pertinentes e memória, quando houver, e confronte com o código atual. Sem personas, `continuidade.md`, FDD/LLD ou JSON obrigatórios.
 2. **Lacunas:** reaproveite respostas e requisitos já dados. Pergunte, uma por vez, só o que bloqueia comportamento ou aceite; decisão nova de negócio volta ao usuário. Sem entrevista por etapas nem confirmações repetidas. Opções sugeridas são **hipótese**, rotuladas, sem escolher pelo usuário. Não invente números, metas, aprovação nem regra.
 3. **Redigir** na pasta de PRDs do projeto (ex.: `docs/prds/`), proporcional ao impacto, seguindo [references/template.md](references/template.md) (leia só agora): contexto, problema, objetivo e métrica, atores, escopo e exclusões, requisitos funcionais e não funcionais relevantes, regras de negócio, critérios verificáveis, dependências e riscos. Preserve a numeração existente. Defaults de desempenho, free tier e tecnologia do projeto de origem não são requisitos locais.
 4. **Conferir:** requisito proposto contra a implementação; sinalize divergências. Relacione HLD, ADR, tarefa e evidência sem duplicar narrativa. Proposta de arquitetura surgida na conversa vira restrição/requisito aqui e decisão no HLD/ADR.
@@ -19,4 +19,4 @@ PRD descreve **o quê e o porquê**; arquitetura e stack ficam no HLD/ADR. Apliq
 
 ## Proveniência
 
-Fonte: <https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/gerar-prd.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero.
+Adaptada de projeto doador público. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização.

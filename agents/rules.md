@@ -37,9 +37,45 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 
 | Nível | Gatilho | Aceite e testes | Revisão |
 | --- | --- | --- | --- |
-| Leve | Mudança local, reversível, sem alterar regra sensível, contrato, persistência ou autorização; inclui texto, estilo e comportamento simples de apresentação | Resultado observável curto; diff e verificação pertinente (visual, sintaxe, links ou teste existente); teste novo só se proteger falha plausível | Sem especialista obrigatório; autor verifica e descreve o resultado, sem alegar aprovação independente |
-| Normal | Comportamento localizado, correção ou refatoração dentro de contratos existentes, manutenção de dependência sem quebra conhecida | Sucesso, erro/borda aplicáveis e regressão afetada; testes do módulo e integração quando cruzar fronteira | Uma revisão independente por agente competente; especialistas adicionais só por gatilho |
-| Crítica | Integridade financeira/dados, autorização, migração de dados, contrato entre serviços, quebra de compatibilidade, mudança difícil de reverter ou redução dos controles de validação | Invariantes e negativos pertinentes; concorrência, idempotência, migração e recuperação quando aplicáveis; provas integradas das fronteiras afetadas | Revisão e QA independentes entre si e do implementador; Neo quando segurança ou controles forem afetados; Jarvis quando houver operação |
+| Leve | Mudança local, reversível, sem alterar regra sensível, contrato, persistência ou autorização; inclui texto, estilo e comportamento simples de apresentação | Resultado observável curto; diff e verificação pertinente (visual, sintaxe, links ou teste existente); teste novo só se proteger falha plausível | **PR:** CI verde. **Versão:** entra na revisão do bloco |
+| Normal | Comportamento localizado, correção ou refatoração dentro de contratos existentes, manutenção de dependência sem quebra conhecida | Sucesso, erro/borda aplicáveis e regressão afetada; testes do módulo e integração quando cruzar fronteira | **PR:** CI verde. **Versão:** entra na revisão do bloco |
+| Crítica | Integridade financeira/dados, autorização, migração de dados, contrato entre serviços, quebra de compatibilidade, mudança difícil de reverter ou redução dos controles de validação | Invariantes e negativos pertinentes; concorrência, idempotência, migração e recuperação quando aplicáveis; provas integradas das fronteiras afetadas | **PR:** CI verde; se tocar autorização, segredos, hooks/permissões/CI ou migração destrutiva, uma rodada curta do Neo antes do merge. **Versão:** revisão e QA do bloco com foco nos itens críticos |
+
+## Fluxo por versão: testes em todo PR, revisão na promoção
+
+**Princípio:** concentrar as verificações pesadas na promoção `dev → main`, em vez de revisar tudo a cada task. O planejamento especializado orienta a implementação, os testes automatizados validam continuamente e a revisão por agentes acontece na entrega de versão.
+
+**Branches**
+
+- **`dev`:** integração contínua das tasks. PR para `dev` roda só a **CI rápida** (`ci-rapida.yml`): testes automatizados obrigatórios do projeto, varredura de segredos e limite de tamanho do PR. Não aciona agentes de revisão. O merge exige a CI rápida verde.
+- **`main`:** versão estável e referência de release. O **PR de promoção `dev → main`** roda a **CI completa** (code/security/test/architecture review, gate; `pentest.yml` pela label quando aplicável) e a **revisão pelos agentes especializados**. Merge só com todas as verificações obrigatórias aprovadas; o deploy segue o CI/CD do projeto.
+
+**Roadmap e tasks**
+
+- Cada **versão** é um bloco do roadmap (`docs/roadmap.md`) com **até 10 tasks**, entregue numa sprint sem data. O roadmap define escopo, dependências, critérios de aceite, estratégia de testes e decisões arquiteturais relevantes.
+- Cada task é pequena, objetiva e, sempre que possível, independente, com critério claro de conclusão e testes correspondentes.
+- **Cada PR altera no máximo 30 arquivos** (a CI rápida verifica). Várias tasks pequenas e relacionadas podem compartilhar um PR, desde que mantenham coesão e respeitem o limite.
+- Uma task está concluída após o merge em `dev` com a CI rápida aprovada; o roadmap é atualizado nesse momento.
+
+**Quem faz o quê**
+
+1. **Planejamento (agentes especializados):** participam do roadmap; definem arquitetura, padrões de código, critérios de qualidade e estratégia de testes; documentam só quando necessário. Sherlock se o produto estiver indefinido; Yoda se houver decisão estrutural. Não fazem revisão pesada durante a implementação.
+2. **Implementação (agente desenvolvedor, Severino ou a sessão principal):** executa as tasks seguindo os padrões do planejamento, escreve os testes das regras de negócio, abre PR para `dev` e corrige falhas dos testes.
+3. **Validação da versão (agentes especializados):** acionados no PR `dev → main` pela skill `fechar-versao`. Revisam o conjunto acumulado desde a última tag: aderência à arquitetura, segurança, qualidade e padrões. Uma **rodada combinada** de revisão e QA por agente independente do implementador (Neo pela superfície de segurança; Mr. Robot com pentest quando a versão tocou interface web ou autenticação; Jarvis se houver operação). Correções no próprio bloco; no máximo 2 rodadas, a segunda só no delta. Notas, tag e publicação com autorização do dono.
+
+**Exceção de segurança.** PR para `dev` que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva recebe uma rodada curta do Neo antes do merge. A autorização de merge dos PRs de uma versão pode ser dada pelo dono uma vez, ao abrir a versão, para PRs com a CI rápida verde.
+
+**Fluxo resumido:** planejamento multiagente → implementação → PR `dev` → testes → task concluída → PR `dev → main` → revisão especializada + CI completa → release.
+
+**Regras de otimização**
+
+- **Validação mecânica é da CI.** Tudo que um script verifica (sintaxe, links, testes, inventário, permissões, segredos, fronteiras, tamanho do PR) vira check, não pedido de revisor. O revisor lê o relatório da CI e não reexecuta o que ela já provou.
+- Reutilizar decisões arquiteturais do planejamento; não repetir análises já feitas, exceto com alteração relevante; evitar acionar agentes sem necessidade; documentação só quando houver necessidade real.
+- **Achado baixo não reabre rodada:** vira pendência da versão seguinte ou é corrigido junto quando barato. Após duas rodadas sem resolver bloqueante, parar e levar ao usuário.
+- **Meta de equilíbrio:** no máximo 30–40% do esforço em planejamento e revisão; medida pelo workflow `metricas-fluxo` (horas até o merge, commits depois da abertura do PR, falhas de CI, participação de documentação, até 40% dos arquivos) e pelo Ultron (tokens por atividade e agente). Acompanhamento, não gate.
+- **Segurança, testes críticos e estabilidade não entram no corte de custo.** O que sai do PR de implementação é a repetição (pipeline completo e revisão por agente); a varredura de segredos continua em todo PR, a guarda local de push continua, a exceção de segurança continua antes do merge em `dev` e nada não revisado chega a `main`.
+- **Hotfix** de produção ou vulnerabilidade crítica é uma versão PATCH própria, com revisão curta do Neo antes da tag.
+- **Dependências:** a rotina diária de auditoria abre PR de atualização para `dev`; vulnerabilidade crítica também gera PR para `main` (ver `agents/templates/ci/dependencias/`).
 
 Exemplos: cor do botão Cancelar = leve; habilitação por estado já contratado = normal; liberação de reserva ao cancelar = crítica. Nome de arquivo não prova ausência de risco: regra crítica dentro de um componente visual continua crítica. Mudança de autorização em Markdown também é crítica.
 
@@ -69,9 +105,9 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 | Jarvis | Ambiente, publicação, recuperação, observabilidade, recursos ou custo |
 | Leonardo da Vinci | Diagrama necessário para esclarecer topologia/fluxo; somente níveis apoiados pelas fontes |
 
-Um especialista pode ser o único revisor de uma mudança normal, conforme competência e escopo; não convocar três agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
+Um especialista pode ser o único revisor, inclusive em mudança crítica quando cobre a superfície; não convocar vários agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
 
-Refinar uma vez por bloco com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
+Refinar uma vez por versão (ou bloco), só quando houver ambiguidade material, com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
 A sessão principal pode implementar em qualquer nível dentro do escopo autorizado; revisão independente permanece quando exigida. Quando projeto exigir delegação, respeitar a regra local. Sem agente disponível, registrar revisão pendente e preparar PR; não simular consenso nem declarar pronto para merge.
 
@@ -95,7 +131,9 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 - Reutilizar o mapa do projeto (`mapear-codebase`) salvo na memória em vez de reexplorar a cada sessão; atualizar só o que mudou.
 - Skills e definições de agente são autossuficientes; material de apoio, playbooks e UPSTREAM só sob demanda e no trecho necessário.
 
-**Subagentes**
+**Subagentes e várias sessões**
+
+- **Quadro da tarefa:** com subagentes ou várias sessões (Claude e Codex), usar o quadro temporário `.contexto/<id>.md` (não versionado; skill `contexto-tarefa`, script `contexto-tarefa.py`). O briefing aponta para ele e pede só o delta; quem descobre algo útil acrescenta 1–3 linhas. Ao encerrar a tarefa, o quadro vira um handoff do ai-memory com as decisões duráveis e o arquivo é apagado. Sem segredos; teto de 150 linhas.
 
 - Delegar só quando o ganho (paralelismo, independência, contexto isolado) superar o custo de começar do zero; briefing autocontido e curto, com arquivos e critério de pronto, para o agente não reexplorar.
 - Pedir ao subagente saída curta e estruturada; logs e evidências longas em arquivo.
@@ -117,7 +155,7 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 
 ## Documentação por necessidade
 
-Adotar a taxonomia do [playbook documental](referencias/playbook-documentacao.md), baseada no Minerva. Antes de criar, identificar pergunta, dono e utilidade após a entrega; atualizar seção existente se ela bastar.
+Adotar a taxonomia do [playbook documental](playbooks/playbook-documentacao.md). Antes de criar, identificar pergunta, dono e utilidade após a entrega; atualizar seção existente se ela bastar.
 
 | Artefato | Criar/atualizar quando |
 | --- | --- |
@@ -129,7 +167,7 @@ Adotar a taxonomia do [playbook documental](referencias/playbook-documentacao.md
 | README / runbook / playbook | Uso, configuração, operação ou recuperação mudar |
 | Design/avaliação de IA | IA fizer parte do produto e exigir contrato/avaliação; uso incidental para programar não basta |
 
-Não exigir cadeia inteira PRD→HLD→FDD→LLD para toda tarefa. Tipo de documento não é etapa automática. Não criar relatório de refinamento, plano ou caso de teste separado por rotina. PR/tarefa guarda execução; Git guarda histórico; memória guarda continuidade útil. Obsidian e espelhos são opcionais salvo contrato local explícito.
+Não exigir cadeia inteira PRD→HLD→FDD→LLD para toda tarefa. Tipo de documento não é etapa automática. Não criar relatório de refinamento, plano ou caso de teste separado por rotina. PR/tarefa guarda execução; Git guarda histórico; memória guarda continuidade útil.
 
 Ao criar documento durável, registrar brevemente pergunta/categoria, fontes, dono e revisor quando exigido pelo nível; indicar nível omitido somente quando sua ausência causar ambiguidade. Manter links recíprocos para decisões estruturais e estado atual explícito. Corrigir documento contraditório afetado; marcar legado/substituído em vez de usá-lo como verdade.
 
@@ -160,13 +198,13 @@ Rotina é independente do nível de mudança. Urgência não reduz risco; tag de
 | Ajuste / bug / feature | Aplicar nível e provas pertinentes; branch/PR conforme projeto; sem release por rotina |
 | Refatoração | Provar preservação do comportamento com suíte afetada; sem ADR se arquitetura não mudou |
 | Hotfix / incidente | Classificar risco real; reproduzir falha quando viável, validar correção e fumaça do fluxo; usar recuperação conhecida. Reusar autorização vigente; ações destrutivas/custo/publicação fora dela exigem autorização |
-| Lançamento de versão | Consolidar PRs e critérios de versão, compatibilidade, migrações e recuperação pertinentes; validar candidato integrado e fluxos principais; notas de versão curtas, riscos/limites reais e autorização antes de publicar |
+| Lançamento de versão | Skill `fechar-versao`: diff desde a última tag, CI no candidato integrado, uma rodada combinada de revisão/QA (Neo, Mr. Robot, Jarvis pela superfície), compatibilidade/migrações/recuperação pertinentes, notas curtas e autorização antes da tag/publicação |
 
 Definir incremento de versão pela política do produto, sem impor SemVer a projeto que não o adota. Documentação isolada não exige tag/release. Patch não implica leve; correção de autorização é crítica mesmo em patch. Release de estudo local não exige infraestrutura de produção que o produto não usa. Não chamar rollback de seguro se dados não forem reversíveis: indicar recuperação para frente, backup/restore quando aplicável e limites verificados.
 
 ## Adoção em projetos existentes
 
-Seguir [migração de regras](https://github.com/mclovin137/config-ia/blob/main/docs/migracao-rules.md) no repositório config-ia para adaptar Minerva/Prospero. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
+Seguir o [guia de migração](https://github.com/mclovin137/config-ia/blob/main/docs/migracao-rules.md) do repositório config-ia para adequar um projeto existente. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
 
 ## Métricas do fluxo e Ultron
 

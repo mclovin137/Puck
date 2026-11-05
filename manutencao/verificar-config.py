@@ -95,10 +95,13 @@ def validate_agent_sandboxes(files: list[Path]) -> list[str]:
     return errors
 
 
+BINARIOS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".pdf"}
+
+
 def validate_files(files: list[Path]) -> list[str]:
     errors: list[str] = []
     for path in files:
-        if not path.is_file():
+        if not path.is_file() or path.suffix.lower() in BINARIOS:
             continue
         rel = path.relative_to(ROOT)
         try:
@@ -147,10 +150,12 @@ def is_active_markdown(path: Path) -> bool:
     rel = path.relative_to(ROOT).as_posix()
     if path.suffix != ".md" or rel.endswith("/UPSTREAM.md"):
         return False
-    if rel in {"README.md", "agents/AGENTS.md", "agents/rules.md", "agents/referencias/playbook-documentacao.md"}:
+    if rel.startswith("agents/templates/projeto/"):
+        return False  # arquivos para copiar: links valem na estrutura do projeto de destino
+    if rel in {"README.md", "agents/AGENTS.md", "agents/rules.md"}:
         return True
     return (
-        rel.startswith(("agents/agentes/", "clientes/claude/agents/", "docs/", "agents/templates/"))
+        rel.startswith(("agents/agentes/", "agents/playbooks/", "clientes/claude/agents/", "docs/", "agents/templates/"))
         or re.fullmatch(r"agents/skills/[^/]+/SKILL\.md", rel) is not None
     )
 
@@ -168,6 +173,8 @@ def validate_ci_workflows(files: list[Path]) -> list[str]:
                 errors.append(f"{rel}: ação externa sem SHA imutável: {action}")
         if "actions/checkout@" in content and not re.search(r"(?m)^\s+persist-credentials:\s*false\s*$", content):
             errors.append(f"{rel}: checkout deve desativar persist-credentials")
+        if path.name != "ci.yml":
+            continue  # demais workflows: só permissões, SHA e credenciais; gate obrigatório é da CI principal
         required = ("code-review", "security-review", "test-review", "architecture-review")
         for job in required:
             if not re.search(rf"(?m)^\s+{re.escape(job)}:\s*$", content):

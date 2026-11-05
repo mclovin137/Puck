@@ -20,11 +20,12 @@ Inventário do repositório de configuração. Os scripts Python próprios usam 
 | `GitHub CLI` (`gh`) | Local 2.46.0 | Metadados e publicação autorizada de PR | Em uso; autenticação fora do repositório |
 | `gitleaks` | 8.30.1; configuração agents/hooks/gitleaks.toml | Verificação de segredos e guarda de push | Em uso; sem autocorreção |
 | `fluxo` | 1.2.1; manifestos .claude-plugin/.codex-plugin | Skills compartilhadas | Plugin local; herda conteúdo obra/superpowers e licença indicada no plugin |
-| GitHub Actions | SHAs nas definições dos workflows | Jobs determinísticos e artefatos | Fonte de versão: arquivos .github/workflows; permissões por job |
+| GitHub Actions | `actions/checkout@11bd719…` (v4.2.2), `actions/upload-artifact@ea165f8…` (v4.6.2), por SHA nos workflows | Jobs determinísticos e artefatos | Fonte de versão: arquivos .github/workflows; renovação diária por `.github/dependabot.yml` (github-actions) |
+| Imagem `gitleaks` | `ghcr.io/gitleaks/gitleaks:v8.30.1` (tag; ci.yml e ci-rapida.yml) | Varredura de segredos na CI | Em uso |
 | `agent-browser` | CLI do host; skill de descoberta | Conferência visual do SVG quando solicitada | Ferramenta opcional, não dependência dos coletores/CI |
 
 ## Conteúdo de referência
 
-Skills, playbooks e snapshots mantêm proveniência/licença em seus arquivos. Referência não é dependência de runtime nem obrigação do projeto consumidor. O arch-fitness-review `a07ea4184b431308d6379ec5df2f5245b8590c63` (MIT) foi examinado; o pacote Node e a interpretação por LLM não foram instalados. A abordagem base→head é adaptada por código próprio determinístico, com cobertura declarada. Pipelines Freya são referência seletiva; não importam Go, Flutter, GCP, segredos ou autorização de deploy.
+Skills e playbooks mantêm proveniência/licença em seus arquivos. Referência não é dependência de runtime nem obrigação do projeto consumidor. O arch-fitness-review `a07ea4184b431308d6379ec5df2f5245b8590c63` (MIT) foi examinado; o pacote Node e a interpretação por LLM não foram instalados. A abordagem base→head é adaptada por código próprio determinístico, com cobertura declarada. Pipelines de projetos doadores são referência seletiva; não importam stack, segredos ou autorização de deploy.
 
 Mudança de dependência atualiza este inventário na mesma PR; manifests/lockfiles e digests são fonte de versão. Não listar pacote planejado como usado nem copiar toda transitividade do lockfile para prosa.

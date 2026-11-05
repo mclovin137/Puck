@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="805" viewBox="0 0 1100 805" role="img" aria-labelledby="title desc">
+<title id="title">Escopo do projeto</title>
+<desc id="desc">O config-ia instala agentes, skills, hooks e regras no Claude Code e no Codex e entrega um template para projetos novos.</desc>
+<defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
+<rect width="1100" height="805" fill="#0a1425"/>
+<text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
+<text x="55" y="104" font-family="Arial,Helvetica,sans-serif" font-size="40" font-weight="700" fill="#f0f5fe" text-anchor="start">Escopo do projeto</text>
+<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">Um template de IA para vários agentes · instala na máquina · adequa projetos</text>
+<text x="55" y="185" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">DO REPOSITÓRIO PARA A MÁQUINA E PARA OS PROJETOS</text>
+<line x1="55" y1="197" x2="1045" y2="197" stroke="#61a1ff" stroke-opacity="0.35"/>
+<rect x="55" y="213" width="300" height="230" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
+<text x="71" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Repositório config-ia</text>
+<text x="71" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">agents/  → ~/.agents</text>
+<text x="71" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">  agentes · skills · hooks</text>
+<text x="71" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">  scripts · playbooks</text>
+<text x="71" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">  templates (ci, docs, design…)</text>
+<text x="71" y="357" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">clientes/  → ~/.claude e ~/.codex</text>
+<text x="71" y="379" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">manutencao/  instalar · exportar</text>
+<text x="71" y="401" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">docs/  regras e guias</text>
+<line x1="357" y1="328" x2="398" y2="328" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>
+<rect x="400" y="213" width="300" height="230" rx="14" stroke="#3fb68b" fill="#0f1e36" stroke-width="2"/>
+<text x="416" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Máquina do dono</text>
+<text x="416" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.agents  fonte única</text>
+<text x="416" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.claude  adaptadores e hooks</text>
+<text x="416" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.codex  adaptadores e hooks</text>
+<text x="416" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.local/lib/config-ia  rotinas</text>
+<text x="416" y="357" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">ai-memory  memória compartilhada</text>
+<text x="416" y="379" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Rotinas rodam das cópias</text>
+<text x="416" y="401" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">instaladas, nunca do repo</text>
+<line x1="702" y1="328" x2="743" y2="328" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>
+<rect x="745" y="213" width="300" height="230" rx="14" stroke="#f0a33a" fill="#0f1e36" stroke-width="2"/>
+<text x="761" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Projeto novo ou existente</text>
+<text x="761" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">aplicar-template-projeto.py</text>
+<text x="761" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">AGENTS.md · CLAUDE.md</text>
+<text x="761" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">.claude/ · .codex/ · .agents/</text>
+<text x="761" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">docs/ rules · lib · verificacao · roadmap</text>
+<text x="761" y="357" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">CI: rápida · completa · métricas</text>
+<text x="761" y="379" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Dependências · pentest · design</text>
+<text x="761" y="401" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Nunca sobrescreve arquivos</text>
+<text x="55" y="480" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">O QUE O TEMPLATE ENTREGA</text>
+<line x1="55" y1="492" x2="1045" y2="492" stroke="#61a1ff" stroke-opacity="0.35"/>
+<rect x="55" y="510" width="315" height="82" rx="14" stroke="#ff6b6b" fill="#0f1e36" stroke-width="2"/>
+<text x="71" y="542" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Prioridades</text>
+<text x="71" y="568" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">segurança &gt; desempenho &gt; qualidade &gt; tempo</text>
+<rect x="386" y="510" width="315" height="82" rx="14" stroke="#f0a33a" fill="#0f1e36" stroke-width="2"/>
+<text x="402" y="542" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Fluxo por versão</text>
+<text x="402" y="568" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">roadmap · dev · promoção para main</text>
+<rect x="717" y="510" width="315" height="82" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
+<text x="733" y="542" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Agentes e skills</text>
+<text x="733" y="568" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">um canônico para Claude e Codex</text>
+<rect x="55" y="606" width="315" height="82" rx="14" stroke="#3fb68b" fill="#0f1e36" stroke-width="2"/>
+<text x="71" y="638" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Memória e contexto</text>
+<text x="71" y="664" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">ai-memory + quadro .contexto/</text>
+<rect x="386" y="606" width="315" height="82" rx="14" stroke="#f0a33a" fill="#0f1e36" stroke-width="2"/>
+<text x="402" y="638" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">CI/CD pronto</text>
+<text x="402" y="664" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">rápida, completa, pentest, dependências</text>
+<rect x="717" y="606" width="315" height="82" rx="14" stroke="#a27bff" fill="#0f1e36" stroke-width="2"/>
+<text x="733" y="638" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Padrão visual</text>
+<text x="733" y="664" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">5 temas, componentes e animações</text>
+<text x="55" y="725" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">NÚMEROS ATUAIS (LIDOS DO DISCO)</text>
+<line x1="55" y1="737" x2="1045" y2="737" stroke="#61a1ff" stroke-opacity="0.35"/>
+<text x="75" y="765" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f2f5fc" text-anchor="start">11 papéis de agente  ·  34 skills  ·  4 hooks próprios  ·  3 workflows neste repositório</text>
+</svg>

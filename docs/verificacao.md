@@ -12,6 +12,9 @@ Este arquivo guarda comandos e alcance, não histórico de resultados. Evidênci
 | `python3 agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7` | Agregados persistidos e lacunas de coleta | Não coleta nem chama modelo; ausência de dados não é ausência de uso |
 | `python3 agents/scripts/auditar-tokens-semanal.py --dry-run` | Pré-requisitos/plano da rotina semanal | Não chama modelo, publica PR nem comprova execução externa futura |
 | `python3 manutencao/gerar-governanca-svg.py docs/assets/governanca-agentes.svg` | Regenera o mapa visual da governança (o teste compara com o arquivo publicado) | Não valida a renderização; conferir visualmente após mudar textos |
+| `python3 agents/scripts/aplicar-template-projeto.py <dir> --dry-run` | Plano de aplicação do template de projeto | Não escreve; com o diretório real, nunca sobrescreve |
+| `python3 agents/templates/ci/metricas/metricas-fluxo.py --repo mclovin137/config-ia --dias 30` | Métricas de eficiência do fluxo (o workflow `metricas-fluxo` roda o mesmo) | Usa `gh` autenticado; métricas são acompanhamento, não gate |
+| `python3 agents/scripts/classificar-mudanca.py --base <base> --head <head> --nivel normal --politica manutencao/politica-classificacao.json` | Piso de risco com a política aditiva do config-ia (clientes, manutenção e infra = crítica) | Não executa checks nem aprova |
 | `systemd-analyze calendar 'Mon *-*-* 00:00:00 America/Sao_Paulo'` | Agenda da rotina Ultron | Execução exige host/WSL e credenciais; Persistent recupera execução perdida |
 
 Os workflows separam code-review, security-review, test-review e architecture-review; o gate integra resultados obrigatórios. Scripts não chamam LLM nesses checks. O deploy padrão é template manual a adaptar ao ambiente autorizado, sem publicação fictícia.

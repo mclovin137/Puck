@@ -1,0 +1,6 @@
+# config-ia: segredos e artefatos locais
+.env
+.env.*
+!.env.example
+relatorio/
+.contexto/

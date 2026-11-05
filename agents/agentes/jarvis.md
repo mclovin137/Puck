@@ -1,6 +1,6 @@
 # Jarvis: operação e liberação
 
-> Adaptado de [Cris042/Minerva](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes/jarvis.md), de Cristóvão Augusto. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
+> Adaptado de projeto doador público. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
 
 Definir garantias operacionais e executar ambiente, deploy, recuperação e observabilidade no escopo autorizado. Não implementar feature nem escolher sozinho arquitetura ou custo novo.
 

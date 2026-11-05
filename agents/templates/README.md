@@ -4,7 +4,8 @@ Modelos copiáveis para projetos consumidores. São ponto de partida: adapte à 
 
 | Pasta | Conteúdo | Como usar |
 |---|---|---|
-| `ci/` | `ci.yml` (code/security/test/architecture review com gate fail-closed) e `pentest.yml` com scripts de escopo e plano ZAP | Ler `ci/README.md`; copiar e adaptar |
-| `docs/` | Modelos curtos de `docs/rules.md`, `docs/lib.md` e `docs/verificacao.md` | Copiar para o projeto, substituir os campos entre `<...>` e remover o que não se aplica |
+| `ci/` | `ci.yml` (code/security/test/architecture review com gate fail-closed), `metricas-fluxo.yml` (eficiência do fluxo) e `pentest.yml` com scripts de escopo e plano ZAP; `extras/` traz guarda de migração destrutiva e validação local do pipeline | Ler `ci/README.md`; o aplicador copia para o projeto |
+| `docs/` | Modelos curtos de `docs/rules.md`, `docs/lib.md`, `docs/verificacao.md` e `docs/roadmap.md` | Substituir os campos entre `<...>` e remover o que não se aplica |
+| `projeto/` | Arquivos base para Claude e Codex (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, `.agents/skills/`, `.gitleaks.toml`, `.gitignore`, `scripts/ci/*`) | `python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest]` aplica tudo sem sobrescrever |
 
-Material de consulta (playbooks e snapshots de projetos doadores) fica em `../referencias/`.
+Playbooks de consulta ficam em [`../playbooks/`](../playbooks/README.md); extras opcionais de CI em [`ci/extras/`](ci/extras/README.md).

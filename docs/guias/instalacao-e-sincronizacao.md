@@ -21,8 +21,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── hooks/                 ← guarda de push (gitleaks), guarda de acionamento do pentest, memória e coleta
 ├── templates/             ← modelos copiáveis: CI, pentest e docs/ padrão
 ├── scripts/               ← runtime instalado: classificador, coletor de tokens, auditoria semanal
-├── templates/             ← CI, pentest e modelos de docs para projetos
-└── referencias/           ← playbook documental e doadores (Minerva, Freya)
+└── playbooks/             ← playbooks de consulta: backend, banco, segurança, SRE e documentação
 ```
 
 Precedência, da maior para a menor: instruções atuais do usuário → regras do projeto (`AGENTS.md`/`CLAUDE.md` do repositório) → skill ou agente do projeto com o mesmo nome → esta configuração global. Cada skill global começa dizendo para usar a versão do projeto, se existir.
@@ -48,7 +47,7 @@ manutencao/instalar.sh      # repositório → máquina
 
 O `instalar.sh`:
 1. guarda uma cópia do que já existir em `~/.config-ia-backup/<data>/`;
-2. copia `agents/`, `claude/` e `codex/`, trocando o marcador `__HOME__` pelo `$HOME` real;
+2. copia `agents/`, `clientes/claude/` e `clientes/codex/`, trocando o marcador `__HOME__` pelo `$HOME` real;
 3. preserva no `config.toml` os blocos locais `[projects.*]`, `[hooks.state.*]`, `[notice]` e `[tui]`;
 4. recria os links de `CLAUDE.md`, `AGENTS.md` e das skills do Claude;
 5. versiona o plugin `fluxo` com Git (o marketplace local do Codex exige isso) e o instala nos dois.

@@ -22,8 +22,7 @@ mkdir -p "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.codex/agents"
 copiar "$repo/agents/" "$HOME/.agents/"
 # Reorganização de pastas: remover caminhos antigos para o export (rsync --delete) não os trazer de volta.
 rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
-  "$HOME/.agents/referencias/freya" "$HOME/.agents/referencias/minervafinancas" \
-  "$HOME/.agents/referencias/ci-defaults"
+  "$HOME/.agents/referencias"
 copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"
 # Migração de nomes: o backup acima preserva os seis arquivos gerenciados antigos.
@@ -96,6 +95,13 @@ codex_installed_version=$(codex plugin list --json | python3 -c 'import json,sys
 if [ "$codex_installed_version" != "$plugin_version" ]; then
   if [ -n "$codex_installed_version" ]; then codex plugin remove fluxo@pessoal; fi
   codex plugin add fluxo@pessoal
+fi
+# Migração de nome do diretório de dados do ai-memory (prospero-ai-memory → ai-memory): sem mover nem
+# apagar nada; o nome novo vira link para o antigo, preservando a memória existente (reversível: rm do link).
+dados_antigo="$HOME/.local/share/prospero-ai-memory"; dados_novo="$HOME/.local/share/ai-memory"
+if [ -d "$dados_antigo" ] && [ ! -e "$dados_novo" ] && [ ! -L "$dados_novo" ]; then
+  mkdir -p "$(dirname "$dados_novo")" && ln -s "$dados_antigo" "$dados_novo" \
+    && echo "ai-memory: $dados_novo agora aponta para os dados existentes em $dados_antigo"
 fi
 # Servidor ai-memory compartilhado (dados no host, fora do repositório).
 if command -v docker >/dev/null 2>&1; then

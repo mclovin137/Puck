@@ -1,0 +1,10 @@
+# docs (modelos)
+
+Modelos curtos copiados para `docs/` do projeto; substituir campos entre `<...>` e remover o que não se aplica.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `rules.md` | Contrato do projeto (regras locais) |
+| `lib.md` | Inventário de bibliotecas conferidas nos manifests |
+| `verificacao.md` | Comandos de verificação e alcance das provas |
+| `roadmap.md` | Roadmap por versão |

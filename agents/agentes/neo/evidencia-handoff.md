@@ -1,6 +1,6 @@
 # Contrato de evidência e handoff do Neo
 
-**Autor:** Cristóvão Augusto
+Origem: adaptado de projeto doador público.
 
 ## Para o futuro agente
 

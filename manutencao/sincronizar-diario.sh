@@ -77,7 +77,8 @@ git -C "$wt" -c core.hooksPath=/dev/null -c user.name="$(git config user.name ||
   || falha "commit"
 $T git -C "$wt" -c core.hooksPath=/dev/null push -q -u origin "$nova" || falha "push da branch $nova"
 echo "branch enviada: $nova ($(git -C "$wt" log --oneline -1))"
-$T gh pr create --head "$nova" --base main --title "Sincroniza configuração de IA ($host)" \
+base_pr=main; git ls-remote --exit-code --heads origin dev >/dev/null 2>&1 && base_pr=dev  # integração da sprint
+$T gh pr create --head "$nova" --base "$base_pr" --title "Sincroniza configuração de IA ($host)" \
   --body "Exportado automaticamente da máquina $host. Nível crítico (configuração de agentes/hooks): revisar diff e segurança antes do merge." \
   || falha "PR não aberto; branch $nova ficou no remoto — crie o PR manualmente"
 echo "PR aberto para $nova"

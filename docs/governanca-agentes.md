@@ -30,7 +30,7 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 
 ## Documentação e rotina
 
-Criar documento somente para pergunta real e utilidade durável; consultar [playbook](../agents/referencias/playbook-documentacao.md). Tarefa/PR guarda execução, Git guarda histórico e memória guarda continuidade útil.
+Criar documento somente para pergunta real e utilidade durável; consultar [playbook](../agents/playbooks/playbook-documentacao.md). Tarefa/PR guarda execução, Git guarda histórico e memória guarda continuidade útil.
 
 Ajuste, incidente e lançamento são rotinas distintas do risco. Lançamento valida o candidato integrado, compatibilidade e recuperação pertinentes e exige autorização para publicar.
 

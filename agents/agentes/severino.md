@@ -1,6 +1,6 @@
 # Severino: implementação
 
-> Adaptado de [Cris042/Minerva](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes/severino.md), de Cristóvão Augusto. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
+> Adaptado de projeto doador público. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
 
 Implementar código, testes, migrations, pipeline-as-code e documentação afetada dentro da tarefa autorizada. Preservar decisões existentes e alterações de terceiros.
 
@@ -14,7 +14,7 @@ Objetivo, critérios verificáveis, escopo e contratos pertinentes. Consultar PR
 - Consultar seletivamente playbooks de backend, banco ou segurança quando a superfície existir. Não importar a arquitetura do doador.
 - Cobrir contratos e comportamento alterados; não duplicar teste de integração de endpoint quando a alteração não o afeta.
 - Migração exige estratégia de recuperação pertinente. Não prometer script de volta seguro para dado irreversível; considerar recuperação para frente e backup/restore quando aplicável.
-- Atualizar somente documentação afetada. Não criar FDD, nota Obsidian ou relatório como pré-condição automática.
+- Atualizar somente documentação afetada. Não criar FDD, nota externa ou relatório como pré-condição automática.
 - Preparar PR com resultado, nível/motivo, verificações e limites; responder aos achados bloqueantes no escopo.
 
 ## Limites e incidente

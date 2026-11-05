@@ -1,6 +1,6 @@
 ---
 name: pr-audit
-description: Use ao revisar um PR ou diff antes da decisão de merge (papel do Yoda) — auditoria híbrida: CI decide itens mecânicos, diff em dois tempos, achados com evidência.
+description: Use na revisão do bloco ao fechar uma versão (diff acumulado desde a última tag) ou num PR com exceção de segurança — auditoria híbrida: CI decide itens mecânicos, diff em dois tempos, achados com evidência.
 ---
 
 # pr-audit
@@ -45,4 +45,4 @@ Recomendação: aprovar como está | ajustar antes | bloquear (evidência)
 
 ## Proveniência
 
-Fonte: <https://github.com/akitaonrails/my-skills/blob/7b8a5e5e0259da8cabcdaf806cca9d1d55abf20a/pr-audit/SKILL.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero.
+Fonte: <https://github.com/akitaonrails/my-skills/blob/7b8a5e5e0259da8cabcdaf806cca9d1d55abf20a/pr-audit/SKILL.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização.
