@@ -14,6 +14,10 @@ Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras n
 - O humanizer mantém o fluxo curto no núcleo; catálogo e exemplos completos são carregados só quando necessários.
 - Uma cópia por skill; duplicatas e skills sobrepostas foram arquivadas.
 
+## Comparar antes e depois
+
+Linha de base: `python3 agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7 > baseline.json` (fora do Git) e repetir após uma versão fechada. Em 2026-11-05 a coleta tinha 10.324 eventos do Claude e 3.841 do Codex, mas `por_tarefa` vinha só como `desconhecida` e `fluxo`/`qualidade` com 0 amostras: sem `task_id` registrado não existe tokens por tarefa concluída, e o ganho do fluxo não é demonstrável. Registrar o `task_id` do roadmap (e aceite/retrabalho/rodadas) é pré-requisito da comparação.
+
 ## Monitoramento local de tokens
 
 O Ultron é o analista de IA do fluxo. O agente `ultron` (Claude e Codex) consulta métricas existentes sob demanda: Haiku/Luna, esforço medium e sem escrita. O coletor Python roda sem modelo, rede ou serviço novo, no fim de sessão pelo hook de sincronização já existente e na rotina diária. Em branch de trabalho, a sincronização automática coleta métricas e não exporta, commita ou envia alterações; publicação desta branch continua explícita.
