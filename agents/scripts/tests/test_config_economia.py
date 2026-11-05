@@ -56,6 +56,8 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             self.assertIn(f"needs.{job}.result", texto)
         self.assertIn("@sha256:[0-9a-f]{64}", texto)
         self.assertNotRegex(texto, r"(?m)^  push:")
+        self.assertIn('"$BASE_REF" != "$PADRAO"', texto)
+        self.assertEqual(texto.count("path: base"), 2)
 
     def test_skill_pentest_so_por_invocacao_explicita(self):
         skill = (ROOT / "agents/skills/pentest/SKILL.md").read_text()
@@ -166,11 +168,21 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
                           "gh pr edit 12 --add-label pentest", "gh pr edit 12 --add-label 'bug,pentest'",
                           "gh api -X POST repos/o/r/actions/variables -f name=A",
                           "gh api repos/o/r/actions/workflows/pentest.yml/dispatches -f ref=main",
-                          "gh api repos/o/r/issues/3/labels -f labels[]=pentest"):
+                          "gh api repos/o/r/issues/3/labels -f labels[]=pentest",
+                          # contornos encontrados pelo Neo (3ª rodada)
+                          "/usr/bin/gh variable set X", '"gh" variable set X', "\\gh secret set X", "gh\tvariable set X",
+                          "gh alias set vs 'variable set'", "gh pr edit 12 --add-label PENTEST",
+                          'gh pr edit 12 --add-label "bug, pentest"', "gh pr create --label pentest", "gh run rerun 123",
+                          "gh workflow run 123456", "gh api graphql -f query='mutation{addLabelsToLabelable}'",
+                          'curl -H "Authorization: token $(gh auth token)" https://api.github.com/repos/o/r/actions/variables',
+                          "gh -R o/r variable set X", "gh pr edit 3 -l pentest", "wget https://api.github.com/x"):
             self.assertEqual(roda(bloqueado), 2, bloqueado)
         for livre in ("gh pr view 12", "gh variable list", "gh run list --workflow pentest.yml",
-                      "gh pr edit 12 --add-label bug", "git push origin feat/x", "python3 -m unittest"):
+                      "gh pr edit 12 --add-label bug", "git push origin feat/x", "python3 -m unittest",
+                      "curl https://example.com", "gh pr checks 6"):
             self.assertEqual(roda(livre), 0, livre)
+        ilegivel = subprocess.run(["bash", str(hook)], input="nao-json", text=True, capture_output=True)
+        self.assertEqual(ilegivel.returncode, 2)
         for cliente, caminho in (("claude", "claude/settings.json"), ("codex", "codex/hooks.json")):
             grupos = json.loads((ROOT / caminho).read_text())["hooks"]["PreToolUse"]
             self.assertTrue(any("guarda-acionamento-pentest" in h["command"] for g in grupos for h in g["hooks"]), cliente)
