@@ -19,6 +19,7 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 | Sherlock | Problema, valor, recorte e aceite |
 | Zima Blue | UX/UI, Figma, estados e acessibilidade |
 | Leonardo da Vinci | Diagramas necessários e fundamentados |
+| Mr. Robot | Pentest e validação ofensiva: CI/CD de pentest e testes pela tela, com mapa e triagem do Neo |
 | Ultron | Analista de IA: métricas de tokens, qualidade observada e propostas de melhoria |
 
 | Nível | Validação |

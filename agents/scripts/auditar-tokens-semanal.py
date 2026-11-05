@@ -26,7 +26,8 @@ PROMPT = SUPPORT / "prompt.md"
 FINDINGS_SCHEMA = SUPPORT / "findings.schema.json"
 MONITOR = Path.home() / ".agents/scripts/monitor-tokens.py"
 HOOK = Path.home() / ".agents/hooks/guarda-push-gitleaks.sh"
-GITLEAKS_CONFIG = Path.home() / ".agents/hooks/gitleaks.toml"
+GITLEAKS_CONFIG_REF = "origin/main:agents/hooks/gitleaks.toml"  # config lida como dado do git, nunca da cópia de trabalho
+NO_HOOKS = ["-c", "core.hooksPath=/dev/null"]  # hooks do repositório são código e não rodam nesta rotina
 MAX_INPUT_BYTES = 100_000
 MAX_ROWS = 100
 MAX_FINDINGS = 8
@@ -38,7 +39,7 @@ CLIENTS = ("claude", "codex")
 EFFORTS = {"low", "medium", "high", "xhigh", "desconhecido", "n/d"}
 AGENTS = {
     "oraculo", "severino", "yoda", "patrick_jane", "neo", "jarvis", "c4_diagram_generator",
-    "sherlock", "leonardo_da_vinci", "leonardo-da-vinci",
+    "sherlock", "leonardo_da_vinci", "leonardo-da-vinci", "mr_robot", "mr-robot",
     "produto", "designer", "zima_blue", "zima-blue", "ultron", "worker", "main", "desconhecido", "outro",
 }
 SAFE_SLUG = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,63}$")
@@ -75,7 +76,7 @@ def validate_prerequisites(repo: Path, *, real_run: bool) -> None:
             raise RoutineError("pre_requisito_ausente")
     if not MONITOR.is_file() or not PROMPT.is_file() or not FINDINGS_SCHEMA.is_file():
         raise RoutineError("arquivo_de_apoio_ausente")
-    if real_run and (not HOOK.is_file() or not GITLEAKS_CONFIG.is_file() or shutil.which("gitleaks") is None):
+    if real_run and (not HOOK.is_file() or shutil.which("gitleaks") is None):
         raise RoutineError("scanner_ou_guarda_ausente")
     check = call(["git", "-C", str(repo), "rev-parse", "--is-inside-work-tree"])
     if check.returncode != 0 or check.stdout.strip() != "true":
@@ -643,7 +644,7 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
             t, q = row["tokens"], row["qualidade"]
             lines.append(f"| {row['cliente']} | {row['agente']} | {row['respostas']} | {fmt(t['entrada'])} | {fmt(t['cache_lida'])} | {fmt(t['saida'])} | {q['amostras']} | {q['resultados']['aceito']} |")
         lines += ["", "### Atividade: geração de código, documentação, testes, configuração e sem escrita", "",
-                  "Cada resposta cai em uma única categoria (dominante por arquivos escritos; empate = mista), então a soma por categoria não duplica. Tokens de entrada e cache são contexto e não são atribuíveis causalmente; saída é o indicador mais próximo de geração. Escritas por shell não são detectadas (contam como sem_escrita); n/d indica dado anterior à coleta de atividade. Sem custo financeiro.", "",
+                  "Cada resposta cai em uma única categoria (dominante por arquivos escritos; empate = mista), então a soma por categoria não duplica. Tokens de entrada e cache são contexto e não são atribuíveis causalmente; saída é o indicador mais próximo de geração. Escrita via shell é detectada só em sed/perl -i, redirecionamento, tee, cp e mv; python com heredoc, git apply, bash -c e destinos com variável contam como sem_escrita; n/d indica dado anterior à coleta de atividade. Sem custo financeiro.", "",
                   "| Cliente | Categoria | Respostas | Saída | % saída | Entrada | % entrada | Arquivos | Saída por arquivo |",
                   "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
         activity = data.get("por_atividade", {"por_cliente": []})
@@ -795,7 +796,7 @@ def publish(repo: Path, date: str, week: str, branch: str, windows: dict[str, An
     branch_created = False
     added_worktree = False
     try:
-        add = call(["git", "-C", str(repo), "worktree", "add", "-b", branch, str(workdir), "origin/main"], timeout=120)
+        add = call(["git", *NO_HOOKS, "-C", str(repo), "worktree", "add", "-b", branch, str(workdir), "origin/main"], timeout=120)
         if add.returncode != 0:
             raise RoutineError("worktree_falhou")
         branch_created = added_worktree = True
@@ -806,11 +807,16 @@ def publish(repo: Path, date: str, week: str, branch: str, windows: dict[str, An
         stage = call(["git", "-C", str(workdir), "add", "--", str(rel)])
         if stage.returncode != 0:
             raise RoutineError("stage_falhou")
-        commit = call(["git", "-C", str(workdir), "-c", "user.name=Ultron", "-c", "user.email=ultron@users.noreply.github.com",
+        commit = call(["git", *NO_HOOKS, "-C", str(workdir), "-c", "user.name=Ultron", "-c", "user.email=ultron@users.noreply.github.com",
                        "commit", "-m", f"docs: relatório semanal Ultron de tokens {week}"])
         if commit.returncode != 0:
             raise RoutineError("commit_falhou")
-        gitleaks = call(["gitleaks", "git", "--no-banner", "--redact", "--config", str(GITLEAKS_CONFIG),
+        scanner_config = workdir.parent / "gitleaks-origin-main.toml"
+        shown = call(["git", "-C", str(repo), "show", GITLEAKS_CONFIG_REF])
+        if shown.returncode != 0 or not shown.stdout.strip():
+            raise RoutineError("config_scanner_ausente")
+        scanner_config.write_text(shown.stdout, encoding="utf-8")
+        gitleaks = call(["gitleaks", "git", "--no-banner", "--redact", "--config", str(scanner_config),
                          "--log-opts=origin/main..HEAD", "."], cwd=workdir, timeout=120)
         if gitleaks.returncode != 0:
             raise RoutineError("scanner_reprovou")
@@ -818,7 +824,7 @@ def publish(repo: Path, date: str, week: str, branch: str, windows: dict[str, An
         guard = call([str(HOOK)], cwd=workdir, input_text=payload, timeout=180)
         if guard.returncode != 0:
             raise RoutineError("guarda_push_bloqueou")
-        push = call(["git", "-C", str(workdir), "push", "origin", f"HEAD:refs/heads/{branch}"], timeout=180)
+        push = call(["git", *NO_HOOKS, "-C", str(workdir), "push", "origin", f"HEAD:refs/heads/{branch}"], timeout=180)
         if push.returncode != 0:
             raise RoutineError("push_falhou")
         if existing_pr_after_push(repo, branch):

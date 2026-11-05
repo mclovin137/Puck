@@ -20,6 +20,7 @@ SAFE_ID = re.compile(r"(?:T-\d+|[A-Za-z0-9][A-Za-z0-9._:-]{0,63})\Z")
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}\Z")
 WRITE_CATEGORIES = ("codigo", "teste", "documentacao", "configuracao")
 FILE_FIELDS = tuple(f"files_{c}" for c in WRITE_CATEGORIES)
+MAX_ARGUMENTS_CHARS = 1_000_000  # limite de `arguments` antes de json.loads
 SHELL_FIELD = "files_shell"  # subconjunto dos arquivos acima escrito via shell; só contagem
 SHELL_SEPARATORS = {";", ";;", "&&", "||", "|", "|&", "&", "(", ")"}
 SHELL_REDIRECTS = {">", ">>", ">|", "&>", "&>>"}
@@ -170,10 +171,12 @@ def shell_command_text(name: Any, raw: Any) -> str:
     """Texto do comando em ferramentas de shell (Claude Bash; Codex exec_command/shell), ou vazio."""
     data = raw
     if isinstance(raw, str):
+        if len(raw) > MAX_ARGUMENTS_CHARS:
+            return ""
         try:
             data = json.loads(raw)
-        except json.JSONDecodeError:
-            data = {"cmd": raw}
+        except (ValueError, RecursionError):  # inclui aninhamento extremo vindo do log
+            data = {"cmd": raw} if not raw.lstrip().startswith(("[", "{")) else {}
     if not isinstance(data, dict):
         return ""
     value = data.get("cmd", data.get("command"))
@@ -519,7 +522,7 @@ def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = N
                                 apply_activity(db, "codex", row["event_id"], counts_of(pending_writes.values()), False)
                                 pending_writes.clear()
                         end += len(raw)
-                    except (UnicodeDecodeError, json.JSONDecodeError):
+                    except (ValueError, RecursionError):  # JSON inválido, UTF-8 inválido ou aninhamento excessivo
                         if not raw.endswith(b"\n"):
                             end = start  # preserve an incomplete final line for the next run
                             break
@@ -591,7 +594,7 @@ ATIVIDADE_METODO = ("Atividade derivada em memória das chamadas de escrita de c
 ATIVIDADE_RESSALVAS = [
     "Cada resposta cai em uma única categoria, por isso somar tokens por categoria não duplica contagem (sem rateio).",
     "Tokens de entrada e cache são contexto da resposta e não são causalmente atribuíveis à atividade; saída é o indicador mais próximo de geração.",
-    "Escrita via shell é detectada só por sed/perl -i, redirecionamento > e >> (exceto /dev, /tmp e descritores), tee, cp e mv; python3 - <<EOF, git, comandos com variável e escritas dentro de bash -c ficam como sem_escrita. arquivos_via_shell é o subconjunto escrito por shell.",
+    "Escrita via shell é detectada por sed/perl -i, redirecionamento > e >> (exceto /dev, /tmp e descritores), tee, cp e mv. Limites que ficam como sem_escrita: python3 - <<EOF, git apply e demais git, bash -c, destinos com $var ou glob. arquivos_via_shell é o subconjunto escrito por shell.",
     "contexto_medio_por_resposta = entrada total (inclui cache) / respostas com entrada; percentil_90_contexto usa nearest-rank; turnos_sem_escrita_por_arquivo_escrito = respostas sem_escrita / arquivos escritos (n/d sem arquivos).",
     "Respostas mista/dominante contam todos os arquivos da resposta em arquivos_escritos; saida_por_arquivo é média da categoria, não custo por arquivo.",
     "Dados anteriores à coleta de atividade ficam n/d até --reprocessar com o log ainda disponível."]

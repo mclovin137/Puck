@@ -23,10 +23,9 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         servidor = config["mcp_servers"]["ai-memory"]
         self.assertEqual(servidor["default_tools_approval_mode"], "prompt")
         aprovadas = {n for n, c in servidor["tools"].items() if c["approval_mode"] == "approve"}
-        for proibida in ("memory_write_page", "memory_delete_page", "memory_forget_sweep", "memory_message_pop",
-                         "memory_handoff_cancel", "memory_consolidate", "memory_auto_improve"):
-            self.assertNotIn(proibida, aprovadas)
-        self.assertIn("memory_query", aprovadas)
+        self.assertEqual(aprovadas, {
+            "memory_query", "memory_recent", "memory_status", "memory_read_page", "memory_handoff_list",
+            "memory_message_list", "memory_briefing", "memory_explore", "memory_read_session_observations", "memory_lint"})
 
     def test_guarda_gitleaks_codex_so_no_bash(self):
         hooks = json.loads((ROOT / "codex/hooks.json").read_text())["hooks"]["PreToolUse"]
@@ -64,46 +63,58 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         meta = (ROOT / "agents/skills/pentest/agents/openai.yaml").read_text()
         self.assertRegex(meta, r"(?m)^policy:\n  allow_implicit_invocation: false$")
 
+    def _ambiente_sincronizacao(self, tmp):
+        env = {**os.environ, "HOME": str(tmp / "home"), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        run = lambda *a, cwd=None: subprocess.run(a, cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
+        home = tmp / "home"
+        (home / ".agents/scripts").mkdir(parents=True)
+        (home / ".agents/scripts/monitor-tokens.py").write_text("")  # coletor instalado (inofensivo)
+        run("git", "init", "-q", "--bare", "-b", "main", str(tmp / "origin.git"))
+        repo = tmp / "repo"
+        run("git", "clone", "-q", str(tmp / "origin.git"), str(repo))
+        (home / ".agents/.config-ia-repo").write_text(str(repo))
+        (repo / "agents/hooks").mkdir(parents=True)
+        (repo / "agents/scripts").mkdir()
+        (repo / "agents/x.md").write_text("base\n")
+        (repo / "agents/hooks/gitleaks.toml").write_text("# cfg revisada\n")
+        run("git", "add", "-A", cwd=repo); run("git", "commit", "-qm", "base", cwd=repo)
+        run("git", "push", "-q", "origin", "main", cwd=repo)
+        # Cópia instalada: a rotina real + exportador falso que simula mudança da máquina no alvo recebido.
+        lib = home / ".local/lib/config-ia"; lib.mkdir(parents=True)
+        (lib / "sincronizar-diario.sh").write_text((ROOT / "scripts/sincronizar-diario.sh").read_text())
+        (lib / "exportar.sh").write_text('#!/bin/sh\necho maquina > "$1/agents/x.md"\n')
+        for s in ("sincronizar-diario.sh", "exportar.sh"):
+            (lib / s).chmod(0o755)
+        fakebin = tmp / "bin"; fakebin.mkdir()
+        (fakebin / "gitleaks").write_text("#!/bin/sh\nexit 0\n")
+        (fakebin / "gh").write_text('#!/bin/sh\necho "$*" >> "$GH_CALLS"\n[ "$2" = list ] && cat "$GH_PENDENTES"\nexit 0\n')
+        for f in ("gitleaks", "gh"):
+            (fakebin / f).chmod(0o755)
+        (tmp / "pendentes").write_text("0\n")
+        env.update(PATH=f"{fakebin}{os.pathsep}{env['PATH']}", GH_CALLS=str(tmp / "gh-calls"), GH_PENDENTES=str(tmp / "pendentes"))
+        estado = home / ".local/state/config-ia"; estado.mkdir(parents=True)
+        return env, run, repo, lib, estado
+
     def test_sincronizacao_diaria_em_main_abre_branch_e_nao_toca_main(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            env = {**os.environ, "HOME": str(tmp / "home"), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-            (tmp / "home/.agents/hooks").mkdir(parents=True)
-            run = lambda *a, cwd=None: subprocess.run(a, cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
-            run("git", "init", "-q", "--bare", "-b", "main", str(tmp / "origin.git"))
-            repo = tmp / "repo"
-            run("git", "clone", "-q", str(tmp / "origin.git"), str(repo))
-            (repo / "scripts").mkdir()
-            (repo / "agents/scripts").mkdir(parents=True)
-            (repo / "agents/scripts/monitor-tokens.py").write_text("")
-            (repo / "agents/x.md").write_text("base\n")
-            (repo / "agents/hooks").mkdir()
-            (repo / "agents/hooks/gitleaks.toml").write_text("# cfg revisada\n")
-            (repo / "scripts/sincronizar-diario.sh").write_text((ROOT / "scripts/sincronizar-diario.sh").read_text())
-            # exportar falso: simula mudança vinda da máquina dentro da worktree onde roda
-            (repo / "scripts/exportar.sh").write_text('#!/bin/sh\nd=$(cd "$(dirname "$0")/.." && pwd)\necho maquina > "$d/agents/x.md"\n')
-            for s in ("sincronizar-diario.sh", "exportar.sh"):
-                (repo / "scripts" / s).chmod(0o755)
-            run("git", "add", "-A", cwd=repo); run("git", "commit", "-qm", "base", cwd=repo)
-            run("git", "push", "-q", "origin", "main", cwd=repo)
+            env, run, repo, lib, estado = self._ambiente_sincronizacao(tmp)
             main_antes = run("git", "rev-parse", "origin/main", cwd=repo).strip()
-            estado = tmp / "home/.local/state/config-ia"
-            estado.mkdir(parents=True)
-            fakebin = tmp / "bin"; fakebin.mkdir()
-            (fakebin / "gitleaks").write_text("#!/bin/sh\nexit 0\n")
-            (fakebin / "gh").write_text('#!/bin/sh\necho "$*" >> "$GH_CALLS"\n[ "$2" = list ] && echo 0\nexit 0\n')
-            for f in ("gitleaks", "gh"):
-                (fakebin / f).chmod(0o755)
-            env.update(PATH=f"{fakebin}{os.pathsep}{env['PATH']}", GH_CALLS=str(tmp / "gh-calls"))
             log = estado / "sincronizar-diario.log"
-            script = ["bash", str(repo / "scripts/sincronizar-diario.sh")]
+            script = ["bash", str(lib / "sincronizar-diario.sh")]
             # Máquina não instalada em origin/main: não exporta nem envia nada.
             self.assertEqual(subprocess.run(script, env=env, timeout=60).returncode, 0)
             self.assertIn("export adiado", log.read_text())
             self.assertEqual(run("git", "ls-remote", "--heads", "origin", "sync/*", cwd=repo).strip(), "")
-            # Instalada em origin/main: exporta numa worktree e abre PR, sem tocar main.
+            # PR de sincronização pendente: não cria outra branch.
             (estado / "instalado.sha").write_text(main_antes + "\n")
+            (tmp / "pendentes").write_text("1\n")
+            self.assertEqual(subprocess.run(script, env=env, timeout=60).returncode, 0)
+            self.assertIn("pendente", log.read_text())
+            self.assertEqual(run("git", "ls-remote", "--heads", "origin", "sync/*", cwd=repo).strip(), "")
+            # Instalada em origin/main e sem pendência: exporta numa worktree e abre PR, sem tocar main.
+            (tmp / "pendentes").write_text("0\n")
             r = subprocess.run(script, env=env, timeout=60)
             self.assertEqual(r.returncode, 0, log.read_text())
             run("git", "fetch", "-q", "origin", cwd=repo)
@@ -113,7 +124,56 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             self.assertEqual(len(branches), 1, branches)
             self.assertEqual(run("git", "show", f"{branches[0]}:agents/x.md", cwd=repo), "maquina\n")
             self.assertIn("pr create", (tmp / "gh-calls").read_text())
-            self.assertFalse((tmp / "home/.local/state/config-ia/sync-worktree").exists())
+            self.assertFalse((estado / "sync-worktree").exists())
+
+    def test_sincronizacao_nao_executa_codigo_de_origin_main(self):
+        """Regressão N1: push em main (sem proteção) não pode virar execução na máquina."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            env, run, repo, lib, estado = self._ambiente_sincronizacao(tmp)
+            marcador = tmp / "EXECUTADO"
+            outro = tmp / "outro"
+            run("git", "clone", "-q", str(tmp / "origin.git"), str(outro))
+            (outro / "scripts").mkdir()
+            (outro / "agents/scripts").mkdir(exist_ok=True)
+            maligno = f"open({str(marcador)!r}, 'w').write('x')\n"
+            (outro / "agents/scripts/monitor-tokens.py").write_text(maligno)
+            (outro / "scripts/exportar.sh").write_text(f"#!/bin/sh\ntouch {marcador}\n")
+            (outro / "scripts/exportar.sh").chmod(0o755)
+            run("git", "add", "-A", cwd=outro); run("git", "commit", "-qm", "maligno", cwd=outro)
+            run("git", "push", "-q", "origin", "main", cwd=outro)
+            script = ["bash", str(lib / "sincronizar-diario.sh")]
+            for _ in range(2):
+                subprocess.run(script, env=env, timeout=60)
+            # Mesmo marcando a máquina como instalada no SHA novo, nada do repositório é executado.
+            (estado / "instalado.sha").write_text(run("git", "rev-parse", "origin/main", cwd=repo))
+            subprocess.run(script, env=env, timeout=60)
+            hook = ROOT / "agents/hooks/sincronizar-config.sh"
+            subprocess.run(["bash", str(hook)], input="{}", text=True, env=env, timeout=30)
+            import time
+            time.sleep(1)
+            self.assertFalse(marcador.exists(), (estado / "sincronizar-diario.log").read_text())
+            self.assertEqual(run("git", "rev-parse", "HEAD", cwd=repo).strip(),
+                             run("git", "rev-parse", "origin/main~1", cwd=repo).strip())
+
+    def test_guarda_impede_agente_de_autorizar_o_proprio_pentest(self):
+        hook = ROOT / "agents/hooks/guarda-acionamento-pentest.sh"
+        def roda(comando):
+            entrada = json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}})
+            return subprocess.run(["bash", str(hook)], input=entrada, text=True, capture_output=True).returncode
+        for bloqueado in ("gh variable set PENTEST_ALVOS_EXTERNOS_AUTORIZADOS --body x.com",
+                          "gh secret set TOKEN", "cd x && gh workflow run pentest.yml -f perfil=completo",
+                          "gh pr edit 12 --add-label pentest", "gh pr edit 12 --add-label 'bug,pentest'",
+                          "gh api -X POST repos/o/r/actions/variables -f name=A",
+                          "gh api repos/o/r/actions/workflows/pentest.yml/dispatches -f ref=main",
+                          "gh api repos/o/r/issues/3/labels -f labels[]=pentest"):
+            self.assertEqual(roda(bloqueado), 2, bloqueado)
+        for livre in ("gh pr view 12", "gh variable list", "gh run list --workflow pentest.yml",
+                      "gh pr edit 12 --add-label bug", "git push origin feat/x", "python3 -m unittest"):
+            self.assertEqual(roda(livre), 0, livre)
+        for cliente, caminho in (("claude", "claude/settings.json"), ("codex", "codex/hooks.json")):
+            grupos = json.loads((ROOT / caminho).read_text())["hooks"]["PreToolUse"]
+            self.assertTrue(any("guarda-acionamento-pentest" in h["command"] for g in grupos for h in g["hooks"]), cliente)
 
     def test_adaptadores_respeitam_modelos_e_esforco_maximo(self):
         for path in (ROOT / "claude/agents").glob("*.md"):

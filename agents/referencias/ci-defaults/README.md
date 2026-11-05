@@ -33,6 +33,6 @@ Contrato do consumidor (ausência falha):
 - `scripts/pentest/ambiente-up.sh`, `seed.sh`, `ui-security.sh`, `gate.sh`, `ambiente-down.sh` — executáveis, idempotentes e sem interação humana: ambiente novo por execução, seed determinístico, specs independentes com `PENTEST_RUN_ID`, teardown completo. `gate.sh relatorio` falha com achado crítico/alto não aceito (aceite de risco só em arquivo versionado com dono e validade).
 - `vars.ZAP_IMAGE` fixada por digest (`ghcr.io/zaproxy/zaproxy@sha256:…`). Apenas runners hospedados pelo GitHub.
 
-Artefatos só sobem se o gitleaks não achar segredo em `relatorio/`.
+Artefatos só sobem se o gitleaks não achar segredo em `relatorio/`. **Aplicar a label `pentest` ou disparar o workflow equivale a autorizar a execução do código do PR no runner**: só o dono faz isso, depois de revisar o diff; validador e gerador do plano vêm da base do PR.
 
-Para exigi-lo antes de release, **não** use `gate-pentest` como status check obrigatório (job pulado por outra label conta como sucesso no GitHub). Verifique a execução no SHA do candidato: `gh run list --workflow pentest.yml --commit <sha> --status success --json conclusion --jq length` deve ser ≥ 1.
+Para exigi-lo antes de release, **não** use `gate-pentest` como status check obrigatório (job pulado por outra label conta como sucesso no GitHub). Verifique o **job** `pentest` no SHA do candidato (não só a conclusão da execução, que pode ter jobs pulados): `id=$(gh run list --workflow pentest.yml --commit <sha> --json databaseId,conclusion --jq '[.[]|select(.conclusion=="success")][0].databaseId')` e depois `gh run view "$id" --json jobs --jq '.jobs[]|select(.name=="pentest").conclusion'` deve ser `success`.

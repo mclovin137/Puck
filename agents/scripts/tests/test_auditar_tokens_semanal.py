@@ -352,6 +352,42 @@ class AuditarTokensSemanalTests(unittest.TestCase):
         with self.assertRaises(routine.RoutineError):
             routine.validate_findings(json.dumps({"findings": [finding]}))
 
+    def test_servico_executa_copia_instalada_e_rotina_nao_executa_codigo_do_repo(self):
+        service = (routine.ROOT / "infra/systemd/config-ia-tokens-semanal.service").read_text()
+        exec_line = next(l for l in service.splitlines() if l.startswith("ExecStart="))
+        self.assertIn("__HOME__/.agents/scripts/auditar-tokens-semanal.py", exec_line)
+        self.assertNotIn("__REPO__", exec_line)
+        self.assertIn(" -I ", exec_line)
+        self.assertNotIn("__REPO__", service)
+        # Layout instalado: apoio sob ~/.agents, monitor instalado, config do scanner lida do git (origin/main).
+        self.assertEqual(routine.SUPPORT, routine.AGENTS_ROOT / "agentes/ultron/tokens-semanal")
+        self.assertEqual(routine.MONITOR, Path.home() / ".agents/scripts/monitor-tokens.py")
+        self.assertTrue(routine.GITLEAKS_CONFIG_REF.startswith("origin/main:"))
+        self.assertIn("core.hooksPath=/dev/null", routine.NO_HOOKS)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            fake_repo = tmp / "repo"
+            (fake_repo / "agents/scripts").mkdir(parents=True)
+            sentinel = tmp / "EXECUTADO"
+            (fake_repo / "agents/scripts/monitor-tokens.py").write_text(f"open({str(sentinel)!r}, 'w').write('x')\n")
+            (fake_repo / "agents/scripts/auditar-tokens-semanal.py").write_text(f"open({str(sentinel)!r}, 'w').write('x')\n")
+            installed = tmp / "home/.agents/scripts"
+            installed.mkdir(parents=True)
+            shutil_copy = __import__("shutil").copy
+            shutil_copy(routine.ROOT / "agents/scripts/monitor-tokens.py", installed / "monitor-tokens.py")
+            calls = []
+            real_call = routine.call
+            def spy(argv, **kw):
+                calls.append([str(a) for a in argv])
+                return real_call(argv, **kw)
+            env = {"XDG_STATE_HOME": str(tmp / "state")}
+            with mock.patch.object(routine, "MONITOR", installed / "monitor-tokens.py"), \
+                 mock.patch.object(routine, "collect_github", return_value={}), \
+                 mock.patch.object(routine, "call", side_effect=spy), mock.patch.dict(os.environ, env):
+                routine.collect(fake_repo)
+            self.assertFalse(sentinel.exists())
+            self.assertTrue(calls and all(str(fake_repo) not in " ".join(c) for c in calls))
+
     def test_unidade_semanal_e_aceita_pelo_parser_real_systemd(self):
         import shutil
         import subprocess
