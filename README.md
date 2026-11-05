@@ -264,7 +264,7 @@ As outras skills do superpowers ficaram de fora porque já têm equivalente aqui
 | marcar-memoria | SessionStart (antes do ai-memory) | ✅ | ✅ | Cria `.ai-memory.toml` na raiz do repositório Git aberto que ainda não tem marcador, com workspace e projeto tirados do remote (`upstream` ou `origin`). Não sobrescreve marcador existente e ignora pastas fora de Git e a home. Com isso, o modo allowlist do ai-memory passa a capturar todo projeto novo |
 | sincronizar-config | SessionEnd | ✅ | ✅ | Ao fim de cada sessão, em segundo plano, só coleta metadados de tokens (`monitor-tokens.py`). Não exporta, não commita e não faz push; a proposta de mudanças vai por PR na rotina diária. Log em `~/.local/state/config-ia/sincronizar.log` |
 | guarda-push-gitleaks | PreToolUse (matcher `Bash` nos dois clientes) | ✅ | ✅ | Em `git push` (inclusive `git -C` e `git -c … push`), roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`), com a configuração fixa `hooks/gitleaks.toml` e ignorando o `.gitleaks.toml` do repositório auditado; bloqueia (exit 2) se achar segredo. Respeita o `cwd` do hook. Adaptado do Freya |
-| guarda-acionamento-pentest | PreToolUse (matcher `Bash`) | ✅ | ✅ | Bloqueia (exit 2) agentes de alterar `vars`/`secrets` do GitHub, disparar o workflow de pentest e aplicar a label `pentest`. O acionamento do pentest é sempre do dono |
+| guarda-acionamento-pentest | PreToolUse (matcher `Bash`) | ✅ | ✅ | Bloqueia (exit 2) agentes de alterar `vars`/`secrets`, disparar ou reexecutar workflows, aplicar a label `pentest`, criar alias do `gh`, extrair o token e chamar a API do GitHub direto; entrada ilegível bloqueia. **Melhor esforço**: o controle forte é um token de agente sem essas permissões e environment com aprovação |
 
 ### Servidor de memória
 
