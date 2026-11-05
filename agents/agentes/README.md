@@ -21,7 +21,7 @@
 | [Neo](neo.md) | Investigação de sistemas/redes; segurança contextual | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
 | [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [c4-diagram-generator](c4-diagram-generator.md) | Diagramas C4 | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Token Monitor](token-monitor.md) | Métricas locais de tokens | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
+| [Ultron](ultron.md) | Métricas locais de tokens | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
 
 Em uma frase cada:
 
@@ -70,6 +70,6 @@ Termos do Minerva que aparecem no texto preservado e como interpretá-los aqui:
 ## Produto e design
 
 - [Produto](produto.md): problema, valor, escopo e critérios de aceite; acionamento por ambiguidade de produto, não por toda tarefa.
-- [Designer](designer.md): UX/UI, estados, responsividade, acessibilidade e Figma; acionamento por fluxo ou direção visual relevante, não por toda mudança de CSS.
+- [Zima Blue](zima-blue.md): UX/UI, estados, responsividade, acessibilidade e Figma; acionamento por fluxo ou direção visual relevante, não por toda mudança de CSS.
 
-Ambos usam adaptadores Claude/Codex com esforço medium. Não aprovam a própria contribuição nem inventam decisões do usuário. Designer pode escrever no Figma apenas no escopo autorizado e quando a integração estiver disponível.
+Ambos usam adaptadores Claude/Codex com esforço medium. Não aprovam a própria contribuição nem inventam decisões do usuário. Zima Blue pode escrever no Figma apenas no escopo autorizado e quando a integração estiver disponível.

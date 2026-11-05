@@ -1,0 +1,64 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location("verificar_config", ROOT / "scripts/verificar-config.py")
+verificar = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(verificar)
+
+
+class VerificarConfigTests(unittest.TestCase):
+    def test_rejeita_esforco_acima_do_teto(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "agent.toml"
+            path.write_text('model = "gpt-6.1-sol"\nmodel_reasoning_effort = "high"\n', encoding="utf-8")
+            self.assertTrue(any("low/medium" in item for item in verificar.validate_models([path])))
+
+    def test_rejeita_toml_invalido(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "broken.toml"
+            path.write_text("model = [", encoding="utf-8")
+            self.assertTrue(any("TOML inválido" in item for item in verificar.validate_models([path])))
+
+    def test_link_local_quebrado_falha(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "doc.md"
+            path.write_text("[alvo](ausente.md)\n", encoding="utf-8")
+            self.assertTrue(any("link local inexistente" in item for item in verificar.validate_links([path])))
+
+    def test_aceita_link_local_existente(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            folder = Path(directory)
+            (folder / "alvo.md").write_text("ok\n", encoding="utf-8")
+            source = folder / "doc.md"
+            source.write_text("[alvo](alvo.md)\n", encoding="utf-8")
+            self.assertEqual([], verificar.validate_links([source]))
+
+    def test_link_quebrado_em_doc_ativo_falha_e_upstream_fica_fora(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / "agents/agentes") as directory:
+            active = Path(directory) / "doc.md"
+            active.write_text("[alvo](ausente.md)\n", encoding="utf-8")
+            self.assertTrue(verificar.is_active_markdown(active))
+            self.assertTrue(verificar.validate_links([active]))
+        with tempfile.TemporaryDirectory(dir=ROOT / "agents/skills") as directory:
+            upstream = Path(directory) / "UPSTREAM.md"
+            upstream.write_text("[legado](ausente.md)\n", encoding="utf-8")
+            self.assertFalse(verificar.is_active_markdown(upstream))
+
+    def test_workflow_precisa_de_sha_e_checkout_sem_credenciais(self):
+        workflow = ROOT / ".github/workflows/ci.yml"
+        errors = verificar.validate_ci_workflows([workflow])
+        self.assertEqual([], errors)
+        with tempfile.TemporaryDirectory(dir=ROOT / ".github/workflows") as directory:
+            path = Path(directory) / "bad.yml"
+            path.write_text("permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n", encoding="utf-8")
+            bad = verificar.validate_ci_workflows([path])
+            self.assertTrue(any("SHA imutável" in item for item in bad))
+            self.assertTrue(any("persist-credentials" in item for item in bad))
+
+
+if __name__ == "__main__":
+    unittest.main()

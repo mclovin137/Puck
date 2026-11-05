@@ -6,7 +6,7 @@ Configuração pessoal de IA usada ao mesmo tempo pelo Claude Code e pelo Codex:
 
 ![Mapa de governança dos agentes](assets/governanca-agentes.svg)
 
-O **Oráculo** orquestra Yoda, Severino, Patrick Jane, Neo, Jarvis C4 Generator, Produto e Designer. O modelo se apoia em conhecimento compartilhado, guardrails, qualidade baseada em evidências e integrações Claude Code/Codex. Consulte o [mapa detalhado de governança](docs/governanca-agentes.md); as regras normativas ficam em [agents/rules.md](agents/rules.md).
+O **Oráculo** coordena Yoda, Severino, Patrick Jane, Neo, Jarvis, C4 Generator, Produto, Zima Blue e Ultron. O modelo se apoia em conhecimento compartilhado, guardrails, qualidade baseada em evidências e integrações Claude Code/Codex. Consulte o [mapa detalhado de governança](docs/governanca-agentes.md); as regras normativas ficam em [agents/rules.md](agents/rules.md).
 
 - [Como funciona](#como-funciona)
 - [Instalação e sincronização](#instalação-e-sincronização)
@@ -35,7 +35,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── agentes/               ← definições canônicas dos 10 agentes
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
-├── skills/                ← 20 skills globais
+├── skills/                ← 21 skills globais
 │     ├── ~/.claude/skills/<nome>    (links)
 │     └── Codex lê ~/.agents/skills diretamente
 ├── plugins/fluxo/         ← plugin com 7 skills, instalado nos dois como fluxo@pessoal
@@ -75,13 +75,54 @@ Depois, reinicie o Claude Code e o Codex. Na primeira execução, o Codex pode p
 
 O `instalar.sh` também ativa o timer systemd de usuário `config-ia-sincronizar.timer`, que roda `scripts/sincronizar-diario.sh` uma vez por dia (com `Persistent=true`, recupera a execução perdida se o WSL estava desligado). A rotina exporta a máquina, commita mudanças locais após o gitleaks, integra o remoto com rebase, envia o que ficou à frente e, se o remoto trouxe commits novos, roda o `instalar.sh`. Conflito ou bloqueio aborta sem perder nada. Log em `~/.local/state/config-ia/sincronizar-diario.log`; estado com `systemctl --user list-timers config-ia-sincronizar.timer`; execução manual com `systemctl --user start config-ia-sincronizar.service`.
 
-O hook `sincronizar-config` faz isso sozinho ao fim de cada sessão. Para salvar na hora:
+### Sincronização local ↔ Git
+
+| Sentido | Como acontece | O que conferir |
+| --- | --- | --- |
+| Máquina → repositório local | `scripts/exportar.sh` copia `~/.agents`, adaptadores e configurações gerenciadas | O exportador usa `rsync --delete` nos diretórios gerenciados: revise o diff; não execute sobre mudanças do repositório que ainda quer preservar |
+| Repositório local → GitHub | Commit e push explícitos; ou rotina automática existente na `main` | Gitleaks antes do commit e guarda antes do push; sem force-push nem merge de PR |
+| GitHub → repositório local | `git fetch` e integração da `main` | A rotina diária usa rebase e aborta em conflito; manualmente, prefira `pull --ff-only` com árvore limpa |
+| Repositório local → clientes | `scripts/instalar.sh` | Backup por caminho, preservação das seções locais do Codex, links e atualização do cache do plugin; reinicie os clientes |
+
+O hook de fim de sessão coleta métricas em qualquer branch. Na `main`, também exporta, verifica segredos e envia mudanças gerenciadas. Em outra branch ou HEAD destacado, termina após a coleta: não exporta, commita ou envia nada. O hook não busca alterações remotas.
+
+A rotina diária coleta, exporta, commita mudanças gerenciadas após o scanner, faz fetch/rebase da `main`, envia o que ficou à frente e reinstala se recebeu commits remotos. Ela também limita as mutações à `main`. Isso preserva branches de trabalho e o fluxo de PR; não sincroniza automaticamente o código dos projetos consumidores, como o Atena.
+
+Para enviar uma mudança local de configuração, dentro deste repositório e em branch própria:
 
 ```bash
-scripts/exportar.sh      # máquina → repositório
-git diff                 # revise
-git commit -am "…" && git push   # a guarda de push roda o gitleaks antes
+scripts/exportar.sh
+git diff
+# Revise os arquivos e execute as verificações pertinentes.
+gitleaks dir --redact --config "$HOME/.agents/hooks/gitleaks.toml" .
+git add agents claude codex scripts infra docs assets README.md
+git commit -m "Atualiza configuração de IA"
+git push -u origin HEAD
+# Abra o PR; merge é uma autorização separada.
 ```
+
+Para receber uma configuração revisada, com árvore limpa e na `main`:
+
+```bash
+git fetch origin
+git log --oneline HEAD..origin/main
+git diff HEAD..origin/main -- agents claude codex scripts infra
+git pull --ff-only origin main
+scripts/instalar.sh
+# Reinicie Claude Code e Codex para carregar agentes, skills e plugin.
+```
+
+Se houver conflito, scanner bloqueado ou mudanças locais ainda não salvas, interrompa a sincronização e preserve o trabalho; não force nem apague arquivos para produzir verde. O backup fica em `~/.config-ia-backup/<data>/`, separado por `.agents/`, `.claude/` e `.codex/`. As seções locais `projects`, `hooks.state`, `notice` e `tui` do Codex são preservadas pelo instalador. Credenciais, confiança local, caches, históricos de conversa e banco de métricas não são enviados ao Git.
+
+Operação e diagnóstico:
+
+```bash
+systemctl --user list-timers config-ia-sincronizar.timer
+systemctl --user status config-ia-sincronizar.service
+systemctl --user start config-ia-sincronizar.service
+```
+
+A agenda diária usa o fuso do host e atraso aleatório de até 15 minutos. `Persistent=true` recupera uma execução perdida quando o host volta. Logs: `~/.local/state/config-ia/sincronizar-diario.log` e `sincronizar.log`. A rotina semanal do Ultron é separada e usa explicitamente `America/Sao_Paulo`.
 
 ## Fluxo de trabalho
 
@@ -109,14 +150,17 @@ Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `doc
 | Neo | Investigação de sistemas/redes e segurança | planejar / revisar | Diagnóstico por hipótese e evidência (A0/A1), parecer de segurança de diff, CI, credenciais e dependências | Corrigir, mudar ambiente, fazer varredura aberta | Leitura + Bash / `read-only` |
 | Jarvis | SRE/DevOps | implementar | Ambientes, gates de liberação, rollback e restore exercitados, observabilidade, incidentes | Feature; pipeline-as-code; custo sem aprovação | Todas / `workspace-write` |
 | c4-diagram-generator | Diagramas C4 | planejar / revisar | Gera só os níveis C1 a C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
+| Produto | Produto | planejar | Problema, valor, escopo e critérios verificáveis | Inventar regras ou aprovar entrega própria | Adaptadores nativos |
+| Zima Blue | Interface e design | planejar / revisar | UX/UI, Figma, acessibilidade e responsividade | Implementar regra de negócio ou aprovar o próprio layout | Adaptadores nativos |
+| Ultron | Métricas de IA | planejar / revisar | Tokens, resultados observados e PR semanal de achados | Expor conversas, alterar configuração ou fazer merge | Somente leitura / `read-only` |
 
-Esforço máximo `medium`; tarefas mecânicas podem usar `low` quando suportado. Severino usa Sonnet no Claude e Luna no Codex. Yoda e Neo podem usar Opus no Claude em análise arquitetural ou de segurança difícil; QA, C4, Jarvis, Produto e Designer usam Sonnet no Claude quando pertinentes. No Codex, especialistas usam Sol. Modelos são escolhidos no começo do bloco e a política de revisão por risco permanece a mesma. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
+Esforço máximo `medium`; tarefas mecânicas podem usar `low` quando suportado. Severino usa Sonnet no Claude e Luna no Codex. Yoda e Neo podem usar Opus no Claude em análise arquitetural ou de segurança difícil; QA, C4, Jarvis, Produto e Zima Blue usam Sonnet no Claude quando pertinentes. No Codex, especialistas usam Sol. Modelos são escolhidos no começo do bloco e a política de revisão por risco permanece a mesma. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
 
 Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). Os especialistas são convocados pelos gatilhos de agents/rules.md.
 
 ## Skills
 
-São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 21 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
@@ -124,6 +168,7 @@ São 20 skills globais em `agents/skills/`, mais as 7 do plugin `fluxo`. A descr
 |---|---|---|
 | `refinar-tarefa` | Ambiguidade material ou mudança complexa | Classificar nível e fechar aceite/testes por bloco, com especialistas por gatilho |
 | `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
+| `adequar-projeto` | Adoção do fluxo config-ia em projeto existente | Harmoniza rules/agentes/skills, inventário e comandos, preservando contratos, alterações locais e controles; adapta CI à stack real |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
 | `grill-me` / `grilling` | Testar a fundo um plano, decisão ou ideia | `/grill-me` (só manual) chama `grilling`: entrevista em rodadas numeradas, cada pergunta com resposta recomendada, até não sobrar decisão implícita. Fatos do ambiente o agente busca sozinho; decisões ficam com o usuário |
@@ -265,7 +310,7 @@ Ficam em `agents/referencias/` e servem para consulta; ADRs e regras do projeto 
 - Detalhes das skills ficam em arquivos de apoio (`UPSTREAM.md`, `references/`), carregados só quando necessários.
 - Auditoria híbrida e diff em dois tempos: não se reexecuta o que o CI já provou e não se despeja o patch inteiro.
 - `diagnosticar-ci` substitui cerca de 10 chamadas de leitura de log por uma.
-- Agentes e testes proporcionais aos níveis; Produto e Designer só por necessidade.
+- Agentes e testes proporcionais aos níveis; Produto e Zima Blue só por necessidade.
 - Delegação usa fork sem histórico herdado no Codex, briefing autocontido e mantém o mesmo agente no bloco contínuo. Prefere notificações a polling e resumos a despejo de logs.
 - Testes e evidências são reutilizados pelo SHA e pelas entradas relevantes; custos são acompanhados por tarefa concluída, sem meta percentual presumida.
 - O humanizer mantém o fluxo curto no núcleo; catálogo e exemplos completos são carregados só quando necessários.
@@ -301,13 +346,13 @@ Credenciais (`~/.codex/auth.json` e os valores de `AI_MEMORY_AUTH_TOKEN`, `NEON_
 
 ## Produto, design e skills complementares
 
-Produto delimita problema/valor/aceite; Designer trata UX/UI e Figma. São papéis configurados, não prova de que uma conexão Figma esteja ativa. O catálogo de agentes contém os gatilhos e limites.
+Produto delimita problema/valor/aceite; Zima Blue trata UX/UI e Figma. São papéis configurados, não prova de que uma conexão Figma esteja ativa. O catálogo de agentes contém os gatilhos e limites.
 
 Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integração Figma para design, biblioteca, tokens e design-to-code; e2e-testing para jornadas e acessibilidade verificável; diagnosticar-ci para falhas; security-audit para superfícies de segurança. Não criar agentes de banco, frontend e documentação por rotina: Severino, Yoda, Neo e Jarvis já cobrem esses temas. Especializar somente quando houver trabalho recorrente e fronteira distinta.
 
 ## Monitoramento local de tokens
 
-O agente `token-monitor` (Claude) / `token_monitor` (Codex) consulta métricas existentes sob demanda: Haiku/Luna, esforço medium e sem escrita. O coletor Python roda sem modelo, rede ou serviço novo, no fim de sessão pelo hook de sincronização já existente e na rotina diária. Em branch de trabalho, a sincronização automática coleta métricas e não exporta, commita ou envia alterações; publicação desta branch continua explícita.
+O agente `ultron` (Claude e Codex) consulta métricas existentes sob demanda: Haiku/Luna, esforço medium e sem escrita. O coletor Python roda sem modelo, rede ou serviço novo, no fim de sessão pelo hook de sincronização já existente e na rotina diária. Em branch de trabalho, a sincronização automática coleta métricas e não exporta, commita ou envia alterações; publicação desta branch continua explícita.
 
 ```bash
 python3 ~/.agents/scripts/monitor-tokens.py --dias 7
@@ -317,3 +362,52 @@ python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio --dias 7
 Dados em `${XDG_STATE_HOME:-~/.local/state}/config-ia/tokens/usage.sqlite3`, fora do repositório, com metadados e contadores de uso por cliente/modelo/esforço/papel quando disponíveis. Não guarda prompts, comandos, respostas, código nem credenciais. Cache já faz parte da entrada; raciocínio já faz parte da saída conforme a origem. Não converter totais em custo ou consumo de assinatura nem atribuir custo exato por skill.
 
 A primeira coleta importa o histórico suportado disponível; as seguintes leem incrementalmente. Cobertura, formatos antigos ausentes, campos desconhecidos e linhas inválidas são limites explícitos. As métricas não comprovam economia antes de comparação entre tarefas equivalentes concluídas. O monitor não mantém um agente LLM em execução contínua.
+
+## Arquivos padrão nos projetos
+
+Todo projeto mantém `docs/rules.md` e `docs/lib.md`; AGENTS.md/CLAUDE.md apontam para o mesmo contrato. O primeiro guarda governança e particularidades locais; o segundo registra bibliotecas/dependências com versões conferidas, finalidade e estado, atualizado junto com os manifests/lockfiles. Dependência planejada, ferramenta do host e biblioteca efetivamente usada são estados distintos.
+
+`docs/verificacao.md` é o padrão para comandos e alcance das provas, apontando ao README quando ele já for a fonte. Ele evita redescoberta e não armazena histórico de execução. Neste repositório: [regras](docs/rules.md), [bibliotecas](docs/lib.md) e [verificação](docs/verificacao.md). A fonte global permanece em agents/rules.md; docs/rules.md apenas encaminha a ela.
+
+A skill **adequar-projeto** aplica essa adoção em consumidores existentes. Ela preserva negócio/ADRs e CI vigente, harmoniza definições locais que imponham cerimônias antigas e exige evidências dos controles alterados. Não copia infraestrutura, deploy, segredos ou stack de outro produto nem instala hooks sem autorização. O Atena está sendo alinhado em branch/PR separado, preservando seu trabalho em andamento.
+
+## Análise semanal Ultron de tokens
+
+Às segundas-feiras à meia-noite (America/Sao_Paulo), o timer `config-ia-tokens-semanal.timer` consulta somente agregados do coletor local em janelas móveis de 24 horas e 7 dias. O Ultron usa Codex `gpt-6-luna` em esforço `medium`, em execução efêmera e sandbox `read-only`, com entrada agregada mínima e saída limitada a JSON validado. Sem métricas ou achados sustentados, registra o resultado localmente e não abre PR.
+
+Com achados, prepara `docs/analises/tokens/AAAA-MM-DD.md` em branch semanal criada de `origin/main`; aplica gitleaks e a guarda habitual antes de push e abertura da PR. A mesma semana é idempotente: PR existente, branch local/remota existente ou publicação concorrente não é sobrescrita. Erros e eventos são registrados sem prompts, saídas do modelo, IDs ou tokens de autenticação em `${XDG_STATE_HOME:-~/.local/state}/config-ia/tokens/semanal/`. Execução de diagnóstico sem modelo: `python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run`.
+
+O relatório mostra configuração por cliente/modelo/esforço/papel, agente, tarefa e skill apenas onde o coletor tem metadados. Relações skill-sessão podem se sobrepor e não são custo aditivo. Qualidade só usa resultados, testes e revisão explicitamente registrados; lacunas e denominadores aparecem como tais. A análise não infere conteúdo de conversas, custo financeiro ou economia percentual.
+
+O relatório semanal também traz indicadores do fluxo de desenvolvimento: etapas/duração quando registradas, rodadas de revisão, retrabalho e tokens associados às entregas. Metadados GitHub são limitados a datas, estados e contagens de PR/CI de `mclovin137/config-ia` e `mclovin137/Atena-refatorado`, sem títulos, nomes de pessoas ou código. Tempo abertura→merge de PR não é lead time completo; a distinção aparece no método.
+
+Para melhorar a cobertura futura, registrar resultado e fase explicitamente ao concluir um bloco, junto ao comando de verificação já necessário. Não inferir o ID da última sessão de outro projeto. Exemplos com IDs/timestamps ilustrativos:
+
+```bash
+python3 ~/.agents/scripts/monitor-tokens.py --registrar-resultado \
+  --cliente codex --sessao UUID-DA-SESSAO --tarefa T-123 \
+  --resultado aceito --testes-passaram 4 --testes-falharam 0 --revisao aprovada
+python3 ~/.agents/scripts/monitor-tokens.py --registrar-fluxo \
+  --cliente codex --sessao UUID-DA-SESSAO --tarefa T-123 --fase implementacao \
+  --inicio 2026-11-04T12:00:00Z --fim 2026-11-04T12:30:00Z
+```
+
+Preencher somente resultados e evidências reais. Sem medição, as taxas ficam indisponíveis; associações por sessão/tarefa/skill não são custos causais somáveis. Esse registro não substitui testes, revisão ou aceite do usuário. Para a operação:
+
+```bash
+systemctl --user list-timers config-ia-tokens-semanal.timer
+systemctl --user status config-ia-tokens-semanal.service
+python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run
+```
+
+`Persistent=true` recupera a execução quando o host/WSL voltar, se estava desligado. O modo dry-run não chama o modelo, muda Git nem cria PR. A rotina normal faz uma análise efêmera com dados agregados e só publica em config-ia; destinos fetch/push divergentes, conflito ou publicação repetida da semana são bloqueados.
+
+## Defaults de revisão na CI
+
+A [CI deste repositório](.github/workflows/ci.yml) separa `code-review`, `security-review`, `test-review` e `architecture-review`, integrados pelo `gate`. São scripts determinísticos: não há modelo de IA nesses jobs. Agentes leem os resultados do candidato e concentram a revisão na semântica, no risco e no que os checks não cobrem. Falha, cancelamento e check obrigatório ausente não aprovam o gate; torná-lo obrigatório na proteção da branch é uma configuração do repositório, não uma consequência de existir YAML.
+
+Há [defaults para consumidores](agents/referencias/ci-defaults/README.md), que exigem verificadores reais para a stack do projeto. O contrato de CD é manual e depende de ambiente, autorização e candidato validado; nenhum deploy ou infraestrutura é instalado por copiar esses defaults.
+
+Do [Freya](https://github.com/mclovin137/Freya/tree/f67792f) foram reaproveitadas práticas: workflows reutilizáveis, permissões mínimas, Actions por SHA, falha de teste obrigatório pulado, inventário manifesto↔lib e validação do candidato antes de publicar. Go/Flutter/GCP, dados clínicos, segredos e regras de produto não foram importados. Os arquivos do Freya foram consultados sem alterar seu checkout.
+
+O [arch-fitness-review](https://github.com/jonatasfernandespimenta/arch-fitness-review/tree/a07ea4184b431308d6379ec5df2f5245b8590c63) orientou a comparação base→head. Seu analisador original é TS/JS com dependências Node e interpretação opcional por LLM; não foi instalado. Nosso [adaptador](scripts/revisar-arquitetura.py) usa AST Python, contratos declarados e métricas informativas, sem executar fontes; bloqueia configuração inválida, cobertura vazia, restrições sem alvo e novos ciclos acima do limite declarado. Java/TS, imports dinâmicos e julgamento arquitetural amplo ficam fora dessa prova. O JSON/Markdown sanitizado é publicado como artefato da CI, vinculado ao SHA.

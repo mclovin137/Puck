@@ -53,11 +53,11 @@ source = "__HOME__/.agents/plugins/fluxo"
 description = "Problema, valor, escopo e critérios de aceite."
 config_file = "agents/produto.toml"
 
-[agents.designer]
-description = "UX/UI, acessibilidade, responsividade e integração Figma."
-config_file = "agents/designer.toml"
+[agents.zima_blue]
+description = "Zima Blue: UX/UI, acessibilidade, responsividade e integração Figma."
+config_file = "agents/zima_blue.toml"
 
 
-[agents.token_monitor]
+[agents.ultron]
 description = "Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM."
-config_file = "agents/token_monitor.toml"
+config_file = "agents/ultron.toml"

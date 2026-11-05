@@ -15,10 +15,21 @@ from typing import Any, Iterable
 
 
 FIELDS = ("input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens")
+SAFE_ID = re.compile(r"(?:T-\d+|[A-Za-z0-9][A-Za-z0-9._:-]{0,63})\Z")
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}\Z")
+PHASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega")
 
 
 def number(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def safe_id(value: Any) -> str | None:
+    return value if isinstance(value, str) and SAFE_ID.fullmatch(value) else None
+
+
+def safe_name(value: Any) -> str | None:
+    return value if isinstance(value, str) and SAFE_NAME.fullmatch(value) else None
 
 
 def iso_timestamp(value: Any) -> str | None:
@@ -36,20 +47,50 @@ def init_db(db: sqlite3.Connection) -> None:
       client TEXT NOT NULL, event_id TEXT NOT NULL, timestamp TEXT, session_id TEXT,
       parent_id TEXT, role TEXT, model TEXT, effort TEXT,
       input_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER,
-      output_tokens INTEGER, reasoning_tokens INTEGER,
+      output_tokens INTEGER, reasoning_tokens INTEGER, task_id TEXT,
       PRIMARY KEY(client, event_id))""")
+    usage_columns = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
+    if "task_id" not in usage_columns:
+        db.execute("ALTER TABLE usage ADD COLUMN task_id TEXT")
     db.execute("CREATE TABLE IF NOT EXISTS cursors (file_key TEXT PRIMARY KEY, offset INTEGER NOT NULL, prefix_sig TEXT)")
     cursor_columns = {row[1] for row in db.execute("PRAGMA table_info(cursors)")}
     if "prefix_sig" not in cursor_columns:
         db.execute("ALTER TABLE cursors ADD COLUMN prefix_sig TEXT")
-    db.execute("CREATE TABLE IF NOT EXISTS file_meta (file_key TEXT PRIMARY KEY, thread_id TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS file_meta (file_key TEXT PRIMARY KEY, thread_id TEXT, role TEXT, parent_id TEXT, task_id TEXT)")
+    file_columns = {row[1] for row in db.execute("PRAGMA table_info(file_meta)")}
+    for column in ("role", "parent_id", "task_id"):
+        if column not in file_columns:
+            db.execute(f"ALTER TABLE file_meta ADD COLUMN {column} TEXT")
     db.execute("""CREATE TABLE IF NOT EXISTS turn_meta (
-      file_key TEXT NOT NULL, turn_id TEXT NOT NULL, model TEXT, effort TEXT, role TEXT, parent_agent TEXT,
+      file_key TEXT NOT NULL, turn_id TEXT NOT NULL, model TEXT, effort TEXT, role TEXT, parent_agent TEXT, task_id TEXT, own INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(file_key,turn_id))""")
+    turn_columns = {row[1] for row in db.execute("PRAGMA table_info(turn_meta)")}
+    if "task_id" not in turn_columns:
+        db.execute("ALTER TABLE turn_meta ADD COLUMN task_id TEXT")
+    if "own" not in turn_columns:
+        db.execute("ALTER TABLE turn_meta ADD COLUMN own INTEGER NOT NULL DEFAULT 0")
+    db.execute("""CREATE TABLE IF NOT EXISTS skill_events (
+      client TEXT NOT NULL, session_id TEXT NOT NULL, event_id TEXT NOT NULL, skill TEXT NOT NULL,
+      timestamp TEXT, status TEXT NOT NULL DEFAULT 'desconhecido', provenance TEXT NOT NULL,
+      confidence TEXT NOT NULL, UNIQUE(client,session_id,event_id,skill))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS quality_events (
+      client TEXT NOT NULL, session_id TEXT NOT NULL, task_id TEXT NOT NULL, result TEXT NOT NULL,
+      evidence_hash TEXT NOT NULL, agent TEXT, tests_passed INTEGER, tests_failed INTEGER,
+      review TEXT NOT NULL, timestamp TEXT NOT NULL,
+      UNIQUE(client,session_id,task_id,result,evidence_hash))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS collection_runs (
+      client TEXT NOT NULL, timestamp TEXT NOT NULL, processed INTEGER NOT NULL, errors INTEGER NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS flow_events (
+      client TEXT NOT NULL, session_id TEXT NOT NULL, task_id TEXT NOT NULL, phase TEXT NOT NULL,
+      start_at TEXT, end_at TEXT, review_rounds INTEGER, rework_count INTEGER,
+      evidence_hash TEXT NOT NULL, created_at TEXT NOT NULL,
+      UNIQUE(client,session_id,task_id,phase,evidence_hash))""")
 
 
 def event(client: str, record: dict[str, Any], codex_thread: str | None = None,
-          turn_context: dict[str, dict[str, Any]] | None = None) -> dict[str, Any] | None:
+          turn_context: dict[str, dict[str, Any]] | None = None,
+          session_role: str | None = None, session_parent: str | None = None,
+          session_task: str | None = None) -> dict[str, Any] | None:
     if client == "codex":
         if record.get("type") != "token_usage_record" or not isinstance(record.get("payload"), dict):
             return None
@@ -74,10 +115,11 @@ def event(client: str, record: dict[str, Any], codex_thread: str | None = None,
         turn_id = payload.get("turn_id")
         ctx = (turn_context or {}).get(turn_id, {}) if isinstance(turn_id, str) else {}
         return dict(client=client, event_id=thread + ":" + ident, timestamp=iso_timestamp(record.get("timestamp") or payload.get("timestamp")),
-                    session_id=thread, parent_id=ctx.get("parent_agent") if isinstance(ctx.get("parent_agent"), str) else None,
-                    role=ctx.get("agent_role") if isinstance(ctx.get("agent_role"), str) else (ctx.get("role") if isinstance(ctx.get("role"), str) else None),
-                    model=ctx.get("model") if isinstance(ctx.get("model"), str) else None,
-                    effort=ctx.get("effort") if isinstance(ctx.get("effort"), str) else None, **vals)
+                    session_id=thread, parent_id=session_parent,
+                    role=session_role,
+                    model=safe_name(ctx.get("model")),
+                    effort=safe_name(ctx.get("effort")),
+                    task_id=safe_id(payload.get("task_id")) or ctx.get("task_id") or session_task, **vals)
 
     # Claude emits assistant records repeatedly while streaming; use message.id and
     # retain component-wise maxima so partial snapshots cannot inflate totals.
@@ -93,26 +135,84 @@ def event(client: str, record: dict[str, Any], codex_thread: str | None = None,
     cache_read = number(usage.get("cache_read_input_tokens"))
     input_total = sum(n or 0 for n in (fresh, cache_create, cache_read)) if any(n is not None for n in (fresh, cache_create, cache_read)) else None
     return dict(client="claude", event_id=ident, timestamp=iso_timestamp(record.get("timestamp")),
-                session_id=record.get("sessionId") if isinstance(record.get("sessionId"), str) else None,
+                session_id=safe_id(record.get("sessionId")),
                 parent_id=None,
-                role=next((record.get(k) for k in ("attributionAgent", "agentRole") if isinstance(record.get(k), str)), None),
-                model=msg.get("model") if isinstance(msg.get("model"), str) else None,
-                effort=record.get("effort") if isinstance(record.get("effort"), str) else None,
+                role=next((role for k in ("attributionAgent", "agentRole") if (role := safe_name(record.get(k)))), None),
+                model=safe_name(msg.get("model")),
+                effort=safe_name(record.get("effort")),
+                task_id=safe_id(record.get("task_id") or record.get("taskId") or msg.get("task_id")),
                 input_tokens=input_total, cache_read_tokens=cache_read, cache_write_tokens=cache_create,
                 output_tokens=number(usage.get("output_tokens")), reasoning_tokens=None)
 
 
+def skill_candidates(client: str, record: dict[str, Any], session_id: str) -> list[dict[str, Any]]:
+    """Extract only a validated skill slug and provenance, never tool input content."""
+    candidates: list[dict[str, Any]] = []
+    if client == "claude":
+        message = record.get("message") if isinstance(record.get("message"), dict) else {}
+        blocks = message.get("content") if isinstance(message.get("content"), list) else []
+        for index, block in enumerate(blocks):
+            if not isinstance(block, dict) or block.get("type") != "tool_use" or block.get("name") != "Skill":
+                continue
+            inp = block.get("input") if isinstance(block.get("input"), dict) else {}
+            name = safe_name(inp.get("skill"))
+            if name:
+                ident = block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id','message')}:{index}"
+                candidates.append(dict(client=client, session_id=session_id, event_id=ident, skill=name,
+                                       timestamp=iso_timestamp(record.get("timestamp")), status="desconhecido",
+                                       provenance="claude_tool_use_Skill", confidence="alta"))
+        return candidates
+
+    payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+    if record.get("type") != "response_item" or payload.get("type") not in ("function_call", "custom_tool_call"):
+        return candidates
+    raw_args = payload.get("arguments", payload.get("input"))
+    if isinstance(raw_args, str):
+        raw_text = raw_args
+    elif isinstance(raw_args, (dict, list)):
+        # Values are examined transiently; only the skill slug is returned.
+        raw_text = json.dumps(raw_args, ensure_ascii=False)
+    else:
+        return candidates
+    read_tool = payload.get("name") in ("read_file", "read")
+    read_command = re.search(r"\b(?:cat|head|tail|less|more|sed|awk|grep|rg|bat)\b", raw_text, re.IGNORECASE) is not None
+    if not read_tool and not read_command:
+        return candidates
+    matches = set(re.findall(r"(?:^|[/\\])skills[/\\]([A-Za-z0-9][A-Za-z0-9._:-]{0,63})[/\\]SKILL\.md(?=$|[\s\"'])", raw_text, re.IGNORECASE))
+    turn = payload.get("turn_id")
+    metadata = payload.get("internal_chat_message_metadata_passthrough")
+    if not isinstance(turn, str) and isinstance(metadata, dict):
+        turn = metadata.get("turn_id")
+    call_id = payload.get("call_id") or payload.get("id") or record.get("id")
+    for name in sorted(matches):
+        ident = call_id if isinstance(call_id, str) else hashlib.sha256(f"{session_id}:{turn}:{name}".encode()).hexdigest()
+        confidence = "alta" if read_tool else "heuristica"
+        candidates.append(dict(client=client, session_id=session_id, event_id=ident, skill=name,
+                               timestamp=iso_timestamp(record.get("timestamp")), status="desconhecido",
+                               provenance="codex_skill_md_path", confidence=confidence,
+                               turn_id=turn, thread_id=payload.get("thread_id")))
+    return candidates
+
+
+def save_skill(db: sqlite3.Connection, candidate: dict[str, Any]) -> None:
+    db.execute("""INSERT OR IGNORE INTO skill_events
+      (client,session_id,event_id,skill,timestamp,status,provenance,confidence)
+      VALUES (?,?,?,?,?,?,?,?)""", tuple(candidate.get(k) for k in
+      ("client", "session_id", "event_id", "skill", "timestamp", "status", "provenance", "confidence")))
+
+
 def put(db: sqlite3.Connection, row: dict[str, Any]) -> None:
-    cols = ("client", "event_id", "timestamp", "session_id", "parent_id", "role", "model", "effort", *FIELDS)
+    cols = ("client", "event_id", "timestamp", "session_id", "parent_id", "role", "model", "effort", *FIELDS, "task_id")
     old = db.execute("SELECT " + ",".join(cols[2:]) + " FROM usage WHERE client=? AND event_id=?", (row["client"], row["event_id"])).fetchone()
-    if old and row["client"] == "claude":
-        # Prefer latest available metadata; counters are cumulative snapshots.
+    if old:
+        # Missing values in a refreshed source must not erase previously observed data.
         row = row.copy()
         for i, field in enumerate(cols[2:]):
-            if field.endswith("_tokens"):
-                row[field] = max(n for n in (old[i], row.get(field)) if n is not None) if old[i] is not None or row.get(field) is not None else None
-            elif row.get(field) is None:
+            if row.get(field) is None:
                 row[field] = old[i]
+            elif field.endswith("_tokens") and row["client"] == "claude":
+                # Claude counters are cumulative streaming snapshots.
+                row[field] = max(n for n in (old[i], row.get(field)) if n is not None) if old[i] is not None or row.get(field) is not None else None
     placeholders = ",".join("?" for _ in cols)
     db.execute(f"INSERT INTO usage ({','.join(cols)}) VALUES ({placeholders}) ON CONFLICT(client,event_id) DO UPDATE SET " + ",".join(f"{c}=excluded.{c}" for c in cols[2:]), tuple(row.get(c) for c in cols))
 
@@ -124,37 +224,41 @@ def files_under(root: Path) -> Iterable[Path]:
         yield from root.rglob("*.jsonl")
 
 
-def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = None) -> tuple[int, int]:
+def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = None,
+           reprocess: bool = False) -> tuple[int, int]:
     rows = errors = 0
     for path in files_under(root):
         try:
             key = hashlib.sha256(str(path.resolve()).encode()).hexdigest()
             db.execute("BEGIN IMMEDIATE")
             offset_row = db.execute("SELECT offset, prefix_sig FROM cursors WHERE file_key=?", (key,)).fetchone()
-            if not offset_row and days is not None and datetime.fromtimestamp(path.stat().st_mtime, timezone.utc) < datetime.now(timezone.utc) - timedelta(days=days):
+            if not reprocess and not offset_row and days is not None and datetime.fromtimestamp(path.stat().st_mtime, timezone.utc) < datetime.now(timezone.utc) - timedelta(days=days):
                 db.rollback()
                 continue
-            offset = offset_row[0] if offset_row else 0
+            offset = 0 if reprocess else (offset_row[0] if offset_row else 0)
             with path.open("rb") as prefix_stream:
                 prefix_sig = hashlib.sha256(prefix_stream.read(4096)).hexdigest()
-            if offset_row and offset_row[1] and offset_row[1] != prefix_sig:
+            if not reprocess and offset_row and offset_row[1] and offset_row[1] != prefix_sig:
                 offset = 0
-                file_thread = None
-            meta_row = db.execute("SELECT thread_id FROM file_meta WHERE file_key=?", (key,)).fetchone()
-            file_thread = meta_row[0] if meta_row else None
-            contexts = {row[0]: {"model": row[1], "effort": row[2], "agent_role": row[3], "parent_agent": row[4]}
-                        for row in db.execute("SELECT turn_id,model,effort,role,parent_agent FROM turn_meta WHERE file_key=?", (key,))}
+            meta_row = db.execute("SELECT thread_id,role,parent_id,task_id FROM file_meta WHERE file_key=?", (key,)).fetchone()
+            file_thread, file_role, file_parent, file_task = meta_row if meta_row else (None, None, None, None)
+            contexts = {row[0]: {"model": row[1], "effort": row[2], "agent_role": row[3], "parent_agent": row[4], "task_id": row[5]}
+                        for row in db.execute("SELECT turn_id,model,effort,role,parent_agent,task_id FROM turn_meta WHERE file_key=? AND own=1", (key,))}
             session_uuid_match = re.search(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", path.name)
             session_uuid = session_uuid_match.group(0) if session_uuid_match else None
+            own_meta_seen = bool(session_uuid and file_thread == session_uuid and offset > 0)
             if path.stat().st_size < offset:
-                offset, file_thread = 0, None
+                offset, file_thread, file_role, file_parent, file_task = 0, None, None, None, None
             if offset == 0:
-                file_thread = None
+                file_thread, file_role, file_parent, file_task = None, None, None, None
+                own_meta_seen = False
                 contexts.clear()
                 db.execute("DELETE FROM turn_meta WHERE file_key=?", (key,))
             with path.open("rb") as stream:
                 stream.seek(offset)
                 end = offset
+                own_turn_ids: set[str] = set(contexts)
+                pending_codex_skills: list[dict[str, Any]] = []
                 for raw in stream:
                     start = end
                     try:
@@ -166,17 +270,41 @@ def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = N
                         if client == "codex":
                             # Session metadata inherited from a fork is not authoritative;
                             # accept only the UUID carried by this history file's name.
-                            if record.get("type") == "session_meta" and payload.get("id") == session_uuid:
+                            if record.get("type") == "session_meta" and session_uuid and payload.get("id") == session_uuid:
                                 file_thread = session_uuid
+                                own_meta_seen = True
+                                source = payload.get("source") if isinstance(payload.get("source"), dict) else {}
+                                subagent = source.get("subagent") if isinstance(source.get("subagent"), dict) else {}
+                                spawn = subagent.get("thread_spawn") if isinstance(subagent.get("thread_spawn"), dict) else {}
+                                file_role = next((role for role in (safe_name(payload.get("agent_role")), safe_name(spawn.get("agent_role"))) if role), None)
+                                file_parent = next((parent for parent in (safe_id(payload.get("parent_thread_id")), safe_id(payload.get("forked_from_id"))) if parent), None)
+                                file_task = safe_id(payload.get("task_id"))
                             if record.get("type") == "turn_context":
                                 tid = payload.get("turn_id")
-                                if isinstance(tid, str):
+                                if isinstance(tid, str) and own_meta_seen:
+                                    own_context = True
+                                    if own_context:
+                                        own_turn_ids.add(tid)
                                     contexts[tid] = {"model": payload.get("model") if isinstance(payload.get("model"), str) else None,
                                                      "effort": payload.get("effort") if isinstance(payload.get("effort"), str) else None,
-                                                     "agent_role": payload.get("agent_role") if isinstance(payload.get("agent_role"), str) else None,
-                                                     "parent_agent": payload.get("parent_agent") if isinstance(payload.get("parent_agent"), str) else None}
-                                    db.execute("INSERT INTO turn_meta VALUES (?,?,?,?,?,?) ON CONFLICT(file_key,turn_id) DO UPDATE SET model=excluded.model,effort=excluded.effort,role=excluded.role,parent_agent=excluded.parent_agent", (key, tid, contexts[tid]["model"], contexts[tid]["effort"], contexts[tid]["agent_role"], contexts[tid]["parent_agent"]))
-                        row = event(client, record, file_thread, contexts) if client != "codex" or file_thread else None
+                                                     # Role comes only from this file's own session_meta; fork-inherited
+                                                     # turn_context role fields are not trusted for attribution.
+                                                     "agent_role": file_role,
+                                                     "parent_agent": None,
+                                                     "task_id": safe_id(payload.get("task_id")) if payload.get("thread_id") == file_thread else None}
+                                    db.execute("INSERT INTO turn_meta (file_key,turn_id,model,effort,role,parent_agent,task_id,own) VALUES (?,?,?,?,?,?,?,1) ON CONFLICT(file_key,turn_id) DO UPDATE SET model=excluded.model,effort=excluded.effort,role=excluded.role,parent_agent=excluded.parent_agent,task_id=excluded.task_id,own=1", (key, tid, contexts[tid]["model"], contexts[tid]["effort"], contexts[tid]["agent_role"], contexts[tid]["parent_agent"], contexts[tid]["task_id"]))
+                            if record.get("type") == "token_usage_record" and payload.get("thread_id") == file_thread:
+                                tid = payload.get("turn_id")
+                                if isinstance(tid, str):
+                                    own_turn_ids.add(tid)
+                            if session_uuid:
+                                pending_codex_skills.extend(skill_candidates(client, record, session_uuid))
+                        else:
+                            claude_session = safe_id(record.get("sessionId"))
+                            if claude_session:
+                                for candidate in skill_candidates(client, record, claude_session):
+                                    save_skill(db, candidate)
+                        row = event(client, record, file_thread, contexts, file_role, file_parent, file_task) if client != "codex" or file_thread else None
                         if row:
                             put(db, row)
                             rows += 1
@@ -187,8 +315,14 @@ def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = N
                             break
                         errors += 1
                         end += len(raw)
+                if client == "codex":
+                    for candidate in pending_codex_skills:
+                        explicit_thread = candidate.get("thread_id")
+                        turn = candidate.get("turn_id")
+                        if (isinstance(explicit_thread, str) and explicit_thread == file_thread) or (not explicit_thread and isinstance(turn, str) and turn in own_turn_ids):
+                            save_skill(db, candidate)
                 db.execute("INSERT INTO cursors (file_key,offset,prefix_sig) VALUES (?,?,?) ON CONFLICT(file_key) DO UPDATE SET offset=excluded.offset,prefix_sig=excluded.prefix_sig", (key, end, prefix_sig))
-                db.execute("INSERT INTO file_meta VALUES (?,?) ON CONFLICT(file_key) DO UPDATE SET thread_id=excluded.thread_id", (key, file_thread))
+                db.execute("INSERT INTO file_meta (file_key,thread_id,role,parent_id,task_id) VALUES (?,?,?,?,?) ON CONFLICT(file_key) DO UPDATE SET thread_id=excluded.thread_id,role=excluded.role,parent_id=excluded.parent_id,task_id=excluded.task_id", (key, file_thread, file_role, file_parent, file_task))
             db.commit()
         except (OSError, sqlite3.Error):
             db.rollback()
@@ -214,6 +348,247 @@ def summarize(db: sqlite3.Connection, days: int) -> str:
     return "\n".join(lines)
 
 
+TOKEN_KEYS = ("input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens")
+
+
+def token_summary(rows: list[dict[str, Any]]) -> dict[str, int | None]:
+    out: dict[str, int | None] = {}
+    for source, target in zip(TOKEN_KEYS, ("entrada", "cache_lida", "cache_escrita", "saida", "raciocinio")):
+        values = [row.get(source) for row in rows if row.get(source) is not None]
+        out[target] = sum(values) if values else None
+    return out
+
+
+def empty_json_report(days: int, available: bool) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "period_days": days,
+        "coleta": {"banco_disponivel": available, "clientes": {
+            "codex": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0},
+            "claude": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0}}},
+        "por_agente": [], "por_config": [], "por_tarefa": [], "por_skill": [],
+        "qualidade": {"amostras": 0, "resultados": {"aceito": 0, "retrabalho": 0, "bloqueado": 0, "amostras": 0, "ausentes": 0},
+                       "taxa_aceite": None, "testes": {"amostras": 0, "ausentes": 0, "passaram": None, "falharam": None, "taxa_passagem": None},
+                       "revisao": {"amostras": 0, "informadas": 0, "ausentes": 0, "aprovada": 0, "reprovada": 0, "nao-informada": 0},
+                       "metodo": "somente_resultados_explicitamente_registrados"},
+        "fluxo": {"amostras_fases": 0, "por_fase": [{"fase": phase, "amostras": 0, "duracao_segundos": {"soma": None, "media": None, "mediana": None}, "metodo": "inicio_fim_explicitos"} for phase in PHASES], "amostras_rodadas_revisao": 0,
+                  "rodadas_revisao": {"soma": None, "media": None, "metodo": "valor_explicitamente_registrado"}, "amostras_retrabalhos": 0,
+                  "retrabalhos": {"soma": None, "media": None, "metodo": "valor_explicitamente_registrado"},
+                  "tokens_por_entrega": {"amostras": 0, "respostas_associadas": 0, "tokens": token_summary([]), "metodo": "sem_registros_explicitos", "tokens_aditivos": False}},
+        "limites": [] if available else ["Banco local ausente; sem dados observados para este período."]}
+
+
+def json_report(db: sqlite3.Connection, days: int) -> dict[str, Any]:
+    report = empty_json_report(days, True)
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    usage_rows: list[dict[str, Any]] = []
+    if "usage" in tables:
+        columns = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
+        task_field = "task_id" if "task_id" in columns else "NULL AS task_id"
+        query = f"SELECT client,session_id,role,model,effort,{task_field},timestamp,{','.join(TOKEN_KEYS)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
+        usage_rows = [dict(zip(("client", "session_id", "role", "model", "effort", "task_id", "timestamp", *TOKEN_KEYS), row))
+                      for row in db.execute(query, (cutoff,))]
+
+    client_usage: dict[str, list[dict[str, Any]]] = {}
+    for row in usage_rows:
+        client_usage.setdefault(row["client"], []).append(row)
+    configs: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
+    agents: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    tasks: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in usage_rows:
+        client = row["client"]
+        role = safe_name(row.get("role")) or "desconhecido"
+        model = safe_name(row.get("model")) or "desconhecido"
+        effort = safe_name(row.get("effort")) or "desconhecido"
+        configs.setdefault((client, model, effort, role), []).append(row)
+        agents.setdefault((client, role), []).append(row)
+        tasks.setdefault((client, "identificada" if safe_id(row.get("task_id")) else "desconhecida"), []).append(row)
+
+    quality_rows: list[dict[str, Any]] = []
+    if "quality_events" in tables:
+        quality_rows = [dict(zip(("client", "session_id", "task_id", "result", "agent", "tests_passed", "tests_failed", "review"), row))
+                        for row in db.execute("SELECT client,session_id,task_id,result,agent,tests_passed,tests_failed,review FROM quality_events WHERE timestamp>=?", (cutoff,))]
+    quality_by_agent: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    quality_by_task: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in quality_rows:
+        agent = safe_name(row.get("agent")) or "desconhecido"
+        category = "identificada" if safe_id(row.get("task_id")) else "desconhecida"
+        quality_by_agent.setdefault((row["client"], agent), []).append(row)
+        quality_by_task.setdefault((row["client"], category), []).append(row)
+    for key in set(agents) | set(quality_by_agent):
+        client, agent = key
+        rows = agents.get(key, [])
+        qrows = quality_by_agent.get(key, [])
+        report["por_agente"].append({"cliente": client, "agente": agent, "respostas": len(rows), "tokens": token_summary(rows),
+            "qualidade": {"amostras": len(qrows), "aceitos": sum(row["result"] == "aceito" for row in qrows)},
+            "metodo": "papel nativo de sessão ou agente explicitamente registrado"})
+    for key, rows in configs.items():
+        client, model, effort, role = key
+        report["por_config"].append({"cliente": client, "modelo": model, "esforco": effort, "papel": role,
+            "respostas": len(rows), "tokens": token_summary(rows), "metodo": "metadados próprios de resposta/turno"})
+    for key in set(tasks) | set(quality_by_task):
+        client, category = key
+        rows, qrows = tasks.get(key, []), quality_by_task.get(key, [])
+        task_ids = {safe_id(row.get("task_id")) for row in rows}
+        task_ids.update(safe_id(row.get("task_id")) for row in qrows)
+        task_ids.discard(None)
+        report["por_tarefa"].append({"cliente": client, "categoria": category, "respostas": len(rows),
+            "tarefas": len(task_ids),
+            "tokens": token_summary(rows), "tokens_aditivos": False,
+            "qualidade": {"amostras": len(qrows), "aceito": sum(row["result"] == "aceito" for row in qrows),
+                          "retrabalho": sum(row["result"] == "retrabalho" for row in qrows),
+                          "bloqueado": sum(row["result"] == "bloqueado" for row in qrows)},
+            "metodo": "task_id nativo ou resultado explicitamente registrado; tokens são associação contextual"})
+
+    skill_rows: list[dict[str, Any]] = []
+    if "skill_events" in tables:
+        skill_rows = [dict(zip(("client", "session_id", "skill", "timestamp", "provenance", "confidence"), row))
+                      for row in db.execute("SELECT client,session_id,skill,timestamp,provenance,confidence FROM skill_events WHERE timestamp IS NOT NULL AND timestamp>=?", (cutoff,))]
+    skill_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in skill_rows:
+        name = safe_name(row.get("skill"))
+        if name:
+            skill_groups.setdefault((row["client"], name), []).append(row)
+    for (client, skill), rows in skill_groups.items():
+        sessions = {row["session_id"] for row in rows if row.get("session_id")}
+        associated = [row for row in client_usage.get(client, []) if row.get("session_id") in sessions]
+        report["por_skill"].append({"cliente": client, "skill": skill, "invocacoes": len(rows),
+            "sessoes_associadas": len(sessions), "tokens_sessoes_associadas": token_summary(associated),
+            "tokens_aditivos": False, "proveniencia": sorted({row["provenance"] for row in rows}),
+            "confianca": sorted({row["confidence"] for row in rows}),
+            "metodo": "tokens agregados por sessão com invocação observada; atribuição à skill é contextual"})
+
+    results = {name: sum(row["result"] == name for row in quality_rows) for name in ("aceito", "retrabalho", "bloqueado")}
+    n_quality = len(quality_rows)
+    passed_values = [row["tests_passed"] for row in quality_rows if row["tests_passed"] is not None]
+    failed_values = [row["tests_failed"] for row in quality_rows if row["tests_failed"] is not None]
+    test_samples = sum(row["tests_passed"] is not None or row["tests_failed"] is not None for row in quality_rows)
+    tests_passed = sum(passed_values) if passed_values else None
+    tests_failed = sum(failed_values) if failed_values else None
+    test_denominator = (tests_passed or 0) + (tests_failed or 0)
+    reviews = {name: sum(row["review"] == name for row in quality_rows) for name in ("aprovada", "reprovada", "nao-informada")}
+    report["qualidade"] = {"amostras": n_quality, "resultados": {**results, "amostras": n_quality, "ausentes": 0},
+        "taxa_aceite": (results["aceito"] / n_quality) if n_quality else None,
+        "testes": {"amostras": test_samples, "ausentes": n_quality - test_samples,
+                   "passaram": tests_passed, "falharam": tests_failed,
+                   "taxa_passagem": ((tests_passed or 0) / test_denominator) if test_denominator else None},
+        "revisao": {"amostras": n_quality, "informadas": n_quality - reviews["nao-informada"],
+                    "ausentes": reviews["nao-informada"], **reviews},
+        "metodo": "somente_resultados_explicitamente_registrados; taxa_aceite=aceito/amostras"}
+
+    flow_rows: list[dict[str, Any]] = []
+    if "flow_events" in tables:
+        flow_rows = [dict(zip(("client", "session_id", "task_id", "phase", "start_at", "end_at", "review_rounds", "rework_count"), row))
+                     for row in db.execute("SELECT client,session_id,task_id,phase,start_at,end_at,review_rounds,rework_count FROM flow_events WHERE created_at>=?", (cutoff,))]
+    phases = PHASES
+    report["fluxo"]["amostras_fases"] = len(flow_rows)
+    report["fluxo"]["por_fase"] = []
+    for phase in phases:
+        durations = []
+        for row in flow_rows:
+            if row["phase"] == phase and row["start_at"] and row["end_at"]:
+                start = datetime.fromisoformat(row["start_at"])
+                end = datetime.fromisoformat(row["end_at"])
+                durations.append((end - start).total_seconds())
+        report["fluxo"]["por_fase"].append({"fase": phase, "amostras": len(durations),
+            "duracao_segundos": {"soma": sum(durations) if durations else None,
+                                 "media": (sum(durations) / len(durations)) if durations else None,
+                                 "mediana": sorted(durations)[len(durations)//2] if len(durations) % 2 else ((sorted(durations)[len(durations)//2-1] + sorted(durations)[len(durations)//2]) / 2 if durations else None)},
+            "metodo": "inicio_fim_explicitos"})
+    round_values = [row["review_rounds"] for row in flow_rows if row["review_rounds"] is not None]
+    rework_values = [row["rework_count"] for row in flow_rows if row["rework_count"] is not None]
+    report["fluxo"]["amostras_rodadas_revisao"] = len(round_values)
+    report["fluxo"]["rodadas_revisao"] = {"soma": sum(round_values) if round_values else None,
+                                             "media": (sum(round_values) / len(round_values)) if round_values else None,
+                                             "metodo": "valor_explicitamente_registrado"}
+    report["fluxo"]["amostras_retrabalhos"] = len(rework_values)
+    report["fluxo"]["retrabalhos"] = {"soma": sum(rework_values) if rework_values else None,
+                                        "media": (sum(rework_values) / len(rework_values)) if rework_values else None,
+                                        "metodo": "valor_explicitamente_registrado"}
+    deliveries = [row for row in flow_rows if row["phase"] == "entrega" and row["start_at"] and row["end_at"]]
+    delivery_associations: list[dict[str, Any]] = []
+    methods: set[str] = set()
+    for delivery in deliveries:
+        selected = []
+        for usage in client_usage.get(delivery["client"], []):
+            if usage.get("session_id") != delivery["session_id"] or not usage.get("timestamp"):
+                continue
+            if not (delivery["start_at"] <= usage["timestamp"] <= delivery["end_at"]):
+                continue
+            task_id = safe_id(usage.get("task_id"))
+            if task_id and task_id != delivery["task_id"]:
+                continue
+            selected.append(usage)
+        if selected:
+            method = "task_id_nativo" if all(safe_id(row.get("task_id")) == delivery["task_id"] for row in selected) else "janela_explicita_proxy"
+            methods.add(method)
+            delivery_associations.extend(selected)
+    report["fluxo"]["tokens_por_entrega"] = {"amostras": len(deliveries), "respostas_associadas": len(delivery_associations),
+        "tokens": token_summary(delivery_associations),
+        "metodo": "+".join(sorted(methods)) if methods else "sem_tokens_no_intervalo",
+        "tokens_aditivos": False}
+
+    if "collection_runs" in tables:
+        for client in ("codex", "claude"):
+            rows = db.execute("SELECT SUM(processed),SUM(errors) FROM collection_runs WHERE client=? AND timestamp>=?", (client, cutoff)).fetchone()
+            report["coleta"]["clientes"][client] = {"eventos": rows[0] or 0, "linhas_invalidas": rows[1] or 0}
+    else:
+        report["coleta"]["clientes"] = {client: {"eventos": None, "linhas_invalidas": None} for client in ("codex", "claude")}
+    report["limites"] = [
+        "Task_id ausente é agrupado como desconhecido; nenhum dado é inferido de prompt ou texto de comando.",
+        "Tokens por tarefa e skill são associações contextuais e não aditivas; sessões podem conter várias tarefas ou skills.",
+        "Taxa de aceite e revisão refletem apenas resultados explicitamente registrados; não representam assertividade geral nem sucesso inferido por exit code ou merge.",
+        "Duração de fase exige início e fim explícitos; não representa lead time nem inclui ociosidade inferida.",
+        "Skills Codex são detectadas heurísticamente por caminhos SKILL.md; chamadas sem ID de turno/thread próprio são descartadas.",
+        "A primeira coleta ignora arquivos com mtime anterior à janela; uso recente em arquivo antigo pode não aparecer."]
+    return report
+
+
+def register_result(db: sqlite3.Connection, args: argparse.Namespace) -> bool:
+    canonical = {"client": args.cliente, "session": args.sessao, "task": args.tarefa,
+                 "result": args.resultado, "agent": args.agente, "tests_passed": args.testes_passaram,
+                 "tests_failed": args.testes_falharam, "review": args.revisao}
+    evidence = args.evidencia_id or json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+    evidence_hash = hashlib.sha256(evidence.encode("utf-8")).hexdigest()
+    before = db.total_changes
+    db.execute("""INSERT OR IGNORE INTO quality_events
+      (client,session_id,task_id,result,evidence_hash,agent,tests_passed,tests_failed,review,timestamp)
+      VALUES (?,?,?,?,?,?,?,?,?,?)""", (args.cliente, args.sessao, args.tarefa, args.resultado,
+      evidence_hash, args.agente, args.testes_passaram, args.testes_falharam, args.revisao,
+      datetime.now(timezone.utc).isoformat()))
+    db.commit()
+    return db.total_changes > before
+
+
+def parse_utc_time(value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("horário deve ser ISO 8601 com timezone UTC") from exc
+    if dt.tzinfo is None or dt.utcoffset() != timedelta(0):
+        raise ValueError("horário deve incluir Z ou offset UTC +00:00")
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def register_flow(db: sqlite3.Connection, args: argparse.Namespace,
+                  start_at: str | None, end_at: str | None) -> bool:
+    canonical = {"client": args.cliente, "session": args.sessao, "task": args.tarefa,
+                 "phase": args.fase, "start": start_at, "end": end_at,
+                 "review_rounds": args.rodadas_revisao, "reworks": args.retrabalhos}
+    evidence = args.evidencia_id or json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+    evidence_hash = hashlib.sha256(evidence.encode("utf-8")).hexdigest()
+    before = db.total_changes
+    db.execute("""INSERT OR IGNORE INTO flow_events
+      (client,session_id,task_id,phase,start_at,end_at,review_rounds,rework_count,evidence_hash,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)""", (args.cliente, args.sessao, args.tarefa, args.fase, start_at, end_at,
+      args.rodadas_revisao, args.retrabalhos, evidence_hash, datetime.now(timezone.utc).isoformat()))
+    db.commit()
+    return db.total_changes > before
+
+
 def main(argv: list[str] | None = None) -> int:
     state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "config-ia/tokens"
     parser = argparse.ArgumentParser(description=__doc__)
@@ -222,11 +597,80 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", type=Path, default=state / "usage.sqlite3")
     parser.add_argument("--dias", type=int, default=7)
     parser.add_argument("--somente-relatorio", action="store_true")
+    parser.add_argument("--reprocessar", action="store_true", help="reler os logs preservando métricas e enriquecendo metadados")
+    parser.add_argument("--json", action="store_true", help="emitir relatório agregado JSON; requer --somente-relatorio")
+    parser.add_argument("--registrar-resultado", action="store_true", help="registrar somente um resultado explicitamente informado; não varre logs")
+    parser.add_argument("--registrar-fluxo", action="store_true", help="registrar somente uma fase explícita do fluxo; não varre logs")
+    parser.add_argument("--cliente", choices=("codex", "claude"))
+    parser.add_argument("--sessao")
+    parser.add_argument("--tarefa")
+    parser.add_argument("--resultado", choices=("aceito", "retrabalho", "bloqueado"))
+    parser.add_argument("--testes-passaram", type=int)
+    parser.add_argument("--testes-falharam", type=int)
+    parser.add_argument("--revisao", choices=("aprovada", "reprovada", "nao-informada"), default="nao-informada")
+    parser.add_argument("--agente", help="slug explícito do agente responsável")
+    parser.add_argument("--evidencia-id", help="slug/hash identificador sem conteúdo; opcional")
+    parser.add_argument("--fase", choices=("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega"))
+    parser.add_argument("--inicio", help="início explícito ISO 8601 UTC")
+    parser.add_argument("--fim", help="fim explícito ISO 8601 UTC")
+    parser.add_argument("--rodadas-revisao", type=int)
+    parser.add_argument("--retrabalhos", type=int)
     args = parser.parse_args(argv)
     if args.dias < 1:
         parser.error("--dias deve ser positivo")
+    if args.somente_relatorio and args.reprocessar:
+        parser.error("--reprocessar não pode ser usado com --somente-relatorio")
+    if args.json and not args.somente_relatorio:
+        parser.error("--json requer --somente-relatorio")
+    if args.registrar_resultado and args.registrar_fluxo:
+        parser.error("escolha entre --registrar-resultado e --registrar-fluxo")
+    register_fields = (args.cliente, args.sessao, args.tarefa, args.resultado, args.agente, args.evidencia_id,
+                       args.testes_passaram, args.testes_falharam)
+    if args.registrar_resultado:
+        if args.somente_relatorio or args.reprocessar or args.json:
+            parser.error("--registrar-resultado não pode ser combinado com relatório, JSON ou reprocessamento")
+        if not all((args.cliente, args.sessao, args.tarefa, args.resultado)):
+            parser.error("registro exige --cliente, --sessao, --tarefa e --resultado")
+        if not safe_id(args.sessao) or not safe_id(args.tarefa) or (args.agente is not None and not safe_name(args.agente)):
+            parser.error("sessão, tarefa e agente devem ser IDs/slugs permitidos; texto livre é rejeitado")
+        if args.evidencia_id is not None and not safe_id(args.evidencia_id):
+            parser.error("--evidencia-id deve ser slug/hash sem conteúdo")
+        if any(n is not None and n < 0 for n in (args.testes_passaram, args.testes_falharam)):
+            parser.error("contagens de testes não podem ser negativas")
+        if any(value is not None for value in (args.fase, args.inicio, args.fim, args.rodadas_revisao, args.retrabalhos)):
+            parser.error("campos de fase exigem --registrar-fluxo")
+    elif args.registrar_fluxo:
+        if args.somente_relatorio or args.reprocessar or args.json:
+            parser.error("--registrar-fluxo não pode ser combinado com relatório, JSON ou reprocessamento")
+        if not all((args.cliente, args.sessao, args.tarefa, args.fase)):
+            parser.error("registro de fluxo exige --cliente, --sessao, --tarefa e --fase")
+        if not safe_id(args.sessao) or not safe_id(args.tarefa):
+            parser.error("sessão e tarefa devem ser IDs permitidos; texto livre é rejeitado")
+        if args.evidencia_id is not None and not safe_id(args.evidencia_id):
+            parser.error("--evidencia-id deve ser slug/hash sem conteúdo")
+        if args.agente is not None or args.resultado or args.testes_passaram is not None or args.testes_falharam is not None or args.revisao != "nao-informada":
+            parser.error("campos de qualidade/agente não são aceitos no registro de fluxo")
+        if (args.inicio is None) != (args.fim is None):
+            parser.error("--inicio e --fim devem ser informados juntos")
+        if any(n is not None and n < 0 for n in (args.rodadas_revisao, args.retrabalhos)):
+            parser.error("rodadas de revisão e retrabalhos não podem ser negativos")
+        try:
+            start_at, end_at = parse_utc_time(args.inicio), parse_utc_time(args.fim)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if start_at and end_at and datetime.fromisoformat(end_at) < datetime.fromisoformat(start_at):
+            parser.error("--fim deve ser igual ou posterior a --inicio")
+        if end_at and datetime.fromisoformat(end_at) > datetime.now(timezone.utc):
+            parser.error("--fim não pode estar no futuro")
+    elif any(value is not None for value in register_fields) or args.revisao != "nao-informada":
+        parser.error("campos de resultado exigem --registrar-resultado")
+    elif any(value is not None for value in (args.fase, args.inicio, args.fim, args.rodadas_revisao, args.retrabalhos)):
+        parser.error("campos de fase exigem --registrar-fluxo")
     if args.somente_relatorio:
         if not args.db.exists():
+            if args.json:
+                print(json.dumps(empty_json_report(args.dias, False), ensure_ascii=False, sort_keys=True))
+                return 0
             print("Nenhum dado disponível; o banco local ainda não existe.")
             return 0
         db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True, timeout=30)
@@ -240,16 +684,30 @@ def main(argv: list[str] | None = None) -> int:
         if not args.somente_relatorio:
             init_db(db)
             db.commit()
+        if args.registrar_resultado:
+            added = register_result(db, args)
+            print("Resultado registrado." if added else "Resultado já registrado; nenhuma duplicata criada.")
+            return 0
+        if args.registrar_fluxo:
+            added = register_flow(db, args, start_at, end_at)
+            print("Fase de fluxo registrada." if added else "Fase já registrada; nenhuma duplicata criada.")
+            return 0
         stats = []
         if not args.somente_relatorio:
             for client, root in (("codex", args.codex_dir), ("claude", args.claude_dir)):
-                count, errors = ingest(db, client, root, args.dias)
+                count, errors = ingest(db, client, root, args.dias, args.reprocessar)
+                db.execute("INSERT INTO collection_runs (client,timestamp,processed,errors) VALUES (?,?,?,?)",
+                           (client, datetime.now(timezone.utc).isoformat(), count, errors))
+                db.commit()
                 stats.append(f"{client}: {count} registros processados, {errors} linhas inválidas")
         if stats:
             print("Coleta: " + "; ".join(stats), file=sys.stderr)
-        try:
+        if args.json:
+            print(json.dumps(json_report(db, args.dias), ensure_ascii=False, sort_keys=True))
+        else:
+          try:
             print(summarize(db, args.dias))
-        except sqlite3.Error:
+          except sqlite3.Error:
             print("Nenhum dado disponível no banco local.")
     finally:
         db.close()

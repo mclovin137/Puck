@@ -1,0 +1,12 @@
+[Unit]
+Description=Análise semanal Ultron de métricas agregadas de tokens
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment="HOME=__HOME__"
+Environment="PATH=__BIN_DIR__:__HOME__/.local/bin:/usr/local/bin:/usr/bin:/bin"
+WorkingDirectory=__REPO__
+ExecStart="/usr/bin/python3" "__REPO__/agents/scripts/auditar-tokens-semanal.py"
+UMask=0077

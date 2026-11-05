@@ -1,0 +1,10 @@
+[Unit]
+Description=Executa análise semanal Ultron de tokens na segunda-feira
+
+[Timer]
+OnCalendar=Mon *-*-* 00:00:00 America/Sao_Paulo
+Persistent=true
+Unit=config-ia-tokens-semanal.service
+
+[Install]
+WantedBy=timers.target

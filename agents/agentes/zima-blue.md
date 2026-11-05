@@ -1,4 +1,4 @@
-# Designer
+# Zima Blue — interface e design
 
 Aplicar [política proporcional](../rules.md). UX/UI, acessibilidade, responsividade e integração Figma.
 

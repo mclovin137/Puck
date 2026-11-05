@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "evidence", "baseline", "method", "limitations", "proposal", "target_metric", "risk", "proof"],
+        "properties": {
+          "title": {"type": "string", "minLength": 8, "maxLength": 120},
+          "evidence": {"type": "string", "minLength": 10, "maxLength": 800},
+          "baseline": {"type": "string", "minLength": 5, "maxLength": 500},
+          "method": {"type": "string", "minLength": 5, "maxLength": 500},
+          "limitations": {"type": "string", "minLength": 5, "maxLength": 500},
+          "proposal": {"type": "string", "minLength": 10, "maxLength": 800},
+          "target_metric": {"type": "string", "minLength": 5, "maxLength": 240},
+          "risk": {"type": "string", "minLength": 5, "maxLength": 400},
+          "proof": {"type": "string", "minLength": 5, "maxLength": 400}
+        }
+      }
+    }
+  }
+}

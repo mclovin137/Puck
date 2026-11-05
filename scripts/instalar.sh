@@ -2,6 +2,11 @@
 # Restaura a configuração do repositório nesta máquina (repo → máquina), com backup do que existir.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
+if ! codex_bin=$(command -v codex); then
+  echo "Erro: codex não está no PATH; timers de análise semanal não podem ser instalados." >&2
+  exit 1
+fi
+codex_bin_dir=$(dirname "$codex_bin")
 bkp="$HOME/.config-ia-backup/$(date +%Y%m%d%H%M%S)"; mkdir -p "$bkp"
 for alvo in "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.claude/settings.json" "$HOME/.claude/CLAUDE.md" \
             "$HOME/.codex/agents" "$HOME/.codex/hooks.json" "$HOME/.codex/config.toml" "$HOME/.codex/AGENTS.md"; do
@@ -90,10 +95,45 @@ fi
 # Rotina diária de sincronização (timer systemd de usuário), se houver systemd.
 if systemctl --user show-environment >/dev/null 2>&1; then
   ud="$HOME/.config/systemd/user"; mkdir -p "$ud"
-  for u in config-ia-sincronizar.service config-ia-sincronizar.timer; do
-    sed -e "s|__HOME__|$HOME|g" -e "s|__REPO__|$repo|g" "$repo/infra/systemd/$u" > "$ud/$u"
-  done
-  systemctl --user daemon-reload && systemctl --user enable --now config-ia-sincronizar.timer >/dev/null 2>&1 \
-    || echo "Aviso: não foi possível ativar config-ia-sincronizar.timer" >&2
+  python3 - "$repo" "$HOME" "$codex_bin" "$codex_bin_dir" "$ud" <<'PY'
+import pathlib, sys
+repo, home, codex_bin, bin_dir, dest = sys.argv[1:]
+def escape(value):
+    return value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
+values = {"__REPO__": escape(repo), "__HOME__": escape(home),
+          "__CODEX_BIN__": escape(codex_bin), "__BIN_DIR__": escape(bin_dir)}
+units = ("config-ia-sincronizar.service", "config-ia-sincronizar.timer",
+         "config-ia-tokens-semanal.service", "config-ia-tokens-semanal.timer")
+for name in units:
+    text = (pathlib.Path(repo) / "infra/systemd" / name).read_text(encoding="utf-8")
+    for key, value in values.items():
+        text = text.replace(key, value)
+    (pathlib.Path(dest) / name).write_text(text, encoding="utf-8")
+PY
+  if command -v systemd-analyze >/dev/null 2>&1; then
+    if ! systemd-analyze --user verify "$ud/config-ia-tokens-semanal.service" "$ud/config-ia-tokens-semanal.timer"; then
+      echo "Erro: unidades semanais rejeitadas pelo parser systemd; timer não foi ativado." >&2
+      exit 1
+    fi
+  fi
+  if ! systemctl --user daemon-reload; then
+    echo "Erro: systemd de usuário não recarregou os timers; semanal não foi ativado." >&2
+    exit 1
+  fi
+  if ! systemctl --user enable --now config-ia-sincronizar.timer config-ia-tokens-semanal.timer; then
+    echo "Erro: não foi possível ativar ambos os timers de usuário; verifique systemctl --user status." >&2
+    exit 1
+  fi
+  if ! systemctl --user is-enabled config-ia-tokens-semanal.timer; then
+    echo "Erro: timer semanal não está habilitado após a instalação." >&2
+    exit 1
+  fi
+  if ! systemctl --user is-active --quiet config-ia-tokens-semanal.timer; then
+    echo "Erro: timer semanal habilitado mas inativo; verifique a unidade e os logs systemd." >&2
+    exit 1
+  fi
+  systemctl --user list-timers config-ia-sincronizar.timer config-ia-tokens-semanal.timer --no-pager
+else
+  echo "Aviso: systemd de usuário indisponível; arquivos foram copiados, mas timers diário e semanal NÃO estão ativos. Ative-os quando systemd estiver disponível." >&2
 fi
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."

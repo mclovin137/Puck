@@ -5,5 +5,6 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-Environment=PATH=__HOME__/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment="HOME=__HOME__"
+Environment="PATH=__BIN_DIR__:__HOME__/.local/bin:/usr/local/bin:/usr/bin:/bin"
 ExecStart="__REPO__/scripts/sincronizar-diario.sh"

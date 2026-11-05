@@ -21,7 +21,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             model = re_search(r"(?m)^model: (\S+)$", text)
             if path.stem in {"yoda", "neo"}:
                 expected = "opus"
-            elif path.stem == "token-monitor":
+            elif path.stem == "ultron":
                 expected = "haiku"
             else:
                 expected = "sonnet"
@@ -30,7 +30,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         for path in (ROOT / "codex/agents").glob("*.toml"):
             config = tomllib.loads(path.read_text())
             self.assertIn(config["model_reasoning_effort"], {"low", "medium"}, str(path))
-            expected = "gpt-6-luna" if path.stem in {"severino", "token_monitor"} else "gpt-6.1-sol"
+            expected = "gpt-6-luna" if path.stem in {"severino", "ultron"} else "gpt-6.1-sol"
             self.assertEqual(config["model"], expected, str(path))
 
     def test_humanizer_core_curto_preserva_fluxo_embutido_e_referencia(self):
