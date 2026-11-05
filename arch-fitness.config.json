@@ -1,10 +1,20 @@
 {
   "version": 1,
   "python": {
-    "include": ["agents/scripts"],
-    "exclude": ["agents/scripts/tests"],
+    "include": [
+      "agents/scripts",
+      "scripts"
+    ],
+    "exclude": [
+      "agents/scripts/tests"
+    ],
     "forbid_imports": {
-      "agents/scripts/monitor-tokens.py": ["subprocess", "socket", "http", "urllib"]
+      "agents/scripts/monitor-tokens.py": [
+        "subprocess",
+        "socket",
+        "http",
+        "urllib"
+      ]
     },
     "max_new_cycles": 0
   }
