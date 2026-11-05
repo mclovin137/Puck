@@ -43,7 +43,7 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     if com_cd:
         itens += [(templates / "ci/cd/cd-production.yml", ".github/workflows/cd-production.yml"),
                   (templates / "ci/cd/rollback.yml", ".github/workflows/rollback.yml")]
-        itens += [(templates / f"ci/cd/scripts/{n}.sh", f"scripts/cd/{n}.sh") for n in ("publicar", "migrar", "smoke", "rollback")]
+        itens += [(templates / f"ci/cd/scripts/{n}.sh", f"scripts/cd/{n}.sh") for n in ("construir", "publicar", "migrar", "smoke", "rollback")]
     return itens
 
 

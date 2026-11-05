@@ -5,9 +5,11 @@ set -euo pipefail
 alvo=${1:-}
 : "${GCP_REGION:?}" "${SERVICO:?}" "${SERVICE_URL:?}"
 if [ -z "$alvo" ]; then
+  ativa=$(gcloud run services describe "$SERVICO" --region "$GCP_REGION" --format='value(status.traffic[0].revisionName)')
   mapfile -t revs < <(gcloud run revisions list --service "$SERVICO" --region "$GCP_REGION" --sort-by='~metadata.creationTimestamp' --format='value(metadata.name)')
-  [ "${#revs[@]}" -ge 2 ] || { echo "sem revisão anterior; informe a revisão" >&2; exit 1; }
-  alvo=${revs[1]}
+  for r in "${revs[@]}"; do [ "$r" != "$ativa" ] && { alvo=$r; break; }; done
+  [ -n "$alvo" ] || { echo "sem revisão diferente da ativa; informe a revisão" >&2; exit 1; }
+  echo "ativa: ${ativa}; alvo: ${alvo} (confira no console antes de confiar na mais nova diferente da ativa)"
 fi
 gcloud run services update-traffic "$SERVICO" --region "$GCP_REGION" --to-revisions "${alvo}=100"
 for _ in $(seq 1 10); do

@@ -1,5 +1,6 @@
 # Rollback manual (template, opcional): só workflow_dispatch, só a partir de main, sem rebuild.
 # Entradas passam por env (nunca interpoladas no shell) e a revisão é validada por regex.
+# O `if` abaixo só vale no arquivo de main; quem barra dispatch de outra branch é o provider WIF (assertion.ref == refs/heads/main).
 name: rollback
 
 on:
@@ -16,6 +17,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: cd-production   # não disputa tráfego com um deploy em andamento
+  cancel-in-progress: false
 
 jobs:
   rollback:
@@ -50,4 +55,12 @@ jobs:
             echo "revisão inválida" >&2; exit 1
           fi
           scripts/cd/rollback.sh "$REVISAO"
-          { echo "## Rollback"; printf -- '- Revisão: %s\n- Motivo: %s\n- Por: %s\n' "${REVISAO:-anterior}" "$MOTIVO" "$ATOR"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Registrar no resumo
+        if: always()
+        env:
+          REVISAO: ${{ inputs.revisao }}
+          MOTIVO: ${{ inputs.motivo }}
+          ATOR: ${{ github.actor }}
+          RESULTADO: ${{ job.status }}
+        run: |
+          { echo "## Rollback (${RESULTADO})"; printf -- '- Revisão: %s\n- Por: %s\n- Motivo:\n\n```\n%s\n```\n' "${REVISAO:-anterior}" "$ATOR" "$MOTIVO"; } >> "$GITHUB_STEP_SUMMARY"

@@ -89,7 +89,7 @@ class AplicarTemplateTests(unittest.TestCase):
             self.aplicar(tmp, "--com-cd")
             for rel in (".github/workflows/cd-production.yml", ".github/workflows/rollback.yml", "scripts/cd/publicar.sh"):
                 self.assertTrue((Path(tmp) / rel).is_file(), rel)
-            for s in ("publicar", "migrar", "smoke", "rollback"):
+            for s in ("construir", "publicar", "migrar", "smoke", "rollback"):
                 r = subprocess.run(["bash", str(Path(tmp) / f"scripts/cd/{s}.sh")], capture_output=True)
                 self.assertEqual(r.returncode, 1, s)
             cd = (Path(tmp) / ".github/workflows/cd-production.yml").read_text()

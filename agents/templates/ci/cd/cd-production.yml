@@ -1,6 +1,8 @@
 # CD (template, opcional): publica uma versão já fechada com `fechar-versao`. Gatilho só por tag vX.Y.Z.
-# Cadeia (needs): verificar-origem → quality (reusa ci.yml) → migrar → publicar → smoke.
+# Cadeia (needs): verificar-origem → quality (reusa ci.yml) → construir (build e push, antes de migrar) → migrar → publicar → smoke.
 # Referência: Cloud Run com Workload Identity Federation (troque as etapas de autenticação para outra plataforma).
+# ATENÇÃO: no push de tag o GitHub executa este arquivo como está no commit da tag. `verificar-origem` protege contra erro,
+# não contra quem tem escrita: veja cd/README.md (Segurança) antes de adotar.
 # Origem: generalizado do cd-production da Freya. Falha fechada: script ausente ou não adaptado = job vermelho.
 name: cd-production
 
@@ -29,8 +31,11 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           test "${#SHA}" -eq 40
-          git merge-base --is-ancestor "$SHA" origin/main || { echo "tag fora de main: só versões fechadas publicam" >&2; exit 1; }
-          for s in publicar migrar smoke rollback; do test -x "scripts/cd/$s.sh" || { echo "scripts/cd/$s.sh ausente ou não executável" >&2; exit 1; }; done
+          ultima=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+          [ "$ultima" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME não é a mais recente ($ultima): sem downgrade por re-run" >&2; exit 1; }
+          printf '%s' "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag fora do padrão vX.Y.Z" >&2; exit 1; }
+          [ "$SHA" = "$(git rev-parse origin/main)" ] || { echo "tag deve apontar para a ponta atual de main (sem republicar commit antigo)" >&2; exit 1; }
+          for s in construir publicar migrar smoke rollback; do test -x "scripts/cd/$s.sh" || { echo "scripts/cd/$s.sh ausente ou não executável" >&2; exit 1; }; done
 
   quality:
     name: 2. CI completa no mesmo SHA
@@ -39,8 +44,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
 
-  migrar:
-    name: 3. Migrações
+  construir:
+    name: 3. Build e push da imagem
     needs: quality
     runs-on: ubuntu-latest
     environment: production
@@ -57,13 +62,39 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_SA_EMAIL }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-      - name: Migrar antes do código novo (expand-contract)
+      - name: Construir e enviar a imagem do SHA (nada muda em produção ainda)
+        env:
+          SHA: ${{ github.sha }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          SERVICO: ${{ vars.CD_SERVICO }}
+        run: scripts/cd/construir.sh "$SHA"
+
+  migrar:
+    name: 4. Migrações
+    needs: construir
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Autenticar (WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Migrar antes do código novo (expand-contract; schema novo precisa servir a revisão antiga)
         env:
           SHA: ${{ github.sha }}
         run: scripts/cd/migrar.sh "$SHA"
 
   publicar:
-    name: 4. Publicar
+    name: 5. Publicar
     needs: migrar
     runs-on: ubuntu-latest
     environment: production
@@ -89,7 +120,7 @@ jobs:
         run: scripts/cd/publicar.sh "$SHA"
 
   smoke:
-    name: 5. Smoke pós-deploy
+    name: 6. Smoke pós-deploy
     needs: publicar
     runs-on: ubuntu-latest
     environment: production
@@ -104,3 +135,21 @@ jobs:
           SERVICE_URL: ${{ vars.CD_SERVICE_URL }}
           SHA: ${{ github.sha }}
         run: scripts/cd/smoke.sh "$SHA"
+
+  notificar-falha:
+    name: Abrir issue se o deploy falhar
+    if: ${{ failure() }}
+    needs: [migrar, publicar, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Issue com dica de rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create --repo "$REPO" --title "CD falhou em $TAG" \
+            --body "Execução: $RUN_URL. Se a publicação ou o smoke falhou, avalie o workflow rollback (a revisão anterior está no resumo do job publicar). Migração não é revertida pelo rollback de código."
