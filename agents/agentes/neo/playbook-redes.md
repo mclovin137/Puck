@@ -1,6 +1,6 @@
 # Playbook — Fundamentos de sistemas, redes e comunicação distribuída
 
-**Autor:** Cristóvão Augusto
+Origem: adaptado de projeto doador público.
 
 ## Como usar
 

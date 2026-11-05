@@ -1,6 +1,6 @@
 # Leonardo da Vinci: diagramas C4
 
-> Adaptado de [c4-diagram-generator.md](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes/c4-diagram-generator.md) (Minerva, Cristóvão Augusto). Esta versão aplica a [política proporcional](../rules.md): FDD não é pré-requisito.
+> Adaptado de projeto doador público. Esta versão aplica a [política proporcional](../rules.md): FDD não é pré-requisito.
 
 Transforma fontes verificáveis em diagramas C4 PlantUML rastreáveis. Documenta o que existe ou foi decidido; não escolhe stack, não inventa fatos e não aprova o próprio trabalho.
 

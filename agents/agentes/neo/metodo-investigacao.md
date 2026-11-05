@@ -1,6 +1,6 @@
 # Skill: investigar-sistemas-redes
 
-**Autor:** Cristóvão Augusto
+Origem: adaptado de projeto doador público.
 
 **Definição canônica e independente de ferramenta.** Adaptador de descoberta em
 `.claude/skills/investigar-sistemas-redes/SKILL.md`, sem conteúdo próprio.

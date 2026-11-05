@@ -73,7 +73,7 @@
 <text x="409.0" y="998" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#f2f5fc" text-anchor="start">Neo ↔ Mr. Robot</text>
 <text x="409.0" y="1024" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">Neo mapeia a superfície e as hipóteses → Mr. Robot testa →</text>
 <text x="409.0" y="1046" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">Neo faz a triagem independente; acionamento sempre do dono</text>
-<text x="55" y="1130" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">FLUXO POR VERSÃO · ROADMAP → SPRINT → TAG</text>
+<text x="55" y="1130" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">FLUXO POR VERSÃO · ROADMAP → DEV → MAIN → TAG</text>
 <line x1="55" y1="1142" x2="1045" y2="1142" stroke="#61a1ff" stroke-opacity="0.35"/>
 <rect x="55.0" y="1162" width="200" height="58" rx="14" stroke="#468fff" fill="#122541" stroke-width="2"/>
 <text x="155.0" y="1198" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="middle">Planejar versão</text>
@@ -87,11 +87,11 @@
 <rect x="844.9000000000001" y="1162" width="200" height="58" rx="14" stroke="#468fff" fill="#122541" stroke-width="2"/>
 <text x="944.9000000000001" y="1198" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="middle">Tag revisada</text>
 <text x="75" y="1258" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#3fb68b" text-anchor="start">PR → dev:</text>
-<text x="205" y="1258" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">CI rápida (segredos, sintaxe); exceção de segurança = rodada curta do Neo</text>
+<text x="205" y="1258" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">CI rápida: testes, segredos, ≤ 30 arquivos; segurança = rodada curta do Neo</text>
 <text x="75" y="1286" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f0a33a" text-anchor="start">dev → main:</text>
 <text x="205" y="1286" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">CI completa + uma rodada de revisão e QA do bloco (Neo, Mr. Robot, Jarvis)</text>
 <text x="75" y="1314" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#ff6b6b" text-anchor="start">Limite:</text>
-<text x="205" y="1314" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">máx. 2 rodadas, a 2ª só no delta · meta ≤ 30–40% em plano + revisão</text>
+<text x="205" y="1314" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="400" fill="#aebddd" text-anchor="start">versão = até 10 tasks · máx. 2 rodadas (a 2ª só no delta) · meta ≤ 30–40% em plano + revisão</text>
 <text x="75" y="1348" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#61a1ff" text-anchor="start">Esforço: low/medium (teto medium) · exceção: Neo em high por segurança</text>
 <text x="55" y="1400" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#ff6b6b" text-anchor="start">PENTEST SOB DEMANDA · MR. ROBOT</text>
 <line x1="55" y1="1412" x2="1045" y2="1412" stroke="#ff6b6b" stroke-opacity="0.35"/>
@@ -148,7 +148,7 @@
 <text x="75" y="2293" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">Nada do repositório é executado automaticamente: rotinas rodam das cópias instaladas</text>
 <text x="55" y="2340" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">REVISÕES DETERMINÍSTICAS NA CI</text>
 <line x1="55" y1="2352" x2="1045" y2="2352" stroke="#61a1ff" stroke-opacity="0.35"/>
-<text x="75" y="2382" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">PR → dev: CI rápida · PR dev → main: Código · Segurança · Testes · Arquitetura → gate</text>
-<text x="75" y="2410" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">Padrões por projeto: docs/rules.md · docs/lib.md · docs/verificacao.md · templates em agents/templates/</text>
+<text x="75" y="2382" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">PR → dev: CI rápida (testes) · PR dev → main: Código · Segurança · Testes · Arquitetura → gate</text>
+<text x="75" y="2410" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="400" fill="#aebddd" text-anchor="start">Padrões por projeto: docs/rules.md · lib.md · verificacao.md · roadmap.md · templates em agents/templates/</text>
 <text x="75" y="2448" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#61a1ff" text-anchor="start">Regras canônicas em agents/rules.md · PR propõe; revisão e autorização governam a entrega.</text>
 </svg>

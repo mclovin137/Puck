@@ -1,5 +1,6 @@
-# CI rápida (~segundos) para PRs de implementação na branch dev: só segredos e sintaxe.
-# A CI completa (testes, arquitetura, revisão) roda no PR de virada de versão dev → main.
+# CI rápida para PRs de implementação na branch dev: testes automatizados do projeto, segredos,
+# sintaxe e limite de 30 arquivos por PR. A CI completa (code/security/test/architecture review e
+# revisão por agentes) roda no PR de promoção dev → main.
 name: ci-rapida
 
 on:
@@ -14,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  segredos-e-sintaxe:
-    name: segredos-e-sintaxe
+  testes-e-segredos:
+    name: testes-e-segredos
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,3 +31,13 @@ jobs:
           detect --source=/repo --config=/repo/agents/hooks/gitleaks.toml --redact --verbose
       - name: Sintaxe
         run: python3 -B manutencao/verificar-config.py --security-only && bash -n manutencao/*.sh agents/hooks/*.sh
+      - name: Tamanho do PR (máx. 30 arquivos)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          n=$(git diff --name-only "$BASE...$HEAD" | wc -l)
+          echo "arquivos alterados: $n"
+          test "$n" -le 30 || { echo "PR com $n arquivos (limite 30): divida em PRs coesos" >&2; exit 1; }
+      - name: Testes automatizados obrigatórios
+        run: python3 -B -m unittest discover -s agents/scripts/tests

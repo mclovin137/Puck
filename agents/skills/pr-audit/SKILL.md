@@ -45,4 +45,4 @@ Recomendação: aprovar como está | ajustar antes | bloquear (evidência)
 
 ## Proveniência
 
-Fonte: <https://github.com/akitaonrails/my-skills/blob/7b8a5e5e0259da8cabcdaf806cca9d1d55abf20a/pr-audit/SKILL.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero.
+Fonte: <https://github.com/akitaonrails/my-skills/blob/7b8a5e5e0259da8cabcdaf806cca9d1d55abf20a/pr-audit/SKILL.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização.

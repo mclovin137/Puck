@@ -1,0 +1,12 @@
+# skills
+
+Skills globais, uma pasta por skill com `SKILL.md` (carga sob demanda), `references/` opcional e `UPSTREAM.md` quando há proveniência de terceiros. O instalador as expõe em `~/.agents/skills/` e, para o Claude, em `~/.claude/skills/`. Skill do projeto prevalece sobre a global.
+
+| Grupo | Skills |
+|---|---|
+| Entender e decidir | `refinar-tarefa`, `mapear-codebase`, `iss-audit`, `grilling`, `deep-research`, `contexto-tarefa` |
+| Documentar | `gerar-prd`, `gerar-hld`, `gerar-adr`, `humanizer` |
+| Implementar e verificar | `entregar-tarefa`, `tdd-workflow`, `criar-migration`, `padroes-backend`, `loop-engineering`, `e2e-testing`, `padrao-visual` |
+| Revisar e proteger | `pr-audit`, `security-audit`, `pentest`, `diagnosticar-ci` |
+| Liberar | `fechar-versao`, `adequar-projeto` |
+| Ferramentas e memória | `agent-browser`, `ai-memory-durable-pages`, `ai-memory-handoff`, `ai-memory-retrieval` |

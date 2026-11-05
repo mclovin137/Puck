@@ -24,7 +24,8 @@ BASE = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/config.toml",
         ".gitleaks.toml", "scripts/ci/code-review.sh", "scripts/ci/security-review.sh", "scripts/ci/test-review.sh",
         "scripts/ci/architecture-review.sh", "docs/rules.md", "docs/lib.md", "docs/verificacao.md", "docs/roadmap.md",
         ".github/workflows/ci.yml", ".github/workflows/ci-rapida.yml", ".github/workflows/metricas-fluxo.yml",
-        "scripts/ci/metricas-fluxo.py", "scripts/ci/sintaxe.sh"]
+        "scripts/ci/metricas-fluxo.py", "scripts/ci/sintaxe.sh", ".github/dependabot.yml",
+        ".github/workflows/auditoria-dependencias.yml", "scripts/atualizar-dependencias.py"]
 
 
 class AplicarTemplateTests(unittest.TestCase):
@@ -62,6 +63,16 @@ class AplicarTemplateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIn("(dry-run)", self.aplicar(tmp, "--dry-run"))
             self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_design_opcional_sem_capturas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            self.assertFalse((Path(tmp) / "design").exists())
+            self.aplicar(tmp, "--com-design")
+            for rel in ("design/tokens.css", "design/componentes.css", "design/animacoes.css", "design/PADRAO-VISUAL.md"):
+                self.assertTrue((Path(tmp) / rel).is_file(), rel)
+            self.assertFalse((Path(tmp) / "design/exemplo/capturas").exists())
+            self.assertIn(".contexto/", (Path(tmp) / ".gitignore").read_text())
 
     def test_pentest_opcional(self):
         with tempfile.TemporaryDirectory() as tmp:

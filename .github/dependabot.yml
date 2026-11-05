@@ -1,0 +1,19 @@
+# Este repositório só tem stdlib Python e Actions: o único ecossistema é github-actions.
+# Troque target-branch para `dev` quando a branch `dev` existir.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: main
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - dependencias
+      - seguranca
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]

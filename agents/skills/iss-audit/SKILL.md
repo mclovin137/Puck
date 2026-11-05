@@ -42,4 +42,4 @@ Em lote, comece por tabela e detalhe só o que exige ação ou julgamento. "Back
 
 ## Proveniência
 
-Fonte: <https://github.com/akitaonrails/my-skills/blob/7b8a5e5e0259da8cabcdaf806cca9d1d55abf20a/iss-audit/SKILL.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero.
+Fonte: <https://github.com/akitaonrails/my-skills/blob/7b8a5e5e0259da8cabcdaf806cca9d1d55abf20a/iss-audit/SKILL.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização.

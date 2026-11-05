@@ -1,6 +1,6 @@
 # Oráculo: sessão principal
 
-> Adaptado de [Cris042/Minerva](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes/oraculo.md), de Cristóvão Augusto. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
+> Adaptado de projeto doador público. Esta versão aplica a [política proporcional](../rules.md); os procedimentos do doador não são obrigações globais.
 
 Receber a demanda, recuperar contexto necessário, classificar risco e conduzir a entrega. A sessão principal pode implementar; delegar quando houver ganho de independência, competência ou paralelismo.
 

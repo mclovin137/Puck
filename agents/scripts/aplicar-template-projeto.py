@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Aplica o template de projeto do config-ia (arquivos base para Claude Code e Codex) num repositório.
 
-Uso: aplicar-template-projeto.py <projeto> [--com-pentest] [--dry-run] [--templates DIR]
+Uso: aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -16,7 +16,7 @@ from pathlib import Path
 PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 
 
-def mapa(templates: Path, com_pentest: bool) -> list[tuple[Path, str]]:
+def mapa(templates: Path, com_pentest: bool, com_design: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto)."""
     proj = templates / "projeto"
     proprios = {proj / "README.md", proj / "gitignore.append"}  # documentação do template, não do projeto
@@ -27,6 +27,14 @@ def mapa(templates: Path, com_pentest: bool) -> list[tuple[Path, str]]:
               (templates / "ci/ci-rapida.yml", ".github/workflows/ci-rapida.yml"),
               (templates / "ci/metricas-fluxo.yml", ".github/workflows/metricas-fluxo.yml"),
               (templates / "ci/metricas/metricas-fluxo.py", "scripts/ci/metricas-fluxo.py")]
+    dep = templates / "ci/dependencias"
+    itens += [(dep / "dependabot.yml", ".github/dependabot.yml"),
+              (dep / "auditoria-dependencias.yml", ".github/workflows/auditoria-dependencias.yml"),
+              (dep / "scripts/atualizar-dependencias.py", "scripts/atualizar-dependencias.py")]
+    if com_design:
+        design = templates / "design"
+        itens += [(f, "design/" + f.relative_to(design).as_posix()) for f in sorted(design.rglob("*"))
+                  if f.is_file() and "capturas" not in f.parts]
     if com_pentest:
         itens += [(templates / "ci/pentest.yml", ".github/workflows/pentest.yml"),
                   (templates / "ci/pentest/validar-escopo.py", "scripts/pentest/validar-escopo.py"),
@@ -35,14 +43,14 @@ def mapa(templates: Path, com_pentest: bool) -> list[tuple[Path, str]]:
     return itens
 
 
-def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool) -> dict:
+def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
-    faltando = [str(o) for o, _ in mapa(templates, com_pentest) if not o.is_file()]
+    faltando = [str(o) for o, _ in mapa(templates, com_pentest, com_design) if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
     rel = {"criados": [], "mantidos": [], "gitignore_acrescentadas": []}
-    for origem, alvo_rel in mapa(templates, com_pentest):
+    for origem, alvo_rel in mapa(templates, com_pentest, com_design):
         alvo = destino / alvo_rel
         if alvo.exists() or alvo.is_symlink():
             rel["mantidos"].append(alvo_rel)
@@ -67,10 +75,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("projeto", type=Path)
     ap.add_argument("--com-pentest", action="store_true", help="inclui pentest.yml, scripts de escopo/plano e escopo de exemplo")
+    ap.add_argument("--com-design", action="store_true", help="inclui o padrão visual (tokens, componentes, animações) em design/")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
     ap.add_argument("--templates", type=Path, default=PADRAO_TEMPLATES)
     a = ap.parse_args()
-    rel = aplicar(a.projeto.resolve(), a.templates.resolve(), a.com_pentest, a.dry_run)
+    rel = aplicar(a.projeto.resolve(), a.templates.resolve(), a.com_pentest, a.dry_run, a.com_design)
     modo = " (dry-run)" if a.dry_run else ""
     print(f"Criados{modo}: {len(rel['criados'])}")
     for c in rel["criados"]:

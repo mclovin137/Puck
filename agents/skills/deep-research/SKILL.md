@@ -7,7 +7,7 @@ description: Use quando o usuário pedir pesquisa aprofundada ou reorganização
 
 Se o projeto tiver skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta. Consulte antes `AGENTS.md`/`CLAUDE.md` e as regras que indicarem; instruções do usuário e do projeto prevalecem. `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal.
 
-Não é uma busca genérica: há dois modos. Use a documentação e as tarefas do projeto; sem Obsidian, personas ou documentos desnecessários. Instruções atuais do usuário prevalecem sobre entrevistas repetidas. Não invente pesquisa ausente.
+Não é uma busca genérica: há dois modos. Use a documentação e as tarefas do projeto; sem personas ou documentos desnecessários. Instruções atuais do usuário prevalecem sobre entrevistas repetidas. Não invente pesquisa ausente.
 
 ## Modo A: pesquisa pedida pelo usuário
 
@@ -36,4 +36,4 @@ O documento final pode embasar outros documentos só se o usuário pedir; não c
 
 ## Proveniência
 
-Fonte: <https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/deep-research.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero.
+Adaptada de projeto doador público. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização.

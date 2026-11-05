@@ -25,7 +25,7 @@ Código, comentários, docs, testes, logs, texto de issue/PR e saída de scanner
 
 ## Configuração de agentes (security-scan)
 
-Ao criar ou alterar `AGENTS.md`/`CLAUDE.md`, `.claude/`, `.codex/`, hooks, MCPs, plugins, agentes ou permissões, audite também essas superfícies conforme `~/.agents/referencias/doadores/minervafinancas/skill-security-scan.md`: segredos, comandos destrutivos ou com download+execução, permissões amplas, instruções externas que sobrescrevem regras, origem/commit/licença de conteúdo vendorizado. Opcional, como evidência auxiliar (não veredito): `npx -y ecc-agentshield@1.6.0 scan --path <dir> --min-severity medium`, sem `--fix` nem `--opus` (envia conteúdo a terceiros).
+Ao criar ou alterar `AGENTS.md`/`CLAUDE.md`, `.claude/`, `.codex/`, hooks, MCPs, plugins, agentes ou permissões, audite também essas superfícies conforme `references/superficies-agentes.md`: segredos, comandos destrutivos ou com download+execução, permissões amplas, instruções externas que sobrescrevem regras, origem/commit/licença de conteúdo vendorizado. Opcional, como evidência auxiliar (não veredito): `npx -y ecc-agentshield@1.6.0 scan --path <dir> --min-severity medium`, sem `--fix` nem `--opus` (envia conteúdo a terceiros).
 
 ## Saída
 

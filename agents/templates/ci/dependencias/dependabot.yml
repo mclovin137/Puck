@@ -1,0 +1,96 @@
+# Modelo de .github/dependabot.yml. Copie para o projeto e ative só os ecossistemas existentes.
+# Todos os PRs de atualização vão para `dev` (target-branch). Ajuste `directory` ao manifest real.
+# Segurança do Dependabot (security updates) ignora target-branch: veja README.md desta pasta.
+version: 2
+
+# Anchors não são suportados de forma confiável; repita os blocos comuns.
+updates:
+  # Sempre ativo: as Actions rodam com permissões do repositório; o pin por SHA só é seguro
+  # se alguém renovar o SHA.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: daily
+      time: "06:00"
+      timezone: "<America/Sao_Paulo>"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - dependencias
+      - seguranca
+    reviewers:
+      - "<usuario-ou-time>"
+    assignees:
+      - "<usuario>"
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+
+  # --- Exemplos: descomente e ajuste o que o projeto usa -------------------------------------
+  # - package-ecosystem: npm            # package.json + lockfile
+  #   directory: /
+  #   target-branch: dev
+  #   schedule: {interval: daily, time: "06:00", timezone: "<America/Sao_Paulo>"}
+  #   open-pull-requests-limit: 5
+  #   commit-message: {prefix: "chore(deps)"}
+  #   labels: [dependencias, seguranca]
+  #   reviewers: ["<usuario-ou-time>"]
+  #   groups:
+  #     npm-minor-patch: {update-types: [minor, patch]}   # minor/patch juntos
+  #     # major fica fora de grupo: um PR por dependência, revisão individual
+  #
+  # - package-ecosystem: pip            # requirements.txt / pyproject.toml
+  #   directory: /
+  #   target-branch: dev
+  #   schedule: {interval: daily}
+  #   open-pull-requests-limit: 5
+  #   commit-message: {prefix: "chore(deps)"}
+  #   labels: [dependencias, seguranca]
+  #   groups:
+  #     pip-minor-patch: {update-types: [minor, patch]}
+  #
+  # - package-ecosystem: maven          # ou: gradle
+  #   directory: /
+  #   target-branch: dev
+  #   schedule: {interval: daily}
+  #   open-pull-requests-limit: 5
+  #   commit-message: {prefix: "chore(deps)"}
+  #   labels: [dependencias, seguranca]
+  #   groups:
+  #     maven-minor-patch: {update-types: [minor, patch]}
+  #
+  # - package-ecosystem: docker         # FROM em Dockerfile; renova digest fixado
+  #   directory: /
+  #   target-branch: dev
+  #   schedule: {interval: daily}
+  #   open-pull-requests-limit: 3
+  #   commit-message: {prefix: "chore(deps)"}
+  #   labels: [dependencias, seguranca]
+  #
+  # - package-ecosystem: gomod
+  #   directory: /
+  #   target-branch: dev
+  #   schedule: {interval: daily}
+  #   open-pull-requests-limit: 5
+  #   commit-message: {prefix: "chore(deps)"}
+  #   labels: [dependencias, seguranca]
+  #   groups:
+  #     go-minor-patch: {update-types: [minor, patch]}
+  #
+  # - package-ecosystem: cargo
+  #   directory: /
+  #   target-branch: dev
+  #   schedule: {interval: daily}
+  #   open-pull-requests-limit: 5
+  #   commit-message: {prefix: "chore(deps)"}
+  #   labels: [dependencias, seguranca]
+  #
+  # - package-ecosystem: composer
+  #   directory: /
+  #   target-branch: dev
+  #   schedule: {interval: daily}
+  #   open-pull-requests-limit: 5
+  #   commit-message: {prefix: "chore(deps)"}
+  #   labels: [dependencias, seguranca]

@@ -32,8 +32,8 @@ description = "Leonardo da Vinci — diagramas C4 PlantUML a partir de fontes ve
 config_file = "agents/leonardo_da_vinci.toml"
 
 [mcp_servers.context7]
-command = "bash"
-args = ["/mnt/c/Users/mclov/IdeaProjects/Horus/scripts/context7-mcp.sh"]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
 
 [mcp_servers.neon]
 url = "https://mcp.neon.tech/mcp"

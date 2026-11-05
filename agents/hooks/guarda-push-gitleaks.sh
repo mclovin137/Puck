@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse (Claude Code e Codex): bloqueia `git push` quando o gitleaks encontra segredo
 # nos commits ainda não enviados. Outros comandos passam (exit 0); exit 2 bloqueia a chamada.
-# Adaptado de Freya/.claude/hooks/pre-push-gitleaks.sh.
 set -u
 entrada=$(cat)
 campo() { printf '%s' "$entrada" | python3 -c '

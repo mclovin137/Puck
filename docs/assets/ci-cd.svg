@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="900" viewBox="0 0 1100 900" role="img" aria-labelledby="title desc">
+<title id="title">CI/CD</title>
+<desc id="desc">Pipelines: CI rápida em PR para dev; CI completa e revisão na promoção para main; pentest sob demanda; auditoria diária de dependências; métricas semanais; sincronização por PR.</desc>
+<defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
+<rect width="1100" height="900" fill="#0a1425"/>
+<text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
+<text x="55" y="104" font-family="Arial,Helvetica,sans-serif" font-size="40" font-weight="700" fill="#f0f5fe" text-anchor="start">CI/CD</text>
+<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">Rápido nos PRs de dev · completo na promoção para main</text>
+<text x="55" y="185" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">PIPELINES DO DIA A DIA</text>
+<line x1="55" y1="197" x2="1045" y2="197" stroke="#61a1ff" stroke-opacity="0.35"/>
+<rect x="55" y="213" width="325" height="190" rx="14" stroke="#f0a33a" fill="#0f1e36" stroke-width="2"/>
+<text x="71" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">PR → dev · ci-rapida</text>
+<text x="71" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Testes automatizados do projeto</text>
+<text x="71" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Varredura de segredos (gitleaks)</text>
+<text x="71" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Sintaxe e limite de 30 arquivos</text>
+<text x="71" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Sem agentes de revisão</text>
+<text x="71" y="357" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Merge só com tudo verde</text>
+<rect x="397" y="213" width="325" height="190" rx="14" stroke="#ff6b6b" fill="#0f1e36" stroke-width="2"/>
+<text x="413" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">PR dev → main · ci completa</text>
+<text x="413" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">code-review · security-review</text>
+<text x="413" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">test-review · architecture-review</text>
+<text x="413" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">gate fail-closed (falha, cancelamento</text>
+<text x="413" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">ou ausência bloqueiam)</text>
+<text x="413" y="357" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">+ revisão por agentes (fechar-versao)</text>
+<rect x="739" y="213" width="306" height="190" rx="14" stroke="#3fb68b" fill="#0f1e36" stroke-width="2"/>
+<text x="755" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Release · main</text>
+<text x="755" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Merge autorizado pelo dono</text>
+<text x="755" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Tag vMAJOR.MINOR.PATCH</text>
+<text x="755" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Notas curtas e riscos reais</text>
+<text x="755" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Deploy conforme o projeto</text>
+<text x="755" y="357" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Só tags revisadas são consumidas</text>
+<line x1="381" y1="308" x2="396" y2="308" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>
+<line x1="723" y1="308" x2="738" y2="308" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>
+<text x="55" y="440" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">ROTINAS AGENDADAS E SOB DEMANDA</text>
+<line x1="55" y1="452" x2="1045" y2="452" stroke="#61a1ff" stroke-opacity="0.35"/>
+<rect x="55" y="468" width="325" height="160" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
+<text x="71" y="498" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Dependências · diária</text>
+<text x="71" y="524" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Audita libs e Actions (sem LLM)</text>
+<text x="71" y="546" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">PR de atualização → dev</text>
+<text x="71" y="568" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Crítica: PR também → main</text>
+<text x="71" y="590" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Atualiza docs/lib.md</text>
+<rect x="397" y="468" width="325" height="160" rx="14" stroke="#ff6b6b" fill="#0f1e36" stroke-width="2"/>
+<text x="413" y="498" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Pentest · sob demanda</text>
+<text x="413" y="524" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Disparo manual ou label do dono</text>
+<text x="413" y="546" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Ambiente efêmero + seed</text>
+<text x="413" y="568" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Playwright pela tela + ZAP</text>
+<text x="413" y="590" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Gate com a triagem do Neo</text>
+<rect x="739" y="468" width="306" height="160" rx="14" stroke="#3fb68b" fill="#0f1e36" stroke-width="2"/>
+<text x="755" y="498" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Métricas · semanal</text>
+<text x="755" y="524" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Horas até o merge</text>
+<text x="755" y="546" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Commits após a abertura</text>
+<text x="755" y="568" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Falhas de CI</text>
+<text x="755" y="590" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Participação de documentação</text>
+<text x="55" y="665" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">CONFIGURAÇÃO DE IA (ESTE REPOSITÓRIO)</text>
+<line x1="55" y1="677" x2="1045" y2="677" stroke="#61a1ff" stroke-opacity="0.35"/>
+<rect x="55" y="693" width="490" height="140" rx="14" stroke="#a27bff" fill="#0f1e36" stroke-width="2"/>
+<text x="71" y="723" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Sincronização · diária</text>
+<text x="71" y="749" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Exporta a máquina numa worktree</text>
+<text x="71" y="771" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">gitleaks com a config de origin/main</text>
+<text x="71" y="793" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Abre PR; nunca envia para main</text>
+<text x="71" y="815" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Nada do repositório é executado sozinho</text>
+<rect x="555" y="693" width="490" height="140" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
+<text x="571" y="723" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Ultron · segunda-feira 00:00</text>
+<text x="571" y="749" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Tokens por agente, skill e atividade</text>
+<text x="571" y="771" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Metas: ≤ 6 turnos sem escrita/arquivo</text>
+<text x="571" y="793" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">e ≤ 120k de contexto médio por resposta</text>
+<text x="571" y="815" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">PR de achados; sem merge automático</text>
+<text x="55" y="865" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#61a1ff" text-anchor="start">Todos os workflows: permissions mínimas · ações por SHA imutável · persist-credentials false · sem LLM nos checks.</text>
+</svg>

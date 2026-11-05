@@ -4,7 +4,7 @@ Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras n
 
 ## Agentes
 
-Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `docs/agentes`](https://github.com/Cris042/Minerva/tree/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes). As definições foram adaptadas para execução proporcional ao risco. O [glossário de adaptação](../../agents/agentes/README.md#adaptação) traduz termos do Minerva (Obsidian, free tier, regras de ferro).
+Definições canônicas em `agents/agentes/`, adaptadas de projeto doador público para execução proporcional ao risco. O [glossário de termos](../../agents/agentes/README.md#glossário-de-termos) traduz termos herdados (base de notas externa, free tier, regras de ferro).
 
 | Agente | Papel | Responsabilidade | Faz | Não faz | Ferramentas (Claude / Codex) |
 |---|---|---|---|---|---|
@@ -37,7 +37,7 @@ São 25 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 | `adequar-projeto` | Adoção do fluxo config-ia em projeto existente | Harmoniza rules/agentes/skills, inventário e comandos, preservando contratos, alterações locais e controles; adapta CI à stack real |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
-| `grill-me` / `grilling` | Testar a fundo um plano, decisão ou ideia | `/grill-me` (só manual) chama `grilling`: entrevista em rodadas numeradas, cada pergunta com resposta recomendada, até não sobrar decisão implícita. Fatos do ambiente o agente busca sozinho; decisões ficam com o usuário |
+| `grilling` | Testar a fundo um plano, decisão ou ideia | Entrevista em rodadas numeradas, cada pergunta com resposta recomendada, até não sobrar decisão implícita. Fatos do ambiente o agente busca sozinho; decisões ficam com o usuário |
 
 ### Documentar
 

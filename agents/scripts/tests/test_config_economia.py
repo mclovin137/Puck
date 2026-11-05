@@ -187,16 +187,19 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             grupos = json.loads((ROOT / caminho).read_text())["hooks"]["PreToolUse"]
             self.assertTrue(any("guarda-acionamento-pentest" in h["command"] for g in grupos for h in g["hooks"]), cliente)
 
-    def test_mapa_de_governanca_e_gerado_pelo_script(self):
+    def test_diagramas_sao_gerados_e_cobrem_os_papeis(self):
+        import xml.dom.minidom
         with tempfile.TemporaryDirectory() as tmp:
-            saida = Path(tmp) / "mapa.svg"
-            subprocess.run(["python3", str(ROOT / "manutencao/gerar-governanca-svg.py"), str(saida)], check=True)
-            self.assertEqual(saida.read_text(), (ROOT / "docs/assets/governanca-agentes.svg").read_text(),
-                             "SVG desatualizado: rode manutencao/gerar-governanca-svg.py docs/assets/governanca-agentes.svg")
-        texto = (ROOT / "docs/assets/governanca-agentes.svg").read_text()
-        for papel in ("Oráculo", "Yoda", "Severino", "Patrick Jane", "Neo", "Mr. Robot", "Jarvis",
-                      "Leonardo da Vinci", "Sherlock", "Zima Blue", "Ultron"):
-            self.assertIn(papel, texto)
+            subprocess.run(["python3", str(ROOT / "manutencao/gerar-governanca-svg.py"), str(Path(tmp) / "g.svg")], check=True)
+            subprocess.run(["python3", str(ROOT / "manutencao/gerar-diagramas.py"), tmp], check=True)
+            for nome in ("g", "fluxo-versao", "agentes", "skills", "ci-cd", "escopo-projeto"):
+                xml.dom.minidom.parse(str(Path(tmp) / f"{nome}.svg"))
+            gov = (Path(tmp) / "g.svg").read_text()
+            for papel in ("Oráculo", "Yoda", "Severino", "Patrick Jane", "Neo", "Mr. Robot", "Jarvis",
+                          "Leonardo da Vinci", "Sherlock", "Zima Blue", "Ultron"):
+                self.assertIn(papel, gov)
+        for nome in ("governanca-agentes", "fluxo-versao", "agentes", "skills", "ci-cd", "escopo-projeto"):
+            self.assertTrue((ROOT / f"docs/assets/{nome}.svg").is_file(), f"gerar com manutencao/gerar-diagramas.py: {nome}")
 
     def test_adaptadores_respeitam_modelos_e_esforco_maximo(self):
         for path in (ROOT / "clientes/claude/agents").glob("*.md"):

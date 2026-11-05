@@ -95,10 +95,13 @@ def validate_agent_sandboxes(files: list[Path]) -> list[str]:
     return errors
 
 
+BINARIOS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".pdf"}
+
+
 def validate_files(files: list[Path]) -> list[str]:
     errors: list[str] = []
     for path in files:
-        if not path.is_file():
+        if not path.is_file() or path.suffix.lower() in BINARIOS:
             continue
         rel = path.relative_to(ROOT)
         try:
@@ -149,10 +152,10 @@ def is_active_markdown(path: Path) -> bool:
         return False
     if rel.startswith("agents/templates/projeto/"):
         return False  # arquivos para copiar: links valem na estrutura do projeto de destino
-    if rel in {"README.md", "agents/AGENTS.md", "agents/rules.md", "agents/referencias/playbook-documentacao.md"}:
+    if rel in {"README.md", "agents/AGENTS.md", "agents/rules.md"}:
         return True
     return (
-        rel.startswith(("agents/agentes/", "clientes/claude/agents/", "docs/", "agents/templates/"))
+        rel.startswith(("agents/agentes/", "agents/playbooks/", "clientes/claude/agents/", "docs/", "agents/templates/"))
         or re.fullmatch(r"agents/skills/[^/]+/SKILL\.md", rel) is not None
     )
 
