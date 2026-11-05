@@ -21,3 +21,18 @@ Este adaptador foi desenvolvido para a configuração Python deste repositório.
 ## CD
 
 Não copie um workflow de publicação por padrão. Configure CD apenas após declarar o alvo, o processo de publicação e recuperação, o ambiente protegido com aprovação exigida, a validação da execução CI bem-sucedida para o mesmo SHA de 40 caracteres e o script `scripts/cd/publicar.sh`. A publicação deve receber somente esse SHA imutável. Ausência de qualquer pré-condição deve falhar; não substitua por `echo`, `true` ou deploy de exemplo. A configuração deste repositório não instala nem ativa publicação.
+
+## Pentest (`pentest.yml`)
+
+Pipeline de segurança pesado, separado da CI de toda PR: roda **somente** por `workflow_dispatch` (perfil `baseline` ou `completo`) ou ao aplicar a label `pentest` numa PR. Etapas: `preflight` (escopo, scripts, imagem DAST por digest, alvos só locais salvo `autorizacao_externa`) → `gates-estaticos` (security-review do projeto e Gitleaks) → `pentest` (ambiente efêmero, seed, testes de segurança pela tela com Playwright, ZAP baseline e, no perfil completo, varredura ativa; gate de achados; artefatos com retenção de 7 dias; teardown sempre) → `gate-pentest`. Procedimento e checklist na skill `pentest`; dono: agente Mr. Robot, com mapa de superfície e triagem do Neo.
+
+Contrato do consumidor (ausência falha):
+
+- `security/pentest/escopo.json` — ver [exemplo](pentest/escopo.exemplo.json). Alvos só loopback, faixa privada ou serviço declarado em `servicos`; IP em notação não canônica, link-local e metadados de nuvem são rejeitados. Alvo externo só se o host estiver em `vars.PENTEST_ALVOS_EXTERNOS_AUTORIZADOS`, mantida pelo dono fora do PR (o Mr. Robot não pode criá-la).
+- `scripts/pentest/validar-escopo.py` e `zap-plan.py` — copiar de [`pentest/`](pentest/) sem alterar a lógica; o plano do ZAP aplica exclusões, duração e limite de taxa do escopo.
+- `scripts/pentest/ambiente-up.sh`, `seed.sh`, `ui-security.sh`, `gate.sh`, `ambiente-down.sh` — executáveis, idempotentes e sem interação humana: ambiente novo por execução, seed determinístico, specs independentes com `PENTEST_RUN_ID`, teardown completo. `gate.sh relatorio` falha com achado crítico/alto não aceito (aceite de risco só em arquivo versionado com dono e validade).
+- `vars.ZAP_IMAGE` fixada por digest (`ghcr.io/zaproxy/zaproxy@sha256:…`). Apenas runners hospedados pelo GitHub.
+
+Artefatos só sobem se o gitleaks não achar segredo em `relatorio/`. **Aplicar a label `pentest` ou disparar o workflow equivale a autorizar a execução do código do PR no runner**: só o dono faz isso, depois de revisar o diff; validador e gerador do plano vêm da base do PR.
+
+Para exigi-lo antes de release, **não** use `gate-pentest` como status check obrigatório (job pulado por outra label conta como sucesso no GitHub). Verifique o **job** `pentest` no SHA do candidato (não só a conclusão da execução, que pode ter jobs pulados): `id=$(gh run list --workflow pentest.yml --commit <sha> --json databaseId,conclusion --jq '[.[]|select(.conclusion=="success")][0].databaseId')` e depois `gh run view "$id" --json jobs --jq '.jobs[]|select(.name=="pentest").conclusion'` deve ser `success`.

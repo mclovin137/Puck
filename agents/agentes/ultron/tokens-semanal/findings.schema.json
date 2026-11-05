@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "findings"
+  ],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "evidence",
+          "baseline",
+          "method",
+          "limitations",
+          "proposal",
+          "target_metric",
+          "risk",
+          "proof"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 120
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 800,
+            "description": "Para achados de atividade: categoria, respostas, participacao de saida em porcentagem e arquivos, citando n/d quando faltar dado. Sem custo em dinheiro."
+          },
+          "baseline": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500,
+            "description": "Para achados de atividade: semana anterior (atividade_semana_anterior) quando houver; caso contrario declarar n/d."
+          },
+          "method": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "limitations": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "proposal": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 800,
+            "description": "Para metas de economia de contexto estouradas, usar práticas de economia de contexto: paralelizar leituras, sessão por bloco, saída longa em arquivo, leitura por trecho, exploração em subagente barato, reutilizar mapa do projeto da memória."
+          },
+          "target_metric": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 240
+          },
+          "risk": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 400
+          },
+          "proof": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 400
+          }
+        }
+      },
+      "description": "Achados sustentados nos agregados. Quando por_atividade mostrar documentacao ou sem_escrita dominando a saida (ou a participacao subindo frente a atividade_semana_anterior) sem justificativa nos agregados, incluir um achado de atividade com a participacao de saida, a tendencia e a proposta. O relatorio deterministico ja traz a tabela de atividade e a tendencia; o achado so interpreta. Também emitir achado quando as metas de economia de contexto em metas_economia forem estouradas (acompanhamento, não gate)."
+    }
+  }
+}

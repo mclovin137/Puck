@@ -15,7 +15,7 @@ ADRs e regras do projeto prevalecem; isto é o padrão preferido quando o projet
 - **Fábrica:** operações irmãs compartilham rota e uma fábrica escolhe o actor — só com 2+ implementações reais.
 - **Anti-overengineering:** antes de adicionar camada, padrão, fila, cache ou abstração, responda "o que quebra se eu não criar isto agora?" e "qual dado prova a necessidade?". Sem resposta objetiva, não adicione.
 
-## Consulta sob demanda (`~/.agents/referencias/minervafinancas/`)
+## Consulta sob demanda (`~/.agents/referencias/doadores/minervafinancas/`)
 | Assunto | Onde |
 |---|---|
 | Camadas, pastas, nomes, fábrica, DDD tático, checklist de revisão | `playbooks/playbook-backend.md` §A |

@@ -7,7 +7,7 @@ description: Use quando a correção exigir várias iterações contra uma meta 
 
 Se o projeto atual tiver uma skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta.
 
-Leia primeiro as instruções do projeto atual (`AGENTS.md`, `CLAUDE.md` e os documentos de regras que eles indicarem). Depois leia o [conteúdo upstream](UPSTREAM.md) e seus recursos pertinentes. As adaptações abaixo substituem os passos conflitantes do upstream.
+Consulte primeiro as instruções do projeto atual (`AGENTS.md`, `CLAUDE.md` e os documentos de regras que eles indicarem). `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal. As adaptações abaixo substituem o upstream.
 
 ## Regras gerais
 

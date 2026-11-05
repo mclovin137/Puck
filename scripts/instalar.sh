@@ -20,6 +20,9 @@ done
 copiar() { rsync -a "$1" "$2"; { grep -rlF "__HOME__" "$2" 2>/dev/null || true; } | xargs -r sed -i "s|__HOME__|$HOME|g"; }
 mkdir -p "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.codex/agents"
 copiar "$repo/agents/" "$HOME/.agents/"
+# Reorganização de pastas: remover caminhos antigos para o export (rsync --delete) não os trazer de volta.
+rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
+  "$HOME/.agents/referencias/freya" "$HOME/.agents/referencias/minervafinancas"
 copiar "$repo/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/codex/agents/" "$HOME/.codex/agents/"
 # Migração de nomes: o backup acima preserva os seis arquivos gerenciados antigos.
@@ -141,4 +144,9 @@ PY
 else
   echo "Aviso: systemd de usuário indisponível; arquivos foram copiados, mas timers diário e semanal NÃO estão ativos. Ative-os quando systemd estiver disponível." >&2
 fi
+# Rotina diária roda de cópia instalada (revisada ao instalar), nunca direto do repositório.
+mkdir -p "$HOME/.local/lib/config-ia"
+install -m 0755 "$repo/scripts/sincronizar-diario.sh" "$repo/scripts/exportar.sh" "$HOME/.local/lib/config-ia/"
+mkdir -p "$HOME/.local/state/config-ia"
+git -C "$repo" rev-parse HEAD > "$HOME/.local/state/config-ia/instalado.sha" 2>/dev/null || true
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."

@@ -26,6 +26,7 @@ Não inventar negócio, evidência ou aprovação independente. Não aprovar a p
 | Estratégia e suficiência dos testes | Patrick Jane |
 | Diagnóstico distribuído ou superfície de segurança | Neo |
 | Operação, ambiente, recuperação ou publicação | Jarvis |
+| Pentest e CI/CD de segurança ofensiva (com mapa/triagem do Neo) | Mr. Robot |
 | Topologia que precise de representação visual | Leonardo da Vinci |
 
 Neo diagnostica sem alterar ambiente. Correção versionada cabe ao implementador; mitigação operacional cabe ao responsável autorizado pela operação.

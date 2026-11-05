@@ -290,6 +290,6 @@ necessária é sucesso metodológico; inventar uma causa não é.
 ## Relações
 
 - Agente: [`../agentes/neo.md`](../neo.md).
-- Prompt: [`../agentes/prompts/neo-system-prompt.md`](../prompts/neo-system-prompt.md).
-- Referência: [`../playbooks/playbook-sistemas-redes.md`](playbook-sistemas-redes.md).
-- Contrato: [`../contratos/neo-evidencia-handoff.md`](neo-evidencia-handoff.md).
+- Prompt: [`system-prompt.md`](system-prompt.md).
+- Referência: [`playbook-redes.md`](playbook-redes.md).
+- Contrato: [`evidencia-handoff.md`](evidencia-handoff.md).

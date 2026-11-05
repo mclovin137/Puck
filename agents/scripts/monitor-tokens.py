@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
@@ -17,6 +18,20 @@ from typing import Any, Iterable
 FIELDS = ("input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens")
 SAFE_ID = re.compile(r"(?:T-\d+|[A-Za-z0-9][A-Za-z0-9._:-]{0,63})\Z")
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}\Z")
+WRITE_CATEGORIES = ("codigo", "teste", "documentacao", "configuracao")
+FILE_FIELDS = tuple(f"files_{c}" for c in WRITE_CATEGORIES)
+MAX_ARGUMENTS_CHARS = 1_000_000  # limite de `arguments` antes de json.loads
+SHELL_FIELD = "files_shell"  # subconjunto dos arquivos acima escrito via shell; só contagem
+SHELL_SEPARATORS = {";", ";;", "&&", "||", "|", "|&", "&", "(", ")"}
+SHELL_REDIRECTS = {">", ">>", ">|", "&>", "&>>"}
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+IGNORED_TARGET_PREFIXES = ("/dev/", "/tmp/", "/var/tmp/")
+ACTIVITIES = (*WRITE_CATEGORIES, "mista", "sem_escrita", "n/d")
+CLAUDE_WRITE_TOOLS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
+PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$", re.MULTILINE)
+DOC_EXT = {".md", ".mdx", ".rst", ".adoc", ".txt", ".puml"}
+CONFIG_EXT = {".json", ".toml", ".yml", ".yaml", ".ini", ".cfg", ".env"}
+CONFIG_NAMES = {".gitignore", ".gitattributes", ".editorconfig", ".env.example"}
 PHASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega")
 
 
@@ -42,6 +57,190 @@ def iso_timestamp(value: Any) -> str | None:
         return None
 
 
+def classify_path(path: str) -> str:
+    """Categoria de um caminho de escrita. O caminho é examinado em memória e nunca retornado.
+
+    Ordem: documentação por extensão > teste > documentação por local/nome > configuração > código.
+    Scripts e fontes (.py, .sh, .ts, .sql...) são código; JSON/TOML/YAML/INI/.env/Dockerfile/workflows são configuração.
+    """
+    norm = path.replace("\\", "/").lower()
+    parts = [p for p in norm.split("/") if p]
+    name = parts[-1] if parts else ""
+    dirs = parts[:-1]
+    stem, dot, ext = name.rpartition(".")
+    ext = "." + ext if dot else ""
+    if ext in DOC_EXT:
+        return "documentacao"
+    base = stem if dot else name
+    if (any(d in ("test", "tests", "spec", "specs", "__tests__") for d in dirs)
+            or base.endswith(("_test", ".test", "_spec", ".spec")) or base.startswith("test_")):
+        return "teste"
+    if (any(d in ("docs", "doc", "adr", "adrs") for d in dirs) or base.startswith(("readme", "changelog"))
+            or re.match(r"(?:adr|prd|hld|fdd|lld)(?:[-_.\d]|$)", base)):
+        return "documentacao"
+    if (ext in CONFIG_EXT or name in CONFIG_NAMES or name.startswith("dockerfile")
+            or ".github/workflows/" in norm + "/"):
+        return "configuracao"
+    return "codigo"
+
+
+def activity_from_counts(counts: Iterable[int | None]) -> str:
+    """Categoria dominante por número de arquivos; empate no topo vira 'mista'; sem escrita vira 'sem_escrita'."""
+    values = [n or 0 for n in counts]
+    top = max(values, default=0)
+    if top == 0:
+        return "sem_escrita"
+    return WRITE_CATEGORIES[values.index(top)] if values.count(top) == 1 else "mista"
+
+
+def shell_write_targets(command: str) -> list[str]:
+    """Destinos de escrita reconhecidos num comando de shell; usados só em memória para classificar.
+
+    Reconhece sed/perl -i, redirecionamento > >> (exceto /dev/*, /tmp e descritores como 2>&1), tee [-a],
+    cat > arquivo <<EOF, cp/mv (último argumento). Corpos de heredoc são descartados (python3 - <<EOF não é
+    analisável e fica sem_escrita). Destinos com variável/expansão são ignorados.
+    """
+    lines, delimiter = [], None
+    for raw in command.splitlines():
+        if delimiter is not None:
+            if raw.strip() == delimiter:
+                delimiter = None
+            continue
+        lines.append(raw)
+        match = HEREDOC.search(raw)
+        if match:
+            delimiter = match.group(2)
+    try:
+        lexer = shlex.shlex(" ".join(lines), posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return []
+    targets: list[str] = []
+
+    def keep(token: str) -> None:
+        if token and not token.startswith(("-", "&")) and not re.search(r"[$`*?]", token) \
+                and not token.startswith(IGNORED_TARGET_PREFIXES) and token not in ("/dev/null",):
+            targets.append(token)
+
+    segment: list[str] = []
+    segments = []
+    for index, token in enumerate(tokens):
+        if token in SHELL_SEPARATORS:
+            segments.append(segment)
+            segment = []
+            continue
+        segment.append(token)
+        if token in SHELL_REDIRECTS and index + 1 < len(tokens):
+            keep(tokens[index + 1])
+    segments.append(segment)
+    for seg in segments:
+        clean, it = [], iter(seg)
+        for w in it:
+            if w in SHELL_REDIRECTS or w in ("<<", "<", "<<<"):
+                next(it, None)  # descarta o alvo do redirecionamento/heredoc
+            elif not re.fullmatch(r"\d*>&?|&>>?|>&", w):
+                clean.append(w)
+        while clean and (re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", clean[0]) or clean[0] in ("sudo", "command", "time")):
+            clean = clean[1:]
+        if not clean:
+            continue
+        name, args = clean[0].rsplit("/", 1)[-1], clean[1:]
+        if name in ("sed", "perl") and any(re.fullmatch(r"-[A-Za-z]*i\S*", a) for a in args if not a.startswith("--")):
+            operands, has_script_flag, skip = [], False, False
+            for a in args:
+                if skip:
+                    skip = False
+                elif a in ("-e", "-f"):
+                    has_script_flag = skip = True
+                elif not a.startswith("-"):
+                    operands.append(a)
+            for operand in operands[0 if has_script_flag else 1:]:
+                keep(operand)
+        elif name == "tee":
+            for operand in (a for a in args if not a.startswith("-")):
+                keep(operand)
+        elif name in ("cp", "mv"):
+            operands = [a for a in args if not a.startswith("-")]
+            if len(operands) >= 2:
+                keep(operands[-1])
+    return list(dict.fromkeys(targets))
+
+
+def shell_command_text(name: Any, raw: Any) -> str:
+    """Texto do comando em ferramentas de shell (Claude Bash; Codex exec_command/shell), ou vazio."""
+    data = raw
+    if isinstance(raw, str):
+        if len(raw) > MAX_ARGUMENTS_CHARS:
+            return ""
+        try:
+            data = json.loads(raw)
+        except (ValueError, RecursionError):  # inclui aninhamento extremo vindo do log
+            data = {"cmd": raw} if not raw.lstrip().startswith(("[", "{")) else {}
+    if not isinstance(data, dict):
+        return ""
+    value = data.get("cmd", data.get("command"))
+    if isinstance(value, list) and value and all(isinstance(v, str) for v in value):
+        return value[2] if len(value) >= 3 and value[1] in ("-c", "-lc") else " ".join(value)
+    return value if isinstance(value, str) else ""
+
+
+def shell_writes(ident: str, command: str) -> list[tuple[str, tuple[str, str]]]:
+    return [(f"{ident}:sh{i}", (classify_path(t), "shell")) for i, t in enumerate(shell_write_targets(command))]
+
+
+def claude_write_paths(record: dict[str, Any]) -> list[tuple[str, tuple[str, str]]]:
+    """(tool_use_id, categoria) das escritas do bloco; o caminho é descartado aqui."""
+    message = record.get("message") if isinstance(record.get("message"), dict) else {}
+    blocks = message.get("content") if isinstance(message.get("content"), list) else []
+    found = []
+    for index, block in enumerate(blocks):
+        if not isinstance(block, dict) or block.get("type") != "tool_use":
+            continue
+        inp = block.get("input") if isinstance(block.get("input"), dict) else {}
+        path = inp.get(CLAUDE_WRITE_TOOLS.get(block.get("name"), ""))
+        if block.get("name") in CLAUDE_WRITE_TOOLS and isinstance(path, str) and path:
+            ident = block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id')}:{index}"
+            found.append((ident, (classify_path(path), "ferramenta")))
+        elif isinstance(block, dict) and block.get("name") == "Bash":
+            found.extend(shell_writes(block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id')}:{index}",
+                                      shell_command_text("Bash", inp)))
+    return found
+
+
+def codex_write_paths(record: dict[str, Any]) -> list[tuple[str, tuple[str, str]]]:
+    """Escritas via apply_patch (ferramenta própria ou patch embutido em comando); caminhos descartados."""
+    payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+    if record.get("type") != "response_item" or payload.get("type") not in ("function_call", "custom_tool_call"):
+        return []
+    raw = payload.get("input", payload.get("arguments"))
+    text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False) if isinstance(raw, (dict, list)) else ""
+    call_id = payload.get("call_id") if isinstance(payload.get("call_id"), str) else str(record.get("id"))
+    if "*** Begin Patch" not in text and payload.get("name") != "apply_patch":
+        if payload.get("type") == "function_call" and payload.get("name") in ("exec_command", "shell", "local_shell"):
+            return shell_writes(call_id, shell_command_text(payload.get("name"), raw))
+        return []
+    text = text.replace("\\n", "\n")
+    return [(f"{call_id}:{i}", (classify_path(m), "ferramenta")) for i, m in enumerate(PATCH_FILE.findall(text))]
+
+
+def counts_of(entries: Iterable[tuple[str, str]]) -> dict[str, int]:
+    items = list(entries)
+    cats = [c for c, _ in items]
+    return {**{f"files_{c}": cats.count(c) for c in WRITE_CATEGORIES}, SHELL_FIELD: sum(o == "shell" for _, o in items)}
+
+
+def apply_activity(db: sqlite3.Connection, client: str, event_id: str, counts: dict[str, int], merge_max: bool) -> None:
+    """Persiste só contagens por categoria e a atividade derivada. Claude funde por máximo (blocos em registros separados)."""
+    fields = (*FILE_FIELDS, SHELL_FIELD)
+    old = db.execute("SELECT " + ",".join(fields) + " FROM usage WHERE client=? AND event_id=?", (client, event_id)).fetchone()
+    if old is None:
+        return
+    merged = {f: max(counts[f], old[i] or 0) if merge_max else counts[f] for i, f in enumerate(fields)}
+    db.execute("UPDATE usage SET activity=?," + ",".join(f"{f}=?" for f in fields) + " WHERE client=? AND event_id=?",
+               (activity_from_counts(merged[f] for f in FILE_FIELDS), *merged.values(), client, event_id))
+
+
 def init_db(db: sqlite3.Connection) -> None:
     db.execute("""CREATE TABLE IF NOT EXISTS usage (
       client TEXT NOT NULL, event_id TEXT NOT NULL, timestamp TEXT, session_id TEXT,
@@ -52,6 +251,9 @@ def init_db(db: sqlite3.Connection) -> None:
     usage_columns = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
     if "task_id" not in usage_columns:
         db.execute("ALTER TABLE usage ADD COLUMN task_id TEXT")
+    for column, kind in (("activity", "TEXT"), *((f, "INTEGER") for f in (*FILE_FIELDS, SHELL_FIELD))):
+        if column not in usage_columns:
+            db.execute(f"ALTER TABLE usage ADD COLUMN {column} {kind}")
     db.execute("CREATE TABLE IF NOT EXISTS cursors (file_key TEXT PRIMARY KEY, offset INTEGER NOT NULL, prefix_sig TEXT)")
     cursor_columns = {row[1] for row in db.execute("PRAGMA table_info(cursors)")}
     if "prefix_sig" not in cursor_columns:
@@ -259,6 +461,8 @@ def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = N
                 end = offset
                 own_turn_ids: set[str] = set(contexts)
                 pending_codex_skills: list[dict[str, Any]] = []
+                pending_writes: dict[str, str] = {}  # Codex: escritas desde a última resposta própria
+                claude_writes: dict[str, dict[str, str]] = {}  # Claude: message.id -> {tool_use_id: categoria}
                 for raw in stream:
                     start = end
                     try:
@@ -297,9 +501,15 @@ def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = N
                                 tid = payload.get("turn_id")
                                 if isinstance(tid, str):
                                     own_turn_ids.add(tid)
+                            if file_thread:
+                                pending_writes.update(codex_write_paths(record))
                             if session_uuid:
                                 pending_codex_skills.extend(skill_candidates(client, record, session_uuid))
                         else:
+                            msg_id = record.get("message", {}).get("id") if isinstance(record.get("message"), dict) else None
+                            if record.get("type") == "assistant" and isinstance(msg_id, str):
+                                writes = claude_writes.setdefault(msg_id, {})
+                                writes.update(claude_write_paths(record))
                             claude_session = safe_id(record.get("sessionId"))
                             if claude_session:
                                 for candidate in skill_candidates(client, record, claude_session):
@@ -308,13 +518,19 @@ def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = N
                         if row:
                             put(db, row)
                             rows += 1
+                            if client == "codex":
+                                apply_activity(db, "codex", row["event_id"], counts_of(pending_writes.values()), False)
+                                pending_writes.clear()
                         end += len(raw)
-                    except (UnicodeDecodeError, json.JSONDecodeError):
+                    except (ValueError, RecursionError):  # JSON inválido, UTF-8 inválido ou aninhamento excessivo
                         if not raw.endswith(b"\n"):
                             end = start  # preserve an incomplete final line for the next run
                             break
                         errors += 1
                         end += len(raw)
+                if client == "claude":
+                    for msg_id, writes in claude_writes.items():
+                        apply_activity(db, "claude", msg_id, counts_of(writes.values()), True)
                 if client == "codex":
                     for candidate in pending_codex_skills:
                         explicit_thread = candidate.get("thread_id")
@@ -344,6 +560,19 @@ def summarize(db: sqlite3.Connection, days: int) -> str:
         client, model, effort, role, count, inp, read, write, out, reasoning = row
         fmt = lambda n: str(n) if n is not None else "n/d"
         lines.append(f"{client} | {model} | esforço {effort} | papel {role} | {count} respostas | entrada {fmt(inp)} (cache lido {fmt(read)}, escrito {fmt(write)}) | saída {fmt(out)} | raciocínio {fmt(reasoning)}")
+    usage_cols = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
+    if "activity" in usage_cols:
+        shell_col = SHELL_FIELD if SHELL_FIELD in usage_cols else f"NULL AS {SHELL_FIELD}"
+        rows = [dict(zip(("client", "activity", "input_tokens", "output_tokens", *FILE_FIELDS, SHELL_FIELD), r)) for r in db.execute(
+            "SELECT client,activity,input_tokens,output_tokens," + ",".join(FILE_FIELDS) + f",{shell_col} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?", (cutoff,))]
+        for client in sorted({r["client"] for r in rows}):
+            crow = [r for r in rows if r["client"] == client]
+            sm, nd = activity_summary(crow), (lambda v: "n/d" if v is None else v)
+            lines.append(f"Atividade ({client}), uma categoria por resposta: {sm['respostas_sem_escrita']} sem escrita / {sm['arquivos_escritos']} arquivos escritos ({sm['arquivos_via_shell']} via shell) = {nd(sm['turnos_sem_escrita_por_arquivo_escrito'])} turnos sem escrita por arquivo | contexto médio {nd(sm['contexto_medio_por_resposta'])} por resposta (n={sm['respostas_com_entrada']}), p90 {nd(sm['percentil_90_contexto'])}")
+            for a in activity_rows(crow):
+                fmt_pct = lambda v: f"{v}%" if v is not None else "n/d"
+                lines.append(f"  {a['categoria']} | {a['respostas']} respostas | saída {a['tokens']['saida'] if a['tokens']['saida'] is not None else 'n/d'} ({fmt_pct(a['participacao_saida_pct'])}) | entrada {a['tokens']['entrada'] if a['tokens']['entrada'] is not None else 'n/d'} ({fmt_pct(a['participacao_entrada_pct'])}) | arquivos {a['arquivos_escritos'] if a['arquivos_escritos'] is not None else 'n/d'} | via shell {nd(a['arquivos_via_shell'])} | saída por arquivo {nd(a['saida_por_arquivo'])} | contexto médio {nd(a['contexto_medio_por_resposta'])} (n={a['respostas_com_entrada']})")
+        lines.append("Atividade: categoria dominante por arquivos escritos (empate = mista); escritas por shell não são detectadas; n/d = sem dado coletado, nunca inferido; contexto de entrada não é atribuível causalmente.")
     lines.append("Cache é detalhamento de entrada; raciocínio é detalhamento de saída quando a fonte assim o define. Valores desconhecidos não são inferidos.")
     return "\n".join(lines)
 
@@ -359,6 +588,70 @@ def token_summary(rows: list[dict[str, Any]]) -> dict[str, int | None]:
     return out
 
 
+ATIVIDADE_METODO = ("Atividade derivada em memória das chamadas de escrita de cada resposta (Claude: Write/Edit/MultiEdit/NotebookEdit e Bash; Codex: apply_patch e exec_command); "
+                    "só a categoria e a contagem de arquivos por categoria são persistidas, nunca caminhos. "
+                    "Categoria dominante por número de arquivos; empate no topo = mista; sem escrita = sem_escrita; sem dado = n/d (nunca inferido).")
+ATIVIDADE_RESSALVAS = [
+    "Cada resposta cai em uma única categoria, por isso somar tokens por categoria não duplica contagem (sem rateio).",
+    "Tokens de entrada e cache são contexto da resposta e não são causalmente atribuíveis à atividade; saída é o indicador mais próximo de geração.",
+    "Escrita via shell é detectada por sed/perl -i, redirecionamento > e >> (exceto /dev, /tmp e descritores), tee, cp e mv. Limites que ficam como sem_escrita: python3 - <<EOF, git apply e demais git, bash -c, destinos com $var ou glob. arquivos_via_shell é o subconjunto escrito por shell.",
+    "contexto_medio_por_resposta = entrada total (inclui cache) / respostas com entrada; percentil_90_contexto usa nearest-rank; turnos_sem_escrita_por_arquivo_escrito = respostas sem_escrita / arquivos escritos (n/d sem arquivos).",
+    "Respostas mista/dominante contam todos os arquivos da resposta em arquivos_escritos; saida_por_arquivo é média da categoria, não custo por arquivo.",
+    "Dados anteriores à coleta de atividade ficam n/d até --reprocessar com o log ainda disponível."]
+
+
+def percentile_90(values: list[int]) -> int | None:
+    """Nearest-rank (ceil(0.9*n)) sobre valores já em memória; custo O(n log n), sem persistência extra."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[-(-9 * len(ordered) // 10) - 1]
+
+
+def context_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Contexto = input_tokens da resposta (inclui cache lido/escrito). Denominador: respostas com entrada conhecida."""
+    inputs = [r["input_tokens"] for r in rows if r.get("input_tokens") is not None]
+    return {"respostas_com_entrada": len(inputs), "tokens_entrada": sum(inputs) if inputs else None,
+            "contexto_medio_por_resposta": round(sum(inputs) / len(inputs)) if inputs else None,
+            "percentil_90_contexto": percentile_90(inputs)}
+
+
+def activity_rows(rows: list[dict[str, Any]], with_files: bool = True) -> list[dict[str, Any]]:
+    """Agrega por categoria de atividade (uma categoria por resposta). Participação é sobre o total do grupo, incluindo n/d."""
+    total_out = sum(r["output_tokens"] or 0 for r in rows)
+    total_in = sum(r["input_tokens"] or 0 for r in rows)
+    out = []
+    for category in ACTIVITIES:
+        group = [r for r in rows if (r.get("activity") or "n/d") == category]
+        if not group:
+            continue
+        files = {c: sum(r.get(f"files_{c}") or 0 for r in group) for c in WRITE_CATEGORIES}
+        n_files = sum(files.values())
+        wrote = category not in ("sem_escrita", "n/d")
+        tokens = token_summary(group)
+        out.append({"categoria": category, "respostas": len(group), "tokens": tokens,
+                    "participacao_saida_pct": round(100 * (tokens["saida"] or 0) / total_out, 2) if total_out else None,
+                    "participacao_entrada_pct": round(100 * (tokens["entrada"] or 0) / total_in, 2) if total_in else None,
+                    "arquivos_escritos": n_files if wrote else None,
+                    "arquivos_via_shell": sum(r.get(SHELL_FIELD) or 0 for r in group) if wrote else None,
+                    "arquivos_por_categoria": files if wrote else None,
+                    "saida_por_arquivo": round(tokens["saida"] / n_files, 2) if n_files and tokens["saida"] is not None else None,
+                    **context_stats(group)})
+    return out
+
+
+def activity_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Métricas de economia de contexto do grupo; denominadores explícitos, None (n/d) quando zero."""
+    known = [r for r in rows if r.get("activity")]
+    no_write = sum(r["activity"] == "sem_escrita" for r in known)
+    files = sum(r.get(f) or 0 for r in known for f in FILE_FIELDS)
+    shell = sum(r.get(SHELL_FIELD) or 0 for r in known)
+    return {"respostas": len(rows), "respostas_com_atividade": len(known), "respostas_sem_escrita": no_write,
+            "arquivos_escritos": files, "arquivos_via_shell": shell, "arquivos_via_ferramenta": files - shell,
+            "turnos_sem_escrita_por_arquivo_escrito": round(no_write / files, 2) if files else None,
+            **context_stats(rows)}
+
+
 def empty_json_report(days: int, available: bool) -> dict[str, Any]:
     return {
         "schema_version": 1,
@@ -366,7 +659,7 @@ def empty_json_report(days: int, available: bool) -> dict[str, Any]:
         "coleta": {"banco_disponivel": available, "clientes": {
             "codex": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0},
             "claude": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0}}},
-        "por_agente": [], "por_config": [], "por_tarefa": [], "por_skill": [],
+        "por_agente": [], "por_atividade": {"metodo": ATIVIDADE_METODO, "ressalvas": ATIVIDADE_RESSALVAS, "por_cliente": [], "por_agente": []}, "por_config": [], "por_tarefa": [], "por_skill": [],
         "qualidade": {"amostras": 0, "resultados": {"aceito": 0, "retrabalho": 0, "bloqueado": 0, "amostras": 0, "ausentes": 0},
                        "taxa_aceite": None, "testes": {"amostras": 0, "ausentes": 0, "passaram": None, "falharam": None, "taxa_passagem": None},
                        "revisao": {"amostras": 0, "informadas": 0, "ausentes": 0, "aprovada": 0, "reprovada": 0, "nao-informada": 0},
@@ -386,8 +679,9 @@ def json_report(db: sqlite3.Connection, days: int) -> dict[str, Any]:
     if "usage" in tables:
         columns = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
         task_field = "task_id" if "task_id" in columns else "NULL AS task_id"
-        query = f"SELECT client,session_id,role,model,effort,{task_field},timestamp,{','.join(TOKEN_KEYS)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
-        usage_rows = [dict(zip(("client", "session_id", "role", "model", "effort", "task_id", "timestamp", *TOKEN_KEYS), row))
+        act_fields = [c if c in columns else f"NULL AS {c}" for c in ("activity", *FILE_FIELDS, SHELL_FIELD)]
+        query = f"SELECT client,session_id,role,model,effort,{task_field},timestamp,{','.join(TOKEN_KEYS)},{','.join(act_fields)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
+        usage_rows = [dict(zip(("client", "session_id", "role", "model", "effort", "task_id", "timestamp", *TOKEN_KEYS, "activity", *FILE_FIELDS, SHELL_FIELD), row))
                       for row in db.execute(query, (cutoff,))]
 
     client_usage: dict[str, list[dict[str, Any]]] = {}
@@ -404,6 +698,12 @@ def json_report(db: sqlite3.Connection, days: int) -> dict[str, Any]:
         configs.setdefault((client, model, effort, role), []).append(row)
         agents.setdefault((client, role), []).append(row)
         tasks.setdefault((client, "identificada" if safe_id(row.get("task_id")) else "desconhecida"), []).append(row)
+
+    for client in sorted(client_usage):
+        report["por_atividade"]["por_cliente"].append({"cliente": client, "resumo": activity_summary(client_usage[client]), "atividades": activity_rows(client_usage[client])})
+    for (client, role), rows in sorted(agents.items()):
+        if role != "desconhecido":
+            report["por_atividade"]["por_agente"].append({"cliente": client, "agente": role, "resumo": activity_summary(rows), "atividades": activity_rows(rows)})
 
     quality_rows: list[dict[str, Any]] = []
     if "quality_events" in tables:
@@ -541,7 +841,8 @@ def json_report(db: sqlite3.Connection, days: int) -> dict[str, Any]:
         "Taxa de aceite e revisão refletem apenas resultados explicitamente registrados; não representam assertividade geral nem sucesso inferido por exit code ou merge.",
         "Duração de fase exige início e fim explícitos; não representa lead time nem inclui ociosidade inferida.",
         "Skills Codex são detectadas heurísticamente por caminhos SKILL.md; chamadas sem ID de turno/thread próprio são descartadas.",
-        "A primeira coleta ignora arquivos com mtime anterior à janela; uso recente em arquivo antigo pode não aparecer."]
+        "A primeira coleta ignora arquivos com mtime anterior à janela; uso recente em arquivo antigo pode não aparecer.",
+        *ATIVIDADE_RESSALVAS]
     return report
 
 

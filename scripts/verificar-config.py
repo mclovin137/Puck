@@ -13,9 +13,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EFFORTS = {"low", "medium"}
+# Exceção de segurança (rules.md#esforço-modelos-e-custo): somente o Neo pode usar high.
+HIGH_EFFORT_ALLOWED = {"codex/agents/neo.toml", "claude/agents/neo.md"}
 MODEL_RE = re.compile(r"(?m)^\s*model\s*=\s*[\"']([^\"']+)[\"']")
 EFFORT_RE = re.compile(r"(?m)^\s*model_reasoning_effort\s*=\s*[\"']([^\"']+)[\"']")
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
+
+
+def rel_posix(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def tracked_files() -> list[Path]:
@@ -39,7 +48,8 @@ def validate_models(files: list[Path]) -> list[str]:
             errors.append(f"{path.relative_to(ROOT)}: TOML inválido: {exc}")
             continue
         effort = config.get("model_reasoning_effort")
-        if effort is not None and effort not in EFFORTS:
+        allowed = EFFORTS | ({"high"} if rel_posix(path) in HIGH_EFFORT_ALLOWED else set())
+        if effort is not None and effort not in allowed:
             errors.append(f"{path.relative_to(ROOT)}: esforço deve ser low/medium, recebido {effort!r}")
         model = config.get("model")
         if model is not None and not isinstance(model, str):

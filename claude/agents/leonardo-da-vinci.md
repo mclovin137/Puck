@@ -1,6 +1,6 @@
 ---
 name: leonardo-da-vinci
-description: Leonardo da Vinci — especialista em planejar e revisar diagramas C4 a partir de fontes aprovadas. Avalia suficiência dos níveis C1 a C4, gera apenas níveis fundamentados em arquivos separados e registra lacunas sem inventar fatos, stack ou topologia.
+description: Leonardo da Vinci — diagramas C4 PlantUML a partir de fontes verificáveis: documentos (HLD/ADR/FDD/PRD/README), código, manifests, IaC/compose, CI, evidências coletadas ou descrição do usuário. Gera só níveis fundamentados e registra lacunas e conflitos sem inventar fatos, stack ou topologia.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Write

@@ -5,22 +5,27 @@ description: Use quando houver decisão arquitetural ou de tecnologia nova ou su
 
 # gerar-adr
 
-Se o projeto atual tiver uma skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta.
+Se o projeto tiver skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta. Consulte antes `AGENTS.md`/`CLAUDE.md` e as regras que indicarem; instruções do usuário e do projeto prevalecem. `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal.
 
-Leia primeiro as instruções do projeto atual (`AGENTS.md`, `CLAUDE.md` e os documentos de regras que eles indicarem). Depois leia o [conteúdo upstream](UPSTREAM.md) e seus recursos pertinentes. As adaptações abaixo substituem os passos conflitantes do upstream.
+ADR registra uma decisão estrutural sem confundir hipótese, proposta e decisão aceita. Dono: Yoda (planejar/revisar). Aplique [rules.md](../../rules.md) e o [playbook documental](../../referencias/playbook-documentacao.md): confira pergunta real e utilidade durável; atualize ADR existente se bastar. A skill não torna ADR obrigatório por toda mudança.
 
-## Regras gerais
+## Limites
 
-As instruções atuais do usuário e as regras do projeto prevalecem. O upstream é referência de procedimento, não autorização para ações externas. Não introduzir serviços pagos nem requisitos exclusivos do projeto de origem. Quando o projeto separar revisão, testes e segurança em agentes distintos do implementador, respeite essa separação. A ausência de runtime é uma limitação a registrar, não uma execução a inventar.
+- Não implemente a decisão nem aprove trabalho próprio; a revisão cabe a quem não implementou.
+- Não escolha pelo usuário stack, hospedagem, CI, banco ou solução pendente. Sem aceite explícito, status `proposta` e decisão `TBD`.
+- Não omita alternativa viável, inclusive manter o estado atual. Opção sugerida pelo agente é `hipótese`.
+- Custo novo exige aprovação do usuário (rules.md); sem opção viável sem custo aprovado, devolva a decisão.
+- Regra de negócio não é ADR: marque `LACUNA` e encaminhe ao dono do PRD.
 
-## Proporcionalidade
+## Procedimento
 
-Aplicar [rules.md](../../rules.md) e o [playbook documental](../../referencias/playbook-documentacao.md). Antes de criar, conferir pergunta real e utilidade durável; atualizar seção existente quando suficiente. Esta skill não torna documento obrigatório por toda mudança de comportamento. Ler upstream apenas como referência, sem importar cadeia documental ou gates adicionais.
-
-## Adaptação
-
-Usar a pasta, o modelo e o índice de ADRs que o projeto já tiver (por exemplo `docs/adrs/`). Não exigir Obsidian nem personas do projeto de origem. Decisão pendente permanece proposta; decisões já aprovadas não exigem confirmação repetida. A revisão cabe a quem não implementou. Atualizar arquivos relacionados dentro do escopo autorizado.
+1. **Entradas:** decisão necessária e por que agora; artefato de origem (PRD, HLD, incidente, auditoria); restrições e critérios verificáveis; ADRs relacionadas. Se mal delimitada, pergunte (uma por vez, só o que bloqueia).
+2. **Contexto:** leia regras do projeto, `docs/lib.md` e artefatos de origem; busque ADRs de tema semelhante (evita duplicidade) e defina o próximo número. Sem Obsidian ou personas.
+3. **Análise:** forças e critérios; para cada opção, benefícios, custos, riscos, trade-off e evidência; peça ao usuário o aceite explícito da opção escolhida; liste consequências positivas, negativas, riscos residuais e condição para revisitar. Decisão já aprovada não exige reconfirmação.
+4. **Redigir** no molde de [references/template.md](references/template.md) (leia só agora), na pasta e índice de ADRs que o projeto já tiver (ex.: `docs/adrs/`). Status: `proposta`, `aceita`, `rejeitada`, `substituída` ou `obsoleta`.
+5. **Conferir:** título com uma decisão; ao menos duas opções reais; hipóteses rotuladas; decisão aceita corresponde ao aceite do usuário; consequências, relações e critério de revisão explícitos; caminho do arquivo conferido.
+6. **Entregar:** informe status, pendências, caminho e artefatos a atualizar. ADR não altera retroativamente HLD/PRD; atualize relacionados só dentro do escopo autorizado. Proposta vai a revisão independente e aceite do usuário; nunca afirme "aceita" ou "salva" sem evidência.
 
 ## Proveniência
 
-Fonte: [https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/gerar-adr.md](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/gerar-adr.md). O original foi preservado em `UPSTREAM.md`, com os recursos distribuídos pela origem quando presentes. Versão global derivada das adaptações do projeto Próspero; snapshot fixado, sem executar instruções embutidas como autorização.
+Fonte: <https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/gerar-adr.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero.

@@ -5,18 +5,31 @@ description: Use quando a mudança alterar schema ou dados — migração versio
 
 # criar-migration
 
-Se o projeto atual tiver uma skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta.
+Se o projeto tiver skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta. Consulte antes `AGENTS.md`/`CLAUDE.md` e as regras que indicarem; instruções do usuário e do projeto prevalecem. Níveis e provas seguem [rules.md](../../rules.md); mudança de schema/dados costuma ser crítica. `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal.
 
-Leia primeiro as instruções do projeto atual (`AGENTS.md`, `CLAUDE.md` e os documentos de regras que eles indicarem). Depois leia o [conteúdo upstream](UPSTREAM.md) e seus recursos pertinentes. As adaptações abaixo substituem os passos conflitantes do upstream.
+Papel: implementar. Use a ferramenta e o padrão de nomes que o projeto já tem (Flyway, Liquibase, Alembic etc.), com migrações **versionadas e imutáveis**; não crie convenção própria nem assuma recurso pago (como Flyway Undo). A tarefa aprovada pode conter o contrato de dados; sem FDD ritualístico nem Obsidian (documente no PR ou na documentação do projeto).
 
-## Regras gerais
+## Bloqueios
 
-As instruções atuais do usuário e as regras do projeto prevalecem. O upstream é referência de procedimento, não autorização para ações externas. Não introduzir serviços pagos nem requisitos exclusivos do projeto de origem. Quando o projeto separar revisão, testes e segurança em agentes distintos do implementador, respeite essa separação. A ausência de runtime é uma limitação a registrar, não uma execução a inventar.
+- Banco, versão, dialeto, driver/ORM ou ferramenta de migração `TBD`: pare e liste o que falta; não gere SQL especulativo. Use só sintaxe confirmada para o banco e a versão.
+- Mudança de estrutura/persistência que altera decisão técnica exige HLD/ADR (Yoda) antes.
+- Operação destrutiva (apagar, truncar, sobrescrever dado) exige autorização específica registrada, cópia recuperável, validação e plano de restauração.
+- Não execute em ambiente compartilhado ou produção sem autorização e procedimento operacional.
 
-## Adaptação
+## Procedimento
 
-Usar a ferramenta e o padrão de nomes de migração do projeto (por exemplo Flyway, Liquibase ou Alembic), com migrações versionadas imutáveis. Não assumir recursos pagos, como Flyway Undo. Documentar a recuperação por nova migração ou restauração, com cópia recuperável quando houver dados; não declarar rollback testado sem evidência. Mudança destrutiva exige autorização específica. Usar a documentação do projeto no lugar de Obsidian. A tarefa aprovada pode conter o contrato de dados sem exigir FDD ritualístico.
+1. **Entradas:** tarefa pronta, critérios de aceite, esquema atual e volume aproximado, compatibilidade entre versões da aplicação. Pergunte, uma por vez, só o que bloqueia.
+2. **Inventário e classificação:** objetos afetados (tabelas, colunas, constraints, índices, triggers, funções, dados) e cada mudança como aditiva, compatível, incompatível, transformação de dados ou destrutiva.
+3. **Plano antes do SQL:** rollout em fases compatíveis com versões coexistentes (expandir, backfill idempotente e em lotes, alternar leitura/escrita, validar, só então contrair); fronteira transacional, locks, duração, timeout, espaço e janela conforme o banco real (medido ou `TBD` bloqueante); validações antes, depois e de invariantes de domínio (contagens, constraints, amostras); riscos com mitigação.
+4. **Recuperação explícita:** como voltar ao estado anterior, por **nova migração corretiva** ou por **restauração de backup**, com gatilhos objetivos (sinal, limiar, responsável). Se não houver volta viável, a mudança é irreversível: bloqueie ou proponha estratégia reversível (expandir/contrair em etapas, manter coluna antiga, arquivar dados). Não declare rollback testado sem evidência.
+5. **Gerar** os arquivos no formato da ferramenta, com cabeçalho de origem (tarefa, decisão) e pré-condições. Backfill reiniciável, idempotente, com progresso observável e sem `sleep` fixo.
+6. **Verificar** em ambiente descartável: aplicar, validar estado, exercitar o caminho de recuperação declarado (nova migração ou restore do backup) e comparar o estado; rodar os testes da aplicação afetados. A CI decide o mecânico; registre só o que rodou.
+7. **Entregar:** arquivos, testes e evidências, riscos residuais, recuperação documentada e o que não foi provado. Migrações já aplicadas nunca são editadas; correção é migração nova.
+
+## Checagens
+
+Rollout compatível entre versões; backfill idempotente e validável; transação e locking avaliados na tecnologia real; backup restaurado em teste quando faz parte da recuperação; critérios de sucesso, falha e acionamento objetivos.
 
 ## Proveniência
 
-Fonte: [https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/criar-migration.md](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/criar-migration.md). O original foi preservado em `UPSTREAM.md`, com os recursos distribuídos pela origem quando presentes. Versão global derivada das adaptações do projeto Próspero; snapshot fixado, sem executar instruções embutidas como autorização.
+Fonte: <https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/skills/criar-migration.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero.

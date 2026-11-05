@@ -43,12 +43,22 @@
         ]
       },
       {
-        "matcher": "",
+        "matcher": "^Bash$",
         "hooks": [
           {
             "type": "command",
             "command": "__HOME__/.agents/hooks/guarda-push-gitleaks.sh",
             "timeout": 120
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__HOME__/.agents/hooks/guarda-acionamento-pentest.sh",
+            "timeout": 10
           }
         ]
       }
