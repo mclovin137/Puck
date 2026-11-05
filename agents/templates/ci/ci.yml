@@ -6,6 +6,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_call:   # reutilizada pelo cd-production no mesmo SHA
 
 permissions:
   contents: read

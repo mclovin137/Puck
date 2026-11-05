@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+import unittest.mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "contexto-tarefa.py"
 SPEC = importlib.util.spec_from_file_location("contexto_tarefa", SCRIPT)
@@ -64,6 +65,29 @@ class ContextoTarefaTest(unittest.TestCase):
         self.assertFalse((self.raiz / ".contexto" / "t1.md").exists())
         with self.assertRaises(SystemExit):
             self.run_cli("ler", "t1")
+
+    def test_encerrar_registrar_grava_entrega_com_id_da_tarefa(self):
+        import json, subprocess, sys
+        db = self.raiz / "uso.sqlite3"
+        monitor = Path(__file__).resolve().parents[1] / "monitor-tokens.py"
+        self.run_cli("novo", "T-9")
+        self.run_cli("encerrar", "T-9", "--registrar", "--cliente", "claude", "--sessao", "sess1",
+                     "--resultado", "aceito", "--rodadas-revisao", "1", "--db", str(db), "--monitor", str(monitor))
+        self.assertFalse((self.raiz / ".contexto" / "T-9.md").exists())
+        saida = subprocess.run([sys.executable, str(monitor), "--db", str(db), "--somente-relatorio", "--json"],
+                               capture_output=True, text=True, check=True).stdout
+        rel = json.loads(saida)
+        self.assertEqual(rel["fluxo"]["amostras_rodadas_revisao"], 1)
+        self.assertEqual(rel["qualidade"]["resultados"]["aceito"], 1)
+
+    def test_encerrar_registrar_sem_sessao_nao_falha(self):
+        import os
+        self.run_cli("novo", "T-8")
+        with unittest.mock.patch.dict(os.environ, {}, clear=False):
+            for var in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
+                os.environ.pop(var, None)
+            self.run_cli("encerrar", "T-8", "--registrar")
+        self.assertFalse((self.raiz / ".contexto" / "T-8.md").exists())
 
 
 if __name__ == "__main__":

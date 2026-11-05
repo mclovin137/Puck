@@ -502,6 +502,34 @@ class ActivityTests(unittest.TestCase):
             self.assertEqual(by_agent[0]["atividades"][0]["categoria"], "codigo")
             db.close()
 
+class RelatorioSessaoModeloTests(unittest.TestCase):
+    def linhas(self, role, model, sessao, n, entrada, client="claude"):
+        return [{"client": client, "role": role, "model": model, "session_id": sessao, "input_tokens": entrada,
+                 "timestamp": f"2026-11-0{1 + i % 3}T00:00:00+00:00"} for i in range(n)]
+
+    def test_modelo_divergente_sessao_longa_e_contexto_geram_alertas(self):
+        rows = self.linhas("severino", "claude-haiku-5-5", "s1", 250, 200_000) + self.linhas("severino", "claude-sonnet-5-5", "s2", 10, 50_000)
+        sessoes, modelos, alertas = monitor.session_and_model_reports(rows, {("claude", "severino"): "sonnet"})
+        self.assertEqual(sessoes[0]["sessoes"], 2)
+        self.assertEqual(sessoes[0]["sessoes_longas"], 1)
+        self.assertEqual(modelos[0]["respostas_divergentes"], 250)
+        self.assertEqual(modelos[0]["ultima_divergencia"][:10], "2026-11-03")
+        self.assertEqual({a["tipo"] for a in alertas}, {"contexto_medio_acima_da_meta", "sessao_longa", "modelo_diferente_do_configurado"})
+
+    def test_modelo_conforme_e_desconhecido_nao_alertam(self):
+        rows = self.linhas("neo", "claude-opus-5-5", "s1", 5, 50_000) + self.linhas("neo", "desconhecido", "s1", 2, 50_000)
+        _, modelos, alertas = monitor.session_and_model_reports(rows, {("claude", "neo"): "opus"})
+        self.assertEqual(modelos[0]["respostas_divergentes"], 0)
+        self.assertEqual(alertas, [])
+
+    def test_expected_models_le_adaptadores_claude_e_codex(self):
+        with tempfile.TemporaryDirectory() as d:
+            c, x = Path(d, "c"), Path(d, "x")
+            c.mkdir(); x.mkdir()
+            (c / "severino.md").write_text("---\nname: severino\nmodel: sonnet\neffort: medium\n---\n")
+            (x / "patrick_jane.toml").write_text('model = "gpt-6.1-sol"\nmodel_reasoning_effort = "medium"\n')
+            self.assertEqual(monitor.expected_models(c, x), {("claude", "severino"): "sonnet", ("codex", "patrick_jane"): "gpt-6.1-sol"})
+
 
 if __name__ == "__main__":
     unittest.main()

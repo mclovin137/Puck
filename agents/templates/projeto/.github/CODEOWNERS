@@ -1,0 +1,8 @@
+# Ajuste os donos reais. Com proteção de branch disponível, exija revisão de código dos donos.
+# Caminhos de superfície sensível: mudança aqui pede a rodada curta do Neo.
+*                      @OWNER
+/.github/              @OWNER
+/scripts/ci/           @OWNER
+/.claude/              @OWNER
+/.codex/               @OWNER
+/docs/rules.md         @OWNER

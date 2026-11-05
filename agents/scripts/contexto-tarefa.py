@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Quadro temporário de contexto da tarefa (.contexto/<id>.md, não versionado).
 
-Subcomandos: novo <id> | ler <id> | anotar <id> <secao> <texto> | encerrar <id>
+Subcomandos: novo <id> | ler <id> | anotar <id> <secao> <texto> | encerrar <id> [--registrar]
+`encerrar --registrar` grava no coletor de tokens a entrega (início = criação do quadro, fim = agora) com o id da tarefa, para medir tokens por tarefa.
 A raiz é o repositório git do diretório atual (ou --raiz).
 """
 
@@ -66,6 +67,48 @@ def garantir_gitignore(raiz):
     arq.write_text(atual + sep + ".contexto/\n", encoding="utf-8")
 
 
+def agora():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def sessao_atual(args):
+    """(cliente, sessão) explícitos ou das variáveis do cliente; None se indisponível."""
+    if args.sessao:
+        return args.cliente or "claude", args.sessao
+    for cliente, var in (("claude", "CLAUDE_CODE_SESSION_ID"), ("codex", "CODEX_THREAD_ID")):
+        if os.environ.get(var):
+            return cliente, os.environ[var]
+    return None
+
+
+def registrar(args, texto):
+    """Melhor esforço: nunca impede o encerramento. Só metadados (ids, tempos e contagens), sem conteúdo do quadro."""
+    atual = sessao_atual(args)
+    if not atual:
+        print("aviso: sessão não identificada (use --sessao); entrega não registrada", file=sys.stderr)
+        return
+    cliente, sessao = atual
+    achou = re.search(r"<!-- inicio: (\S+) -->", texto)
+    monitor = Path(args.monitor) if args.monitor else Path(__file__).with_name("monitor-tokens.py")
+    base = [sys.executable, str(monitor), *(["--db", args.db] if args.db else []), "--cliente", cliente,
+            "--sessao", sessao, "--tarefa", args.id]
+    chamadas = []
+    if achou:
+        fluxo = base + ["--registrar-fluxo", "--fase", "entrega", "--inicio", achou.group(1), "--fim", agora()]
+        if args.rodadas_revisao is not None:
+            fluxo += ["--rodadas-revisao", str(args.rodadas_revisao)]
+        if args.retrabalhos is not None:
+            fluxo += ["--retrabalhos", str(args.retrabalhos)]
+        chamadas.append(fluxo)
+    else:
+        print("aviso: quadro sem marca de início; fluxo não registrado", file=sys.stderr)
+    if args.resultado:
+        chamadas.append(base + ["--registrar-resultado", "--resultado", args.resultado])
+    for chamada in chamadas:
+        r = subprocess.run(chamada, capture_output=True, text=True)
+        print(("registrado: " if r.returncode == 0 else "aviso: falhou: ") + (r.stdout or r.stderr).strip()[:200], file=sys.stderr)
+
+
 def novo(args):
     raiz = raiz_repo(args.raiz)
     arq = caminho(raiz, args.id)
@@ -73,7 +116,7 @@ def novo(args):
         sys.exit(f"já existe: {arq}")
     arq.parent.mkdir(parents=True, exist_ok=True)
     garantir_gitignore(raiz)
-    corpo = f"# Tarefa {args.id}\n\n" + "".join(f"## {s}\n\n" for s in SECOES)
+    corpo = f"# Tarefa {args.id}\n\n<!-- inicio: {agora()} -->\n\n" + "".join(f"## {s}\n\n" for s in SECOES)
     arq.write_text(corpo, encoding="utf-8")
     print(arq)
 
@@ -126,7 +169,10 @@ def encerrar(args):
     arq = caminho(raiz_repo(args.raiz), args.id)
     if not arq.exists():
         sys.exit(f"não existe: {arq}")
-    print(arq.read_text(encoding="utf-8"), end="")
+    texto = arq.read_text(encoding="utf-8")
+    print(texto, end="")
+    if getattr(args, "registrar", False):
+        registrar(args, texto)
     arq.unlink()
     print(
         "\n(quadro apagado; registre UM handoff/nota no ai-memory só com decisões duráveis)",
@@ -141,6 +187,15 @@ def main(argv=None):
     for nome, fn in (("novo", novo), ("ler", ler), ("encerrar", encerrar)):
         s = sub.add_parser(nome)
         s.add_argument("id")
+        if nome == "encerrar":
+            s.add_argument("--registrar", action="store_true", help="registrar a entrega no coletor de tokens")
+            s.add_argument("--cliente", choices=("claude", "codex"))
+            s.add_argument("--sessao", help="padrão: CLAUDE_CODE_SESSION_ID ou CODEX_THREAD_ID")
+            s.add_argument("--resultado", choices=("aceito", "retrabalho", "bloqueado"))
+            s.add_argument("--rodadas-revisao", type=int)
+            s.add_argument("--retrabalhos", type=int)
+            s.add_argument("--monitor", help=argparse.SUPPRESS)
+            s.add_argument("--db", help=argparse.SUPPRESS)
         s.set_defaults(fn=fn)
     s = sub.add_parser("anotar")
     s.add_argument("id")

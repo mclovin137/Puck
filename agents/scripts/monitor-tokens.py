@@ -652,6 +652,73 @@ def activity_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             **context_stats(rows)}
 
 
+LIMITE_CONTEXTO_MEDIO = 120_000
+LIMITE_RESPOSTAS_SESSAO = 200
+
+
+def expected_models(claude_agents: Path | None, codex_agents: Path | None) -> dict[tuple[str, str], str]:
+    """Modelo configurado por (cliente, papel), lido dos adaptadores. Claude usa alias (sonnet/opus/haiku); Codex, o nome exato."""
+    out: dict[tuple[str, str], str] = {}
+    for client, root, pattern, key in (("claude", claude_agents, "*.md", r"(?m)^model:\s*([A-Za-z0-9._-]+)\s*$"),
+                                       ("codex", codex_agents, "*.toml", r'(?m)^model\s*=\s*"([^"]+)"')):
+        if not root or not root.is_dir():
+            continue
+        for path in sorted(root.glob(pattern)):
+            found = re.search(key, path.read_text(encoding="utf-8", errors="ignore")[:2000])
+            role = safe_name(path.stem)
+            if found and role:
+                out[(client, role)] = found.group(1)
+    return out
+
+
+def model_matches(client: str, expected: str, observed: str) -> bool:
+    return expected.lower() in observed.lower() if client == "claude" else expected == observed
+
+
+def session_and_model_reports(usage_rows: list[dict[str, Any]], expected: dict[tuple[str, str], str]) -> tuple[list, list, list]:
+    """por_sessao (respostas e contexto por sessão e papel), modelo configurado x observado e alertas.
+
+    session_id identifica a sessão, não cada invocação de subagente: a métrica é proxy de duração e de contexto acumulado."""
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in usage_rows:
+        role = safe_name(row.get("role"))
+        if role:
+            groups.setdefault((row["client"], role), []).append(row)
+    sessions_out, models_out, alerts = [], [], []
+    for (client, role), rows in sorted(groups.items()):
+        per_session: dict[str, list[dict[str, Any]]] = {}
+        for row in rows:
+            per_session.setdefault(str(row.get("session_id")), []).append(row)
+        counts = [len(v) for v in per_session.values()]
+        ctx = context_stats(rows)
+        entry = {"cliente": client, "papel": role, "sessoes": len(per_session), "respostas": len(rows),
+                 "respostas_por_sessao": {"media": round(sum(counts) / len(counts), 1), "p90": percentile_90(counts), "max": max(counts)},
+                 "sessoes_longas": sum(c > LIMITE_RESPOSTAS_SESSAO for c in counts), **ctx}
+        sessions_out.append(entry)
+        if (ctx["contexto_medio_por_resposta"] or 0) > LIMITE_CONTEXTO_MEDIO:
+            alerts.append({"tipo": "contexto_medio_acima_da_meta", "cliente": client, "papel": role,
+                           "valor": ctx["contexto_medio_por_resposta"], "meta": LIMITE_CONTEXTO_MEDIO})
+        if entry["sessoes_longas"]:
+            alerts.append({"tipo": "sessao_longa", "cliente": client, "papel": role,
+                           "valor": entry["sessoes_longas"], "meta": f"<= {LIMITE_RESPOSTAS_SESSAO} respostas por sessão"})
+        want = expected.get((client, role))
+        if want:
+            observed: dict[str, int] = {}
+            for row in rows:
+                name = safe_name(row.get("model")) or "desconhecido"
+                observed[name] = observed.get(name, 0) + 1
+            diverging = [r for r in rows if safe_name(r.get("model")) not in (None, "desconhecido")
+                         and not model_matches(client, want, safe_name(r.get("model")))]
+            item = {"cliente": client, "papel": role, "configurado": want, "observado": dict(sorted(observed.items())),
+                    "respostas_divergentes": len(diverging), "divergencia_pct": round(100 * len(diverging) / len(rows), 1),
+                    "ultima_divergencia": max((r["timestamp"] for r in diverging if r.get("timestamp")), default=None)}
+            models_out.append(item)
+            if diverging:
+                alerts.append({"tipo": "modelo_diferente_do_configurado", "cliente": client, "papel": role,
+                               "valor": f'{item["divergencia_pct"]}% das respostas', "configurado": want})
+    return sessions_out, models_out, alerts
+
+
 def empty_json_report(days: int, available: bool) -> dict[str, Any]:
     return {
         "schema_version": 1,
@@ -659,7 +726,7 @@ def empty_json_report(days: int, available: bool) -> dict[str, Any]:
         "coleta": {"banco_disponivel": available, "clientes": {
             "codex": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0},
             "claude": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0}}},
-        "por_agente": [], "por_atividade": {"metodo": ATIVIDADE_METODO, "ressalvas": ATIVIDADE_RESSALVAS, "por_cliente": [], "por_agente": []}, "por_config": [], "por_tarefa": [], "por_skill": [],
+        "por_agente": [], "por_atividade": {"metodo": ATIVIDADE_METODO, "ressalvas": ATIVIDADE_RESSALVAS, "por_cliente": [], "por_agente": []}, "por_config": [], "por_tarefa": [], "por_skill": [], "por_sessao": [], "modelo_esperado_vs_observado": [], "alertas": [],
         "qualidade": {"amostras": 0, "resultados": {"aceito": 0, "retrabalho": 0, "bloqueado": 0, "amostras": 0, "ausentes": 0},
                        "taxa_aceite": None, "testes": {"amostras": 0, "ausentes": 0, "passaram": None, "falharam": None, "taxa_passagem": None},
                        "revisao": {"amostras": 0, "informadas": 0, "ausentes": 0, "aprovada": 0, "reprovada": 0, "nao-informada": 0},
@@ -671,7 +738,7 @@ def empty_json_report(days: int, available: bool) -> dict[str, Any]:
         "limites": [] if available else ["Banco local ausente; sem dados observados para este período."]}
 
 
-def json_report(db: sqlite3.Connection, days: int) -> dict[str, Any]:
+def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str], str] | None = None) -> dict[str, Any]:
     report = empty_json_report(days, True)
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -835,7 +902,9 @@ def json_report(db: sqlite3.Connection, days: int) -> dict[str, Any]:
             report["coleta"]["clientes"][client] = {"eventos": rows[0] or 0, "linhas_invalidas": rows[1] or 0}
     else:
         report["coleta"]["clientes"] = {client: {"eventos": None, "linhas_invalidas": None} for client in ("codex", "claude")}
+    report["por_sessao"], report["modelo_esperado_vs_observado"], report["alertas"] = session_and_model_reports(usage_rows, expected or {})
     report["limites"] = [
+        "Sessão (session_id) não é invocação de subagente: respostas por sessão e sessão longa são proxies de duração e contexto acumulado. Divergência de modelo compara o adaptador atual com o histórico; confira ultima_divergencia.",
         "Task_id ausente é agrupado como desconhecido; nenhum dado é inferido de prompt ou texto de comando.",
         "Tokens por tarefa e skill são associações contextuais e não aditivas; sessões podem conter várias tarefas ou skills.",
         "Taxa de aceite e revisão refletem apenas resultados explicitamente registrados; não representam assertividade geral nem sucesso inferido por exit code ou merge.",
@@ -897,6 +966,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--claude-dir", type=Path, default=Path.home() / ".claude/projects")
     parser.add_argument("--db", type=Path, default=state / "usage.sqlite3")
     parser.add_argument("--dias", type=int, default=7)
+    parser.add_argument("--agentes-claude", type=Path, default=Path.home() / ".claude/agents", help="adaptadores Claude (modelo configurado)")
+    parser.add_argument("--agentes-codex", type=Path, default=Path.home() / ".codex/agents", help="adaptadores Codex (modelo configurado)")
     parser.add_argument("--somente-relatorio", action="store_true")
     parser.add_argument("--reprocessar", action="store_true", help="reler os logs preservando métricas e enriquecendo metadados")
     parser.add_argument("--json", action="store_true", help="emitir relatório agregado JSON; requer --somente-relatorio")
@@ -1004,7 +1075,7 @@ def main(argv: list[str] | None = None) -> int:
         if stats:
             print("Coleta: " + "; ".join(stats), file=sys.stderr)
         if args.json:
-            print(json.dumps(json_report(db, args.dias), ensure_ascii=False, sort_keys=True))
+            print(json.dumps(json_report(db, args.dias, expected_models(args.agentes_claude, args.agentes_codex)), ensure_ascii=False, sort_keys=True))
         else:
           try:
             print(summarize(db, args.dias))
