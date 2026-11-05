@@ -39,9 +39,15 @@ Método próprio, inspirado nas skills de verificação de falso positivo e tria
 1. **Reproduzir às cegas.** Usar só os passos de reprodução e o escopo; não ler a conclusão, a severidade nem a narrativa do executor antes de reproduzir. Não reproduziu em duas tentativas no mesmo SHA → `inconclusivo` com o que faltou.
 2. **Testar a hipótese contrária.** Procurar o controle que impediria a exploração (autenticação, autorização no servidor, escape de saída, token CSRF, validação, configuração do ambiente efêmero que não existe em produção). Achado que só existe por artefato do ambiente de teste → `descartado` com o motivo.
 3. **Medir impacto e precondições.** Quem pode explorar (anônimo, usuário, admin), o que é atingido (dados, contas, integridade), alcance e reversibilidade. A severidade sai daqui e do requisito ASVS violado, não da categoria do scanner.
-4. **Registrar a decisão** por achado: `confirmado`, `rebaixado` (com nova severidade), `descartado` ou `inconclusivo`, com evidência própria e o que ela não prova. Falso positivo confirmado pode virar `alertas_aceitos` no escopo, com dono e validade.
+4. **Registrar a decisão** por achado em `security/pentest/triagem.json` (via PR revisado; o gate lê a versão da base): `confirmado`, `rebaixado` (com nova severidade), `descartado` ou `inconclusivo`, com evidência própria e o que ela não prova. `inconclusivo` não libera o gate. Falso positivo do ZAP confirmado pode virar `alertas_aceitos` (validade ≤ 90 dias, regex do caminho específico).
 
-**Auditoria do pipeline de pentest** (quando `pentest.yml` ou scripts mudarem): proibido `pull_request_target` e runner self-hosted; `permissions` mínimas; Actions por SHA e imagens por digest; nenhum segredo exposto a PR de fork; autorização de alvo externo só em `vars` do dono; artefatos verificados antes do upload; gate que fecha em falha, cancelamento e etapa ausente.
+**Auditoria do pipeline de pentest** (quando `pentest.yml`, `scripts/pentest/*`, `escopo.json` ou `triagem.json` mudarem):
+- proibido `pull_request_target` e runner self-hosted; `permissions` mínimas; Actions por SHA e imagens por digest; nenhum segredo exposto a PR de fork;
+- guardrails (`validar-escopo.py`, `zap-plan.py`), `alertas_aceitos` e `triagem.json` lidos da **base**, e a base precisa ser a branch padrão;
+- no evento `pull_request` o próprio `pentest.yml` vem do PR: mudança nele exige revisão antes de qualquer label;
+- label `pentest` e disparo manual equivalem a autorizar execução do código do PR — só o dono, após revisar o diff;
+- mudança em `excluidos` ou `alertas_aceitos` revisada como redução de controle;
+- autorização de alvo externo só em `vars` do dono; artefatos verificados antes do upload; gate que fecha em falha, cancelamento e etapa ausente.
 
 ## Achados e handoffs
 

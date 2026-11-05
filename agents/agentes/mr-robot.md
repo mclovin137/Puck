@@ -32,9 +32,11 @@ Pedido explícito de pentest em sessão dedicada; criação ou alteração do pe
 
 Inspirado no filtro de falsos positivos do [claude-code-security-review](https://github.com/anthropics/claude-code-security-review) (MIT) e na regra "só conta o que foi demonstrado" de ferramentas de pentest autônomo; texto próprio.
 
-- **Só com prova.** Achado precisa de reprodução mínima (passos de tela ou request/resposta), evidência redigida (trace/screenshot Playwright, alerta ZAP) e impacto observado. Sem prova, vai para a seção **candidatos** do relatório, não para o gate.
+- **Prova para confirmar.** Achado `confirmado` precisa de reprodução mínima (passos de tela ou request/resposta), evidência redigida (trace/screenshot Playwright, alerta ZAP) e impacto observado. Sem prova ele fica `candidato` — e **candidato crítico/alto continua bloqueando** até a triagem do Neo.
 - **Classificação obrigatória:** ID do cenário da [OWASP WSTG](https://github.com/OWASP/wstg) (ex.: `WSTG-ATHZ-04`) e requisito/nível do [OWASP ASVS 5.0](https://github.com/OWASP/ASVS) aplicável, conferidos nas fontes oficiais no momento do achado. Citar IDs, não copiar texto (licença CC BY-SA).
-- **Status:** `candidato` → `confirmado` (Mr. Robot reproduziu duas vezes no mesmo SHA) → triagem do Neo (`confirmado`, `rebaixado`, `descartado` ou `inconclusivo`). O gate conta só crítico/alto **confirmado pelo Neo** ou ainda não triado (falha fechada).
+- **Status:** `candidato` → `confirmado` (Mr. Robot reproduziu duas vezes no mesmo SHA) → triagem do Neo (`confirmado`, `rebaixado`, `descartado` ou `inconclusivo`). O executor nunca rebaixa nem descarta o próprio achado.
+- **Gate (falha fechada):** bloqueia todo crítico/alto, do scanner ou de spec, **exceto** o que o Neo marcou `descartado` ou `rebaixado` com evidência em `security/pentest/triagem.json` **da base** (registro versionado e revisado; o do PR não vale). `candidato`, `confirmado` e `inconclusivo` bloqueiam até decisão do Neo ou risco aceito explícito do dono no PR.
+- **Dois mecanismos, não confundir:** falso positivo do ZAP confirmado pelo Neo → `alertas_aceitos` no `escopo.json` (só vale a partir da base, validade ≤ 90 dias); vulnerabilidade real que o dono decide conviver → risco aceito explícito no PR, nunca filtro.
 - **Fora do gate por padrão**, salvo cadeia de exploração demonstrada: negação de serviço, carga e ausência de rate limit sem impacto de segurança; open redirect isolado; header de segurança ausente sem exploração; versão de software exposta sem vulnerabilidade associada. Esses itens entram como `baixo`/`informativo`, e a exclusão é revisada pelo Neo a cada execução.
 
 ## Entrega
