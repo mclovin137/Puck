@@ -277,6 +277,30 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             self.assertNotIn("__REPO__", service)
             self.assertNotIn("__BIN_DIR__", service)
 
+    def test_analise_efemera_fora_de_repo_e_nome_zima_blue(self):
+        self.assertEqual("zima_blue", routine.safe_agent("zima_blue"))
+        self.assertEqual("zima-blue", routine.safe_agent("zima-blue"))
+        commands = []
+        def fake_call(argv, **kwargs):
+            commands.append(argv)
+            output = Path(argv[argv.index("--output-last-message") + 1])
+            output.write_text('{"findings": []}')
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        with mock.patch.object(routine, "call", side_effect=fake_call):
+            self.assertEqual([], routine.run_analysis({}))
+        self.assertEqual(1, len(commands))
+        self.assertIn("--skip-git-repo-check", commands[0])
+        self.assertEqual("read-only", commands[0][commands[0].index("--sandbox") + 1])
+        self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", commands[0])
+
+    def test_texto_de_metricas_com_n_d_e_parenteses_nao_e_caminho(self):
+        finding = {key: "Métrica n/d (sem amostras) na CI/CD" for key in
+                   ("title", "evidence", "baseline", "method", "limitations", "proposal", "target_metric", "risk", "proof")}
+        self.assertEqual([finding], routine.validate_findings(json.dumps({"findings": [finding]})))
+        finding["evidence"] = "Arquivo privado em pasta/segredo deve ser rejeitado"
+        with self.assertRaises(routine.RoutineError):
+            routine.validate_findings(json.dumps({"findings": [finding]}))
+
     def test_unidade_semanal_e_aceita_pelo_parser_real_systemd(self):
         import shutil
         import subprocess

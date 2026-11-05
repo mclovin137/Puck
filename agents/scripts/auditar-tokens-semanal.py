@@ -38,7 +38,7 @@ CLIENTS = ("claude", "codex")
 EFFORTS = {"low", "medium", "high", "xhigh", "desconhecido", "n/d"}
 AGENTS = {
     "oraculo", "severino", "yoda", "patrick_jane", "neo", "jarvis", "c4_diagram_generator",
-    "produto", "designer", "ultron", "worker", "main", "desconhecido", "outro",
+    "produto", "designer", "zima_blue", "zima-blue", "ultron", "worker", "main", "desconhecido", "outro",
 }
 SAFE_SLUG = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,63}$")
 UUID = re.compile(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b")
@@ -486,7 +486,9 @@ def validate_findings(raw: str) -> list[dict[str, str]]:
             value = item.get(key)
             if not isinstance(value, str) or not value.strip() or len(value) > max_len or "\n" in value or "\r" in value:
                 raise RoutineError("resposta_modelo_invalida")
-            if URL_OR_PATH.search(value) or re.search(r"\b[\w.-]+/[\w.-]+", value) or UUID.search(value) or SECRET.search(value) or any(mark in value for mark in ("`", "<", ">", "|", "[", "]", "(", ")")):
+            # Notação de indisponibilidade e nome da esteira não são caminhos.
+            path_candidate = re.sub(r"(?i)\b(?:n/d|ci/cd)\b", "notacao", value)
+            if URL_OR_PATH.search(value) or re.search(r"\b[\w.-]+/[\w.-]+", path_candidate) or UUID.search(value) or SECRET.search(value) or any(mark in value for mark in ("`", "<", ">", "|", "[", "]")):
                 raise RoutineError("resposta_modelo_invalida")
             valid[key] = value.strip()
         cleaned.append(valid)
@@ -503,7 +505,7 @@ def run_analysis(windows: dict[str, Any]) -> list[dict[str, str]]:
         schema = work / "schema.json"
         output = work / "answer.json"
         schema.write_bytes(FINDINGS_SCHEMA.read_bytes())
-        result = call(["codex", "exec", "--ephemeral", "--sandbox", "read-only", "--cd", str(work),
+        result = call(["codex", "exec", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check", "--cd", str(work),
                        "--model", "gpt-6-luna", "-c", "model_reasoning_effort=medium",
                        "--output-schema", str(schema), "--output-last-message", str(output), "-"],
                       timeout=EXEC_TIMEOUT_SECONDS, cwd=work, input_text=prompt + "\n\nDados agregados:\n" + input_blob)
