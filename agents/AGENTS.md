@@ -1,6 +1,6 @@
 # Instruções globais (Claude Code e Codex)
 
-Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para ele. A política canônica está em [rules.md](rules.md); consulte-a ao classificar, validar ou liberar trabalho. Instruções atuais do usuário e regras explícitas do projeto prevalecem. Não importar obrigações de referências ou upstreams.
+Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para ele. A política canônica está em [rules.md](rules.md); consulte-a por âncora (índice no topo; não leia o arquivo inteiro) ao classificar, validar ou liberar trabalho. Instruções atuais do usuário e regras explícitas do projeto prevalecem. Não importar obrigações de referências ou upstreams.
 
 - **Prioridades, nesta ordem, em todo projeto: segurança > desempenho > qualidade de código > tempo de desenvolvimento.** Em conflito vence a anterior; detalhes em `rules.md#ordem-de-prioridades`.
 - Responda e documente em pt-BR, de forma direta. Não declare teste, revisão, CI, deploy ou merge sem evidência.

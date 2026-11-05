@@ -1,11 +1,11 @@
 # Este repositório só tem stdlib Python e Actions: o único ecossistema é github-actions.
-# Troque target-branch para `dev` quando a branch `dev` existir.
+# PRs de dependência entram em `dev` (main só recebe versões fechadas).
 version: 2
 
 updates:
   - package-ecosystem: github-actions
     directory: /
-    target-branch: main
+    target-branch: dev
     schedule:
       interval: daily
     open-pull-requests-limit: 5

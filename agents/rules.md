@@ -1,5 +1,7 @@
 # Política de trabalho proporcional
 
+**Índice de consulta (ler só a seção necessária, por âncora; o arquivo inteiro custa ~7k tokens):** prioridades e invariantes (`#ordem-de-prioridades`, `#invariantes-obrigatórias`) · classificação (`#quem-classifica`) · fluxo dev/main (`#fluxo-por-versão-testes-em-todo-pr-revisão-na-promoção`) · modelos e esforço (`#esforço-modelos-e-custo`) · especialistas (`#especialistas-e-execução`) · tokens e handoff (`#economia-de-contexto`) · testes (`#testes-e-evidências`) · documentação (`#documentação-por-necessidade`) · CI (`#ci-proporcional`) · rotinas (`#rotinas-tarefa-incidente-e-lançamento`).
+
 Fonte canônica global de níveis, aceite, testes, documentação e liberação. O [AGENTS.md](AGENTS.md) é a entrada; skills e papéis aplicam esta política sem redefini-la. Regras locais explícitas prevalecem até serem alteradas no próprio projeto. Não alegar que instalar esta configuração flexibilizou um `docs/rules.md` local mais restritivo.
 
 ## Ordem de prioridades
@@ -124,7 +126,7 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 
 **Contexto menor**
 
-- Uma sessão por bloco de trabalho; ao trocar de assunto ou concluir o bloco, registrar handoff e começar sessão nova em vez de arrastar contexto antigo.
+- Uma sessão por bloco de trabalho; ao trocar de assunto ou concluir o bloco, registrar handoff e começar sessão nova em vez de arrastar contexto antigo. **O handoff é explícito** (skill `ai-memory-handoff`): objetivo, estado, decisões, próximo passo e arquivos/PR. A captura automática do hook guarda só a última frase da sessão (ex.: "pode sim") e não serve de continuidade; registrar antes de `/clear`, de trocar de assunto ou de encerrar.
 - Saída longa (logs, diffs, relatórios, JSON) vai para arquivo; no contexto entra só o resumo ou o trecho pertinente (`| tail`, `| head`, filtros, `--stat`).
 - Ler por intervalo (`offset`/`limit`) arquivos grandes; diff em dois tempos (`--stat`, depois só arquivos de risco); nunca despejar o patch ou o log inteiro.
 - Exploração ampla (muitos arquivos, "onde está X") vai para subagente de leitura barato (Explore/Haiku no Claude, Luna no Codex), que devolve só a conclusão; o contexto dele é descartado.
