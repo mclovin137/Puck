@@ -20,8 +20,10 @@
 | [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Neo](neo.md) | Investigação de sistemas/redes; segurança contextual | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
 | [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [c4-diagram-generator](c4-diagram-generator.md) | Diagramas C4 | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Ultron](ultron.md) | Métricas locais de tokens | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
+| [Leonardo da Vinci](leonardo-da-vinci.md) | Diagramas C4 | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Sherlock](sherlock.md) | Produto | planejar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Zima Blue](zima-blue.md) | UX/UI e design | planejar / implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Ultron](ultron.md) | Analista de IA | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
 
 Em uma frase cada:
 
@@ -31,7 +33,7 @@ Em uma frase cada:
 - **Patrick Jane** — define o que precisa ser testado e verifica que a evidência existe e comprova.
 - **Neo** — investiga e prova onde um fluxo entre processos/sistemas quebra; mantém segurança como capacidade contextual; não implementa a correção nem muda ambiente.
 - **Jarvis** — define os gates pré-deploy e assume deploy, rollback e operação após a liberação; não implementa feature.
-- **c4-diagram-generator** — transforma fontes aprovadas em diagramas C4 fundamentados; não inventa arquitetura.
+- **Leonardo da Vinci** — transforma fontes aprovadas em diagramas C4 fundamentados; não inventa arquitetura.
 
 ## Regras de convivência
 
@@ -40,8 +42,7 @@ A sessão principal pode implementar e delega por necessidade. Aplicar os nívei
 ## Decisões desta configuração
 
 - **Papéis nativos:** cada ferramenta executa os agentes com o próprio mecanismo de subagente; nenhum LLM encaminha trabalho para o outro via shell (as seções "Como é executado" e "Modelo" do Minerva foram removidas por isso).
-- **Esforço medium** para todos os subagentes; high só por pedido do usuário.
-- **Modelos** (decisão do usuário em 2026-10-28): Yoda, Patrick Jane, Neo, Jarvis e c4 usam `opus` no Claude e `gpt-6.1-sol` no Codex; o Severino usa o modelo básico (`haiku` no Claude, `gpt-6-luna` no Codex). Todos com esforço medium.
+- **Modelos e esforço:** seguir [rules.md](../rules.md#esforço-modelos-e-custo) e os adaptadores de cada cliente; esforço máximo medium, inclusive para Sherlock e Leonardo da Vinci.
 - **Ferramentas:** Yoda e Neo são somente leitura por definição. No Codex isso é imposto pelo sandbox `read-only`; no Claude eles têm Bash (para `git diff`, `gh`, testes de leitura) e a restrição vale por instrução.
 - **Validação:** conforme nível e gatilhos de rules.md; sem trio universal.
 - **Delegação em segundo plano autorizada** para assuntos independentes (skill `paralelizar-agentes`, modo conversa).
@@ -69,7 +70,7 @@ Termos do Minerva que aparecem no texto preservado e como interpretá-los aqui:
 
 ## Produto e design
 
-- [Produto](produto.md): problema, valor, escopo e critérios de aceite; acionamento por ambiguidade de produto, não por toda tarefa.
+- [Sherlock](sherlock.md): problema, valor, escopo e critérios de aceite; acionamento por ambiguidade de produto, não por toda tarefa.
 - [Zima Blue](zima-blue.md): UX/UI, estados, responsividade, acessibilidade e Figma; acionamento por fluxo ou direção visual relevante, não por toda mudança de CSS.
 
 Ambos usam adaptadores Claude/Codex com esforço medium. Não aprovam a própria contribuição nem inventam decisões do usuário. Zima Blue pode escrever no Figma apenas no escopo autorizado e quando a integração estiver disponível.

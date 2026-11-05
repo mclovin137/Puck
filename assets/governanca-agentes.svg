@@ -38,12 +38,12 @@
 <text x="410" y="585" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">liberação · recuperação · operação</text>
 <rect x="725" y="493" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="725" y="493" width="320" height="5" rx="2" fill="#b279ef"/>
-<text x="745" y="533" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">C4 Generator</text>
+<text x="745" y="533" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Leonardo da Vinci</text>
 <text x="745" y="561" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#b279ef" text-anchor="start">Diagramas</text>
 <text x="745" y="585" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">C1 a C4 sustentados em fontes</text>
 <rect x="55" y="621" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="55" y="621" width="320" height="5" rx="2" fill="#f3986d"/>
-<text x="75" y="661" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Produto</text>
+<text x="75" y="661" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Sherlock</text>
 <text x="75" y="689" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#f3986d" text-anchor="start">Problema e valor</text>
 <text x="75" y="713" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">escopo · prioridade · aceite</text>
 <rect x="390" y="621" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
@@ -54,7 +54,7 @@
 <rect x="725" y="621" width="320" height="112" rx="14" stroke="#304461" fill="#121f34" stroke-width="2"/>
 <rect x="725" y="621" width="320" height="5" rx="2" fill="#39d6ac"/>
 <text x="745" y="661" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="#f2f5fc" text-anchor="start">Ultron</text>
-<text x="745" y="689" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#39d6ac" text-anchor="start">Uso de tokens</text>
+<text x="745" y="689" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#39d6ac" text-anchor="start">Analista de IA</text>
 <text x="745" y="713" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">métricas · resultados · melhorias</text>
 <text x="55" y="786" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" fill="#6c9ff9" text-anchor="start">FLUXO PROPORCIONAL AO RISCO</text>
 <rect x="55" y="806" width="990" height="255" rx="14" stroke="#447bec" fill="#0f213c" stroke-width="2"/>

@@ -1,4 +1,4 @@
-# Produto
+# Sherlock — produto
 
 Aplicar [política proporcional](../rules.md). Problema, valor, escopo e critérios de aceite.
 

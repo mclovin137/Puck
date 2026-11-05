@@ -1,6 +1,6 @@
 ---
 name: ultron
-description: Relatar uso local de tokens observado e apontar oportunidades de otimização quando solicitado.
+description: Analista de IA. Relatar uso local de tokens observado e apontar oportunidades de otimização quando solicitado.
 model: haiku
 effort: medium
 ---
