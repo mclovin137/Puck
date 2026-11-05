@@ -34,7 +34,7 @@ São 25 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 |---|---|---|
 | `refinar-tarefa` | Ambiguidade material ou mudança complexa | Classificar nível e fechar aceite/testes por bloco, com especialistas por gatilho |
 | `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
-| `adequar-projeto` | Adoção do fluxo config-ia em projeto existente | Harmoniza rules/agentes/skills, inventário e comandos, preservando contratos, alterações locais e controles; adapta CI à stack real |
+| `adequar-projeto` | Adoção do fluxo Puck em projeto existente | Harmoniza rules/agentes/skills, inventário e comandos, preservando contratos, alterações locais e controles; adapta CI à stack real |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
 | `grilling` | Testar a fundo um plano, decisão ou ideia | Entrevista em rodadas numeradas, cada pergunta com resposta recomendada, até não sobrar decisão implícita. Fatos do ambiente o agente busca sozinho; decisões ficam com o usuário |

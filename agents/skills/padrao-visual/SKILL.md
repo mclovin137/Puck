@@ -1,6 +1,6 @@
 ---
 name: padrao-visual
-description: Use ao criar ou alterar interface de projeto que adota o config-ia; aplica o padrão visual (tokens, 5 temas, componentes, movimento, WCAG AA) de templates/design, com poucos cliques e pouca burocracia.
+description: Use ao criar ou alterar interface de projeto que adota o Puck; aplica o padrão visual (tokens, 5 temas, componentes, movimento, WCAG AA) de templates/design, com poucos cliques e pouca burocracia.
 ---
 
 # Padrão visual

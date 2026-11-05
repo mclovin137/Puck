@@ -32,8 +32,8 @@ MAX_INPUT_BYTES = 100_000
 MAX_ROWS = 100
 MAX_FINDINGS = 8
 EXEC_TIMEOUT_SECONDS = 300
-GITHUB_REPOS = {"config-ia": "mclovin137/config-ia"}
-PUBLISH_REPO = "mclovin137/config-ia"
+GITHUB_REPOS = {"puck": "mclovin137/Puck"}
+PUBLISH_REPO = "mclovin137/Puck"
 FIELDS = ("entrada", "cache_lida", "cache_escrita", "saida", "raciocinio")
 CLIENTS = ("claude", "codex")
 EFFORTS = {"low", "medium", "high", "xhigh", "desconhecido", "n/d"}
@@ -65,7 +65,7 @@ def call(argv: list[str], *, timeout: int = 30, cwd: Path | None = None,
 
 
 def validate_schedule(repo: Path) -> None:
-    text = (repo / "infra/systemd/config-ia-tokens-semanal.timer").read_text(encoding="utf-8")
+    text = (repo / "infra/systemd/puck-tokens-semanal.timer").read_text(encoding="utf-8")
     if "OnCalendar=Mon *-*-* 00:00:00 America/Sao_Paulo" not in text or "Persistent=true" not in text:
         raise RoutineError("agenda_invalida")
 
@@ -123,7 +123,7 @@ def validate_origin(repo: Path) -> None:
     fetch_urls = fetch.stdout.splitlines() if fetch.returncode == 0 else []
     push_urls = push.stdout.splitlines() if push.returncode == 0 else []
     if (not fetch_urls or not push_urls
-            or any(normalize_github_remote(url) != PUBLISH_REPO for url in fetch_urls + push_urls)):
+            or any(normalize_github_remote(url) != PUBLISH_REPO.lower() for url in fetch_urls + push_urls)):
         raise RoutineError("repositorio_fora_do_escopo")
 
 
@@ -746,13 +746,13 @@ def log_event(state: Path, event: str, **fields: Any) -> None:
 
 
 def state_root() -> Path:
-    return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "config-ia/tokens/semanal"
+    return Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "puck/tokens/semanal"
 
 
 def repo_root(override: str | None) -> Path:
     if override:
         return Path(override).resolve()
-    marker = Path.home() / ".agents/.config-ia-repo"
+    marker = Path.home() / ".agents/.puck-repo"
     try:
         path = Path(marker.read_text(encoding="utf-8").strip()).resolve()
     except OSError as exc:

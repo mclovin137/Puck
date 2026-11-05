@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Regras deste projeto: [docs/rules.md](docs/rules.md). Instruções globais: `~/.agents/AGENTS.md` (config-ia).
+Regras deste projeto: [docs/rules.md](docs/rules.md). Instruções globais: `~/.agents/AGENTS.md` (Puck).
 
 - **Prioridades: segurança > desempenho > qualidade de código > tempo de desenvolvimento.**
 - Output em pt-BR; esforço máximo medium (Neo em high).

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="805" viewBox="0 0 1100 805" role="img" aria-labelledby="title desc">
 <title id="title">Escopo do projeto</title>
-<desc id="desc">O config-ia instala agentes, skills, hooks e regras no Claude Code e no Codex e entrega um template para projetos novos.</desc>
+<desc id="desc">O Puck instala agentes, skills, hooks e regras no Claude Code e no Codex e entrega um template para projetos novos.</desc>
 <defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
 <rect width="1100" height="805" fill="#0a1425"/>
 <text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
@@ -9,7 +9,7 @@
 <text x="55" y="185" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">DO REPOSITÓRIO PARA A MÁQUINA E PARA OS PROJETOS</text>
 <line x1="55" y1="197" x2="1045" y2="197" stroke="#61a1ff" stroke-opacity="0.35"/>
 <rect x="55" y="213" width="300" height="230" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
-<text x="71" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Repositório config-ia</text>
+<text x="71" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Repositório Puck</text>
 <text x="71" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">agents/  → ~/.agents</text>
 <text x="71" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">  agentes · skills · hooks</text>
 <text x="71" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">  scripts · playbooks</text>
@@ -23,7 +23,7 @@
 <text x="416" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.agents  fonte única</text>
 <text x="416" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.claude  adaptadores e hooks</text>
 <text x="416" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.codex  adaptadores e hooks</text>
-<text x="416" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.local/lib/config-ia  rotinas</text>
+<text x="416" y="335" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">~/.local/lib/Puck  rotinas</text>
 <text x="416" y="357" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">ai-memory  memória compartilhada</text>
 <text x="416" y="379" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Rotinas rodam das cópias</text>
 <text x="416" y="401" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">instaladas, nunca do repo</text>

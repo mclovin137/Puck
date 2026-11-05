@@ -42,7 +42,7 @@ Para projetos com regras antigas, seguir o [guia de migração](migracao-rules.m
 
 Esforço máximo medium. Reutilizar contexto útil no mesmo bloco; tarefas independentes no Codex recebem briefing autocontido, sem histórico integral por rotina. O coletor guarda somente metadados locais e não faz chamadas a modelo.
 
-Às segundas-feiras, 00:00 America/Sao_Paulo, a rotina do Ultron analisa agregados e prepara PR de achados no config-ia quando houver evidência. O documento inclui métricas por agente/tarefa/skill quando disponíveis, assertividade com amostras e método, logs sanitizados e propostas verificáveis. Lacunas ficam explícitas; associação com skill não é atribuição causal de custo. Sem merge automático nem divulgação de conversas.
+Às segundas-feiras, 00:00 America/Sao_Paulo, a rotina do Ultron analisa agregados e prepara PR de achados no Puck quando houver evidência. O documento inclui métricas por agente/tarefa/skill quando disponíveis, assertividade com amostras e método, logs sanitizados e propostas verificáveis. Lacunas ficam explícitas; associação com skill não é atribuição causal de custo. Sem merge automático nem divulgação de conversas.
 
 ## Sincronização da configuração
 

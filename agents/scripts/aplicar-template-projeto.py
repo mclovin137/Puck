@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aplica o template de projeto do config-ia (arquivos base para Claude Code e Codex) num repositório.
+"""Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design] [--dry-run] [--templates DIR]
 

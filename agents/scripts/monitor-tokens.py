@@ -891,7 +891,7 @@ def register_flow(db: sqlite3.Connection, args: argparse.Namespace,
 
 
 def main(argv: list[str] | None = None) -> int:
-    state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "config-ia/tokens"
+    state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "puck/tokens"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codex-dir", type=Path, default=Path.home() / ".codex/sessions")
     parser.add_argument("--claude-dir", type=Path, default=Path.home() / ".claude/projects")

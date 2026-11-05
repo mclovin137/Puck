@@ -1,4 +1,4 @@
-# Bibliotecas e ferramentas do config-ia
+# Bibliotecas e ferramentas do Puck
 
 Inventário do repositório de configuração. Os scripts Python próprios usam somente biblioteca padrão; não há dependências pip/npm de runtime declaradas para eles. Versões abaixo de CLIs são as observadas na verificação local de 04/11/2026, não pins universais. Cada consumidor mantém seu próprio docs/lib.md conferido nos respectivos manifests/lockfiles.
 
