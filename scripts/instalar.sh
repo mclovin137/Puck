@@ -144,6 +144,9 @@ PY
 else
   echo "Aviso: systemd de usuário indisponível; arquivos foram copiados, mas timers diário e semanal NÃO estão ativos. Ative-os quando systemd estiver disponível." >&2
 fi
+# Rotina diária roda de cópia instalada (revisada ao instalar), nunca direto do repositório.
+mkdir -p "$HOME/.local/lib/config-ia"
+install -m 0755 "$repo/scripts/sincronizar-diario.sh" "$repo/scripts/exportar.sh" "$HOME/.local/lib/config-ia/"
 mkdir -p "$HOME/.local/state/config-ia"
 git -C "$repo" rev-parse HEAD > "$HOME/.local/state/config-ia/instalado.sha" 2>/dev/null || true
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."

@@ -32,7 +32,7 @@ Em uma frase cada:
 - **Yoda** — decide como o sistema é estruturado, escreve as ADRs e corta escopo; não escreve código de produção.
 - **Severino** — implementa o código da aplicação, com testes e documentação; não aprova o próprio PR.
 - **Patrick Jane** — define o que precisa ser testado e verifica que a evidência existe e comprova.
-- **Neo** — revisa segurança, executa pentest autorizado e investiga onde um fluxo entre sistemas quebra; não implementa a correção nem muda ambiente.
+- **Neo** — revisa segurança, apoia o pentest com mapa de superfície e triagem independente e investiga onde um fluxo entre sistemas quebra; não implementa a correção nem muda ambiente.
 - **Mr. Robot** — cria e mantém o CI/CD de pentest e executa os testes de validação a partir do mapa e das hipóteses do Neo; não corrige produção.
 - **Sherlock** — define problema, valor, escopo e aceite quando o produto está indefinido.
 - **Zima Blue** — UX/UI, estados, acessibilidade e Figma.

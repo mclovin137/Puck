@@ -104,34 +104,35 @@ class MonitorTokensTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             repo = tmp / "repo"
-            (repo / "scripts").mkdir(parents=True)
-            (repo / "agents/scripts").mkdir(parents=True)
-            (repo / "agents/hooks").mkdir(parents=True)
+            repo.mkdir()
+            home = tmp / "home"
+            (home / ".agents/scripts").mkdir(parents=True)
             marker = tmp / "collected"
-            (repo / "agents/scripts/monitor-tokens.py").write_text(
+            # Coletor INSTALADO é o executado; o do repositório nunca roda.
+            (home / ".agents/scripts/monitor-tokens.py").write_text(
                 "from pathlib import Path\nPath(" + repr(str(marker)) + ").write_text('ok')\n")
+            lib = home / ".local/lib/config-ia"
+            lib.mkdir(parents=True)
             export_marker = tmp / "exported"
-            (repo / "scripts/exportar.sh").write_text("#!/bin/sh\ntouch " + str(export_marker) + "\n")
-            (repo / "scripts/exportar.sh").chmod(0o755)
-            shutil.copy(Path(__file__).parents[3] / "scripts/sincronizar-diario.sh", repo / "scripts/sincronizar-diario.sh")
-            shutil.copy(Path(__file__).parents[2] / "hooks/sincronizar-config.sh", repo / "agents/hooks/sincronizar-config.sh")
+            (lib / "exportar.sh").write_text("#!/bin/sh\ntouch " + str(export_marker) + "\n")
+            (lib / "exportar.sh").chmod(0o755)
+            shutil.copy(Path(__file__).parents[3] / "scripts/sincronizar-diario.sh", lib / "sincronizar-diario.sh")
+            hook = Path(__file__).parents[2] / "hooks/sincronizar-config.sh"
             fakebin = tmp / "bin"
             fakebin.mkdir()
             git_calls = tmp / "git-calls"
             fake_git = fakebin / "git"
             fake_git.write_text("#!/bin/sh\necho \"$*\" >> \"$GIT_CALLS\"\nif [ \"$1\" = branch ]; then echo feature/test; fi\n")
             fake_git.chmod(0o755)
-            home = tmp / "home"
-            (home / ".agents").mkdir(parents=True)
             (home / ".agents/.config-ia-repo").write_text(str(repo))
             env = os.environ.copy()
-            env.update(HOME=str(home), PATH=str(fakebin) + os.pathsep + env["PATH"], GIT_CALLS=str(git_calls), XDG_STATE_HOME=str(home / ".local/state"))
-            subprocess.run(["bash", str(repo / "scripts/sincronizar-diario.sh")], env=env, check=True, timeout=10)
+            env.update(HOME=str(home), PATH=str(fakebin) + os.pathsep + env["PATH"], GIT_CALLS=str(git_calls))
+            subprocess.run(["bash", str(lib / "sincronizar-diario.sh")], env=env, check=True, timeout=10)
             self.assertTrue(marker.exists())
             self.assertFalse(export_marker.exists())
             self.assertNotIn("push", git_calls.read_text())
             marker.unlink()
-            subprocess.run(["bash", str(repo / "agents/hooks/sincronizar-config.sh")], input="{}", text=True, env=env, check=True, timeout=10)
+            subprocess.run(["bash", str(hook)], input="{}", text=True, env=env, check=True, timeout=10)
             deadline = time.monotonic() + 5
             while not marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.05)
@@ -459,6 +460,24 @@ class ActivityTests(unittest.TestCase):
         self.assertIsNone(summary["turnos_sem_escrita_por_arquivo_escrito"])
         self.assertIsNone(summary["contexto_medio_por_resposta"])
         self.assertEqual(summary["respostas_com_entrada"], 0)
+
+    def test_deeply_nested_json_is_invalid_line_and_cursor_advances(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "claude"
+            root.mkdir()
+            path = root / "s.jsonl"
+            deep = b"[" * 200_000 + b"\n"
+            nested_args = line({"type": "assistant", "sessionId": "claude-session", "message": {"id": "m-ok", "model": "m", "content": [], "usage": {"input_tokens": 1, "output_tokens": 2}}})
+            path.write_bytes(deep + nested_args)
+            db = sqlite3.connect(Path(tmp) / "u.sqlite3")
+            monitor.init_db(db)
+            self.assertEqual(monitor.ingest(db, "claude", root), (1, 1))
+            self.assertEqual(db.execute("SELECT offset FROM cursors").fetchone()[0], path.stat().st_size)
+            self.assertEqual(monitor.ingest(db, "claude", root), (0, 0))
+            db.close()
+        self.assertEqual(monitor.shell_command_text("exec_command", "[" * 200_000), "")
+        self.assertEqual(monitor.shell_command_text("exec_command", json.dumps({"cmd": "x" * 1_100_000})), "")
+        self.assertEqual(monitor.shell_command_text("exec_command", json.dumps({"cmd": "echo a > b.md"})), "echo a > b.md")
 
     def test_old_database_migrates_and_reports_nd_then_reprocess_fills(self):
         with tempfile.TemporaryDirectory() as tmp:

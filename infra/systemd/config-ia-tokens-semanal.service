@@ -7,6 +7,6 @@ Wants=network-online.target
 Type=oneshot
 Environment="HOME=__HOME__"
 Environment="PATH=__BIN_DIR__:__HOME__/.local/bin:/usr/local/bin:/usr/bin:/bin"
-WorkingDirectory=__REPO__
-ExecStart="/usr/bin/python3" "__REPO__/agents/scripts/auditar-tokens-semanal.py"
+WorkingDirectory=__HOME__
+ExecStart="/usr/bin/python3" -I "__HOME__/.agents/scripts/auditar-tokens-semanal.py"
 UMask=0077

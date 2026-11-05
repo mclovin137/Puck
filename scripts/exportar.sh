@@ -2,7 +2,7 @@
 # Copia a configuração atual de IA desta máquina para o repositório (máquina → repo).
 # Exclui credenciais, históricos, caches, arquivo morto e dados específicos da máquina.
 set -euo pipefail
-repo="$(cd "$(dirname "$0")/.." && pwd)"
+repo="${1:-$(cd "$(dirname "$0")/.." && pwd)}"  # alvo opcional: worktree da sincronização
 # Skills clonadas de upstream (ex.: humanizer) mantêm só o que o agente usa; empacotamento do upstream fica fora.
 rsync -a --delete --exclude '_arquivo/' --exclude '.git/' --exclude '.config-ia-repo' --exclude '__pycache__/' \
   --exclude 'skills/humanizer/.github/' --exclude 'skills/humanizer/.cursor-plugin/' --exclude 'skills/humanizer/.claude-plugin/' \

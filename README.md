@@ -97,7 +97,7 @@ O `instalar.sh`:
 
 Depois, reinicie o Claude Code e o Codex. Na primeira execução, o Codex pode pedir aprovação do hook novo.
 
-O `instalar.sh` também ativa o timer systemd de usuário `config-ia-sincronizar.timer`, que roda `scripts/sincronizar-diario.sh` uma vez por dia (com `Persistent=true`, recupera a execução perdida se o WSL estava desligado). A rotina integra `origin/main` só por fast-forward e **não reinstala sozinha** (`main` não tem proteção de branch garantida): rode `scripts/instalar.sh` depois de conferir o que entrou. Só quando a máquina está instalada no SHA de `origin/main` (`~/.local/state/config-ia/instalado.sha`) ela exporta a máquina numa worktree isolada e, se houver diferença, passa o gitleaks, commita na branch `sync/<host>-<data>` e abre PR. **Nada é enviado direto para `main`**: mudança de configuração de IA é crítica e passa por revisão. Com PR de sincronização pendente, não gera outro. Conflito ou bloqueio aborta sem perder nada. Log em `~/.local/state/config-ia/sincronizar-diario.log`; estado com `systemctl --user list-timers config-ia-sincronizar.timer`; execução manual com `systemctl --user start config-ia-sincronizar.service`.
+O `instalar.sh` também ativa o timer systemd de usuário `config-ia-sincronizar.timer`, que roda uma vez por dia a **cópia instalada** `~/.local/lib/config-ia/sincronizar-diario.sh` (com `Persistent=true`, recupera a execução perdida se o WSL estava desligado). **Nada do repositório é executado nem instalado automaticamente**, porque `main` não tem proteção de branch garantida. A rotina só faz `fetch` e avisa quando `origin/main` tem commits novos; você revisa, faz `git pull --ff-only` e roda `scripts/instalar.sh`. Só quando a máquina está instalada no SHA de `origin/main` (`~/.local/state/config-ia/instalado.sha`) ela exporta a máquina numa worktree isolada com o exportador instalado e, se houver diferença, passa o gitleaks (configuração de `origin/main`), commita na branch `sync/<host>-<data>` e abre PR. Nada é enviado direto para `main`, e um PR de sincronização pendente impede outro. Log em `~/.local/state/config-ia/sincronizar-diario.log`; estado com `systemctl --user list-timers config-ia-sincronizar.timer`; execução manual com `systemctl --user start config-ia-sincronizar.service`.
 
 ### Sincronização local ↔ Git
 
@@ -105,12 +105,12 @@ O `instalar.sh` também ativa o timer systemd de usuário `config-ia-sincronizar
 | --- | --- | --- |
 | Máquina → repositório local | `scripts/exportar.sh` copia `~/.agents`, adaptadores e configurações gerenciadas | O exportador usa `rsync --delete` nos diretórios gerenciados: revise o diff; não execute sobre mudanças do repositório que ainda quer preservar |
 | Repositório local → GitHub | Commit e push explícitos em branch própria; ou rotina diária, que só envia a branch `sync/<host>-<data>` e abre PR | Gitleaks antes do commit e guarda antes do push; nada vai direto para `main`; sem force-push nem merge automático |
-| GitHub → repositório local | `git fetch` e integração da `main` | A rotina diária usa só fast-forward e aborta se `main` local divergir; manualmente, `pull --ff-only` com árvore limpa |
+| GitHub → repositório local | `git fetch` e integração da `main` | A rotina diária só faz `fetch` e avisa; a integração é manual, com `pull --ff-only` e árvore limpa, seguida de `scripts/instalar.sh` |
 | Repositório local → clientes | `scripts/instalar.sh` | Backup por caminho, preservação das seções locais do Codex, links e atualização do cache do plugin; reinicie os clientes |
 
 O hook de fim de sessão só coleta métricas, em qualquer branch: não exporta, não commita e não envia nada.
 
-A rotina diária coleta, integra `origin/main` por fast-forward (sem reinstalar); se a máquina estiver instalada nesse SHA, exporta numa worktree isolada e, se houver diferença, commita após o scanner na branch `sync/<host>-<data>` e abre PR. Só roda com a cópia de trabalho em `main` e nunca envia para `main`. Isso preserva branches de trabalho e o fluxo de PR; não sincroniza automaticamente o código dos projetos consumidores, como o Atena.
+A rotina diária coleta métricas com o coletor instalado, faz `fetch` de `origin/main` sem integrar e, se a máquina estiver instalada nesse SHA, exporta numa worktree isolada, commita após o scanner na branch `sync/<host>-<data>` e abre PR. Só roda com a cópia de trabalho em `main`, nunca envia para `main` e nunca executa código vindo do repositório.
 
 Para enviar uma mudança local de configuração, dentro deste repositório e em branch própria:
 
@@ -176,6 +176,7 @@ Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `doc
 | Leonardo da Vinci | Diagramas C4 | planejar / revisar | Gera só os níveis C1 a C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
 | Sherlock | Produto | planejar | Problema, valor, escopo e critérios verificáveis | Inventar regras ou aprovar entrega própria | Adaptadores nativos |
 | Zima Blue | Interface e design | planejar / revisar | UX/UI, Figma, acessibilidade e responsividade | Implementar regra de negócio ou aprovar o próprio layout | Adaptadores nativos |
+| Mr. Robot | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | CI/CD de pentest, specs de segurança pela tela, execução no ambiente efêmero a partir do mapa do Neo | Corrigir produção, autorizar a própria execução (label, workflow, `vars`), testar fora do escopo | `workspace-write`; ferramentas restritas |
 | Ultron | Analista de IA | planejar / revisar | Tokens, resultados observados e PR semanal de achados | Expor conversas, alterar configuração ou fazer merge | Somente leitura / `read-only` |
 
 Esforço máximo `medium` (exceção: Neo em `high`, por segurança); tarefas mecânicas podem usar `low` quando suportado. A sessão principal do Claude usa Sonnet por padrão (`/model opus` para mudança crítica ou arquitetura difícil). Severino usa Sonnet no Claude e Luna no Codex. Yoda e Neo podem usar Opus no Claude em análise arquitetural ou de segurança difícil; QA, Leonardo da Vinci, Jarvis, Sherlock e Zima Blue usam Sonnet no Claude quando pertinentes. No Codex, especialistas usam Sol. Modelos são escolhidos no começo do bloco e a política de revisão por risco permanece a mesma. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/neo/system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
@@ -263,6 +264,7 @@ As outras skills do superpowers ficaram de fora porque já têm equivalente aqui
 | marcar-memoria | SessionStart (antes do ai-memory) | ✅ | ✅ | Cria `.ai-memory.toml` na raiz do repositório Git aberto que ainda não tem marcador, com workspace e projeto tirados do remote (`upstream` ou `origin`). Não sobrescreve marcador existente e ignora pastas fora de Git e a home. Com isso, o modo allowlist do ai-memory passa a capturar todo projeto novo |
 | sincronizar-config | SessionEnd | ✅ | ✅ | Ao fim de cada sessão, em segundo plano, só coleta metadados de tokens (`monitor-tokens.py`). Não exporta, não commita e não faz push; a proposta de mudanças vai por PR na rotina diária. Log em `~/.local/state/config-ia/sincronizar.log` |
 | guarda-push-gitleaks | PreToolUse (matcher `Bash` nos dois clientes) | ✅ | ✅ | Em `git push` (inclusive `git -C` e `git -c … push`), roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`), com a configuração fixa `hooks/gitleaks.toml` e ignorando o `.gitleaks.toml` do repositório auditado; bloqueia (exit 2) se achar segredo. Respeita o `cwd` do hook. Adaptado do Freya |
+| guarda-acionamento-pentest | PreToolUse (matcher `Bash`) | ✅ | ✅ | Bloqueia (exit 2) agentes de alterar `vars`/`secrets` do GitHub, disparar o workflow de pentest e aplicar a label `pentest`. O acionamento do pentest é sempre do dono |
 
 ### Servidor de memória
 
@@ -315,7 +317,7 @@ Ficam em `agents/referencias/` e servem para consulta; ADRs e regras do projeto 
 | `playbook-redes.md` | Índice por sintoma e diagnóstico por camada (processo, socket, TCP/UDP/QUIC, IP/MTU, rota/NAT, DNS, TLS, HTTP) |
 | `evidencia-handoff.md` | Formato TRACE, Decision Log e handoff com evidência |
 
-Nos modos revisão de segurança e pentest, o Neo carrega só a skill correspondente (`security-audit` ou `pentest`).
+Na revisão de segurança o Neo carrega a skill `security-audit`. No pentest ele entrega o mapa de superfície e faz a triagem independente; quem carrega a skill `pentest` e executa é o Mr. Robot.
 
 ### Pentest sob demanda (`referencias/ci-defaults/pentest.yml`)
 
