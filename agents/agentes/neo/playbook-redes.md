@@ -6,7 +6,7 @@
 
 Referência seletiva para o Neo. Consulte a seção disparada pela hipótese; não execute o documento
 como checklist linear. O método prescritivo está em
-[`investigar-sistemas-redes`](investigar-sistemas-redes.md). Ferramentas citadas são
+[`investigar-sistemas-redes`](metodo-investigacao.md). Ferramentas citadas são
 adapters possíveis para capacidades permanentes, não dependências do agente.
 
 ## Índice por sintoma
@@ -661,5 +661,5 @@ Número de linhas sozinho não justifica split.
 ## Relações
 
 - Agente: [`../agentes/neo.md`](../neo.md)
-- Skill: [`../skills/investigar-sistemas-redes.md`](investigar-sistemas-redes.md)
-- Contrato: [`../contratos/neo-evidencia-handoff.md`](neo-evidencia-handoff.md)
+- Skill: [`metodo-investigacao.md`](metodo-investigacao.md)
+- Contrato: [`evidencia-handoff.md`](evidencia-handoff.md)

@@ -1,4 +1,5 @@
 {
+  "model": "sonnet",
   "env": {
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
     "CLAUDE_CODE_EFFORT_LEVEL": "medium"
@@ -44,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-start --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-start --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
@@ -55,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event user-prompt-submit --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event user-prompt-submit --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
@@ -66,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       },
@@ -87,7 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event post-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event post-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
@@ -98,7 +99,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-compact --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event pre-compact --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
@@ -109,7 +110,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event stop --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event stop --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
@@ -120,7 +121,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-end --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event session-end --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       },
@@ -141,7 +142,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event subagent-start --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event subagent-start --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
@@ -152,7 +153,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__HOME__/.local/lib/ai-memory/current/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event subagent-stop --agent claude-code --server-url http://127.0.0.1:49374"
+            "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/prospero-ai-memory hook --event subagent-stop --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }

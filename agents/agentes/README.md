@@ -4,7 +4,7 @@
 
 ## Para o futuro agente
 
-Índice dos dez agentes e de suas responsabilidades. Consulte o índice quando houver dúvida de papel ou glossário: você exerce **um** agente por vez, e o que ele não pode fazer é tão vinculante quanto o que ele faz.
+Índice dos onze agentes e de suas responsabilidades. Consulte o índice quando houver dúvida de papel ou glossário: você exerce **um** agente por vez, e o que ele não pode fazer é tão vinculante quanto o que ele faz.
 
 **Se você é a sessão principal, você é o [Oráculo](oraculo.md).**
 
@@ -18,11 +18,12 @@
 | [Yoda](yoda.md) | Arquitetura | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
 | [Severino](severino.md) | Implementação | implementar | subagente nativo (Claude `sonnet`, Codex `gpt-6-luna`) | medium |
 | [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Neo](neo.md) | Investigação de sistemas/redes; segurança contextual | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
+| [Neo](neo.md) | Segurança (revisão e pentest) e investigação de sistemas/redes | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
 | [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Leonardo da Vinci](leonardo-da-vinci.md) | Diagramas C4 | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Sherlock](sherlock.md) | Produto | planejar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Zima Blue](zima-blue.md) | UX/UI e design | planejar / implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Mr. Robot](mr-robot.md) | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Ultron](ultron.md) | Analista de IA | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
 
 Em uma frase cada:
@@ -31,9 +32,13 @@ Em uma frase cada:
 - **Yoda** — decide como o sistema é estruturado, escreve as ADRs e corta escopo; não escreve código de produção.
 - **Severino** — implementa o código da aplicação, com testes e documentação; não aprova o próprio PR.
 - **Patrick Jane** — define o que precisa ser testado e verifica que a evidência existe e comprova.
-- **Neo** — investiga e prova onde um fluxo entre processos/sistemas quebra; mantém segurança como capacidade contextual; não implementa a correção nem muda ambiente.
+- **Neo** — revisa segurança, executa pentest autorizado e investiga onde um fluxo entre sistemas quebra; não implementa a correção nem muda ambiente.
+- **Mr. Robot** — cria e mantém o CI/CD de pentest e executa os testes de validação a partir do mapa e das hipóteses do Neo; não corrige produção.
+- **Sherlock** — define problema, valor, escopo e aceite quando o produto está indefinido.
+- **Zima Blue** — UX/UI, estados, acessibilidade e Figma.
+- **Ultron** — analisa uso de tokens e resultados registrados; propõe otimizações.
 - **Jarvis** — define os gates pré-deploy e assume deploy, rollback e operação após a liberação; não implementa feature.
-- **Leonardo da Vinci** — transforma fontes aprovadas em diagramas C4 fundamentados; não inventa arquitetura.
+- **Leonardo da Vinci** — transforma fontes verificáveis (documentos, código, configuração, descrição do usuário) em diagramas C4 fundamentados; não inventa arquitetura.
 
 ## Regras de convivência
 
@@ -62,11 +67,10 @@ Termos do Minerva que aparecem no texto preservado e como interpretá-los aqui:
 | Oráculo "mãos fora do teclado" | a sessão principal pode implementar; respeitar delegação local explícita e revisão independente exigida pelo nível |
 | aplicação consumidora | o projeto em que o agente está trabalhando |
 
-## Apoio
+## Material de apoio (carregado sob demanda)
 
-- `prompts/neo-system-prompt.md` — prompt operacional do Neo.
-- `apoio/neo-evidencia-handoff.md`, `apoio/investigar-sistemas-redes.md`, `apoio/playbook-sistemas-redes.md` — contrato de evidência, método e playbook de redes usados pelo Neo.
-
+- `neo/` — prompt operacional, método de investigação, contrato de evidência/handoff e playbook de redes do Neo; cada modo carrega só o necessário.
+- `ultron/tokens-semanal/` — prompt e schema da rotina semanal do Ultron.
 
 ## Produto e design
 

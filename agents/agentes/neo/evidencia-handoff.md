@@ -176,5 +176,5 @@ topologia específica não migram para a identidade do Neo.
 ## Relações
 
 - [`../agentes/neo.md`](../neo.md)
-- [`../skills/investigar-sistemas-redes.md`](investigar-sistemas-redes.md)
-- [`../playbooks/playbook-sistemas-redes.md`](playbook-sistemas-redes.md)
+- [`metodo-investigacao.md`](metodo-investigacao.md)
+- [`playbook-redes.md`](playbook-redes.md)

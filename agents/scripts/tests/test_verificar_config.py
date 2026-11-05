@@ -17,6 +17,18 @@ class VerificarConfigTests(unittest.TestCase):
             path.write_text('model = "gpt-6.1-sol"\nmodel_reasoning_effort = "high"\n', encoding="utf-8")
             self.assertTrue(any("low/medium" in item for item in verificar.validate_models([path])))
 
+    def test_neo_pode_usar_high_por_excecao_de_seguranca(self):
+        path = ROOT / "codex/agents/neo.toml"
+        self.assertEqual(verificar.validate_models([path]), [])
+
+    def test_high_fora_do_neo_continua_proibido(self):
+        path = ROOT / "codex/agents/severino.toml"
+        original = path.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory(dir=ROOT / "codex/agents") as directory:
+            copia = Path(directory) / "neo.toml"  # mesmo nome, outro caminho: exceção não vale
+            copia.write_text(original.replace('"medium"', '"high"'), encoding="utf-8")
+            self.assertTrue(any("low/medium" in item for item in verificar.validate_models([copia])))
+
     def test_rejeita_toml_invalido(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             path = Path(directory) / "broken.toml"

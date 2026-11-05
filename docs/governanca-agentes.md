@@ -2,7 +2,7 @@
 
 A política canônica está em [agents/rules.md](../agents/rules.md). O [AGENTS.md](../agents/AGENTS.md) aponta para ela; este documento e o SVG servem à navegação.
 
-![Mapa da governança](../assets/governanca-agentes.svg)
+![Mapa da governança](assets/governanca-agentes.svg)
 
 ## Classificação e execução
 

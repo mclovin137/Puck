@@ -280,5 +280,209 @@ class MonitorTokensTests(unittest.TestCase):
             db.close()
 
 
+SECRET_DIR = "/home/PRIVATE_USER/PRIVATE_PROJECT"
+
+
+def claude_msg(msg_id, blocks, usage=None, ts=None):
+    return line({"type": "assistant", "timestamp": ts or datetime.now(timezone.utc).isoformat(), "sessionId": "claude-session",
+                 "message": {"id": msg_id, "model": "claude-test", "content": blocks,
+                             "usage": usage or {"input_tokens": 10, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 5, "output_tokens": 50}}})
+
+
+def tool(name, path, tid):
+    key = "notebook_path" if name == "NotebookEdit" else "file_path"
+    return {"type": "tool_use", "id": tid, "name": name, "input": {key: f"{SECRET_DIR}/{path}", "content": "PRIVATE_CONTENT"}}
+
+
+def patch(*entries):
+    return "*** Begin Patch\n" + "".join(f"*** {kind} File: {SECRET_DIR}/{path}\n@@\n+PRIVATE_CONTENT\n" for kind, path in entries) + "*** End Patch\n"
+
+
+class ActivityTests(unittest.TestCase):
+    def test_classify_path_categories(self):
+        c = monitor.classify_path
+        self.assertEqual(c("src/app.py"), "codigo")
+        self.assertEqual(c("hooks/guard.sh"), "codigo")
+        self.assertEqual(c("src/tests/test_app.py"), "teste")
+        self.assertEqual(c("web/app.spec.ts"), "teste")
+        self.assertEqual(c("pkg/foo_test.go"), "teste")
+        self.assertEqual(c("docs/guia.md"), "documentacao")
+        self.assertEqual(c("README"), "documentacao")
+        self.assertEqual(c("docs/adr/0001-x.txt"), "documentacao")
+        self.assertEqual(c("diagrama.puml"), "documentacao")
+        self.assertEqual(c("tests/README.md"), "documentacao")
+        self.assertEqual(c("package.json"), "configuracao")
+        self.assertEqual(c(".github/workflows/ci.yml"), "configuracao")
+        self.assertEqual(c("Dockerfile"), "configuracao")
+        self.assertEqual(c("C:\\x\\y.PY"), "codigo")
+
+    def test_activity_from_counts_dominant_tie_and_none(self):
+        self.assertEqual(monitor.activity_from_counts([0, 0, 0, 0]), "sem_escrita")
+        self.assertEqual(monitor.activity_from_counts([3, 1, 0, 0]), "codigo")
+        self.assertEqual(monitor.activity_from_counts([1, 0, 1, 0]), "mista")
+
+    def test_claude_activities_split_records_privacy_and_reprocess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "claude"
+            root.mkdir()
+            path = root / "s.jsonl"
+            path.write_bytes(b"".join([
+                claude_msg("m-code", [{"type": "thinking", "thinking": "PRIVATE_PROMPT"}]),
+                claude_msg("m-code", [tool("Write", "src/a.py", "t1"), tool("Edit", "src/b.py", "t2")]),
+                claude_msg("m-test", [tool("MultiEdit", "tests/test_a.py", "t3")]),
+                claude_msg("m-doc", [tool("Write", "docs/a.md", "t4")]),
+                claude_msg("m-cfg", [tool("Edit", "pyproject.toml", "t5")]),
+                claude_msg("m-nb", [tool("NotebookEdit", "src/n.ipynb", "t6")]),
+                claude_msg("m-mixed", [tool("Write", "src/a.py", "t7"), tool("Write", "docs/a.md", "t8")]),
+                claude_msg("m-dom", [tool("Write", "docs/a.md", "t9"), tool("Write", "docs/b.md", "t10"), tool("Write", "src/a.py", "t11")]),
+                claude_msg("m-read", [{"type": "tool_use", "id": "t12", "name": "Read", "input": {"file_path": f"{SECRET_DIR}/x.py"}}]),
+                claude_msg("m-text", [{"type": "text", "text": "PRIVATE_OUTPUT"}]),
+            ]))
+            db = sqlite3.connect(Path(tmp) / "u.sqlite3")
+            monitor.init_db(db)
+            monitor.ingest(db, "claude", root)
+            monitor.ingest(db, "claude", root, reprocess=True)  # idempotente
+            got = dict(db.execute("SELECT event_id,activity FROM usage").fetchall())
+            self.assertEqual(got, {"m-code": "codigo", "m-test": "teste", "m-doc": "documentacao", "m-cfg": "configuracao",
+                                   "m-nb": "codigo", "m-mixed": "mista", "m-dom": "documentacao", "m-read": "sem_escrita", "m-text": "sem_escrita"})
+            self.assertEqual(db.execute("SELECT files_codigo,files_documentacao FROM usage WHERE event_id='m-dom'").fetchone(), (1, 2))
+            self.assertEqual(db.execute("SELECT files_codigo FROM usage WHERE event_id='m-code'").fetchone(), (2,))
+            dump = repr(db.execute("SELECT * FROM usage").fetchall()) + repr(db.execute("SELECT * FROM file_meta").fetchall())
+            for secret in ("PRIVATE_USER", "PRIVATE_PROJECT", "PRIVATE_CONTENT", "src/a.py", "a.md", "PRIVATE_OUTPUT"):
+                self.assertNotIn(secret, dump)
+            report = monitor.json_report(db, 7)
+            rows = {a["categoria"]: a for a in report["por_atividade"]["por_cliente"][0]["atividades"]}
+            self.assertEqual(rows["codigo"]["respostas"], 2)
+            self.assertEqual(rows["codigo"]["arquivos_escritos"], 3)
+            self.assertEqual(rows["codigo"]["tokens"]["saida"], 100)
+            self.assertEqual(rows["codigo"]["saida_por_arquivo"], 33.33)
+            self.assertEqual(rows["sem_escrita"]["arquivos_escritos"], None)
+            self.assertEqual(round(sum(a["participacao_saida_pct"] for a in rows.values()), 1), 100.0)
+            self.assertNotIn("PRIVATE", json.dumps(report) + monitor.summarize(db, 7))
+            self.assertIn("Atividade (claude)", monitor.summarize(db, 7))
+            db.close()
+
+    def test_codex_activities_attach_to_next_own_response_and_privacy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "codex"
+            root.mkdir()
+            tid = "33333333-3333-4333-8333-333333333333"
+            now = datetime.now(timezone.utc).isoformat()
+            usage = lambda rid: line({"type": "token_usage_record", "timestamp": now, "payload": {"thread_id": tid, "turn_id": "t", "id": rid, "usage": {"input_tokens": 100, "output_tokens": 20}}})
+            call = lambda cid, text, kind="custom_tool_call": line({"type": "response_item", "payload": {"type": kind, "name": "apply_patch", "call_id": cid, "input": text}})
+            shell_patch = line({"type": "response_item", "payload": {"type": "function_call", "name": "exec_command", "call_id": "sh", "arguments": json.dumps({"cmd": "apply_patch <<'EOF'\n" + patch(("Add", "docs/x.md")) + "EOF"})}})
+            (root / f"rollout-{tid}.jsonl").write_bytes(b"".join([
+                line({"type": "session_meta", "payload": {"id": tid}}),
+                line({"type": "turn_context", "payload": {"turn_id": "t", "model": "gpt-test"}}),
+                call("c1", patch(("Add", "src/a.py"), ("Update", "src/b.py"))), usage("r-code"),
+                call("c2", patch(("Update", "tests/test_a.py"))), usage("r-test"),
+                shell_patch, usage("r-doc"),
+                call("c4", patch(("Update", "ci/config.yaml"))), usage("r-cfg"),
+                call("c5", patch(("Add", "src/a.py"), ("Delete", "docs/old.md"))), usage("r-mixed"),
+                line({"type": "response_item", "payload": {"type": "function_call", "name": "exec_command", "call_id": "rd", "arguments": "{\"cmd\":\"cat src/a.py\"}"}}), usage("r-read"),
+            ]))
+            db = sqlite3.connect(Path(tmp) / "u.sqlite3")
+            monitor.init_db(db)
+            monitor.ingest(db, "codex", root)
+            monitor.ingest(db, "codex", root, reprocess=True)
+            got = {k.split(":", 1)[1]: v for k, v in db.execute("SELECT event_id,activity FROM usage")}
+            self.assertEqual(got, {"r-code": "codigo", "r-test": "teste", "r-doc": "documentacao", "r-cfg": "configuracao", "r-mixed": "mista", "r-read": "sem_escrita"})
+            dump = repr(db.execute("SELECT * FROM usage").fetchall()) + repr(db.execute("SELECT * FROM file_meta").fetchall())
+            for secret in ("PRIVATE", "src/a.py", "docs/x.md", "apply_patch"):
+                self.assertNotIn(secret, dump)
+            db.close()
+
+    def test_shell_write_targets_detects_and_avoids_false_positives(self):
+        t = monitor.shell_write_targets
+        self.assertEqual(t("sed -i 's/a/b/' src/a.py"), ["src/a.py"])
+        self.assertEqual(t("sed -i.bak -e 's/a/b/' x.md y.md"), ["x.md", "y.md"])
+        self.assertEqual(t("perl -pi -e 's/a/b/' a.pl"), ["a.pl"])
+        self.assertEqual(t("echo hi > out.json"), ["out.json"])
+        self.assertEqual(t("echo hi >> docs/a.md"), ["docs/a.md"])
+        self.assertEqual(t("make 2>&1 | tee -a build.log"), ["build.log"])
+        self.assertEqual(t("cp a.py b/c.py && mv x y.md"), ["b/c.py", "y.md"])
+        self.assertEqual(t("cat > src/x.py <<'EOF'\nprint(1 > 2)\nEOF"), ["src/x.py"])
+        for command in ("ls 2>&1", "ls > /dev/null 2>&1", "grep 'a>b' f.py", "echo a > $F", "echo a > /tmp/x",
+                        "python3 - <<'EOF'\nopen('x.py','w').write('a')\nEOF", "cat src/a.py", "echo 'aberta"):
+            self.assertEqual(t(command), [], command)
+
+    def test_shell_writes_claude_and_codex_origin_counts_and_privacy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            croot, xroot = Path(tmp) / "claude", Path(tmp) / "codex"
+            croot.mkdir(); xroot.mkdir()
+            bash = lambda tid, cmd: {"type": "tool_use", "id": tid, "name": "Bash", "input": {"command": cmd}}
+            (croot / "s.jsonl").write_bytes(b"".join([
+                claude_msg("c-sh", [bash("b1", f"sed -i 's/a/b/' {SECRET_DIR}/src/a.py")]),
+                claude_msg("c-mix", [tool("Write", "docs/a.md", "w1"), bash("b2", f"echo x > {SECRET_DIR}/src/b.py"), bash("b3", f"echo y >> {SECRET_DIR}/src/c.py")]),
+                claude_msg("c-fp", [bash("b4", "ls 2>&1 > /dev/null; grep 'a>b' f")]),
+            ]))
+            tid = "44444444-4444-4444-8444-444444444444"
+            now = datetime.now(timezone.utc).isoformat()
+            usage = lambda rid: line({"type": "token_usage_record", "timestamp": now, "payload": {"thread_id": tid, "turn_id": "t", "id": rid, "usage": {"input_tokens": 100, "output_tokens": 20}}})
+            execc = lambda cid, cmd: line({"type": "response_item", "payload": {"type": "function_call", "name": "exec_command", "call_id": cid, "arguments": json.dumps({"cmd": cmd})}})
+            (xroot / f"rollout-{tid}.jsonl").write_bytes(b"".join([
+                line({"type": "session_meta", "payload": {"id": tid}}),
+                line({"type": "turn_context", "payload": {"turn_id": "t", "model": "gpt-test"}}),
+                execc("e1", f"cat > {SECRET_DIR}/docs/n.md <<'EOF'\nPRIVATE_CONTENT\nEOF"), usage("x-doc"),
+                execc("e2", "echo ok 2>&1 | tee -a /dev/null"), usage("x-none"),
+            ]))
+            db = sqlite3.connect(Path(tmp) / "u.sqlite3")
+            monitor.init_db(db)
+            monitor.ingest(db, "claude", croot); monitor.ingest(db, "codex", xroot)
+            monitor.ingest(db, "claude", croot, reprocess=True)
+            rows = {k.split(":")[-1]: v for k, *v in db.execute("SELECT event_id,activity,files_shell,files_codigo,files_documentacao FROM usage")}
+            self.assertEqual(rows["c-sh"], ["codigo", 1, 1, 0])
+            self.assertEqual(rows["c-mix"], ["codigo", 2, 2, 1])
+            self.assertEqual(rows["c-fp"], ["sem_escrita", 0, 0, 0])
+            self.assertEqual(rows["x-doc"], ["documentacao", 1, 0, 1])
+            self.assertEqual(rows["x-none"], ["sem_escrita", 0, 0, 0])
+            dump = repr(db.execute("SELECT * FROM usage").fetchall())
+            for secret in ("PRIVATE", "src/a.py", "sed -i", "n.md"):
+                self.assertNotIn(secret, dump)
+            report = monitor.json_report(db, 7)
+            claude = next(c for c in report["por_atividade"]["por_cliente"] if c["cliente"] == "claude")
+            self.assertEqual(claude["resumo"]["arquivos_escritos"], 4)
+            self.assertEqual(claude["resumo"]["arquivos_via_shell"], 3)
+            self.assertEqual(claude["resumo"]["arquivos_via_ferramenta"], 1)
+            self.assertEqual(claude["resumo"]["respostas_sem_escrita"], 1)
+            self.assertEqual(claude["resumo"]["turnos_sem_escrita_por_arquivo_escrito"], 0.25)
+            self.assertEqual(claude["resumo"]["contexto_medio_por_resposta"], 115)
+            self.assertEqual(claude["resumo"]["percentil_90_contexto"], 115)
+            self.assertIn("via shell", monitor.summarize(db, 7))
+            self.assertNotIn("PRIVATE", json.dumps(report))
+            db.close()
+
+    def test_context_metrics_zero_denominators_are_nd(self):
+        self.assertIsNone(monitor.percentile_90([]))
+        self.assertEqual(monitor.percentile_90(list(range(1, 11))), 9)
+        summary = monitor.activity_summary([{"activity": "sem_escrita", "input_tokens": None}])
+        self.assertIsNone(summary["turnos_sem_escrita_por_arquivo_escrito"])
+        self.assertIsNone(summary["contexto_medio_por_resposta"])
+        self.assertEqual(summary["respostas_com_entrada"], 0)
+
+    def test_old_database_migrates_and_reports_nd_then_reprocess_fills(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dbfile = Path(tmp) / "old.sqlite3"
+            db = sqlite3.connect(dbfile)
+            db.execute("CREATE TABLE usage (client TEXT NOT NULL,event_id TEXT NOT NULL,timestamp TEXT,session_id TEXT,parent_id TEXT,role TEXT,model TEXT,effort TEXT,input_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,output_tokens INTEGER,reasoning_tokens INTEGER,PRIMARY KEY(client,event_id))")
+            now = datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT INTO usage VALUES ('claude','m-code',?, 's',NULL,'worker','claude-test','medium',115,100,5,50,NULL)", (now,))
+            db.commit()
+            # relatório sem migração: colunas ausentes => n/d
+            report = monitor.json_report(db, 7)
+            self.assertEqual([a["categoria"] for a in report["por_atividade"]["por_cliente"][0]["atividades"]], ["n/d"])
+            monitor.init_db(db)
+            self.assertEqual(db.execute("SELECT activity FROM usage").fetchone(), (None,))
+            root = Path(tmp) / "claude"
+            root.mkdir()
+            (root / "s.jsonl").write_bytes(claude_msg("m-code", [tool("Write", "src/a.py", "t1")], {"input_tokens": 10, "output_tokens": 50}))
+            monitor.ingest(db, "claude", root, reprocess=True)
+            self.assertEqual(db.execute("SELECT activity,input_tokens,cache_read_tokens,output_tokens,role FROM usage").fetchone(), ("codigo", 115, 100, 50, "worker"))
+            by_agent = monitor.json_report(db, 7)["por_atividade"]["por_agente"]
+            self.assertEqual(by_agent[0]["agente"], "worker")
+            self.assertEqual(by_agent[0]["atividades"][0]["categoria"], "codigo")
+            db.close()
+
+
 if __name__ == "__main__":
     unittest.main()

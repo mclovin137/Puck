@@ -12,15 +12,15 @@ description = "Arquiteto — define a arquitetura, valida se ela está sendo seg
 config_file = "agents/yoda.toml"
 
 [agents.severino]
-description = "Atuar conforme definição canônica e níveis/gatilhos de ~/.agents/rules.md, sem cadeia documental ou QA universal."
+description = "Implementador. Delegue código de produção, testes, migrations, pipeline-as-code e documentação afetada de uma tarefa com aceite claro; aplica o nível leve/normal/crítica e TDD quando viável. Não aprova o próprio trabalho nem faz merge."
 config_file = "agents/severino.toml"
 
 [agents.patrick_jane]
-description = "Atuar conforme definição canônica e níveis/gatilhos de ~/.agents/rules.md, sem cadeia documental ou QA universal."
+description = "QA. Delegue estratégia de testes e avaliação de evidências: casos de sucesso/erro/borda/autorização/concorrência, suficiência da suíte e QA independente de mudança crítica. Não implementa a feature."
 config_file = "agents/patrick_jane.toml"
 
 [agents.neo]
-description = "Investigador agnóstico de sistemas, redes e comunicação distribuída. Delegue diagnóstico end-to-end, sockets, DNS, rotas, transportes, TLS, HTTP e também os gates contextuais de segurança (diff, CI, credenciais, dependências, hooks). Investiga e prova; não corrige nem muda ambiente."
+description = "Segurança e investigação de sistemas. Delegue revisão de segurança de diff/PR (auth, autorização, entrada/saída, segredos, dependências, CI, hooks, config de agentes), mapa de superfície e triagem de achados do pentest (executado pelo Mr. Robot) e diagnóstico end-to-end de redes (DNS, sockets, TLS, HTTP). Investiga e prova; não corrige nem muda ambiente."
 config_file = "agents/neo.toml"
 
 [agents.jarvis]
@@ -28,7 +28,7 @@ description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, d
 config_file = "agents/jarvis.toml"
 
 [agents.leonardo_da_vinci]
-description = "Leonardo da Vinci — especialista em planejar e revisar diagramas C4 a partir de fontes aprovadas. Avalia suficiência dos níveis C1 a C4, gera apenas níveis fundamentados em arquivos separados e registra lacunas sem inventar fatos, stack ou topologia."
+description = "Leonardo da Vinci — diagramas C4 PlantUML a partir de fontes verificáveis: documentos (HLD/ADR/FDD/PRD/README), código, manifests, IaC/compose, CI, evidências coletadas ou descrição do usuário. Gera só níveis fundamentados e registra lacunas e conflitos sem inventar fatos, stack ou topologia."
 config_file = "agents/leonardo_da_vinci.toml"
 
 [mcp_servers.context7]
@@ -41,8 +41,39 @@ bearer_token_env_var = "NEON_API_KEY"
 
 [mcp_servers.ai-memory]
 url = "http://127.0.0.1:49374/mcp"
-default_tools_approval_mode = "approve"
+default_tools_approval_mode = "prompt"
 bearer_token_env_var = "AI_MEMORY_AUTH_TOKEN"
+# Fecha por padrão (ferramentas novas pedem confirmação); só leitura é aprovada automaticamente.
+
+[mcp_servers.ai-memory.tools.memory_query]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_recent]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_status]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_read_page]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_handoff_list]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_message_list]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_briefing]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_explore]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_read_session_observations]
+approval_mode = "approve"
+
+[mcp_servers.ai-memory.tools.memory_lint]
+approval_mode = "approve"
 
 [marketplaces.pessoal]
 source_type = "local"
@@ -61,3 +92,7 @@ config_file = "agents/zima_blue.toml"
 [agents.ultron]
 description = "Ultron — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM."
 config_file = "agents/ultron.toml"
+
+[agents.mr_robot]
+description = "Mr. Robot — pentest e validação ofensiva. Delegue a criação/manutenção do CI/CD de pentest de um projeto (pentest.yml, scripts/pentest, specs Playwright de segurança) e a execução de testes autorizados em ambiente efêmero, a partir do mapa de superfície e das hipóteses do Neo. Não corrige o código de produção nem testa alvo fora do escopo."
+config_file = "agents/mr_robot.toml"

@@ -3,10 +3,15 @@
 # Exclui credenciais, históricos, caches, arquivo morto e dados específicos da máquina.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-rsync -a --delete --exclude '_arquivo/' --exclude '.git/' --exclude '.config-ia-repo' "$HOME/.agents/" "$repo/agents/"
+# Skills clonadas de upstream (ex.: humanizer) mantêm só o que o agente usa; empacotamento do upstream fica fora.
+rsync -a --delete --exclude '_arquivo/' --exclude '.git/' --exclude '.config-ia-repo' --exclude '__pycache__/' \
+  --exclude 'skills/humanizer/.github/' --exclude 'skills/humanizer/.cursor-plugin/' --exclude 'skills/humanizer/.claude-plugin/' \
+  --exclude 'skills/humanizer/scripts/' --exclude 'skills/humanizer/CHANGELOG.md' --exclude 'skills/humanizer/README.md' \
+  --exclude 'skills/humanizer/AGENTS.md' \
+  "$HOME/.agents/" "$repo/agents/"
 mkdir -p "$repo/claude/agents" "$repo/codex/agents"
 rsync -a --delete "$HOME/.claude/agents/" "$repo/claude/agents/"
-jq 'del(.skipDangerousModePermissionPrompt, .model, .effortLevel, .theme, .agentPushNotifEnabled)' "$HOME/.claude/settings.json" > "$repo/claude/settings.json"
+jq 'del(.skipDangerousModePermissionPrompt, .effortLevel, .theme, .agentPushNotifEnabled)' "$HOME/.claude/settings.json" > "$repo/claude/settings.json"
 rsync -a --delete "$HOME/.codex/agents/" "$repo/codex/agents/"
 cp "$HOME/.codex/hooks.json" "$repo/codex/hooks.json"
 # config.toml sem confiança de projetos, estado de hooks, avisos e preferências de TUI (específicos da máquina).

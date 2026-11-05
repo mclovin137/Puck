@@ -2,6 +2,22 @@
 
 Fonte canônica global de níveis, aceite, testes, documentação e liberação. O [AGENTS.md](AGENTS.md) é a entrada; skills e papéis aplicam esta política sem redefini-la. Regras locais explícitas prevalecem até serem alteradas no próprio projeto. Não alegar que instalar esta configuração flexibilizou um `docs/rules.md` local mais restritivo.
 
+## Ordem de prioridades
+
+Em todo projeto e em toda decisão de agente, quando dois objetivos conflitarem, vence o primeiro desta lista:
+
+1. **Segurança** — segredos, autorização por recurso, integridade e privacidade dos dados, cadeia de suprimentos (dependências, hooks, CI e a própria configuração de IA).
+2. **Desempenho** — eficiência do software entregue (latência, recursos, escalabilidade) e da execução dos agentes (tokens, contexto, processos por chamada).
+3. **Qualidade de código** — correção, clareza, testes pertinentes e aderência à arquitetura aceita.
+4. **Tempo de desenvolvimento** — prazo e conveniência.
+
+Consequências práticas:
+
+- Economia de tokens ou prazo nunca dispensa verificação de segurança exigida pelo nível; teto de esforço não se aplica ao parecer de segurança de mudança crítica (ver [esforço](#esforço-modelos-e-custo)).
+- Ganho de desempenho que reduza controle de segurança é rejeitado; atalho que reduza qualidade para ganhar tempo exige registro explícito como dívida na tarefa/PR.
+- Em empate dentro do mesmo item, escolher o mais reversível e o mais simples.
+- Projetos registram esta ordem em `docs/rules.md`; podem endurecê-la, não invertê-la sem decisão explícita do usuário.
+
 ## Invariantes obrigatórias
 
 - Preservar segurança, autorização por recurso, integridade dos dados e contratos aceitos. Não versionar segredos, expor dados sensíveis ou contornar scanners e permissões.
@@ -32,8 +48,11 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 ## Esforço, modelos e custo
 
 - Esforços permitidos nesta configuração: `low` e `medium`; `medium` é o teto. Use `low` para tarefas mecânicas quando a ferramenta permitir e a qualidade esperada não cair. Não aumente a configuração global medium por rotina.
-- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda e Neo em análise arquitetural ou de segurança difícil. QA, Leonardo da Vinci, Jarvis, Sherlock e Zima Blue usam Sonnet em medium quando acionados.
-- Codex: Severino usa Luna em medium; especialistas usam Sol em medium. Manter essa escolha proporcional à tarefa.
+- **Exceção de segurança:** Neo usa `high`, pois só é acionado por gatilho de segurança/controles ou diagnóstico difícil. Nenhum outro adaptador passa de medium; `scripts/verificar-config.py` impõe a exceção nos TOML do Codex e `test_config_economia.py` nos adaptadores Claude.
+- Sessão principal (Oráculo) no Claude: Sonnet por padrão em `claude/settings.json`; trocar para Opus (`/model`) na sessão que classificar mudança crítica ou decidir arquitetura difícil. A sessão principal concentra cerca de 2/3 do consumo observado; o modelo dela pesa mais que o dos subagentes.
+- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda e Neo em análise arquitetural ou de segurança difícil. QA, Leonardo da Vinci, Jarvis, Sherlock, Zima Blue e Mr. Robot usam Sonnet em medium quando acionados.
+- Codex: Severino usa Luna em medium; especialistas usam Sol em medium (Neo em high). Manter essa escolha proporcional à tarefa.
+- Não usar agentes genéricos (`worker`, `general-purpose`) quando houver papel próprio; agentes legados de projetos (ex.: `backend-dev`, `qa`) devem ser migrados com `adequar-projeto`.
 - Escolha modelo e esforço no começo de cada bloco de trabalho, pelo risco e pela competência. Evite repetir decisões de configuração durante fatias do mesmo bloco.
 - Quando Severino puder implementar, não use worker genérico mais caro. Economia é avaliada por custo observado por tarefa concluída; não há percentual garantido.
 
@@ -45,7 +64,8 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 | Zima Blue | Fluxo visual relevante, UX/UI, estados, acessibilidade ou Figma |
 | Yoda | Estrutura, fronteiras, contratos, tecnologia ou governança material |
 | Patrick Jane | Estratégia incerta, fluxo complexo, invariantes, concorrência ou QA de mudança crítica |
-| Neo | Entrada não confiável, autorização, segredos, dependências, hooks, permissões ou redução de checks |
+| Neo | Entrada não confiável, autorização, segredos, dependências, hooks, permissões ou redução de checks; mapa de superfície e triagem de achados do pentest |
+| Mr. Robot | Pentest pedido em sessão dedicada, criação/alteração do CI/CD de pentest, release com superfície nova ou revalidação de vulnerabilidade corrigida; nunca em toda tarefa |
 | Jarvis | Ambiente, publicação, recuperação, observabilidade, recursos ou custo |
 | Leonardo da Vinci | Diagrama necessário para esclarecer topologia/fluxo; somente níveis apoiados pelas fontes |
 
@@ -54,6 +74,33 @@ Um especialista pode ser o único revisor de uma mudança normal, conforme compe
 Refinar uma vez por bloco com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
 A sessão principal pode implementar em qualquer nível dentro do escopo autorizado; revisão independente permanece quando exigida. Quando projeto exigir delegação, respeitar a regra local. Sem agente disponível, registrar revisão pendente e preparar PR; não simular consenso nem declarar pronto para merge.
+
+## Economia de contexto
+
+Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura, busca, comandos, resposta) e cada uma reenvia o contexto inteiro (130–230k tokens). O custo é **número de turnos × tamanho do contexto**; reduzir os dois, sem cortar verificação exigida (segurança vem antes, ver [prioridades](#ordem-de-prioridades)).
+
+**Menos turnos**
+
+- Agrupar leituras, buscas e comandos independentes numa mesma resposta (chamadas em paralelo); sequencial só quando um resultado decide o próximo.
+- Planejar a leitura antes: `grep`/`glob` para localizar, depois ler só os trechos; não abrir arquivo para "dar uma olhada".
+- Editar com a ferramenta de edição em poucas chamadas maiores e coerentes, não em várias micro-edições; não reler arquivo recém-editado para conferir (a ferramenta já falha se não aplicou).
+- Não repetir comando cujo resultado já está no contexto e continua válido; reutilizar evidência pelo SHA.
+
+**Contexto menor**
+
+- Uma sessão por bloco de trabalho; ao trocar de assunto ou concluir o bloco, registrar handoff e começar sessão nova em vez de arrastar contexto antigo.
+- Saída longa (logs, diffs, relatórios, JSON) vai para arquivo; no contexto entra só o resumo ou o trecho pertinente (`| tail`, `| head`, filtros, `--stat`).
+- Ler por intervalo (`offset`/`limit`) arquivos grandes; diff em dois tempos (`--stat`, depois só arquivos de risco); nunca despejar o patch ou o log inteiro.
+- Exploração ampla (muitos arquivos, "onde está X") vai para subagente de leitura barato (Explore/Haiku no Claude, Luna no Codex), que devolve só a conclusão; o contexto dele é descartado.
+- Reutilizar o mapa do projeto (`mapear-codebase`) salvo na memória em vez de reexplorar a cada sessão; atualizar só o que mudou.
+- Skills e definições de agente são autossuficientes; material de apoio, playbooks e UPSTREAM só sob demanda e no trecho necessário.
+
+**Subagentes**
+
+- Delegar só quando o ganho (paralelismo, independência, contexto isolado) superar o custo de começar do zero; briefing autocontido e curto, com arquivos e critério de pronto, para o agente não reexplorar.
+- Pedir ao subagente saída curta e estruturada; logs e evidências longas em arquivo.
+
+**Acompanhamento (Ultron, não é gate):** `turnos_sem_escrita_por_arquivo_escrito` ≤ 6 e `contexto_medio_por_resposta` ≤ 120k por cliente; acima disso, o relatório semanal aponta a prática a aplicar.
 
 ## Testes e evidências
 

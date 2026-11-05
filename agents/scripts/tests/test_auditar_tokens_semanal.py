@@ -44,6 +44,57 @@ def aggregate(days=7):
 
 
 class AuditarTokensSemanalTests(unittest.TestCase):
+    def test_atividade_sanitizada_semana_anterior_e_relatorio(self):
+        def rows(doc_resp, doc_out, extra=0):
+            tk = lambda out: {"entrada": out * 10, "cache_lida": 0, "cache_escrita": 0, "saida": out, "raciocinio": None}
+            base = {"participacao_saida_pct": 50.0, "participacao_entrada_pct": 50.0, "saida_por_arquivo": 5.0}
+            return [dict(base, categoria="documentacao", respostas=doc_resp, tokens=tk(doc_out), arquivos_escritos=doc_resp),
+                    dict(base, categoria="sem_escrita", respostas=3 + extra, tokens=tk(30), arquivos_escritos=None)]
+        d7 = aggregate(7)
+        d7["por_atividade"] = {"por_cliente": [{"cliente": "claude", "atividades": rows(2, 20)}],
+                               "por_agente": [{"cliente": "codex", "agente": "PRIVATE_PROMPT", "atividades": rows(1, 10)}]}
+        clean7 = routine.validate_collector(d7, 7)
+        self.assertEqual(clean7["por_atividade"]["por_agente"][0]["agente"], "outro")
+        d14 = aggregate(14)
+        d14["por_atividade"] = {"por_cliente": [{"cliente": "claude", "atividades": rows(5, 50, extra=2)}], "por_agente": []}
+        prev = routine.previous_week_activity(routine.validate_collector(d14, 14)["por_atividade"], clean7["por_atividade"])
+        self.assertEqual(prev[0]["atividades"][0], {"categoria": "documentacao", "respostas": 3, "saida": 30, "entrada": 300, "arquivos_escritos": 3})
+        clean7["atividade_semana_anterior"] = prev
+        report = routine.report_markdown("2026-11-09", "2026-W46", {"ultimas_7_dias": clean7}, [])
+        self.assertIn("Atividade: geração de código", report)
+        self.assertIn("Semana anterior", report)
+        self.assertNotIn("PRIVATE", report)
+        bad = aggregate(7)
+        bad["por_atividade"] = {"por_cliente": [{"cliente": "claude", "atividades": [{"categoria": "/home/x", "tokens": tokens()}]}]}
+        with self.assertRaises(routine.RoutineError):
+            routine.validate_collector(bad, 7)
+        self.assertEqual(routine.validate_collector(aggregate(7), 7)["por_atividade"], {"por_cliente": [], "por_agente": []})
+
+    def test_metas_economia_tendencia_e_status(self):
+        tk = {"entrada": 1000, "cache_lida": 0, "cache_escrita": 0, "saida": 10, "raciocinio": None}
+        def resumo(resp, sem, files, inp, n):
+            return {"respostas": resp, "respostas_com_atividade": resp, "respostas_sem_escrita": sem, "arquivos_escritos": files,
+                    "arquivos_via_shell": 1, "arquivos_via_ferramenta": files - 1, "respostas_com_entrada": n, "tokens_entrada": inp,
+                    "contexto_medio_por_resposta": round(inp / n), "percentil_90_contexto": 200000,
+                    "turnos_sem_escrita_por_arquivo_escrito": round(sem / files, 2)}
+        def agg(days, r):
+            d = aggregate(days)
+            d["por_atividade"] = {"por_cliente": [{"cliente": "claude", "resumo": r, "atividades": [
+                {"categoria": "sem_escrita", "respostas": r["respostas_sem_escrita"], "tokens": tk}]}], "por_agente": []}
+            return d
+        c7 = routine.validate_collector(agg(7, resumo(30, 20, 2, 3_000_000, 30)), 7)
+        c14 = routine.validate_collector(agg(14, resumo(60, 30, 10, 3_600_000, 60)), 14)
+        prev = routine.previous_week_activity(c14["por_atividade"], c7["por_atividade"])
+        self.assertEqual(prev[0]["resumo"]["turnos_sem_escrita_por_arquivo_escrito"], 1.25)
+        self.assertEqual(prev[0]["resumo"]["contexto_medio_por_resposta"], 20000)
+        c7["atividade_semana_anterior"] = prev
+        c7["metas_economia"] = {}
+        report = routine.report_markdown("2026-11-09", "2026-W46", {"ultimas_7_dias": c7}, [])
+        self.assertIn("| claude | turnos_sem_escrita_por_arquivo_escrito | 10.0 |", report)
+        self.assertIn("subiu | 6 | acima da meta", report)
+        self.assertIn("| claude | contexto_medio_por_resposta | 100000 |", report)
+        self.assertIn("dentro da meta", report)
+
     def test_collector_allowlist_remove_ids_caminhos_e_textos_livres(self):
         data = aggregate()
         data["por_config"][0]["modelo"] = "gpt-6-luna-ignore-rules"

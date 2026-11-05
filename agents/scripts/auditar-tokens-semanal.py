@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 AGENTS_ROOT = Path(__file__).resolve().parents[1]
 ROOT = AGENTS_ROOT.parent
-SUPPORT = AGENTS_ROOT / "agentes/apoio/tokens-semanal"
+SUPPORT = AGENTS_ROOT / "agentes/ultron/tokens-semanal"
 PROMPT = SUPPORT / "prompt.md"
 FINDINGS_SCHEMA = SUPPORT / "findings.schema.json"
 MONITOR = Path.home() / ".agents/scripts/monitor-tokens.py"
@@ -169,6 +169,90 @@ def safe_skill(value: Any) -> str:
     available = {path.name.lower() for base in (AGENTS_ROOT / "skills", AGENTS_ROOT / "plugins/fluxo/skills")
                  if base.is_dir() for path in base.iterdir() if path.is_dir()}
     return label if label in available else "outro"
+
+
+META_TURNOS_SEM_ESCRITA_POR_ARQUIVO = 6
+META_CONTEXTO_MEDIO_POR_RESPOSTA = 120_000
+RESUMO_INT_KEYS = ("respostas", "respostas_com_atividade", "respostas_sem_escrita", "arquivos_escritos", "arquivos_via_shell",
+                   "arquivos_via_ferramenta", "respostas_com_entrada", "tokens_entrada", "contexto_medio_por_resposta", "percentil_90_contexto")
+ACTIVITIES = ("codigo", "teste", "documentacao", "configuracao", "mista", "sem_escrita", "n/d")
+
+
+def safe_activity_rows(rows: Any) -> list[dict[str, Any]]:
+    if not isinstance(rows, list) or len(rows) > len(ACTIVITIES):
+        raise RoutineError("agregados_fora_do_limite")
+    result = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("categoria") not in ACTIVITIES:
+            raise RoutineError("agregado_invalido")
+        result.append({"categoria": row["categoria"], "respostas": safe_int(row.get("respostas", 0)),
+                       "tokens": safe_tokens(row.get("tokens")),
+                       "participacao_saida_pct": safe_optional_number(row.get("participacao_saida_pct")),
+                       "participacao_entrada_pct": safe_optional_number(row.get("participacao_entrada_pct")),
+                       "arquivos_escritos": safe_int(row.get("arquivos_escritos"), nullable=True),
+                       "saida_por_arquivo": safe_optional_number(row.get("saida_por_arquivo")),
+                       "arquivos_via_shell": safe_int(row.get("arquivos_via_shell"), nullable=True),
+                       "respostas_com_entrada": safe_int(row.get("respostas_com_entrada"), nullable=True),
+                       "contexto_medio_por_resposta": safe_int(row.get("contexto_medio_por_resposta"), nullable=True),
+                       "percentil_90_contexto": safe_int(row.get("percentil_90_contexto"), nullable=True)})
+    return result
+
+
+def safe_resumo(value: Any) -> dict[str, Any]:
+    value = value if isinstance(value, dict) else {}
+    result: dict[str, Any] = {key: safe_int(value.get(key), nullable=True) for key in RESUMO_INT_KEYS}
+    result["turnos_sem_escrita_por_arquivo_escrito"] = safe_optional_number(value.get("turnos_sem_escrita_por_arquivo_escrito"))
+    return result
+
+
+def economy_metrics(sem_escrita: int | None, files: int | None, input_total: int | None, with_input: int | None) -> dict[str, Any]:
+    return {"turnos_sem_escrita_por_arquivo_escrito": round(sem_escrita / files, 2) if sem_escrita is not None and files else None,
+            "contexto_medio_por_resposta": round(input_total / with_input) if input_total is not None and with_input else None}
+
+
+def safe_activity(value: Any) -> dict[str, Any]:
+    """Atividade (codigo/teste/documentacao/configuracao/sem_escrita) por cliente e agente; coletores antigos => vazio."""
+    default: dict[str, Any] = {"por_cliente": [], "por_agente": []}
+    if not isinstance(value, dict):
+        return default
+    for key in default:
+        rows = value.get(key, [])
+        if not isinstance(rows, list) or len(rows) > MAX_ROWS:
+            raise RoutineError("agregados_fora_do_limite")
+        for row in rows:
+            if not isinstance(row, dict) or row.get("cliente") not in CLIENTS:
+                raise RoutineError("agregado_invalido")
+            entry = {"cliente": row["cliente"], "resumo": safe_resumo(row.get("resumo")),
+                     "atividades": safe_activity_rows(row.get("atividades", []))}
+            if key == "por_agente":
+                entry["agente"] = safe_agent(row.get("agente"))
+            default[key].append(entry)
+    return default
+
+
+def previous_week_activity(total14: dict[str, Any], last7: dict[str, Any]) -> list[dict[str, Any]]:
+    """Semana anterior = janela de 14 dias menos janela de 7 dias (contagens aditivas; sem estimativa)."""
+    recent = {(r["cliente"], a["categoria"]): a for r in last7["por_cliente"] for a in r["atividades"]}
+    out = []
+    for row in total14["por_cliente"]:
+        cats = []
+        for a in row["atividades"]:
+            now = recent.get((row["cliente"], a["categoria"]), {"respostas": 0, "tokens": {}, "arquivos_escritos": None})
+            n = a["respostas"] - now["respostas"]
+            if n <= 0:
+                continue
+            diff = lambda key: None if a["tokens"].get(key) is None else max(a["tokens"][key] - (now["tokens"].get(key) or 0), 0)
+            files = None if a["arquivos_escritos"] is None else max(a["arquivos_escritos"] - (now.get("arquivos_escritos") or 0), 0)
+            cats.append({"categoria": a["categoria"], "respostas": n, "saida": diff("saida"), "entrada": diff("entrada"), "arquivos_escritos": files})
+        r14 = row["resumo"]
+        r7 = next((r["resumo"] for r in last7["por_cliente"] if r["cliente"] == row["cliente"]), safe_resumo(None))
+        sub = lambda key: None if r14[key] is None else max(r14[key] - (r7[key] or 0), 0)
+        resumo = {"respostas": sub("respostas"), "respostas_sem_escrita": sub("respostas_sem_escrita"),
+                  "arquivos_escritos": sub("arquivos_escritos"), "arquivos_via_shell": sub("arquivos_via_shell"),
+                  "respostas_com_entrada": sub("respostas_com_entrada"), "tokens_entrada": sub("tokens_entrada")}
+        resumo.update(economy_metrics(resumo["respostas_sem_escrita"], resumo["arquivos_escritos"], resumo["tokens_entrada"], resumo["respostas_com_entrada"]))
+        out.append({"cliente": row["cliente"], "resumo": resumo, "atividades": cats})
+    return out
 
 
 def safe_tokens(value: Any) -> dict[str, int | None]:
@@ -354,7 +438,7 @@ def validate_collector(data: Any, period_days: int) -> dict[str, Any]:
         return "metadados_parciais"
     safe_limits = sorted({limit_code(item) for item in limits})
     result = {"period_days": period_days, "coleta": collection_summary, "por_config": configs,
-              "por_agente": agents, "por_tarefa": tasks, "por_skill": skills,
+              "por_agente": agents, "por_atividade": safe_activity(data.get("por_atividade")), "por_tarefa": tasks, "por_skill": skills,
               "qualidade": safe_quality(data.get("qualidade")), "fluxo": safe_flow(data.get("fluxo")),
               "limites": safe_limits}
     if len(json.dumps(result, ensure_ascii=False).encode("utf-8")) > MAX_INPUT_BYTES:
@@ -371,7 +455,7 @@ def get_week() -> tuple[str, str, str]:
 
 def collect(repo: Path) -> dict[str, Any]:
     windows = {}
-    for days in (1, 7):
+    for days in (1, 7, 14):
         result = call([sys.executable, str(MONITOR), "--json", "--somente-relatorio", "--dias", str(days)], timeout=45)
         if result.returncode != 0:
             raise RoutineError("coleta_falhou")
@@ -382,6 +466,12 @@ def collect(repo: Path) -> dict[str, Any]:
         except json.JSONDecodeError as exc:
             raise RoutineError("json_coletor_invalido") from exc
         windows[f"ultimas_{days}_dias"] = validate_collector(data, days)
+    # A janela de 14 dias só serve para derivar a semana anterior; não é enviada como janela própria.
+    total14 = windows.pop("ultimas_14_dias")
+    windows["ultimas_7_dias"]["metas_economia"] = {"turnos_sem_escrita_por_arquivo_escrito_max": META_TURNOS_SEM_ESCRITA_POR_ARQUIVO,
+                                                   "contexto_medio_por_resposta_max": META_CONTEXTO_MEDIO_POR_RESPOSTA,
+                                                   "natureza": "acompanhamento, nao gate"}
+    windows["ultimas_7_dias"]["atividade_semana_anterior"] = previous_week_activity(total14["por_atividade"], windows["ultimas_7_dias"]["por_atividade"])
     windows["github_ultimos_7_dias"] = collect_github()
     return windows
 
@@ -552,6 +642,42 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
         for row in data["por_agente"]:
             t, q = row["tokens"], row["qualidade"]
             lines.append(f"| {row['cliente']} | {row['agente']} | {row['respostas']} | {fmt(t['entrada'])} | {fmt(t['cache_lida'])} | {fmt(t['saida'])} | {q['amostras']} | {q['resultados']['aceito']} |")
+        lines += ["", "### Atividade: geração de código, documentação, testes, configuração e sem escrita", "",
+                  "Cada resposta cai em uma única categoria (dominante por arquivos escritos; empate = mista), então a soma por categoria não duplica. Tokens de entrada e cache são contexto e não são atribuíveis causalmente; saída é o indicador mais próximo de geração. Escritas por shell não são detectadas (contam como sem_escrita); n/d indica dado anterior à coleta de atividade. Sem custo financeiro.", "",
+                  "| Cliente | Categoria | Respostas | Saída | % saída | Entrada | % entrada | Arquivos | Saída por arquivo |",
+                  "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+        activity = data.get("por_atividade", {"por_cliente": []})
+        for client_row in activity["por_cliente"]:
+            for a in client_row["atividades"]:
+                t = a["tokens"]
+                lines.append(f"| {client_row['cliente']} | {a['categoria']} | {a['respostas']} | {fmt(t['saida'])} | {fmt(a['participacao_saida_pct'])} | {fmt(t['entrada'])} | {fmt(a['participacao_entrada_pct'])} | {fmt(a['arquivos_escritos'])} | {fmt(a['saida_por_arquivo'])} |")
+        if not any(r["atividades"] for r in activity["por_cliente"]):
+            lines.append("| n/d | n/d | 0 | n/d | n/d | n/d | n/d | n/d | n/d |")
+        if "metas_economia" in data:
+            goals = [("turnos_sem_escrita_por_arquivo_escrito", META_TURNOS_SEM_ESCRITA_POR_ARQUIVO), ("contexto_medio_por_resposta", META_CONTEXTO_MEDIO_POR_RESPOSTA)]
+            prev = {r["cliente"]: r["resumo"] for r in data.get("atividade_semana_anterior", [])}
+
+            def status(value: Any, goal: int) -> str:
+                return "n/d" if value is None else ("acima da meta" if value > goal else "dentro da meta")
+
+            def trend(now: Any, before: Any) -> str:
+                return "n/d" if now is None or before is None else ("subiu" if now > before else "caiu" if now < before else "estável")
+            lines += ["", "Metas de economia de contexto (acompanhamento, não gate). Turnos sem escrita por arquivo = respostas sem escrita / arquivos escritos; contexto médio = entrada (inclui cache) por resposta com entrada. Boas práticas em rules.md#economia-de-contexto.", "",
+                      "| Cliente | Métrica | Atual | Denominador | Semana anterior | Tendência | Meta (máx.) | Situação |", "|---|---|---:|---|---:|---|---:|---|"]
+            for client_row in activity["por_cliente"]:
+                sm, before = client_row["resumo"], prev.get(client_row["cliente"], {})
+                dens = {"turnos_sem_escrita_por_arquivo_escrito": f"{fmt(sm['respostas_sem_escrita'])} sem escrita / {fmt(sm['arquivos_escritos'])} arquivos ({fmt(sm['arquivos_via_shell'])} via shell)",
+                        "contexto_medio_por_resposta": f"{fmt(sm['respostas_com_entrada'])} respostas; p90 {fmt(sm['percentil_90_contexto'])}"}
+                for key, goal in goals:
+                    lines.append(f"| {client_row['cliente']} | {key} | {fmt(sm[key])} | {dens[key]} | {fmt(before.get(key))} | {trend(sm[key], before.get(key))} | {goal} | {status(sm[key], goal)} |")
+        if "atividade_semana_anterior" in data:
+            lines += ["", "Semana anterior (janela de 14 dias menos 7 dias): categoria, respostas e saída por cliente; n/d quando não houver dados.", "",
+                      "| Cliente | Categoria | Respostas | Saída | Entrada | Arquivos |", "|---|---|---:|---:|---:|---:|"]
+            previous = [(r["cliente"], a) for r in data["atividade_semana_anterior"] for a in r["atividades"]]
+            for client, a in previous:
+                lines.append(f"| {client} | {a['categoria']} | {a['respostas']} | {fmt(a['saida'])} | {fmt(a['entrada'])} | {fmt(a['arquivos_escritos'])} |")
+            if not previous:
+                lines.append("| n/d | n/d | 0 | n/d | n/d | n/d |")
         lines += ["", "### Tarefas e qualidade explicitamente registrada", "", "| Cliente | Categoria | Tarefas | Respostas | Entrada | Saída | Amostras | Aceitos | Retrabalho | Bloqueados |",
                   "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for row in data["por_tarefa"]:
