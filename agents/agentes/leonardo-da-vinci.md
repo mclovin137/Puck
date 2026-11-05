@@ -1,4 +1,4 @@
-# Agente — c4-diagram-generator
+# Agente — Leonardo da Vinci
 
 > **Adaptação global** de [c4-diagram-generator.md](https://github.com/Cris042/Minerva/blob/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes/c4-diagram-generator.md) (Minerva, Cristóvão Augusto), usada no Claude Code e no Codex. Texto original preservado; removidas apenas as seções de modelo, encaminhamento entre ferramentas, histórico e pendências. Leia o [glossário de adaptação](README.md#adaptação) para os termos do Minerva.
 
@@ -12,7 +12,7 @@ Especialista de planejar/revisar que transforma um FDD **aprovado** em diagramas
 
 | Campo | Valor |
 |---|---|
-| Nome | c4-diagram-generator |
+| Nome | Leonardo da Vinci |
 | Especialidade | Diagramas C4 em PlantUML |
 | Responsabilidade (regra 4) | planejar / revisar |
 | Independente de ferramenta | sim — markdown puro, sem recurso proprietário |

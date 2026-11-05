@@ -27,9 +27,9 @@ config_file = "agents/neo.toml"
 description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code."
 config_file = "agents/jarvis.toml"
 
-[agents.c4_diagram_generator]
-description = "Especialista em planejar e revisar diagramas C4 a partir de fontes aprovadas. Avalia suficiência dos níveis C1 a C4, gera apenas níveis fundamentados em arquivos separados e registra lacunas sem inventar fatos, stack ou topologia."
-config_file = "agents/c4_diagram_generator.toml"
+[agents.leonardo_da_vinci]
+description = "Leonardo da Vinci — especialista em planejar e revisar diagramas C4 a partir de fontes aprovadas. Avalia suficiência dos níveis C1 a C4, gera apenas níveis fundamentados em arquivos separados e registra lacunas sem inventar fatos, stack ou topologia."
+config_file = "agents/leonardo_da_vinci.toml"
 
 [mcp_servers.context7]
 command = "bash"
@@ -49,9 +49,9 @@ source_type = "local"
 source = "__HOME__/.agents/plugins/fluxo"
 
 
-[agents.produto]
-description = "Problema, valor, escopo e critérios de aceite."
-config_file = "agents/produto.toml"
+[agents.sherlock]
+description = "Sherlock — produto. Problema, valor, escopo e critérios de aceite."
+config_file = "agents/sherlock.toml"
 
 [agents.zima_blue]
 description = "Zima Blue: UX/UI, acessibilidade, responsividade e integração Figma."
@@ -59,5 +59,5 @@ config_file = "agents/zima_blue.toml"
 
 
 [agents.ultron]
-description = "Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM."
+description = "Ultron — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM."
 config_file = "agents/ultron.toml"

@@ -16,10 +16,10 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 | Patrick Jane | Estratégia e suficiência dos testes |
 | Neo | Diagnóstico e segurança contextual |
 | Jarvis | Operação, recuperação e liberação |
-| Produto | Problema, valor, recorte e aceite |
+| Sherlock | Problema, valor, recorte e aceite |
 | Zima Blue | UX/UI, Figma, estados e acessibilidade |
-| C4 | Diagramas necessários e fundamentados |
-| Ultron | Métricas de tokens, qualidade observada e propostas de melhoria |
+| Leonardo da Vinci | Diagramas necessários e fundamentados |
+| Ultron | Analista de IA: métricas de tokens, qualidade observada e propostas de melhoria |
 
 | Nível | Validação |
 | --- | --- |

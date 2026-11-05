@@ -32,7 +32,7 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 ## Esforço, modelos e custo
 
 - Esforços permitidos nesta configuração: `low` e `medium`; `medium` é o teto. Use `low` para tarefas mecânicas quando a ferramenta permitir e a qualidade esperada não cair. Não aumente a configuração global medium por rotina.
-- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda e Neo em análise arquitetural ou de segurança difícil. QA, C4, Jarvis, Produto e Zima Blue usam Sonnet em medium quando acionados.
+- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda e Neo em análise arquitetural ou de segurança difícil. QA, Leonardo da Vinci, Jarvis, Sherlock e Zima Blue usam Sonnet em medium quando acionados.
 - Codex: Severino usa Luna em medium; especialistas usam Sol em medium. Manter essa escolha proporcional à tarefa.
 - Escolha modelo e esforço no começo de cada bloco de trabalho, pelo risco e pela competência. Evite repetir decisões de configuração durante fatias do mesmo bloco.
 - Quando Severino puder implementar, não use worker genérico mais caro. Economia é avaliada por custo observado por tarefa concluída; não há percentual garantido.
@@ -41,13 +41,13 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 
 | Especialista | Acionar quando |
 | --- | --- |
-| Produto | Intenção, escopo, prioridade ou critérios de produto indefinidos |
+| Sherlock | Intenção, escopo, prioridade ou critérios de produto indefinidos |
 | Zima Blue | Fluxo visual relevante, UX/UI, estados, acessibilidade ou Figma |
 | Yoda | Estrutura, fronteiras, contratos, tecnologia ou governança material |
 | Patrick Jane | Estratégia incerta, fluxo complexo, invariantes, concorrência ou QA de mudança crítica |
 | Neo | Entrada não confiável, autorização, segredos, dependências, hooks, permissões ou redução de checks |
 | Jarvis | Ambiente, publicação, recuperação, observabilidade, recursos ou custo |
-| C4 | Diagrama necessário para esclarecer topologia/fluxo; somente níveis apoiados pelas fontes |
+| Leonardo da Vinci | Diagrama necessário para esclarecer topologia/fluxo; somente níveis apoiados pelas fontes |
 
 Um especialista pode ser o único revisor de uma mudança normal, conforme competência e escopo; não convocar três agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
 
