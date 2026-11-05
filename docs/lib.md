@@ -15,8 +15,8 @@ Inventário do repositório de configuração. Os scripts Python próprios usam 
 
 | Ferramenta | Versão/fonte | Finalidade | Estado |
 | --- | --- | --- | --- |
-| `Codex CLI` | Local 0.166.0; configuração codex/config.toml | Clientes e análise semanal Luna/medium | Em uso dentro da assinatura existente |
-| `Claude Code` | Local 2.1.318; claude/settings.json | Cliente e agentes | Em uso dentro da assinatura existente |
+| `Codex CLI` | Local 0.166.0; configuração clientes/codex/config.toml | Clientes e análise semanal Luna/medium | Em uso dentro da assinatura existente |
+| `Claude Code` | Local 2.1.318; clientes/claude/settings.json | Cliente e agentes | Em uso dentro da assinatura existente |
 | `GitHub CLI` (`gh`) | Local 2.46.0 | Metadados e publicação autorizada de PR | Em uso; autenticação fora do repositório |
 | `gitleaks` | 8.30.1; configuração agents/hooks/gitleaks.toml | Verificação de segredos e guarda de push | Em uso; sem autocorreção |
 | `fluxo` | 1.2.1; manifestos .claude-plugin/.codex-plugin | Skills compartilhadas | Plugin local; herda conteúdo obra/superpowers e licença indicada no plugin |

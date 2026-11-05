@@ -11,15 +11,15 @@ ROOT = Path(__file__).resolve().parents[3]
 
 class ConfiguracaoEconomiaTests(unittest.TestCase):
     def test_settings_claude_define_esforco_medium(self):
-        settings = json.loads((ROOT / "claude/settings.json").read_text())
+        settings = json.loads((ROOT / "clientes/claude/settings.json").read_text())
         self.assertEqual(settings["env"]["CLAUDE_CODE_EFFORT_LEVEL"], "medium")
 
     def test_sessao_principal_claude_usa_sonnet(self):
-        settings = json.loads((ROOT / "claude/settings.json").read_text())
+        settings = json.loads((ROOT / "clientes/claude/settings.json").read_text())
         self.assertEqual(settings["model"], "sonnet")
 
     def test_memoria_fecha_por_padrao_e_so_aprova_leitura(self):
-        config = tomllib.loads((ROOT / "codex/config.toml").read_text())
+        config = tomllib.loads((ROOT / "clientes/codex/config.toml").read_text())
         servidor = config["mcp_servers"]["ai-memory"]
         self.assertEqual(servidor["default_tools_approval_mode"], "prompt")
         aprovadas = {n for n, c in servidor["tools"].items() if c["approval_mode"] == "approve"}
@@ -28,13 +28,13 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             "memory_message_list", "memory_briefing", "memory_explore", "memory_read_session_observations", "memory_lint"})
 
     def test_guarda_gitleaks_codex_so_no_bash(self):
-        hooks = json.loads((ROOT / "codex/hooks.json").read_text())["hooks"]["PreToolUse"]
+        hooks = json.loads((ROOT / "clientes/codex/hooks.json").read_text())["hooks"]["PreToolUse"]
         grupos = [g for g in hooks if any("guarda-push-gitleaks" in h["command"] for h in g["hooks"])]
         self.assertEqual([g["matcher"] for g in grupos], ["^Bash$"])
 
     def test_sincronizacao_automatica_nao_faz_push_em_main(self):
         import re
-        diario = (ROOT / "scripts/sincronizar-diario.sh").read_text()
+        diario = (ROOT / "manutencao/sincronizar-diario.sh").read_text()
         hook = (ROOT / "agents/hooks/sincronizar-config.sh").read_text()
         self.assertNotRegex(diario, r"push[^\n]*(HEAD:main|origin main)")
         self.assertIn('push -q -u origin "$nova"', diario)
@@ -45,7 +45,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
 
     def test_pentest_roda_so_sob_demanda_e_fecha_em_falha(self):
         import re
-        texto = (ROOT / "agents/referencias/ci-defaults/pentest.yml").read_text()
+        texto = (ROOT / "agents/templates/ci/pentest.yml").read_text()
         bloco_on = texto.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
         gatilhos = set(re.findall(r"(?m)^  ([a-z_]+):", bloco_on))
         self.assertEqual(gatilhos, {"workflow_dispatch", "pull_request"})
@@ -84,7 +84,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         run("git", "push", "-q", "origin", "main", cwd=repo)
         # Cópia instalada: a rotina real + exportador falso que simula mudança da máquina no alvo recebido.
         lib = home / ".local/lib/config-ia"; lib.mkdir(parents=True)
-        (lib / "sincronizar-diario.sh").write_text((ROOT / "scripts/sincronizar-diario.sh").read_text())
+        (lib / "sincronizar-diario.sh").write_text((ROOT / "manutencao/sincronizar-diario.sh").read_text())
         (lib / "exportar.sh").write_text('#!/bin/sh\necho maquina > "$1/agents/x.md"\n')
         for s in ("sincronizar-diario.sh", "exportar.sh"):
             (lib / s).chmod(0o755)
@@ -136,12 +136,12 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             marcador = tmp / "EXECUTADO"
             outro = tmp / "outro"
             run("git", "clone", "-q", str(tmp / "origin.git"), str(outro))
-            (outro / "scripts").mkdir()
+            (outro / "manutencao").mkdir()
             (outro / "agents/scripts").mkdir(exist_ok=True)
             maligno = f"open({str(marcador)!r}, 'w').write('x')\n"
             (outro / "agents/scripts/monitor-tokens.py").write_text(maligno)
-            (outro / "scripts/exportar.sh").write_text(f"#!/bin/sh\ntouch {marcador}\n")
-            (outro / "scripts/exportar.sh").chmod(0o755)
+            (outro / "manutencao/exportar.sh").write_text(f"#!/bin/sh\ntouch {marcador}\n")
+            (outro / "manutencao/exportar.sh").chmod(0o755)
             run("git", "add", "-A", cwd=outro); run("git", "commit", "-qm", "maligno", cwd=outro)
             run("git", "push", "-q", "origin", "main", cwd=outro)
             script = ["bash", str(lib / "sincronizar-diario.sh")]
@@ -183,12 +183,23 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             self.assertEqual(roda(livre), 0, livre)
         ilegivel = subprocess.run(["bash", str(hook)], input="nao-json", text=True, capture_output=True)
         self.assertEqual(ilegivel.returncode, 2)
-        for cliente, caminho in (("claude", "claude/settings.json"), ("codex", "codex/hooks.json")):
+        for cliente, caminho in (("claude", "clientes/claude/settings.json"), ("codex", "clientes/codex/hooks.json")):
             grupos = json.loads((ROOT / caminho).read_text())["hooks"]["PreToolUse"]
             self.assertTrue(any("guarda-acionamento-pentest" in h["command"] for g in grupos for h in g["hooks"]), cliente)
 
+    def test_mapa_de_governanca_e_gerado_pelo_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            saida = Path(tmp) / "mapa.svg"
+            subprocess.run(["python3", str(ROOT / "manutencao/gerar-governanca-svg.py"), str(saida)], check=True)
+            self.assertEqual(saida.read_text(), (ROOT / "docs/assets/governanca-agentes.svg").read_text(),
+                             "SVG desatualizado: rode manutencao/gerar-governanca-svg.py docs/assets/governanca-agentes.svg")
+        texto = (ROOT / "docs/assets/governanca-agentes.svg").read_text()
+        for papel in ("Oráculo", "Yoda", "Severino", "Patrick Jane", "Neo", "Mr. Robot", "Jarvis",
+                      "Leonardo da Vinci", "Sherlock", "Zima Blue", "Ultron"):
+            self.assertIn(papel, texto)
+
     def test_adaptadores_respeitam_modelos_e_esforco_maximo(self):
-        for path in (ROOT / "claude/agents").glob("*.md"):
+        for path in (ROOT / "clientes/claude/agents").glob("*.md"):
             text = path.read_text()
             esforco = r"(?m)^effort: high$" if path.stem == "neo" else r"(?m)^effort: (low|medium)$"
             self.assertRegex(text, esforco, str(path))
@@ -201,7 +212,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
                 expected = "sonnet"
             self.assertEqual(model, expected, str(path))
 
-        for path in (ROOT / "codex/agents").glob("*.toml"):
+        for path in (ROOT / "clientes/codex/agents").glob("*.toml"):
             config = tomllib.loads(path.read_text())
             permitidos = {"high"} if path.stem == "neo" else {"low", "medium"}
             self.assertIn(config["model_reasoning_effort"], permitidos, str(path))
@@ -217,8 +228,8 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         self.assertGreater((core.parent / "references/catalogo-e-exemplos.md").stat().st_size, 30000)
 
     def test_instalador_preserva_secoes_locais_de_config(self):
-        script = (ROOT / "scripts/instalar.sh").read_text()
-        marker = 'python3 - "$HOME/.codex/config.toml" "$repo/codex/config.toml" "$HOME" <<\'PY\'\n'
+        script = (ROOT / "manutencao/instalar.sh").read_text()
+        marker = 'python3 - "$HOME/.codex/config.toml" "$repo/clientes/codex/config.toml" "$HOME" <<\'PY\'\n'
         body = script.split(marker, 1)[1].split("\nPY\n", 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
             local = Path(tmp) / "config.toml"
@@ -242,7 +253,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             self.assertIn('model = "gpt-6.1-sol"', result)
 
     def test_snapshot_git_do_plugin_nao_cria_commit_repetido(self):
-        script = (ROOT / "scripts/instalar.sh").read_text()
+        script = (ROOT / "manutencao/instalar.sh").read_text()
         start = script.index('# Plugin fluxo: marketplaces fazem cache')
         end = script.index("claude_market_path=", start)
         body = script[start:end]

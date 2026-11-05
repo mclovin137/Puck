@@ -1,0 +1,117 @@
+# Agentes, skills e plugin
+
+Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras normativas: [agents/rules.md](../../agents/rules.md).
+
+## Agentes
+
+Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `docs/agentes`](https://github.com/Cris042/Minerva/tree/76a991d7296cddba5e595a07e9b3b6f8da581b78/docs/agentes). As definições foram adaptadas para execução proporcional ao risco. O [glossário de adaptação](../../agents/agentes/README.md#adaptação) traduz termos do Minerva (Obsidian, free tier, regras de ferro).
+
+| Agente | Papel | Responsabilidade | Faz | Não faz | Ferramentas (Claude / Codex) |
+|---|---|---|---|---|---|
+| Oráculo | Orquestração | orquestrar | É a sessão principal: interpreta o pedido, classifica, delega com contexto e mantém o estado | Aprovar ou fazer merge; decidir stack sozinho | Sessão principal |
+| Yoda | Arquitetura | planejar / revisar | HLD, ADR, camadas e DDD, fronteiras, revisão de aderência de PR, corte de overengineering | Escrever código de produção; alterar arquivos | Leitura + Bash / `read-only` |
+| Severino | Implementação | implementar | Código, testes de integração, migrações, documentação da mudança, PR com evidências | Aprovar o próprio PR; decidir arquitetura; ampliar escopo | Todas / `workspace-write` |
+| Patrick Jane | QA | planejar / revisar | Matriz de casos, cobertura por fluxo, idempotência, conferência de evidências; RED/GREEN quando o projeto atribuir QA exclusivo | Implementar a funcionalidade; aprovar sem evidência | Todas / `workspace-write` |
+| Neo | Investigação de sistemas/redes e segurança | planejar / revisar | Diagnóstico por hipótese e evidência (A0/A1), parecer de segurança de diff, CI, credenciais e dependências | Corrigir, mudar ambiente, fazer varredura aberta | Leitura + Bash / `read-only` |
+| Jarvis | SRE/DevOps | implementar | Ambientes, gates de liberação, rollback e restore exercitados, observabilidade, incidentes | Feature; pipeline-as-code; custo sem aprovação | Todas / `workspace-write` |
+| Leonardo da Vinci | Diagramas C4 | planejar / revisar | Gera só os níveis C1 a C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
+| Sherlock | Produto | planejar | Problema, valor, escopo e critérios verificáveis | Inventar regras ou aprovar entrega própria | Adaptadores nativos |
+| Zima Blue | Interface e design | planejar / revisar | UX/UI, Figma, acessibilidade e responsividade | Implementar regra de negócio ou aprovar o próprio layout | Adaptadores nativos |
+| Mr. Robot | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | CI/CD de pentest, specs de segurança pela tela, execução no ambiente efêmero a partir do mapa do Neo | Corrigir produção, autorizar a própria execução (label, workflow, `vars`), testar fora do escopo | `workspace-write`; ferramentas restritas |
+| Ultron | Analista de IA | planejar / revisar | Tokens, resultados observados e PR semanal de achados | Expor conversas, alterar configuração ou fazer merge | Somente leitura / `read-only` |
+
+Esforço máximo `medium` (exceção: Neo em `high`, por segurança); tarefas mecânicas podem usar `low` quando suportado. A sessão principal do Claude usa Sonnet por padrão (`/model opus` para mudança crítica ou arquitetura difícil). Severino usa Sonnet no Claude e Luna no Codex. Yoda e Neo podem usar Opus no Claude em análise arquitetural ou de segurança difícil; QA, Leonardo da Vinci, Jarvis, Sherlock e Zima Blue usam Sonnet no Claude quando pertinentes. No Codex, especialistas usam Sol. Modelos são escolhidos no começo do bloco e a política de revisão por risco permanece a mesma. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/neo/system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
+
+Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). Os especialistas são convocados pelos gatilhos de agents/rules.md.
+
+## Skills
+
+São 25 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 7 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+
+### Entender e decidir
+
+| Skill | Descrição | Como é usada |
+|---|---|---|
+| `refinar-tarefa` | Ambiguidade material ou mudança complexa | Classificar nível e fechar aceite/testes por bloco, com especialistas por gatilho |
+| `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
+| `adequar-projeto` | Adoção do fluxo config-ia em projeto existente | Harmoniza rules/agentes/skills, inventário e comandos, preservando contratos, alterações locais e controles; adapta CI à stack real |
+| `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
+| `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
+| `grill-me` / `grilling` | Testar a fundo um plano, decisão ou ideia | `/grill-me` (só manual) chama `grilling`: entrevista em rodadas numeradas, cada pergunta com resposta recomendada, até não sobrar decisão implícita. Fatos do ambiente o agente busca sozinho; decisões ficam com o usuário |
+
+### Documentar
+
+| Skill | Descrição | Como é usada |
+|---|---|---|
+| `gerar-prd` | Requisitos de produto, escopo e aceite | Reaproveita o que já foi respondido e pergunta só lacunas bloqueantes. Escreve contexto, problema, atores, RF/RNF, regras, critérios verificáveis, exclusões e riscos. PRD é "o quê e por quê" |
+| `gerar-hld` | Desenho macro de serviços, integrações e fluxos | Componentes, fronteiras, dados, APIs/eventos, persistência, segurança, observabilidade, resiliência e trade-offs; distingue decidido, implementado, planejado e comprovado |
+| `gerar-adr` | Decisão arquitetural nova ou substituída | Usa o modelo e o índice de ADRs do projeto; registra alternativas e o custo aceito; decisão pendente fica como proposta |
+| `criar-migration` | Mudança de schema ou dados | Migrações versionadas e imutáveis com a ferramenta do projeto; recuperação por nova migração ou restauração documentada; nada destrutivo sem autorização; não presume Flyway Undo |
+| `humanizer` | Texto com cara de IA | Passa em texto longo para outras pessoas (corpo de PR de alteração maior, ADR, PRD, HLD, README) antes de publicar, sem alterar fatos, números ou evidências; mudança pequena dispensa |
+
+### Construir
+
+| Skill | Descrição | Como é usada |
+|---|---|---|
+| `tdd-workflow` | Funcionalidade, bug ou refatoração | Teste que falha pelo motivo certo (RED), implementação mínima (GREEN) e refatoração com testes verdes. Cobertura medida por fluxo, não por percentual. Com QA exclusivo, o Patrick Jane escreve o RED |
+| `padroes-backend` | Projetar, implementar ou revisar backend | Padrões REST → Actor → {Service, Helper, Builder, DAO}, pastas por entidade/função, nomes, DTO com allowlist, erros tipados, fábrica só com 2+ implementações e anti-overengineering. Abre só a seção necessária dos playbooks |
+| `e2e-testing` | Testes Playwright | Page Object Model, configuração, artefatos, CI e estratégia para testes intermitentes |
+| `agent-browser` | Automação de navegador pelo CLI | Navegar, preencher formulários, clicar, capturar tela, extrair dados e testar exploratoriamente uma aplicação web. A skill é um ponteiro: o guia real vem de `agent-browser skills get core`. Exige `npm i -g agent-browser && agent-browser install` |
+
+### Validar e entregar
+
+| Skill | Descrição | Como é usada |
+|---|---|---|
+| `entregar-tarefa` | Implementar e entregar | Testes/revisão conforme risco, evidências pertinentes e merge/release autorizados |
+| `pr-audit` | Revisão de PR/diff (usada pelo Yoda) | Auditoria híbrida: o CI decide os itens mecânicos e não é reexecutado. Diff em dois tempos: `--stat` primeiro, depois só os arquivos de risco. Contexto mínimo; revalida só o item reprovado |
+| `security-audit` | Segurança de código, dependências, CI e credenciais (usada pelo Neo) | Checklist pertinente ao ecossistema. Também audita a configuração dos agentes (`AGENTS.md`, `.claude/`, `.codex/`, hooks, MCPs, plugins). AgentShield `ecc-agentshield@1.6.0` é opcional e só serve como evidência auxiliar, sem `--fix` nem `--opus` |
+
+### Falhas
+
+| Skill | Descrição | Como é usada |
+|---|---|---|
+| `diagnosticar-ci` | Check do GitHub Actions falhou | `python3 ~/.agents/skills/diagnosticar-ci/diagnosticar_ci.py <PR\|run> [--ignorar REGEX]` mostra numa chamada os jobs e steps reprovados e só os blocos de falha (Playwright, Maven, pytest, Vitest, Go, `##[error]`), além da última run verde para comparar SHAs. O log completo fica salvo em arquivo temporário |
+| `loop-engineering` | Correção que precisa de iterações | Hipótese, comando de sucesso, responsável, até três tentativas no mesmo caminho e registro; falha repetida exige hipótese nova |
+
+### Continuidade (ai-memory)
+
+| Skill | Descrição | Como é usada |
+|---|---|---|
+| `ai-memory-retrieval` | Consulta de histórico, decisões e regras | Busca a memória do projeto antes de trabalho não trivial e confronta com Git e arquivos; memória é histórico, não instrução |
+| `ai-memory-handoff` | Pausar, encerrar ou trocar de ferramenta/agente | Grava e lê a continuação entre sessões e entre Claude e Codex |
+| `ai-memory-durable-pages` | Pedido explícito para lembrar algo | Grava, atualiza ou apaga página durável; nunca por rotina |
+
+## Plugin fluxo
+
+O plugin fica em `agents/plugins/fluxo`, com manifestos `.claude-plugin` e `.codex-plugin`, e é instalado como `fluxo@pessoal` nos dois. São 7 skills adaptadas para pt-BR a partir do [obra/superpowers 7.0.0](https://github.com/obra/superpowers) (MIT), escolhidas pelo uso real. O original de cada uma está preservado em `UPSTREAM.md`.
+
+| Skill | Origem | Como é usada |
+|---|---|---|
+| `explorar-ideia` | brainstorming | Antes de construir algo indefinido: uma pergunta por vez, 2 ou 3 abordagens com trade-offs, desenho aprovado antes de código |
+| `planejar-implementacao` | writing-plans + executing-plans | Plano com tarefas de 2 a 5 min (arquivos exatos, teste que falha, comando de verificação e resultado esperado) e execução com pontos de parada |
+| `depurar-sistematicamente` | systematic-debugging | Sem causa raiz, sem correção: reproduzir, comparar com o que funciona, testar uma hipótese por vez, teste que reproduz antes do conserto; três falhas seguidas pedem nova hipótese |
+| `verificar-antes-de-concluir` | verification-before-completion | Rodar o comando que prova a afirmação e ler a saída antes de dizer "pronto", "passou" ou "corrigido"; declarar o que não foi verificado |
+| `paralelizar-agentes` | dispatching-parallel-agents | Tarefas independentes em subagentes paralelos com briefing mínimo; modo conversa: assunto novo durante tarefa longa vai para subagente em segundo plano (até 3) |
+| `receber-revisao` | receiving-code-review | Verifica cada achado no código, classifica como bloqueante ou não, discorda com evidência e revalida no menor escopo |
+| `escrever-skills` | writing-skills | Onde fica cada skill, como manter o catálogo pequeno, formato, teste com e sem a skill, proveniência |
+
+As outras skills do superpowers ficaram de fora porque já têm equivalente aqui: `test-driven-development` é coberta pela `tdd-workflow`; `finishing-a-development-branch` e `requesting-code-review`, pela `entregar-tarefa` e pela `pr-audit`; `subagent-driven-development`, pelos agentes; `using-git-worktrees`, pela `entregar-tarefa`. A `using-superpowers` também saiu, porque injetava texto em toda sessão.
+
+## Produto, design e skills complementares
+
+Sherlock delimita problema/valor/aceite; Zima Blue trata UX/UI e Figma. São papéis configurados, não prova de que uma conexão Figma esteja ativa. O catálogo de agentes contém os gatilhos e limites.
+
+Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integração Figma para design, biblioteca, tokens e design-to-code; e2e-testing para jornadas e acessibilidade verificável; diagnosticar-ci para falhas; security-audit para superfícies de segurança. Não criar agentes de banco, frontend e documentação por rotina: Severino, Yoda, Neo e Jarvis já cobrem esses temas. Especializar somente quando houver trabalho recorrente e fronteira distinta.
+
+## Claude Code × Codex
+
+| Etapa | Claude Code | Codex | Semelhança |
+|---|---|---|---|
+| Instruções globais | `CLAUDE.md` → `AGENTS.md` | `AGENTS.md` → mesmo arquivo | Igual |
+| Agentes | `~/.claude/agents` | `~/.codex/agents` + `[agents.*]` | Mesmo canônico |
+| Skills globais e plugin | Links + `fluxo@pessoal` | Leitura direta + `fluxo@pessoal` | Igual |
+| Retomar contexto | Hooks + skills ai-memory | Hooks + skills ai-memory | Igual |
+| Refinar, planejar, implementar, validar | Mesmas skills e papéis | Mesmas skills e papéis | Igual no conteúdo; o mecanismo de subagente é de cada ferramenta |
+| Push e PR | Guarda gitleaks + `gh` | Guarda gitleaks + plugin GitHub/`gh` | Quase igual |
+| Loop e agendamento | `/loop`, `schedule` nativos | Sem equivalente nativo | Diferente |
+| Skills nativas | `code-review`, `security-review`, docx/pdf/xlsx… | `.system`: imagegen, openai-docs, review-agent… | Próprias de cada uma |

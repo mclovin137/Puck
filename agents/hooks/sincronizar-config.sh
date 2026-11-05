@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionEnd (Claude Code e Codex): coleta metadados locais de uso de tokens, em segundo plano.
 # Não exporta, não commita e não faz push: mudança de configuração de IA é crítica
-# (rules.md) e é proposta por PR (scripts/sincronizar-diario.sh); instalar o que chega a main é manual.
+# (rules.md) e é proposta por PR (manutencao/sincronizar-diario.sh); instalar o que chega a main é manual.
 set -u
 cat >/dev/null  # consome a entrada do hook
 log="$HOME/.local/state/config-ia/sincronizar.log"; mkdir -p "$(dirname "$log")"

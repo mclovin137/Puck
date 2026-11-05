@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-SPEC = importlib.util.spec_from_file_location("verificar_config", ROOT / "scripts/verificar-config.py")
+SPEC = importlib.util.spec_from_file_location("verificar_config", ROOT / "manutencao/verificar-config.py")
 verificar = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(verificar)
 
@@ -18,13 +18,13 @@ class VerificarConfigTests(unittest.TestCase):
             self.assertTrue(any("low/medium" in item for item in verificar.validate_models([path])))
 
     def test_neo_pode_usar_high_por_excecao_de_seguranca(self):
-        path = ROOT / "codex/agents/neo.toml"
+        path = ROOT / "clientes/codex/agents/neo.toml"
         self.assertEqual(verificar.validate_models([path]), [])
 
     def test_high_fora_do_neo_continua_proibido(self):
-        path = ROOT / "codex/agents/severino.toml"
+        path = ROOT / "clientes/codex/agents/severino.toml"
         original = path.read_text(encoding="utf-8")
-        with tempfile.TemporaryDirectory(dir=ROOT / "codex/agents") as directory:
+        with tempfile.TemporaryDirectory(dir=ROOT / "clientes/codex/agents") as directory:
             copia = Path(directory) / "neo.toml"  # mesmo nome, outro caminho: exceção não vale
             copia.write_text(original.replace('"medium"', '"high"'), encoding="utf-8")
             self.assertTrue(any("low/medium" in item for item in verificar.validate_models([copia])))

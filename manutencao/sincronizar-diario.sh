@@ -29,12 +29,12 @@ if [ "$branch" != "main" ]; then
 fi
 
 # 2. Só fetch: main não tem proteção de branch garantida, então nada de origin/main é executado
-#    nem instalado sem decisão humana (git pull --ff-only + scripts/instalar.sh, depois de revisar).
+#    nem instalado sem decisão humana (git pull --ff-only + manutencao/instalar.sh, depois de revisar).
 T="timeout 120"
 $T git fetch -q origin || falha "fetch"
 remoto_novo=$(git rev-list --count HEAD..origin/main) || falha "rev-list"
 if [ "$remoto_novo" -gt 0 ]; then
-  echo "origin/main tem $remoto_novo commit(s) não integrados; revise, faça pull --ff-only e rode scripts/instalar.sh"
+  echo "origin/main tem $remoto_novo commit(s) não integrados; revise, faça pull --ff-only e rode manutencao/instalar.sh"
 fi
 instalado=$(cat "$estado/instalado.sha" 2>/dev/null || true)
 if [ "$instalado" != "$(git rev-parse origin/main)" ]; then
@@ -57,7 +57,7 @@ limpar() { git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1 || true;
 trap limpar EXIT
 "$lib/exportar.sh" "$wt" >/dev/null || falha "exportar.sh"  # exportador instalado, nunca o da worktree
 permitidos=()
-for c in agents claude codex infra scripts docs README.md .gitignore; do [ -e "$wt/$c" ] && permitidos+=("$c"); done
+for c in agents clientes infra manutencao docs README.md .gitignore; do [ -e "$wt/$c" ] && permitidos+=("$c"); done
 [ "${#permitidos[@]}" -gt 0 ] || falha "nenhum caminho gerenciado na worktree"
 if [ -z "$(git -C "$wt" status --porcelain -- "${permitidos[@]}")" ]; then
   echo "máquina igual a origin/main"; limpar; git branch -q -D "$nova" 2>/dev/null; exit 0
@@ -73,7 +73,7 @@ n=$(git -C "$wt" status --porcelain -- "${permitidos[@]}" | wc -l)
 git -C "$wt" add -- "${permitidos[@]}"
 git -C "$wt" -c core.hooksPath=/dev/null -c user.name="$(git config user.name || echo config-ia)" -c user.email="$(git config user.email || echo config-ia@local)" \
   commit -qm "Sincroniza configuração de IA ($host)" \
-  -m "Commit automático de scripts/sincronizar-diario.sh. Mudança de configuração de IA é crítica: revisar antes do merge." \
+  -m "Commit automático de manutencao/sincronizar-diario.sh. Mudança de configuração de IA é crítica: revisar antes do merge." \
   || falha "commit"
 $T git -C "$wt" -c core.hooksPath=/dev/null push -q -u origin "$nova" || falha "push da branch $nova"
 echo "branch enviada: $nova ($(git -C "$wt" log --oneline -1))"

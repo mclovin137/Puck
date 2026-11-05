@@ -22,18 +22,19 @@ mkdir -p "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.codex/agents"
 copiar "$repo/agents/" "$HOME/.agents/"
 # Reorganização de pastas: remover caminhos antigos para o export (rsync --delete) não os trazer de volta.
 rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
-  "$HOME/.agents/referencias/freya" "$HOME/.agents/referencias/minervafinancas"
-copiar "$repo/claude/agents/" "$HOME/.claude/agents/"
-copiar "$repo/codex/agents/" "$HOME/.codex/agents/"
+  "$HOME/.agents/referencias/freya" "$HOME/.agents/referencias/minervafinancas" \
+  "$HOME/.agents/referencias/ci-defaults"
+copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
+copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"
 # Migração de nomes: o backup acima preserva os seis arquivos gerenciados antigos.
 # Remover só os nomes substituídos; outros agentes locais são preservados.
 rm -f -- "$HOME/.agents/agentes/produto.md" "$HOME/.agents/agentes/c4-diagram-generator.md" \
   "$HOME/.claude/agents/produto.md" "$HOME/.claude/agents/c4-diagram-generator.md" \
   "$HOME/.codex/agents/produto.toml" "$HOME/.codex/agents/c4_diagram_generator.toml"
-sed "s|__HOME__|$HOME|g" "$repo/claude/settings.json" > "$HOME/.claude/settings.json"
-sed "s|__HOME__|$HOME|g" "$repo/codex/hooks.json" > "$HOME/.codex/hooks.json"
+sed "s|__HOME__|$HOME|g" "$repo/clientes/claude/settings.json" > "$HOME/.claude/settings.json"
+sed "s|__HOME__|$HOME|g" "$repo/clientes/codex/hooks.json" > "$HOME/.codex/hooks.json"
 # config.toml: preserva [projects.*]/[hooks.state] locais e substitui o resto pelo do repositório.
-python3 - "$HOME/.codex/config.toml" "$repo/codex/config.toml" "$HOME" <<'PY'
+python3 - "$HOME/.codex/config.toml" "$repo/clientes/codex/config.toml" "$HOME" <<'PY'
 import re, sys, os
 local = open(sys.argv[1], encoding="utf-8").read() if os.path.exists(sys.argv[1]) else ""
 manter, pegar = [], False
@@ -146,7 +147,7 @@ else
 fi
 # Rotina diária roda de cópia instalada (revisada ao instalar), nunca direto do repositório.
 mkdir -p "$HOME/.local/lib/config-ia"
-install -m 0755 "$repo/scripts/sincronizar-diario.sh" "$repo/scripts/exportar.sh" "$HOME/.local/lib/config-ia/"
+install -m 0755 "$repo/manutencao/sincronizar-diario.sh" "$repo/manutencao/exportar.sh" "$HOME/.local/lib/config-ia/"
 mkdir -p "$HOME/.local/state/config-ia"
 git -C "$repo" rev-parse HEAD > "$HOME/.local/state/config-ia/instalado.sha" 2>/dev/null || true
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."

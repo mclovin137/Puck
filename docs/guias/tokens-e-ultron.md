@@ -1,0 +1,59 @@
+# Economia de tokens e Ultron
+
+Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras normativas: [agents/rules.md](../../agents/rules.md).
+
+## Economia de tokens
+
+- Instruções globais curtas (cerca de 35 linhas), lidas em toda sessão.
+- Detalhes das skills ficam em arquivos de apoio (`UPSTREAM.md`, `references/`), carregados só quando necessários.
+- Auditoria híbrida e diff em dois tempos: não se reexecuta o que o CI já provou e não se despeja o patch inteiro.
+- `diagnosticar-ci` substitui cerca de 10 chamadas de leitura de log por uma.
+- Agentes e testes proporcionais aos níveis; Sherlock e Zima Blue só por necessidade.
+- Delegação usa fork sem histórico herdado no Codex, briefing autocontido e mantém o mesmo agente no bloco contínuo. Prefere notificações a polling e resumos a despejo de logs.
+- Testes e evidências são reutilizados pelo SHA e pelas entradas relevantes; custos são acompanhados por tarefa concluída, sem meta percentual presumida.
+- O humanizer mantém o fluxo curto no núcleo; catálogo e exemplos completos são carregados só quando necessários.
+- Uma cópia por skill; duplicatas e skills sobrepostas foram arquivadas.
+
+## Monitoramento local de tokens
+
+O Ultron é o analista de IA do fluxo. O agente `ultron` (Claude e Codex) consulta métricas existentes sob demanda: Haiku/Luna, esforço medium e sem escrita. O coletor Python roda sem modelo, rede ou serviço novo, no fim de sessão pelo hook de sincronização já existente e na rotina diária. Em branch de trabalho, a sincronização automática coleta métricas e não exporta, commita ou envia alterações; publicação desta branch continua explícita.
+
+```bash
+python3 ~/.agents/scripts/monitor-tokens.py --dias 7
+python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio --dias 7
+```
+
+Dados em `${XDG_STATE_HOME:-~/.local/state}/config-ia/tokens/usage.sqlite3`, fora do repositório, com metadados e contadores de uso por cliente/modelo/esforço/papel quando disponíveis. Não guarda prompts, comandos, respostas, código nem credenciais. Cache já faz parte da entrada; raciocínio já faz parte da saída conforme a origem. Não converter totais em custo ou consumo de assinatura nem atribuir custo exato por skill.
+
+A primeira coleta importa o histórico suportado disponível; as seguintes leem incrementalmente. Cobertura, formatos antigos ausentes, campos desconhecidos e linhas inválidas são limites explícitos. As métricas não comprovam economia antes de comparação entre tarefas equivalentes concluídas. O monitor não mantém um agente LLM em execução contínua.
+
+## Análise semanal Ultron de tokens
+
+Às segundas-feiras à meia-noite (America/Sao_Paulo), o timer `config-ia-tokens-semanal.timer` consulta somente agregados do coletor local em janelas móveis de 24 horas e 7 dias. O Ultron usa Codex `gpt-6-luna` em esforço `medium`, em execução efêmera e sandbox `read-only`, com entrada agregada mínima e saída limitada a JSON validado. Sem métricas ou achados sustentados, registra o resultado localmente e não abre PR.
+
+Com achados, prepara `docs/analises/tokens/AAAA-MM-DD.md` em branch semanal criada de `origin/main`; aplica gitleaks e a guarda habitual antes de push e abertura da PR. A mesma semana é idempotente: PR existente, branch local/remota existente ou publicação concorrente não é sobrescrita. Erros e eventos são registrados sem prompts, saídas do modelo, IDs ou tokens de autenticação em `${XDG_STATE_HOME:-~/.local/state}/config-ia/tokens/semanal/`. Execução de diagnóstico sem modelo: `python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run`.
+
+O relatório mostra configuração por cliente/modelo/esforço/papel, agente, tarefa e skill apenas onde o coletor tem metadados. Relações skill-sessão podem se sobrepor e não são custo aditivo. Qualidade só usa resultados, testes e revisão explicitamente registrados; lacunas e denominadores aparecem como tais. A análise não infere conteúdo de conversas, custo financeiro ou economia percentual.
+
+O relatório semanal também traz indicadores do fluxo de desenvolvimento: etapas/duração quando registradas, rodadas de revisão, retrabalho e tokens associados às entregas. Metadados GitHub são limitados a datas, estados e contagens de PR/CI de `mclovin137/config-ia` e `mclovin137/Atena-refatorado`, sem títulos, nomes de pessoas ou código. Tempo abertura→merge de PR não é lead time completo; a distinção aparece no método.
+
+Para melhorar a cobertura futura, registrar resultado e fase explicitamente ao concluir um bloco, junto ao comando de verificação já necessário. Não inferir o ID da última sessão de outro projeto. Exemplos com IDs/timestamps ilustrativos:
+
+```bash
+python3 ~/.agents/scripts/monitor-tokens.py --registrar-resultado \
+  --cliente codex --sessao UUID-DA-SESSAO --tarefa T-123 \
+  --resultado aceito --testes-passaram 4 --testes-falharam 0 --revisao aprovada
+python3 ~/.agents/scripts/monitor-tokens.py --registrar-fluxo \
+  --cliente codex --sessao UUID-DA-SESSAO --tarefa T-123 --fase implementacao \
+  --inicio 2026-11-04T12:00:00Z --fim 2026-11-04T12:30:00Z
+```
+
+Preencher somente resultados e evidências reais. Sem medição, as taxas ficam indisponíveis; associações por sessão/tarefa/skill não são custos causais somáveis. Esse registro não substitui testes, revisão ou aceite do usuário. Para a operação:
+
+```bash
+systemctl --user list-timers config-ia-tokens-semanal.timer
+systemctl --user status config-ia-tokens-semanal.service
+python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run
+```
+
+`Persistent=true` recupera a execução quando o host/WSL voltar, se estava desligado. O modo dry-run não chama o modelo, muda Git nem cria PR. A rotina normal faz uma análise efêmera com dados agregados e só publica em config-ia; destinos fetch/push divergentes, conflito ou publicação repetida da semana são bloqueados.

@@ -48,8 +48,8 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 ## Esforço, modelos e custo
 
 - Esforços permitidos nesta configuração: `low` e `medium`; `medium` é o teto. Use `low` para tarefas mecânicas quando a ferramenta permitir e a qualidade esperada não cair. Não aumente a configuração global medium por rotina.
-- **Exceção de segurança:** Neo usa `high`, pois só é acionado por gatilho de segurança/controles ou diagnóstico difícil. Nenhum outro adaptador passa de medium; `scripts/verificar-config.py` impõe a exceção nos TOML do Codex e `test_config_economia.py` nos adaptadores Claude.
-- Sessão principal (Oráculo) no Claude: Sonnet por padrão em `claude/settings.json`; trocar para Opus (`/model`) na sessão que classificar mudança crítica ou decidir arquitetura difícil. A sessão principal concentra cerca de 2/3 do consumo observado; o modelo dela pesa mais que o dos subagentes.
+- **Exceção de segurança:** Neo usa `high`, pois só é acionado por gatilho de segurança/controles ou diagnóstico difícil. Nenhum outro adaptador passa de medium; `manutencao/verificar-config.py` impõe a exceção nos TOML do Codex e `test_config_economia.py` nos adaptadores Claude.
+- Sessão principal (Oráculo) no Claude: Sonnet por padrão em `clientes/claude/settings.json`; trocar para Opus (`/model`) na sessão que classificar mudança crítica ou decidir arquitetura difícil. A sessão principal concentra cerca de 2/3 do consumo observado; o modelo dela pesa mais que o dos subagentes.
 - Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda e Neo em análise arquitetural ou de segurança difícil. QA, Leonardo da Vinci, Jarvis, Sherlock, Zima Blue e Mr. Robot usam Sonnet em medium quando acionados.
 - Codex: Severino usa Luna em medium; especialistas usam Sol em medium (Neo em high). Manter essa escolha proporcional à tarefa.
 - Não usar agentes genéricos (`worker`, `general-purpose`) quando houver papel próprio; agentes legados de projetos (ex.: `backend-dev`, `qa`) devem ser migrados com `adequar-projeto`.

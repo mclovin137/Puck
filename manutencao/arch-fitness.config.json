@@ -3,7 +3,7 @@
   "python": {
     "include": [
       "agents/scripts",
-      "scripts"
+      "manutencao"
     ],
     "exclude": [
       "agents/scripts/tests"

@@ -1,0 +1,19 @@
+# Bibliotecas e ferramentas do projeto <nome>
+
+Inventário conferido nos manifests/lockfiles. Manifest e lockfile são a fonte de versão; este arquivo explica o que cada dependência faz e é atualizado na mesma alteração que muda esses arquivos. Não listar pacote planejado como usado nem copiar a transitividade inteira.
+
+## Runtime
+
+| Componente | Versão/fonte | Finalidade | Estado |
+| --- | --- | --- | --- |
+| `<biblioteca>` | `<versão>` em `<manifest>` | <para que serve> | Em uso |
+
+## Ferramentas de desenvolvimento e CI
+
+| Ferramenta | Versão/fonte | Finalidade | Estado |
+| --- | --- | --- | --- |
+| `<ferramenta>` | `<versão ou arquivo de workflow>` | <para que serve> | Em uso |
+
+## Referências
+
+Skills, playbooks e snapshots mantêm proveniência e licença em seus arquivos. Referência não é dependência de runtime.

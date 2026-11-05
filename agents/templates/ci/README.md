@@ -4,7 +4,7 @@ Este template é um ponto de partida que exige adaptação por projeto. Ele fech
 
 ## Contrato exigido
 
-- `docs/lib.md`: inventário das bibliotecas diretas e críticas transitivas, com fonte de versão nos manifests/lockfiles e atualização na mesma alteração que modifica essas fontes.
+- `docs/lib.md` (modelos em `../docs/`): inventário das bibliotecas diretas e críticas transitivas, com fonte de versão nos manifests/lockfiles e atualização na mesma alteração que modifica essas fontes.
 - `docs/rules.md`: regras vigentes do consumidor; não substitua regras locais pela configuração instalada.
 - `docs/verificacao.md`: comandos de verificação, alcance e limitações, sem logs ou dados de execução.
 - `scripts/ci/code-review.sh`, `security-review.sh`, `test-review.sh` e `architecture-review.sh`: executáveis, revisados e implementados para a stack do consumidor. Code review verifica consistência entre manifests/lockfiles e `docs/lib.md`; arquitetura usa análise adequada à stack declarada e pode publicar métricas informativas. Cada script termina com código diferente de zero quando a verificação falhar ou não puder ser executada. Não use `|| true`, caminhos opcionais nem saída de sucesso em caso de ferramenta ausente.

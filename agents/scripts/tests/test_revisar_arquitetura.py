@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-SPEC = importlib.util.spec_from_file_location("revisar_arquitetura", ROOT / "scripts/revisar-arquitetura.py")
+SPEC = importlib.util.spec_from_file_location("revisar_arquitetura", ROOT / "manutencao/revisar-arquitetura.py")
 arquitetura = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(arquitetura)
 
@@ -88,9 +88,10 @@ class RevisarArquiteturaTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.name", "CI test"], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.email", "ci@example.invalid"], check=True)
-            (repo / "src").mkdir()
             config = {"version": 1, "python": {"include": ["src"], "exclude": [], "forbid_imports": {"src/a.py": ["socket"]}, "max_new_cycles": 0}}
-            (repo / "arch-fitness.config.json").write_text(json.dumps(config), encoding="utf-8")
+            (repo / "src").mkdir()
+            (repo / "manutencao").mkdir()
+            (repo / "manutencao/arch-fitness.config.json").write_text(json.dumps(config), encoding="utf-8")
             (repo / "src/a.py").write_text("VALUE = 1\n", encoding="utf-8")
             (repo / "src/b.py").write_text("VALUE = 2\n", encoding="utf-8")
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
@@ -101,7 +102,7 @@ class RevisarArquiteturaTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
             subprocess.run(["git", "-C", str(repo), "commit", "-qm", "candidate"], check=True)
             head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-            active_config = arquitetura.load_config(arquitetura.source_at(str(repo), head, "arch-fitness.config.json"))
+            active_config = arquitetura.load_config(arquitetura.source_at(str(repo), head, "manutencao/arch-fitness.config.json"))
             facts, issues = arquitetura.analyze_tree(str(repo), head, arquitetura.tree_files(str(repo), head), active_config)
             old, _ = arquitetura.analyze_tree(str(repo), base, arquitetura.tree_files(str(repo), base), active_config)
             self.assertTrue(any("socket" in issue for issue in issues))

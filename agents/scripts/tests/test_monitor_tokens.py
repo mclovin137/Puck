@@ -116,7 +116,7 @@ class MonitorTokensTests(unittest.TestCase):
             export_marker = tmp / "exported"
             (lib / "exportar.sh").write_text("#!/bin/sh\ntouch " + str(export_marker) + "\n")
             (lib / "exportar.sh").chmod(0o755)
-            shutil.copy(Path(__file__).parents[3] / "scripts/sincronizar-diario.sh", lib / "sincronizar-diario.sh")
+            shutil.copy(Path(__file__).parents[3] / "manutencao/sincronizar-diario.sh", lib / "sincronizar-diario.sh")
             hook = Path(__file__).parents[2] / "hooks/sincronizar-config.sh"
             fakebin = tmp / "bin"
             fakebin.mkdir()

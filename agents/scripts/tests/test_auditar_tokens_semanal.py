@@ -302,7 +302,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
         self.assertIn("Duração, retrabalho e tokens por entrega exigem eventos explícitos", report)
 
     def test_renderizador_systemd_expande_codex_path_e_repo_com_espacos(self):
-        installer = (routine.ROOT / "scripts/instalar.sh").read_text()
+        installer = (routine.ROOT / "manutencao/instalar.sh").read_text()
         marker = 'python3 - "$repo" "$HOME" "$codex_bin" "$codex_bin_dir" "$ud" <<\'PY\'\n'
         body = installer.split(marker, 1)[1].split("\nPY\n", 1)[0]
         with tempfile.TemporaryDirectory(prefix="teste sistema ") as tmp:
