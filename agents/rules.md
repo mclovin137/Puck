@@ -37,9 +37,26 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 
 | Nível | Gatilho | Aceite e testes | Revisão |
 | --- | --- | --- | --- |
-| Leve | Mudança local, reversível, sem alterar regra sensível, contrato, persistência ou autorização; inclui texto, estilo e comportamento simples de apresentação | Resultado observável curto; diff e verificação pertinente (visual, sintaxe, links ou teste existente); teste novo só se proteger falha plausível | Sem especialista obrigatório; autor verifica e descreve o resultado, sem alegar aprovação independente |
-| Normal | Comportamento localizado, correção ou refatoração dentro de contratos existentes, manutenção de dependência sem quebra conhecida | Sucesso, erro/borda aplicáveis e regressão afetada; testes do módulo e integração quando cruzar fronteira | Uma revisão independente por agente competente; especialistas adicionais só por gatilho |
-| Crítica | Integridade financeira/dados, autorização, migração de dados, contrato entre serviços, quebra de compatibilidade, mudança difícil de reverter ou redução dos controles de validação | Invariantes e negativos pertinentes; concorrência, idempotência, migração e recuperação quando aplicáveis; provas integradas das fronteiras afetadas | Revisão e QA independentes entre si e do implementador; Neo quando segurança ou controles forem afetados; Jarvis quando houver operação |
+| Leve | Mudança local, reversível, sem alterar regra sensível, contrato, persistência ou autorização; inclui texto, estilo e comportamento simples de apresentação | Resultado observável curto; diff e verificação pertinente (visual, sintaxe, links ou teste existente); teste novo só se proteger falha plausível | **PR:** CI verde. **Versão:** entra na revisão do bloco |
+| Normal | Comportamento localizado, correção ou refatoração dentro de contratos existentes, manutenção de dependência sem quebra conhecida | Sucesso, erro/borda aplicáveis e regressão afetada; testes do módulo e integração quando cruzar fronteira | **PR:** CI verde. **Versão:** entra na revisão do bloco |
+| Crítica | Integridade financeira/dados, autorização, migração de dados, contrato entre serviços, quebra de compatibilidade, mudança difícil de reverter ou redução dos controles de validação | Invariantes e negativos pertinentes; concorrência, idempotência, migração e recuperação quando aplicáveis; provas integradas das fronteiras afetadas | **PR:** CI verde; se tocar autorização, segredos, hooks/permissões/CI ou migração destrutiva, uma rodada curta do Neo antes do merge. **Versão:** revisão e QA do bloco com foco nos itens críticos |
+
+## Fluxo por versão: CI em todo PR, revisão no fechamento
+
+O trabalho segue o **roadmap** (`docs/roadmap.md`): cada item é uma **versão**, entregue numa sprint sem data definida, formada pelos PRs daquele item. Duas branches: **`dev`** integra a sprint; **`main`** só recebe o **PR de virada de versão** (`dev → main`). Pipelines completos e revisão de qualidade e segurança por agentes acontecem **uma vez por versão**, nesse PR, e não em cada PR de implementação.
+
+1. **Planejar a versão** (uma vez por item): objetivo, critérios de aceite, riscos e superfícies tocadas. Sherlock se o produto estiver indefinido; Yoda se houver decisão estrutural. Sem plano em arquivo além do item do roadmap e da issue/PR.
+2. **Implementar em PRs pequenos para `dev`.** Cada PR roda só a **CI rápida** (`ci-rapida.yml`: segredos e sintaxe, em segundos), para a implementação andar rápido. **Exceção de segurança:** PR que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva recebe uma rodada curta do Neo antes do merge. A autorização de merge dos PRs da versão pode ser dada pelo dono uma vez, ao abrir a versão, para PRs com CI verde.
+3. **Fechar a versão** com a skill `fechar-versao`, no PR `dev → main`: **CI completa** (code/security/test/architecture review e gate; `pentest.yml` pela label quando aplicável) sobre o diff acumulado desde a última tag; **uma rodada combinada** de revisão e QA por agente independente (Neo pela superfície de segurança; Mr. Robot com pentest quando a versão tocou interface web ou autenticação; Jarvis se houver operação); correções no próprio bloco; no máximo 2 rodadas, a segunda só no delta; métricas do fluxo; notas da versão; tag e publicação com autorização.
+4. **Consumir só versões revisadas.** `main` só contém versões fechadas; deploy, instalação e publicação saem de `main`/tag. Merge do PR de virada e a tag exigem autorização do dono.
+
+Princípios:
+
+- **Validação mecânica é da CI.** Tudo que um script verifica (sintaxe, links, testes, inventário, permissões, segredos, fronteiras) vira check, não pedido de revisor. O revisor lê o relatório da CI e não reexecuta o que ela já provou.
+- **Achado baixo não reabre rodada:** vira pendência na versão seguinte ou é corrigido junto quando barato. Após duas rodadas sem resolver bloqueante, parar e levar ao usuário.
+- **Meta de equilíbrio:** no máximo 30–40% do esforço em planejamento e revisão; medido pelo workflow `metricas-fluxo` (horas até o merge, commits depois da abertura do PR, falhas de CI, participação de documentação, até 40% dos arquivos) e pelo Ultron (tokens por atividade e agente). Acompanhamento, não gate.
+- **Segurança não entra no corte:** o que sai do PR de implementação é a repetição (pipeline completo e revisão por agente); a CI rápida de segredos continua em todo PR, a guarda local de push continua, a exceção de segurança continua antes do merge em `dev` e nada não revisado chega a `main`.
+- **Hotfix** de produção ou vulnerabilidade é uma versão PATCH própria, com revisão curta do Neo antes da tag.
 
 Exemplos: cor do botão Cancelar = leve; habilitação por estado já contratado = normal; liberação de reserva ao cancelar = crítica. Nome de arquivo não prova ausência de risco: regra crítica dentro de um componente visual continua crítica. Mudança de autorização em Markdown também é crítica.
 
@@ -69,9 +86,9 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 | Jarvis | Ambiente, publicação, recuperação, observabilidade, recursos ou custo |
 | Leonardo da Vinci | Diagrama necessário para esclarecer topologia/fluxo; somente níveis apoiados pelas fontes |
 
-Um especialista pode ser o único revisor de uma mudança normal, conforme competência e escopo; não convocar três agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
+Um especialista pode ser o único revisor, inclusive em mudança crítica quando cobre a superfície; não convocar vários agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
 
-Refinar uma vez por bloco com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
+Refinar uma vez por versão (ou bloco), só quando houver ambiguidade material, com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
 A sessão principal pode implementar em qualquer nível dentro do escopo autorizado; revisão independente permanece quando exigida. Quando projeto exigir delegação, respeitar a regra local. Sem agente disponível, registrar revisão pendente e preparar PR; não simular consenso nem declarar pronto para merge.
 
@@ -160,7 +177,7 @@ Rotina é independente do nível de mudança. Urgência não reduz risco; tag de
 | Ajuste / bug / feature | Aplicar nível e provas pertinentes; branch/PR conforme projeto; sem release por rotina |
 | Refatoração | Provar preservação do comportamento com suíte afetada; sem ADR se arquitetura não mudou |
 | Hotfix / incidente | Classificar risco real; reproduzir falha quando viável, validar correção e fumaça do fluxo; usar recuperação conhecida. Reusar autorização vigente; ações destrutivas/custo/publicação fora dela exigem autorização |
-| Lançamento de versão | Consolidar PRs e critérios de versão, compatibilidade, migrações e recuperação pertinentes; validar candidato integrado e fluxos principais; notas de versão curtas, riscos/limites reais e autorização antes de publicar |
+| Lançamento de versão | Skill `fechar-versao`: diff desde a última tag, CI no candidato integrado, uma rodada combinada de revisão/QA (Neo, Mr. Robot, Jarvis pela superfície), compatibilidade/migrações/recuperação pertinentes, notas curtas e autorização antes da tag/publicação |
 
 Definir incremento de versão pela política do produto, sem impor SemVer a projeto que não o adota. Documentação isolada não exige tag/release. Patch não implica leve; correção de autorização é crítica mesmo em patch. Release de estudo local não exige infraestrutura de produção que o produto não usa. Não chamar rollback de seguro se dados não forem reversíveis: indicar recuperação para frente, backup/restore quando aplicável e limites verificados.
 

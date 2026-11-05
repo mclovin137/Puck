@@ -48,7 +48,7 @@ manutencao/instalar.sh      # repositório → máquina
 
 O `instalar.sh`:
 1. guarda uma cópia do que já existir em `~/.config-ia-backup/<data>/`;
-2. copia `agents/`, `claude/` e `codex/`, trocando o marcador `__HOME__` pelo `$HOME` real;
+2. copia `agents/`, `clientes/claude/` e `clientes/codex/`, trocando o marcador `__HOME__` pelo `$HOME` real;
 3. preserva no `config.toml` os blocos locais `[projects.*]`, `[hooks.state.*]`, `[notice]` e `[tui]`;
 4. recria os links de `CLAUDE.md`, `AGENTS.md` e das skills do Claude;
 5. versiona o plugin `fluxo` com Git (o marketplace local do Codex exige isso) e o instala nos dois.

@@ -1,5 +1,7 @@
 # Defaults de CI para consumidores
 
+Modelo de branches: PRs de implementação vão para `dev` e rodam só `ci-rapida.yml` (segredos e sintaxe). O PR de virada de versão `dev → main` roda `ci.yml` completo, mais `pentest.yml` pela label quando aplicável. `main` só recebe versões fechadas com a skill `fechar-versao`. Configure `dev` como branch base padrão dos PRs de implementação.
+
 Este template é um ponto de partida que exige adaptação por projeto. Ele fecha em falha: ausência dos contratos ou scripts locais não produz check verde. Não executa modelos de linguagem nem presume stack ou comando de teste.
 
 ## Contrato exigido

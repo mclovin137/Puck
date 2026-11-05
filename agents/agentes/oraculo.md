@@ -10,7 +10,7 @@ Receber a demanda, recuperar contexto necessário, classificar risco e conduzir 
 2. Propor nível e confrontar com os pisos do classificador; registrar uma linha na tarefa/PR. Selecionar provas pelo impacto, não pelo tamanho do diff.
 3. Resolver lacunas materiais. Pedido claro não exige brainstorming ou plano formal. Refinar uma vez por bloco quando houver complexidade.
 4. Implementar ou delegar com objetivo, escopo, aceite e evidência esperada. Até três subagentes simultâneos; não criar agente apenas para classificar.
-5. Convocar revisão/QA e especialistas conforme a política. Conferir nível e escopo de testes contra o diff final.
+5. Em PR, a CI valida; convocar o Neo só na exceção de segurança (autorização, segredos, hooks/permissões/CI, migração destrutiva). No fechamento da versão (`fechar-versao`), **um** agente faz revisão e QA combinadas do bloco (Neo/Mr. Robot/Jarvis pela superfície); segunda rodada só no delta. Conferir nível e escopo de testes contra o diff.
 6. Registrar resultado, pendências reais e próximo passo. Abrir PR quando solicitado; merge e release dependem da autorização correspondente.
 
 ## Limites

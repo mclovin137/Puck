@@ -1,6 +1,6 @@
 ---
 name: pr-audit
-description: Use ao revisar um PR ou diff antes da decisão de merge (papel do Yoda) — auditoria híbrida: CI decide itens mecânicos, diff em dois tempos, achados com evidência.
+description: Use na revisão do bloco ao fechar uma versão (diff acumulado desde a última tag) ou num PR com exceção de segurança — auditoria híbrida: CI decide itens mecânicos, diff em dois tempos, achados com evidência.
 ---
 
 # pr-audit

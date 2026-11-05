@@ -25,7 +25,7 @@ config-ia/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
 │   ├── agentes/              11 papéis; neo/ e ultron/ com material de apoio sob demanda
-│   ├── skills/               25 skills globais (SKILL.md autossuficiente; UPSTREAM.md é histórico)
+│   ├── skills/               26 skills globais (SKILL.md autossuficiente; UPSTREAM.md é histórico)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (7 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime instalado: classificador, coletor de tokens, auditoria semanal + testes
@@ -57,21 +57,34 @@ Pré-requisitos e o passo a passo estão em [instalação e sincronização](doc
 | `docs/rules.md` | Contrato local: prioridades, governança, restrições e particularidades |
 | `docs/lib.md` | Bibliotecas conferidas nos manifests/lockfiles, com versão, finalidade e estado |
 | `docs/verificacao.md` | Comandos de build, teste, lint, segurança e arquitetura, com alcance (sem logs) |
+| `docs/roadmap.md` | Itens do roadmap; cada item é uma versão (sprint sem data) |
+| `.claude/settings.json`, `.codex/config.toml`, `.agents/skills/` | Base para Claude e Codex: nega leitura de segredos, ajustes locais e skills do projeto |
+| `.github/workflows/ci.yml`, `metricas-fluxo.yml`, `scripts/ci/*` | CI com gate e métricas de eficiência do fluxo |
 | `.ai-memory.toml` | Escopo da memória do projeto (criado pelo hook `marcar-memoria`) |
 
-Os modelos ficam em [agents/templates/docs/](agents/templates/docs/). A skill `adequar-projeto` migra um projeto existente para esse padrão.
+Tudo isso é criado por `python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest]`, que **nunca sobrescreve** arquivo existente, a partir de [agents/templates/](agents/templates/). A skill `adequar-projeto` aplica o template e mescla com o que o projeto já tem.
 
 ## Fluxo de trabalho
 
-1. **Entender e classificar.** O Oráculo propõe o nível, e `classificar-mudanca.py` calcula os pisos por caminho; vale o maior rigor.
-   - **Leve:** prova pertinente, sem especialistas obrigatórios.
-   - **Normal:** testes afetados e uma revisão independente.
-   - **Crítica:** revisão e QA independentes, mais Neo (segurança) e Jarvis (operação) por gatilho.
-2. **Implementar** com TDD quando há regra de negócio ou bug reproduzível. Refinar e planejar só quando houver necessidade, uma vez por bloco.
-3. **Verificar** com evidência atual: testes, CI e revisores. Teste verde não prova correção geral.
-4. **Entregar por PR.** Merge, release, push forçado e custo novo exigem autorização explícita.
+O trabalho segue o **roadmap** (`docs/roadmap.md`). Cada item é uma **versão**, entregue numa sprint sem data, formada pelos PRs daquele item. Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-ci-em-todo-pr-revisão-no-fechamento).
 
-Esforço `low`/`medium` (teto `medium`). A exceção é o Neo, em `high`, por segurança. A sessão principal do Claude usa Sonnet; troque com `/model opus` em mudança crítica.
+```text
+planejar a versão → PRs para dev (CI rápida) → PR dev → main (CI completa + revisão + QA do bloco) → tag
+```
+
+1. **Planejar a versão:** objetivo, aceite e riscos, uma vez por item.
+2. **Implementar em PRs pequenos para `dev`:** cada PR roda só a CI rápida (segredos e sintaxe, em segundos). Exceção de segurança: PR que toca autorização, segredos, hooks/permissões/CI ou migração destrutiva ganha uma rodada curta do Neo antes do merge.
+3. **Fechar a versão** no PR de virada `dev → main`, com a skill `fechar-versao`:
+   - **CI completa** (code/security/test/architecture review, gate e pentest pela label quando aplicável);
+   - diff acumulado desde a última tag;
+   - **uma rodada combinada** de revisão e QA (Neo, Mr. Robot com pentest e Jarvis pela superfície);
+   - no máximo 2 rodadas, a segunda só no delta;
+   - notas e tag com autorização.
+4. **`main` só recebe versões:** deploy, instalação e publicação saem de `main`/tag.
+
+O que um script consegue verificar é da CI, não do revisor. A meta é gastar no máximo 30–40% do esforço em planejamento e revisão, medido pelo workflow `metricas-fluxo` e pelo Ultron. Níveis leve, normal e crítica continuam definindo testes e a exceção de segurança.
+
+Esforço `low`/`medium` (teto `medium`). A exceção é o Neo, em `high`. A sessão principal do Claude usa Sonnet; troque com `/model opus` em mudança crítica.
 
 ## Agentes
 
@@ -100,7 +113,7 @@ As skills são carregadas sob demanda e só a descrição fica sempre no context
 | Entender e decidir | `refinar-tarefa`, `mapear-codebase`, `iss-audit`, `grilling`, `deep-research` |
 | Documentar | `gerar-prd`, `gerar-hld`, `gerar-adr`, `humanizer` |
 | Construir | `padroes-backend`, `tdd-workflow`, `criar-migration`, `e2e-testing`, `agent-browser` |
-| Validar e entregar | `entregar-tarefa`, `pr-audit`, `security-audit`, `diagnosticar-ci`, `loop-engineering` |
+| Validar e entregar | `entregar-tarefa`, `fechar-versao`, `pr-audit`, `security-audit`, `diagnosticar-ci`, `loop-engineering` |
 | Segurança ofensiva | `pentest` (só por invocação explícita, executada pelo Mr. Robot) |
 | Projeto e memória | `adequar-projeto`, `ai-memory-retrieval`, `ai-memory-handoff`, `ai-memory-durable-pages` |
 | Plugin `fluxo` | `depurar-sistematicamente`, `explorar-ideia`, `planejar-implementacao`, `paralelizar-agentes`, `receber-revisao`, `verificar-antes-de-concluir`, `escrever-skills` |
@@ -119,11 +132,13 @@ Detalhes, servidor de memória e MCPs em [hooks e memória](docs/guias/hooks-e-m
 
 ## CI/CD
 
-- **CI deste repositório** (`.github/workflows/ci.yml`): `code-review`, `security-review`, `test-review` e `architecture-review` determinísticos, mais um `gate` que bloqueia em falha, cancelamento ou ausência. Não há LLM nos checks.
-- **Templates para projetos** ([agents/templates/ci/](agents/templates/ci/)): `ci.yml`, que fecha em falha, e `pentest.yml`, que só roda por disparo manual ou label `pentest` do dono.
+- **CI rápida** (`ci-rapida.yml`, PRs para `dev`): segredos e sintaxe, em segundos.
+- **CI completa** (`ci.yml`, só no PR de virada `dev → main` e em `main`): `code-review`, `security-review`, `test-review` e `architecture-review` determinísticos, mais um `gate` que bloqueia em falha, cancelamento ou ausência. Não há LLM nos checks.
+- **Métricas do fluxo** (`metricas-fluxo.yml`, semanal ou manual, aqui e nos projetos): horas até o merge, commits depois da abertura do PR (rodadas de correção), falhas de CI e participação de documentação versus código/teste/config. É acompanhamento, não gate.
+- **Templates para projetos** ([agents/templates/ci/](agents/templates/ci/)): `ci.yml`, que fecha em falha, `metricas-fluxo.yml` e `pentest.yml`, que só roda por disparo manual ou label `pentest` do dono.
   - Sequência do pentest: preflight → gates estáticos → ambiente efêmero com seed → testes pela tela (Playwright) → ZAP com limites → gate com a triagem do Neo → teardown.
   - Os guardrails vêm da base do PR, e os testes são idempotentes e autônomos.
-- **CD:** não há publicação por padrão. Ela é configurada por projeto depois de declarar alvo, recuperação e aprovação.
+- **CD:** não há publicação por padrão. Quando configurada, publica **só tags** fechadas com `fechar-versao`, depois de declarar alvo, recuperação e aprovação.
 
 Detalhes em [CI, pentest e arquivos padrão](docs/guias/ci-e-pentest.md).
 

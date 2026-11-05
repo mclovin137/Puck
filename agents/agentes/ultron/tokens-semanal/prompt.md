@@ -13,3 +13,5 @@ As métricas de skill podem compartilhar sessões e não são aditivas; nunca so
 Não inclua URLs, caminhos, UUIDs, IDs, nomes de pessoas, segredos, comandos, conteúdo de conversas ou dados fora do JSON. O sistema valida sua resposta e não executa nenhum texto produzido por você.
 
 Cada campo deve ter apenas uma linha de texto simples, sem crases, colchetes, sinais de menor ou maior, barra vertical ou marcadores de Markdown. Evite barras; escreva razões como “tokens por resposta”. As notações n/d e CI/CD são permitidas. Respeite os limites de tamanho de cada campo do schema.
+
+Equilíbrio do fluxo: estimar a participação de planejamento e revisão (agentes Sherlock, Yoda, Neo, Patrick Jane e turnos `sem_escrita` da sessão principal) contra implementação e validação (Severino, Mr. Robot, turnos com escrita). A meta é no máximo 30–40% em planejamento e revisão (`rules.md#fluxo-por-versão-ci-em-todo-pr-revisão-no-fechamento`). Acima disso, emitir achado com a prática a aplicar. Declarar que é associação contextual de tokens, não medida de tempo.

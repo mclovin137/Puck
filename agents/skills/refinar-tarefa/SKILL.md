@@ -1,6 +1,6 @@
 ---
 name: refinar-tarefa
-description: Use quando houver ambiguidade material, mudança normal com vários passos ou mudança crítica a delimitar; classificar risco e fechar aceite/testes por bloco, sem refinamento obrigatório para ajuste leve.
+description: Use só em mudança crítica, com três ou mais passos dependentes ou com ambiguidade material; classificar risco e fechar aceite/testes por bloco, sem refinamento obrigatório para ajuste leve.
 ---
 
 # Refinar tarefa
