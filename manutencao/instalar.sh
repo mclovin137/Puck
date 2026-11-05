@@ -7,7 +7,7 @@ if ! codex_bin=$(command -v codex); then
   exit 1
 fi
 codex_bin_dir=$(dirname "$codex_bin")
-bkp="$HOME/.config-ia-backup/$(date +%Y%m%d%H%M%S)"; mkdir -p "$bkp"
+bkp="$HOME/.puck-backup/$(date +%Y%m%d%H%M%S)"; mkdir -p "$bkp"
 for alvo in "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.claude/settings.json" "$HOME/.claude/CLAUDE.md" \
             "$HOME/.codex/agents" "$HOME/.codex/hooks.json" "$HOME/.codex/config.toml" "$HOME/.codex/AGENTS.md"; do
   if [ -e "$alvo" ] || [ -L "$alvo" ]; then
@@ -44,7 +44,7 @@ for linha in local.splitlines(True):
 novo = open(sys.argv[2], encoding="utf-8").read().replace("__HOME__", sys.argv[3])
 open(sys.argv[1], "w", encoding="utf-8").write(novo.rstrip() + "\n" + ("\n" + "".join(manter) if manter else ""))
 PY
-echo "$repo" > "$HOME/.agents/.config-ia-repo"
+echo "$repo" > "$HOME/.agents/.puck-repo"
 ln -sfn "$HOME/.agents/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 ln -sfn "$HOME/.agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
 mkdir -p "$HOME/.claude/skills"
@@ -66,7 +66,7 @@ if ! git -C "$p" rev-parse --is-inside-work-tree >/dev/null 2>&1 || [ "$(git -C 
 fi
 git -C "$p" add -A -- .
 if ! git -C "$p" diff --cached --quiet; then
-  git -C "$p" -c user.name=config-ia -c user.email=config-ia@local commit -qm "Atualiza plugin fluxo v$plugin_version"
+  git -C "$p" -c user.name=puck -c user.email=puck@local commit -qm "Atualiza plugin fluxo v$plugin_version"
 fi
 
 claude_market_path=$(claude plugin marketplace list --json | python3 -c 'import json,os,sys; items=json.load(sys.stdin); item=next((x for x in items if x.get("name")=="pessoal"),None); print(os.path.realpath(item.get("path", "")) if item and item.get("path") else "")')
@@ -117,8 +117,8 @@ def escape(value):
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
 values = {"__REPO__": escape(repo), "__HOME__": escape(home),
           "__CODEX_BIN__": escape(codex_bin), "__BIN_DIR__": escape(bin_dir)}
-units = ("config-ia-sincronizar.service", "config-ia-sincronizar.timer",
-         "config-ia-tokens-semanal.service", "config-ia-tokens-semanal.timer")
+units = ("puck-sincronizar.service", "puck-sincronizar.timer",
+         "puck-tokens-semanal.service", "puck-tokens-semanal.timer")
 for name in units:
     text = (pathlib.Path(repo) / "infra/systemd" / name).read_text(encoding="utf-8")
     for key, value in values.items():
@@ -126,7 +126,7 @@ for name in units:
     (pathlib.Path(dest) / name).write_text(text, encoding="utf-8")
 PY
   if command -v systemd-analyze >/dev/null 2>&1; then
-    if ! systemd-analyze --user verify "$ud/config-ia-tokens-semanal.service" "$ud/config-ia-tokens-semanal.timer"; then
+    if ! systemd-analyze --user verify "$ud/puck-tokens-semanal.service" "$ud/puck-tokens-semanal.timer"; then
       echo "Erro: unidades semanais rejeitadas pelo parser systemd; timer não foi ativado." >&2
       exit 1
     fi
@@ -135,25 +135,25 @@ PY
     echo "Erro: systemd de usuário não recarregou os timers; semanal não foi ativado." >&2
     exit 1
   fi
-  if ! systemctl --user enable --now config-ia-sincronizar.timer config-ia-tokens-semanal.timer; then
+  if ! systemctl --user enable --now puck-sincronizar.timer puck-tokens-semanal.timer; then
     echo "Erro: não foi possível ativar ambos os timers de usuário; verifique systemctl --user status." >&2
     exit 1
   fi
-  if ! systemctl --user is-enabled config-ia-tokens-semanal.timer; then
+  if ! systemctl --user is-enabled puck-tokens-semanal.timer; then
     echo "Erro: timer semanal não está habilitado após a instalação." >&2
     exit 1
   fi
-  if ! systemctl --user is-active --quiet config-ia-tokens-semanal.timer; then
+  if ! systemctl --user is-active --quiet puck-tokens-semanal.timer; then
     echo "Erro: timer semanal habilitado mas inativo; verifique a unidade e os logs systemd." >&2
     exit 1
   fi
-  systemctl --user list-timers config-ia-sincronizar.timer config-ia-tokens-semanal.timer --no-pager
+  systemctl --user list-timers puck-sincronizar.timer puck-tokens-semanal.timer --no-pager
 else
   echo "Aviso: systemd de usuário indisponível; arquivos foram copiados, mas timers diário e semanal NÃO estão ativos. Ative-os quando systemd estiver disponível." >&2
 fi
 # Rotina diária roda de cópia instalada (revisada ao instalar), nunca direto do repositório.
-mkdir -p "$HOME/.local/lib/config-ia"
-install -m 0755 "$repo/manutencao/sincronizar-diario.sh" "$repo/manutencao/exportar.sh" "$HOME/.local/lib/config-ia/"
-mkdir -p "$HOME/.local/state/config-ia"
-git -C "$repo" rev-parse HEAD > "$HOME/.local/state/config-ia/instalado.sha" 2>/dev/null || true
+mkdir -p "$HOME/.local/lib/puck"
+install -m 0755 "$repo/manutencao/sincronizar-diario.sh" "$repo/manutencao/exportar.sh" "$HOME/.local/lib/puck/"
+mkdir -p "$HOME/.local/state/puck"
+git -C "$repo" rev-parse HEAD > "$HOME/.local/state/puck/instalado.sha" 2>/dev/null || true
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."

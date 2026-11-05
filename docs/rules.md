@@ -1,4 +1,4 @@
-# Regras do projeto config-ia
+# Regras do projeto Puck
 
 O contrato canônico deste repositório é [agents/rules.md](../agents/rules.md), que também fornece as regras globais instaladas no Claude e Codex. Este arquivo é a entrada padrão docs/rules.md; não duplica o corpo da política. Alterações de governança acontecem na fonte canônica e seus adaptadores/consumidores pertinentes.
 

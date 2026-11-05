@@ -223,14 +223,14 @@ def ci_cd(saida: Path):
 
 # ---------------------------------------------------------------- escopo
 def escopo(saida: Path):
-    s = Svg("Escopo do projeto", "O config-ia instala agentes, skills, hooks e regras no Claude Code e no Codex e "
+    s = Svg("Escopo do projeto", "O puck instala agentes, skills, hooks e regras no Claude Code e no Codex e "
             "entrega um template para projetos novos.")
     y = s.cabecalho("Um template de IA para vários agentes · instala na máquina · adequa projetos")
     s.secao(y, "DO REPOSITÓRIO PARA A MÁQUINA E PARA OS PROJETOS")
-    s.caixa(55, y + 28, 300, 230, "Repositório config-ia", ["agents/  → ~/.agents", "  agentes · skills · hooks", "  scripts · playbooks", "  templates (ci, docs, design…)",
+    s.caixa(55, y + 28, 300, 230, "Repositório puck", ["agents/  → ~/.agents", "  agentes · skills · hooks", "  scripts · playbooks", "  templates (ci, docs, design…)",
             "clientes/  → ~/.claude e ~/.codex", "manutencao/  instalar · exportar", "docs/  regras e guias"], AZUL)
     s.linha(357, y + 143, 398, y + 143)
-    s.caixa(400, y + 28, 300, 230, "Máquina do dono", ["~/.agents  fonte única", "~/.claude  adaptadores e hooks", "~/.codex  adaptadores e hooks", "~/.local/lib/config-ia  rotinas",
+    s.caixa(400, y + 28, 300, 230, "Máquina do dono", ["~/.agents  fonte única", "~/.claude  adaptadores e hooks", "~/.codex  adaptadores e hooks", "~/.local/lib/puck  rotinas",
             "ai-memory  memória compartilhada", "Rotinas rodam das cópias", "instaladas, nunca do repo"], VERDE)
     s.linha(702, y + 143, 743, y + 143)
     s.caixa(745, y + 28, 300, 230, "Projeto novo ou existente", ["aplicar-template-projeto.py", "AGENTS.md · CLAUDE.md", ".claude/ · .codex/ · .agents/", "docs/ rules · lib · verificacao · roadmap",

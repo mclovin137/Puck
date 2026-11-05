@@ -111,7 +111,7 @@ class MonitorTokensTests(unittest.TestCase):
             # Coletor INSTALADO é o executado; o do repositório nunca roda.
             (home / ".agents/scripts/monitor-tokens.py").write_text(
                 "from pathlib import Path\nPath(" + repr(str(marker)) + ").write_text('ok')\n")
-            lib = home / ".local/lib/config-ia"
+            lib = home / ".local/lib/puck"
             lib.mkdir(parents=True)
             export_marker = tmp / "exported"
             (lib / "exportar.sh").write_text("#!/bin/sh\ntouch " + str(export_marker) + "\n")
@@ -124,7 +124,7 @@ class MonitorTokensTests(unittest.TestCase):
             fake_git = fakebin / "git"
             fake_git.write_text("#!/bin/sh\necho \"$*\" >> \"$GIT_CALLS\"\nif [ \"$1\" = branch ]; then echo feature/test; fi\n")
             fake_git.chmod(0o755)
-            (home / ".agents/.config-ia-repo").write_text(str(repo))
+            (home / ".agents/.puck-repo").write_text(str(repo))
             env = os.environ.copy()
             env.update(HOME=str(home), PATH=str(fakebin) + os.pathsep + env["PATH"], GIT_CALLS=str(git_calls))
             subprocess.run(["bash", str(lib / "sincronizar-diario.sh")], env=env, check=True, timeout=10)

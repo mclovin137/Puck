@@ -1,4 +1,4 @@
-# config-ia: segredos e artefatos locais
+# Puck: segredos e artefatos locais
 .env
 .env.*
 !.env.example

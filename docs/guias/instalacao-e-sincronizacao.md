@@ -41,12 +41,12 @@ Precedência, da maior para a menor: instruções atuais do usuário → regras 
 Pré-requisitos: `claude`, `codex`, `gh`, `jq`, `rsync`, `python3`, `git`, `gitleaks` (em `PATH` ou `~/.local/bin`), o servidor ai-memory local (hooks e MCP de memória) e, para a skill `agent-browser`, o CLI `agent-browser` (`npm i -g agent-browser && agent-browser install`).
 
 ```bash
-git clone https://github.com/mclovin137/config-ia.git && cd config-ia
+git clone https://github.com/mclovin137/Puck.git && cd Puck
 manutencao/instalar.sh      # repositório → máquina
 ```
 
 O `instalar.sh`:
-1. guarda uma cópia do que já existir em `~/.config-ia-backup/<data>/`;
+1. guarda uma cópia do que já existir em `~/.Puck-backup/<data>/`;
 2. copia `agents/`, `clientes/claude/` e `clientes/codex/`, trocando o marcador `__HOME__` pelo `$HOME` real;
 3. preserva no `config.toml` os blocos locais `[projects.*]`, `[hooks.state.*]`, `[notice]` e `[tui]`;
 4. recria os links de `CLAUDE.md`, `AGENTS.md` e das skills do Claude;
@@ -54,7 +54,7 @@ O `instalar.sh`:
 
 Depois, reinicie o Claude Code e o Codex. Na primeira execução, o Codex pode pedir aprovação do hook novo.
 
-O `instalar.sh` também ativa o timer systemd de usuário `config-ia-sincronizar.timer`, que roda uma vez por dia a **cópia instalada** `~/.local/lib/config-ia/sincronizar-diario.sh` (com `Persistent=true`, recupera a execução perdida se o WSL estava desligado). **Nada do repositório é executado nem instalado automaticamente**, porque `main` não tem proteção de branch garantida. A rotina só faz `fetch` e avisa quando `origin/main` tem commits novos; você revisa, faz `git pull --ff-only` e roda `manutencao/instalar.sh`. Só quando a máquina está instalada no SHA de `origin/main` (`~/.local/state/config-ia/instalado.sha`) ela exporta a máquina numa worktree isolada com o exportador instalado e, se houver diferença, passa o gitleaks (configuração de `origin/main`), commita na branch `sync/<host>-<data>` e abre PR. Nada é enviado direto para `main`, e um PR de sincronização pendente impede outro. Log em `~/.local/state/config-ia/sincronizar-diario.log`; estado com `systemctl --user list-timers config-ia-sincronizar.timer`; execução manual com `systemctl --user start config-ia-sincronizar.service`.
+O `instalar.sh` também ativa o timer systemd de usuário `Puck-sincronizar.timer`, que roda uma vez por dia a **cópia instalada** `~/.local/lib/Puck/sincronizar-diario.sh` (com `Persistent=true`, recupera a execução perdida se o WSL estava desligado). **Nada do repositório é executado nem instalado automaticamente**, porque `main` não tem proteção de branch garantida. A rotina só faz `fetch` e avisa quando `origin/main` tem commits novos; você revisa, faz `git pull --ff-only` e roda `manutencao/instalar.sh`. Só quando a máquina está instalada no SHA de `origin/main` (`~/.local/state/Puck/instalado.sha`) ela exporta a máquina numa worktree isolada com o exportador instalado e, se houver diferença, passa o gitleaks (configuração de `origin/main`), commita na branch `sync/<host>-<data>` e abre PR. Nada é enviado direto para `main`, e um PR de sincronização pendente impede outro. Log em `~/.local/state/Puck/sincronizar-diario.log`; estado com `systemctl --user list-timers Puck-sincronizar.timer`; execução manual com `systemctl --user start Puck-sincronizar.service`.
 
 ### Sincronização local ↔ Git
 
@@ -93,17 +93,17 @@ manutencao/instalar.sh
 # Reinicie Claude Code e Codex para carregar agentes, skills e plugin.
 ```
 
-Se houver conflito, scanner bloqueado ou mudanças locais ainda não salvas, interrompa a sincronização e preserve o trabalho; não force nem apague arquivos para produzir verde. O backup fica em `~/.config-ia-backup/<data>/`, separado por `.agents/`, `.claude/` e `.codex/`. As seções locais `projects`, `hooks.state`, `notice` e `tui` do Codex são preservadas pelo instalador. Credenciais, confiança local, caches, históricos de conversa e banco de métricas não são enviados ao Git.
+Se houver conflito, scanner bloqueado ou mudanças locais ainda não salvas, interrompa a sincronização e preserve o trabalho; não force nem apague arquivos para produzir verde. O backup fica em `~/.Puck-backup/<data>/`, separado por `.agents/`, `.claude/` e `.codex/`. As seções locais `projects`, `hooks.state`, `notice` e `tui` do Codex são preservadas pelo instalador. Credenciais, confiança local, caches, históricos de conversa e banco de métricas não são enviados ao Git.
 
 Operação e diagnóstico:
 
 ```bash
-systemctl --user list-timers config-ia-sincronizar.timer
-systemctl --user status config-ia-sincronizar.service
-systemctl --user start config-ia-sincronizar.service
+systemctl --user list-timers Puck-sincronizar.timer
+systemctl --user status Puck-sincronizar.service
+systemctl --user start Puck-sincronizar.service
 ```
 
-A agenda diária usa o fuso do host e atraso aleatório de até 15 minutos. `Persistent=true` recupera uma execução perdida quando o host volta. Logs: `~/.local/state/config-ia/sincronizar-diario.log` e `sincronizar.log`. A rotina semanal do Ultron é separada e usa explicitamente `America/Sao_Paulo`.
+A agenda diária usa o fuso do host e atraso aleatório de até 15 minutos. `Persistent=true` recupera uma execução perdida quando o host volta. Logs: `~/.local/state/Puck/sincronizar-diario.log` e `sincronizar.log`. A rotina semanal do Ultron é separada e usa explicitamente `America/Sao_Paulo`.
 
 ## Manutenção
 

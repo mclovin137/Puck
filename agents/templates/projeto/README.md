@@ -1,6 +1,6 @@
 # Template de projeto
 
-Arquivos base para um projeto usar o config-ia no Claude Code e no Codex. Aplicar com
+Arquivos base para um projeto usar o Puck no Claude Code e no Codex. Aplicar com
 `python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--dry-run]`,
 que **nunca sobrescreve** arquivo existente (lista o que manteve para revisão manual) e acrescenta
 ao `.gitignore` só as linhas que faltam.

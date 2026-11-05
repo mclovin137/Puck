@@ -1,4 +1,4 @@
-/* tokens.css — Padrão visual config-ia. Fonte única de cores, tipografia, espaço, raios, sombras e movimento.
+/* tokens.css — Padrão visual Puck. Fonte única de cores, tipografia, espaço, raios, sombras e movimento.
    Cores: 5 temas via [data-tema="1..5"]; cada token usa light-dark(claro, escuro).
    Modo: automático (prefers-color-scheme) ou forçado com [data-modo="claro|escuro"].
    Validação: python3 contraste.py (WCAG AA) lê este arquivo. Ao editar uma cor, rode-o. */
