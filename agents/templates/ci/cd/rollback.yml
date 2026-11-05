@@ -1,0 +1,53 @@
+# Rollback manual (template, opcional): só workflow_dispatch, só a partir de main, sem rebuild.
+# Entradas passam por env (nunca interpoladas no shell) e a revisão é validada por regex.
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      revisao:
+        description: 'Revisão alvo (vazio = a imediatamente anterior à ativa)'
+        required: false
+        type: string
+      motivo:
+        description: 'Motivo (registrado no resumo da execução)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Reverter tráfego de produção
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Autenticar (WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Reverter
+        env:
+          REVISAO: ${{ inputs.revisao }}
+          MOTIVO: ${{ inputs.motivo }}
+          ATOR: ${{ github.actor }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          SERVICO: ${{ vars.CD_SERVICO }}
+          SERVICE_URL: ${{ vars.CD_SERVICE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REVISAO" ] && ! printf '%s' "$REVISAO" | grep -Eq '^[a-z0-9][a-z0-9-]{0,62}$'; then
+            echo "revisão inválida" >&2; exit 1
+          fi
+          scripts/cd/rollback.sh "$REVISAO"
+          { echo "## Rollback"; printf -- '- Revisão: %s\n- Motivo: %s\n- Por: %s\n' "${REVISAO:-anterior}" "$MOTIVO" "$ATOR"; } >> "$GITHUB_STEP_SUMMARY"
