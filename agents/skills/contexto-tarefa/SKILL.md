@@ -14,6 +14,7 @@ Use quando houver subagente ou segunda sessão. Tarefa leve e solitária dispens
 1. **Criar:** quem inicia a tarefa roda `python3 ~/.agents/scripts/contexto-tarefa.py novo <id>`. O `<id>` é o mesmo da issue/PR/branch e do ai-memory.
 2. **Briefing:** todo briefing de subagente aponta para o quadro: "leia `.contexto/<id>.md`; devolva só o delta". Não repita o texto do quadro no prompt.
 3. **Contribuir:** quem descobre algo útil roda `contexto-tarefa.py anotar <id> <secao> "<1–3 linhas>"` (append-only por seção; data e autor entram automaticamente via `--autor`) e devolve resumo curto, sem reproduzir o quadro.
+4. **Encerrar:** `contexto-tarefa.py encerrar <id> --registrar [--resultado aceito|retrabalho|bloqueado] [--rodadas-revisao N] [--retrabalhos N]` imprime o quadro (para o handoff), apaga o arquivo e grava no coletor o `<id>` da tarefa com início e fim, usando `CLAUDE_CODE_SESSION_ID` ou `CODEX_THREAD_ID`. É o que permite medir tokens por tarefa concluída; só ids, tempos e contagens, sem conteúdo.
 4. **Ler:** ao assumir ou retomar, `contexto-tarefa.py ler <id>` antes de explorar o código de novo. Claude e Codex leem o mesmo arquivo.
 5. **Dono único:** a seção "Donos" lista agente/sessão e arquivos reservados; um escritor por arquivo.
 6. **Limite:** ~150 linhas. Ao passar, quem anota comprime (junta decisões, remove resultado antigo).

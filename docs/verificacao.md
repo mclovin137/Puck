@@ -11,6 +11,7 @@ Este arquivo guarda comandos e alcance, não histórico de resultados. Evidênci
 | `bash -n manutencao/*.sh agents/hooks/*.sh` | Sintaxe shell | Não executa instalação, rede ou efeitos dos hooks |
 | `gitleaks dir --redact --config agents/hooks/gitleaks.toml .` | Scanner de segredos no diretório | Não substitui a guarda de commits antes do push |
 | `python3 agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7` | Agregados persistidos e lacunas de coleta | Não coleta nem chama modelo; ausência de dados não é ausência de uso |
+| `python3 agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7` (campos `alertas`, `por_sessao`, `modelo_esperado_vs_observado`) | Sessões longas, contexto > 120k e modelo diferente do configurado | Proxy por sessão; lê os adaptadores instalados; não mede custo em dinheiro |
 | `python3 agents/scripts/auditar-tokens-semanal.py --dry-run` | Pré-requisitos/plano da rotina semanal | Não chama modelo, publica PR nem comprova execução externa futura |
 | `python3 manutencao/gerar-governanca-svg.py docs/assets/governanca-agentes.svg` | Regenera o mapa visual da governança (o teste compara com o arquivo publicado) | Não valida a renderização; conferir visualmente após mudar textos |
 | `python3 agents/scripts/aplicar-template-projeto.py <dir> --dry-run` | Plano de aplicação do template de projeto | Não escreve; com o diretório real, nunca sobrescreve |

@@ -14,6 +14,10 @@ Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras n
 - O humanizer mantém o fluxo curto no núcleo; catálogo e exemplos completos são carregados só quando necessários.
 - Uma cópia por skill; duplicatas e skills sobrepostas foram arquivadas.
 
+## Alertas do relatório
+
+`monitor-tokens.py --somente-relatorio --json` inclui: `por_sessao` (respostas por sessão e contexto por papel), `modelo_esperado_vs_observado` (adaptador em `~/.claude/agents` e `~/.codex/agents` contra o modelo das respostas, com `ultima_divergencia`) e `alertas` (contexto médio > 120k, sessão com > 200 respostas, modelo diferente do configurado). São proxies: `session_id` é a sessão, não cada invocação. Em 2026-11-05 o relatório mostrou o Severino do Claude em 3 sessões (duas em Haiku, 30/10 e 04/11, com ~1.160 respostas cada; a de 05/11 em Sonnet), então a divergência de modelo parece anterior à configuração atual.
+
 ## Comparar antes e depois
 
 Linha de base: `python3 agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7 > baseline.json` (fora do Git) e repetir após uma versão fechada. Em 2026-11-05 a coleta tinha 10.324 eventos do Claude e 3.841 do Codex, mas `por_tarefa` vinha só como `desconhecida` e `fluxo`/`qualidade` com 0 amostras: sem `task_id` registrado não existe tokens por tarefa concluída, e o ganho do fluxo não é demonstrável. Registrar o `task_id` do roadmap (e aceite/retrabalho/rodadas) é pré-requisito da comparação.
