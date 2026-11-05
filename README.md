@@ -32,7 +32,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── AGENTS.md              ← instruções globais únicas
 │     ├── ~/.claude/CLAUDE.md   (link)
 │     └── ~/.codex/AGENTS.md    (link)
-├── agentes/               ← definições canônicas dos 9 agentes
+├── agentes/               ← definições canônicas dos 10 agentes
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
 ├── skills/                ← 20 skills globais
@@ -110,7 +110,7 @@ Definições canônicas em `agents/agentes/`, adaptadas de [Cris042/Minerva `doc
 | Jarvis | SRE/DevOps | implementar | Ambientes, gates de liberação, rollback e restore exercitados, observabilidade, incidentes | Feature; pipeline-as-code; custo sem aprovação | Todas / `workspace-write` |
 | c4-diagram-generator | Diagramas C4 | planejar / revisar | Gera só os níveis C1 a C4 sustentados pelas fontes | Inventar tecnologia ou topologia | Leitura + Write / `read-only` |
 
-Todos rodam com esforço medium. Modelos: Yoda, Patrick Jane, Neo, Jarvis e c4 usam `opus` no Claude e `gpt-6.1-sol` no Codex; o Severino usa o modelo básico, `haiku` no Claude e `gpt-6-luna` no Codex. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
+Esforço máximo `medium`; tarefas mecânicas podem usar `low` quando suportado. Severino usa Sonnet no Claude e Luna no Codex. Yoda e Neo podem usar Opus no Claude em análise arquitetural ou de segurança difícil; QA, C4, Jarvis, Produto e Designer usam Sonnet no Claude quando pertinentes. No Codex, especialistas usam Sol. Modelos são escolhidos no começo do bloco e a política de revisão por risco permanece a mesma. Yoda e Neo são somente leitura: no Codex pelo sandbox `read-only`, no Claude por instrução (mantêm Bash para `git diff` e `gh`, sem `WebFetch`). O Neo também carrega `agentes/prompts/neo-system-prompt.md` e o material de apoio (`apoio/`: contrato de evidência, método e playbook de redes).
 
 Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yoda`, `neo`…); no Codex, pelos agentes configurados em `[agents.*]` (`yoda`, `patrick_jane`…). Os especialistas são convocados pelos gatilhos de agents/rules.md.
 
@@ -266,7 +266,9 @@ Ficam em `agents/referencias/` e servem para consulta; ADRs e regras do projeto 
 - Auditoria híbrida e diff em dois tempos: não se reexecuta o que o CI já provou e não se despeja o patch inteiro.
 - `diagnosticar-ci` substitui cerca de 10 chamadas de leitura de log por uma.
 - Agentes e testes proporcionais aos níveis; Produto e Designer só por necessidade.
-- Briefings de delegação não repetem o que o agente já lê nas definições.
+- Delegação usa fork sem histórico herdado no Codex, briefing autocontido e mantém o mesmo agente no bloco contínuo. Prefere notificações a polling e resumos a despejo de logs.
+- Testes e evidências são reutilizados pelo SHA e pelas entradas relevantes; custos são acompanhados por tarefa concluída, sem meta percentual presumida.
+- O humanizer mantém o fluxo curto no núcleo; catálogo e exemplos completos são carregados só quando necessários.
 - Uma cópia por skill; duplicatas e skills sobrepostas foram arquivadas.
 
 ## Manutenção
@@ -302,3 +304,16 @@ Credenciais (`~/.codex/auth.json` e os valores de `AI_MEMORY_AUTH_TOKEN`, `NEON_
 Produto delimita problema/valor/aceite; Designer trata UX/UI e Figma. São papéis configurados, não prova de que uma conexão Figma esteja ativa. O catálogo de agentes contém os gatilhos e limites.
 
 Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integração Figma para design, biblioteca, tokens e design-to-code; e2e-testing para jornadas e acessibilidade verificável; diagnosticar-ci para falhas; security-audit para superfícies de segurança. Não criar agentes de banco, frontend e documentação por rotina: Severino, Yoda, Neo e Jarvis já cobrem esses temas. Especializar somente quando houver trabalho recorrente e fronteira distinta.
+
+## Monitoramento local de tokens
+
+O agente `token-monitor` (Claude) / `token_monitor` (Codex) consulta métricas existentes sob demanda: Haiku/Luna, esforço medium e sem escrita. O coletor Python roda sem modelo, rede ou serviço novo, no fim de sessão pelo hook de sincronização já existente e na rotina diária. Em branch de trabalho, a sincronização automática coleta métricas e não exporta, commita ou envia alterações; publicação desta branch continua explícita.
+
+```bash
+python3 ~/.agents/scripts/monitor-tokens.py --dias 7
+python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio --dias 7
+```
+
+Dados em `${XDG_STATE_HOME:-~/.local/state}/config-ia/tokens/usage.sqlite3`, fora do repositório, com metadados e contadores de uso por cliente/modelo/esforço/papel quando disponíveis. Não guarda prompts, comandos, respostas, código nem credenciais. Cache já faz parte da entrada; raciocínio já faz parte da saída conforme a origem. Não converter totais em custo ou consumo de assinatura nem atribuir custo exato por skill.
+
+A primeira coleta importa o histórico suportado disponível; as seguintes leem incrementalmente. Cobertura, formatos antigos ausentes, campos desconhecidos e linhas inválidas são limites explícitos. As métricas não comprovam economia antes de comparação entre tarefas equivalentes concluídas. O monitor não mantém um agente LLM em execução contínua.

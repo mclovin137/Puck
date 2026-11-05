@@ -29,6 +29,14 @@ Exemplos: cor do botão Cancelar = leve; habilitação por estado já contratado
 
 Uma dependência não implica crítica automaticamente; avaliar privilégios, origem, vulnerabilidade e compatibilidade. Migração de dados começa crítica. Mudança de pipeline exige revisão da superfície de permissões e da capacidade de detectar falhas.
 
+## Esforço, modelos e custo
+
+- Esforços permitidos nesta configuração: `low` e `medium`; `medium` é o teto. Use `low` para tarefas mecânicas quando a ferramenta permitir e a qualidade esperada não cair. Não aumente a configuração global medium por rotina.
+- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda e Neo em análise arquitetural ou de segurança difícil. QA, C4, Jarvis, Produto e Designer usam Sonnet em medium quando acionados.
+- Codex: Severino usa Luna em medium; especialistas usam Sol em medium. Manter essa escolha proporcional à tarefa.
+- Escolha modelo e esforço no começo de cada bloco de trabalho, pelo risco e pela competência. Evite repetir decisões de configuração durante fatias do mesmo bloco.
+- Quando Severino puder implementar, não use worker genérico mais caro. Economia é avaliada por custo observado por tarefa concluída; não há percentual garantido.
+
 ## Especialistas e execução
 
 | Especialista | Acionar quando |
@@ -43,11 +51,14 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 
 Um especialista pode ser o único revisor de uma mudança normal, conforme competência e escopo; não convocar três agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
 
-Refinar uma vez por bloco com objetivo e aceite comuns; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
+Refinar uma vez por bloco com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
 A sessão principal pode implementar em qualquer nível dentro do escopo autorizado; revisão independente permanece quando exigida. Quando projeto exigir delegação, respeitar a regra local. Sem agente disponível, registrar revisão pendente e preparar PR; não simular consenso nem declarar pronto para merge.
 
 ## Testes e evidências
+
+- Reutilizar testes e relatórios pelo SHA e pelas entradas relevantes; registrar a origem da evidência. Não repetir execução se código, dependências e contexto comprovado forem iguais.
+- Preferir resumos de ferramentas e salvar saída extensa em arquivo, citando caminho e trechos pertinentes. Evitar polling quando houver notificações/eventos disponíveis.
 
 - TDD para regra de negócio e bug reproduzível quando viável. Mudança visual, configuração ou refatoração pode usar verificação adequada e testes existentes. Não criar teste que apenas espelha a implementação.
 - Selecionar escopo por dependências e risco: crítica em um módulo não implica todos os testes de interface. Backend alterado exige provas do backend e dos consumidores afetados; fronteira alterada exige produtor/consumidor.

@@ -57,3 +57,7 @@ config_file = "agents/produto.toml"
 description = "UX/UI, acessibilidade, responsividade e integração Figma."
 config_file = "agents/designer.toml"
 
+
+[agents.token_monitor]
+description = "Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM."
+config_file = "agents/token_monitor.toml"

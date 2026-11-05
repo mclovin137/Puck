@@ -7,9 +7,9 @@ description: Use quando houver duas ou mais tarefas independentes, ou quando o u
 
 1. Confirme a independência: arquivos, estado e ordem não se cruzam. Se uma resposta muda a outra, é sequencial.
 2. Escolha o papel certo em `~/.agents/agentes/` (Yoda revisão, Patrick Jane QA, Neo segurança/investigação, Severino implementação, Jarvis operação). Agentes que escrevem não podem disputar os mesmos arquivos; use worktree se precisarem.
-3. Briefing mínimo e autocontido: objetivo, escopo/arquivos, restrições, critério de pronto e formato de saída. Não repita o que o agente lê nas definições ou regras do projeto.
-4. Dispare todos de uma vez; enquanto rodam, não refaça o trabalho deles.
-5. Ao receber, confira conflitos e evidências antes de integrar; relate o que cada um fez como veio.
+3. No Codex, use `fork_turns=none` e briefing autocontido; não herde histórico por rotina. Em Claude, forneça contexto direto equivalente. Briefing mínimo: objetivo, escopo/arquivos, restrições, critério de pronto e formato de saída. Não repita o que o agente lê nas definições ou regras do projeto.
+4. Mantenha o mesmo agente responsável no bloco contínuo; troque só por mudança de competência ou independência. Dispare tarefas realmente independentes em paralelo; enquanto rodam, não refaça o trabalho deles.
+5. Prefira notificações de conclusão a polling repetido. Resuma a saída e guarde logs longos em arquivo, apontando o caminho. Ao receber, confira conflitos e evidências antes de integrar; relate o que cada um fez como veio.
 
 ## Modo conversa (vários assuntos ao mesmo tempo)
 Quando chegar um pedido independente enquanto outra tarefa roda (CI, investigação, implementação longa):

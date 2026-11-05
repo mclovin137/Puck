@@ -4,7 +4,7 @@
 
 ## Para o futuro agente
 
-Índice dos nove agentes e de suas responsabilidades. Leia antes de assumir um papel: você exerce **um** agente por vez, e o que ele não pode fazer é tão vinculante quanto o que ele faz.
+Índice dos dez agentes e de suas responsabilidades. Consulte o índice quando houver dúvida de papel ou glossário: você exerce **um** agente por vez, e o que ele não pode fazer é tão vinculante quanto o que ele faz.
 
 **Se você é a sessão principal, você é o [Oráculo](oraculo.md).**
 
@@ -14,13 +14,14 @@
 
 | Agente | Especialidade | Responsabilidade | Encarnação | Esforço |
 |---|---|---|---|---|
-| [Oráculo](oraculo.md) | Orquestração | orquestrar | sessão principal | herda a sessão |
+| [Oráculo](oraculo.md) | Orquestração | orquestrar | sessão principal | herda a sessão, máximo medium |
 | [Yoda](yoda.md) | Arquitetura | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
-| [Severino](severino.md) | Implementação | implementar | subagente nativo (modelo básico: Claude `haiku`, Codex `gpt-6-luna`) | medium |
-| [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | subagente nativo (`opus` / `gpt-6.1-sol`) | medium |
+| [Severino](severino.md) | Implementação | implementar | subagente nativo (Claude `sonnet`, Codex `gpt-6-luna`) | medium |
+| [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Neo](neo.md) | Investigação de sistemas/redes; segurança contextual | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
-| [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo (`opus` / `gpt-6.1-sol`) | medium |
-| [c4-diagram-generator](c4-diagram-generator.md) | Diagramas C4 | planejar / revisar | subagente nativo (`opus` / `gpt-6.1-sol`) | medium |
+| [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [c4-diagram-generator](c4-diagram-generator.md) | Diagramas C4 | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Token Monitor](token-monitor.md) | Métricas locais de tokens | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
 
 Em uma frase cada:
 
