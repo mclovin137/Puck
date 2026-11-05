@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EFFORTS = {"low", "medium"}
 # Exceção de segurança (rules.md#esforço-modelos-e-custo): somente o Neo pode usar high.
-HIGH_EFFORT_ALLOWED = {"codex/agents/neo.toml", "claude/agents/neo.md"}
+HIGH_EFFORT_ALLOWED = {"clientes/codex/agents/neo.toml", "clientes/claude/agents/neo.md"}
 MODEL_RE = re.compile(r"(?m)^\s*model\s*=\s*[\"']([^\"']+)[\"']")
 EFFORT_RE = re.compile(r"(?m)^\s*model_reasoning_effort\s*=\s*[\"']([^\"']+)[\"']")
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
@@ -58,32 +58,32 @@ def validate_models(files: list[Path]) -> list[str]:
 
 
 def validate_agent_references() -> list[str]:
-    config_path = ROOT / "codex/config.toml"
+    config_path = ROOT / "clientes/codex/config.toml"
     if not config_path.is_file():
-        return ["codex/config.toml: configuração principal ausente"]
+        return ["clientes/codex/config.toml: configuração principal ausente"]
     try:
         config = tomllib.loads(config_path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        return [f"codex/config.toml: configuração de agentes inválida: {exc}"]
+        return [f"clientes/codex/config.toml: configuração de agentes inválida: {exc}"]
     errors: list[str] = []
     agents = config.get("agents", {})
     if not isinstance(agents, dict):
-        return ["codex/config.toml: seção agents inválida"]
+        return ["clientes/codex/config.toml: seção agents inválida"]
     for name, agent in agents.items():
         ref = agent.get("config_file") if isinstance(agent, dict) else None
         if not isinstance(ref, str):
-            errors.append(f"codex/config.toml: agents.{name} sem config_file")
+            errors.append(f"clientes/codex/config.toml: agents.{name} sem config_file")
             continue
-        target = ROOT / "codex" / ref
+        target = ROOT / "clientes/codex" / ref
         if not target.is_file():
-            errors.append(f"codex/config.toml: agents.{name} referencia arquivo ausente {ref}")
+            errors.append(f"clientes/codex/config.toml: agents.{name} referencia arquivo ausente {ref}")
     return errors
 
 
 def validate_agent_sandboxes(files: list[Path]) -> list[str]:
     errors: list[str] = []
     for path in files:
-        if path.parent != ROOT / "codex/agents" or path.suffix != ".toml" or not path.is_file():
+        if path.parent != ROOT / "clientes/codex/agents" or path.suffix != ".toml" or not path.is_file():
             continue
         try:
             config = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -150,7 +150,7 @@ def is_active_markdown(path: Path) -> bool:
     if rel in {"README.md", "agents/AGENTS.md", "agents/rules.md", "agents/referencias/playbook-documentacao.md"}:
         return True
     return (
-        rel.startswith(("agents/agentes/", "claude/agents/", "docs/", "agents/referencias/ci-defaults/"))
+        rel.startswith(("agents/agentes/", "clientes/claude/agents/", "docs/", "agents/templates/"))
         or re.fullmatch(r"agents/skills/[^/]+/SKILL\.md", rel) is not None
     )
 

@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Validar sintaxe, links e configuração
-        run: python3 scripts/verificar-config.py
+        run: python3 manutencao/verificar-config.py
 
   security-review:
     name: security-review
@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Verificar permissões de workflows e agentes
-        run: python3 -B scripts/verificar-config.py --security-only
+        run: python3 -B manutencao/verificar-config.py --security-only
       - name: Verificar segredos no histórico
         run: >-
           docker run --rm
@@ -67,7 +67,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           if [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then BASE_SHA="$HEAD_SHA"; fi
-          python3 scripts/revisar-arquitetura.py --base "$BASE_SHA" --head "$HEAD_SHA" \
+          python3 manutencao/revisar-arquitetura.py --base "$BASE_SHA" --head "$HEAD_SHA" \
             --output-json "$RUNNER_TEMP/architecture.json" --output-md "$RUNNER_TEMP/architecture.md"
           cat "$RUNNER_TEMP/architecture.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar evidências arquiteturais

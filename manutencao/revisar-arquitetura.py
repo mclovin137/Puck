@@ -12,7 +12,7 @@ import sys
 from pathlib import PurePosixPath
 
 HEX_SHA = re.compile(r"^[0-9a-f]{40}$")
-CONFIG = "arch-fitness.config.json"
+CONFIG = "manutencao/arch-fitness.config.json"
 
 
 class InvalidConfig(ValueError):
