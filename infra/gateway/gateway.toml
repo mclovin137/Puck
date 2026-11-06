@@ -1,0 +1,19 @@
+# Política do gateway de IA do Puck (etapa G1: só modelos locais).
+# Validar e gerar a config do motor: python3 agents/scripts/gateway-config.py gerar
+# Segredos nunca entram aqui: provedores com chave usam chave_env (nome da variável).
+versao = 1
+timeout_s = 600
+apis_pagas = false          # API paga só a partir da etapa de orçamento (G5)
+
+[provedores.ollama]
+tipo = "ollama"
+base_url = "http://127.0.0.1:11434"
+
+[modelos.codigo-local]
+provedor = "ollama"
+modelo = "qwen2.5-coder:7b"   # ajuste ao hardware; baixe antes com `ollama pull`
+
+# Clientes pedem aliases; a política decide o modelo real. Ordem = reserva (fallback).
+[aliases]
+"puck/local" = ["codigo-local"]   # nunca sai da máquina
+"puck/leve" = ["codigo-local"]

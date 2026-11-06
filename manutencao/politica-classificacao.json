@@ -25,6 +25,14 @@
         "seguranca",
         "operacao"
       ]
+    },
+    {
+      "padrao": "agents/scripts/gateway-*.py",
+      "nivel": "critica",
+      "area": "gateway",
+      "checks": [
+        "seguranca"
+      ]
     }
   ]
 }

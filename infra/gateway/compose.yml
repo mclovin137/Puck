@@ -1,0 +1,22 @@
+# Gateway de IA do Puck (motor LiteLLM), só para a máquina local.
+# Pré-requisitos: chave e config geradas por agents/scripts/gateway-config.py (chave, gerar).
+# Rede do host + bind em 127.0.0.1: alcança o Ollama local sem expor a porta na rede.
+name: puck-gateway
+services:
+  gateway:
+    image: ghcr.io/berriai/litellm:1.106.2@sha256:7294b90f868c5c38c99b83021c7ba46f9b439e95f8e32964c925c7d2563a03f7
+    network_mode: host
+    command: [--config, /config/config.yaml, --host, "127.0.0.1", --port, "4000", --num_workers, "1"]
+    env_file:
+      - "${PUCK_GATEWAY_DIR:-${HOME}/.config/puck-gateway}/gateway.env"
+    volumes:
+      - "${PUCK_GATEWAY_DIR:-${HOME}/.config/puck-gateway}/config.yaml:/config/config.yaml:ro"
+    restart: unless-stopped
+    mem_limit: 1g
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
