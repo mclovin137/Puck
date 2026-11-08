@@ -105,13 +105,13 @@ Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo wo
 | **Neo · Mr. Robot · Patrick Jane** | Validação da versão: segurança e triagem, pentest, QA |
 | **Ultron** | Tokens por agente, skill e atividade; propostas semanais |
 
-Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. Detalhes: [agentes e skills](docs/guias/agentes-e-skills.md).
+Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. Detalhes: [agentes e skills](docs/guias/agentes-e-skills.md). Todo agente segue a **ficha de delegação** (tarefa, agente, skill, nível, aceite, escopo, orçamento) e a **verificação de chamada** antes de agir ([contrato](agents/agentes/README.md#ficha-de-delegação-e-verificação-de-chamada)); o fechamento registra retrabalho e tokens por entrega para a auditoria do Ultron.
 
 ## Skills
 
 ![Skills](docs/assets/skills.svg)
 
-28 skills globais e 7 do plugin `fluxo`; só a descrição fica no contexto e o corpo carrega sob demanda. A `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
+28 skills globais e 7 do plugin `fluxo`; só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
 
 ## Hooks
 
@@ -122,6 +122,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 | `guarda-push-gitleaks.sh` | PreToolUse (Bash) | Bloqueia `git push` com segredo nos commits a enviar |
 | `guarda-acionamento-pentest.sh` | PreToolUse (Bash) | Impede agentes de autorizar o próprio pentest ou de mexer em `vars`/`secrets` (melhor esforço) |
 | `sincronizar-config.sh` | SessionEnd | Só coleta métricas locais de tokens |
+| `alerta-sessao-longa.py` | UserPromptSubmit (Claude) | Avisa a partir de 200 respostas ou 150k de contexto e pede handoff; nunca bloqueia |
 
 Detalhes e servidor de memória: [hooks e memória](docs/guias/hooks-e-memoria.md).
 

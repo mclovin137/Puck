@@ -93,7 +93,7 @@ def fluxo_versao(saida: Path):
         s.caixa(x, y2 + 28, larg, 104, tit, ls, cor)
         if i < 3:
             s.linha(x + larg + 1, y2 + 80, x + larg + 16, y2 + 80)
-    s.t(75, y2 + 158, "Exceção de segurança: PR que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva ganha rodada curta do Neo.", 14, 400, VERMELHO)
+    s.t(75, y2 + 158, "Exceção de segurança: PR que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva ganha rodada curta do Neo. Sessão longa (≥200 respostas): handoff e sessão nova.", 14, 400, VERMELHO)
     y3 = y2 + 195
     s.secao(y3, "PROMOÇÃO DEV → MAIN (UMA VEZ POR VERSÃO)")
     s.caixa(55, y3 + 28, 335, 128, "CI completa", ["code · security · test · architecture", "gate fail-closed", "pentest pela label (dono)"], LARANJA)
@@ -154,7 +154,7 @@ GRUPOS = [
     ("Entender e decidir", AZUL, ["refinar-tarefa", "mapear-codebase", "iss-audit", "grilling", "deep-research", "explorar-ideia", "contexto-tarefa"]),
     ("Documentar", ROXO, ["gerar-prd", "gerar-hld", "gerar-adr", "humanizer"]),
     ("Construir", VERDE, ["padroes-backend", "tdd-workflow", "criar-migration", "e2e-testing", "agent-browser", "padrao-visual", "planejar-implementacao", "depurar-sistematicamente"]),
-    ("Validar e entregar", LARANJA, ["entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
+    ("Validar e entregar", LARANJA, ["entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
     ("Segurança ofensiva", VERMELHO, ["pentest"]),
     ("Projeto e memória", TIT, ["adequar-projeto", "ai-memory-retrieval", "ai-memory-handoff", "ai-memory-durable-pages", "paralelizar-agentes", "escrever-skills"]),
 ]
@@ -191,9 +191,10 @@ def skills(saida: Path):
     for i, l in enumerate(["Briefing curto aponta para o quadro da tarefa (.contexto/<id>.md) em vez de repetir contexto.",
                            "paralelizar-agentes: tarefas independentes em paralelo, até 3, sem disputar arquivos.",
                            "ai-memory-*: handoff e memória durável entre sessões e entre Claude e Codex.",
-                           "mapear-codebase: mapa curto do projeto reutilizado em vez de reexplorar."]):
+                           "mapear-codebase: mapa curto do projeto reutilizado em vez de reexplorar.",
+                           "Ficha de delegação: tarefa, agente, skill, nível, aceite e orçamento; fechamento registra retrabalho e tokens."]):
         s.t(75, yy + 82 + i * 26, "• " + l, 15)
-    s.salvar(saida / "skills.svg", yy + 200)
+    s.salvar(saida / "skills.svg", yy + 226)
 
 
 # ---------------------------------------------------------------- ci/cd
