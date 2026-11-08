@@ -52,7 +52,7 @@ Adaptar os links ao repositório; adotar os parágrafos abaixo somente por mudan
 >
 > CI executa checks selecionados por risco, arquivos e dependências; falha na classificação bloqueia seleção. Gate final confirma os checks exigidos. Evidência válida pode ser reutilizada no escopo comprovado, sem dispensar prova do candidato integrado.
 >
-> Ajuste, refatoração e incidente usam o risco real. Lançamento de versão é rotina própria: candidato integrado, critérios da versão, compatibilidade, migração/recuperação pertinentes, notas curtas e autorização antes de tag/release/publicação.
+> Ajuste, refatoração e incidente usam o risco real. Lançamento de versão é rotina própria: candidato integrado, critérios da versão, compatibilidade, migração/recuperação pertinentes, notas curtas; a tag sai após todo merge na `main` sem nova autorização, e release, publicação e deploy exigem autorização explícita.
 
 ## Ordem de adoção e verificação
 
@@ -70,4 +70,4 @@ Separar criticidade da mudança, rotina de liberação e numeração da versão.
 - Executar regressão integrada das jornadas principais e provas ampliadas dos riscos alterados. Carga quando houver meta/alteração de capacidade; falhas quando houver recuperação alterada.
 - Conferir compatibilidade, migrações e recuperação; declarar limites, sem prometer rollback destrutivo seguro.
 - Atualizar notas da versão/uso quando necessário; sem novo PRD/HLD/ADR por número de versão.
-- Registrar candidato/artefato e autorização. Não gerar release/tag só por merge ou atualização documental.
+- Registrar candidato/artefato e, para release, publicação e deploy, a autorização. Todo merge na `main` gera tag de versão (documentação isolada = PATCH); a tag não equivale a release nem a deploy.

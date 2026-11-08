@@ -172,6 +172,17 @@ def validate_ci_workflows(files: list[Path]) -> list[str]:
         for action in re.findall(r"(?m)^\s+-?\s*uses:\s*([^\s#]+)", content):
             if not re.fullmatch(r"[^@]+@[0-9a-f]{40}", action):
                 errors.append(f"{rel}: ação externa sem SHA imutável: {action}")
+        writes = re.findall(r"(?m)^[^#\n]*?\b([a-z-]+)\s*:\s*['\"]?(write(?:-all)?)\b", content)
+        write_all = re.search(r"(?m)^[^#\n]*\bpermissions\s*:\s*['\"]?write-all\b", content)
+        if path.name != "tag-versao.yml":
+            if writes or write_all:
+                errors.append(f"{rel}: permissão de escrita (write/write-all) só é permitida em tag-versao.yml")
+        else:
+            outros = [scope for scope, _ in writes if scope != "contents"]
+            if write_all or outros or len(writes) > 1:
+                errors.append(f"{rel}: só um contents: write no job tag; nenhuma outra escrita")
+            if not re.search(r"(?m)^\s+workflow_run:\s*$", content):
+                errors.append(f"{rel}: deve ser disparado por workflow_run da CI")
         if "actions/checkout@" in content and not re.search(r"(?m)^\s+persist-credentials:\s*false\s*$", content):
             errors.append(f"{rel}: checkout deve desativar persist-credentials")
         if path.name != "ci.yml":
