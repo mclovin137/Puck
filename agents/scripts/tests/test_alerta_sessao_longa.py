@@ -38,7 +38,7 @@ class AlertaSessaoLongaTests(unittest.TestCase):
             texto = saida["hookSpecificOutput"]["additionalContext"]
             self.assertIn("Sessão longa: 205 respostas", texto)
             self.assertIn("ai-memory-handoff", texto)
-            self.assertIn("compacte a conversa", texto)
+            self.assertIn("compactação automática", texto)
             self.assertNotIn("não prossiga", texto)
             self.assertEqual(rodar(d, t), "")  # mesma faixa: sem repetir
             t = transcript(d, 230)
