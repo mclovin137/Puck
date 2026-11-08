@@ -204,10 +204,10 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
     def test_adaptadores_respeitam_modelos_e_esforco_maximo(self):
         for path in (ROOT / "clientes/claude/agents").glob("*.md"):
             text = path.read_text()
-            esforco = r"(?m)^effort: high$" if path.stem == "neo" else r"(?m)^effort: (low|medium)$"
+            esforco = r"(?m)^effort: high$" if path.stem in {"neo", "mr-robot"} else r"(?m)^effort: (low|medium)$"
             self.assertRegex(text, esforco, str(path))
             model = re_search(r"(?m)^model: (\S+)$", text)
-            if path.stem in {"yoda", "neo"}:
+            if path.stem in {"yoda", "neo", "mr-robot"}:
                 expected = "opus"
             elif path.stem == "ultron":
                 expected = "haiku"
@@ -217,7 +217,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
 
         for path in (ROOT / "clientes/codex/agents").glob("*.toml"):
             config = tomllib.loads(path.read_text())
-            permitidos = {"high"} if path.stem == "neo" else {"low", "medium"}
+            permitidos = {"high"} if path.stem in {"neo", "mr_robot"} else {"low", "medium"}
             self.assertIn(config["model_reasoning_effort"], permitidos, str(path))
             expected = "gpt-6-luna" if path.stem in {"severino", "ultron"} else "gpt-6.1-sol"
             self.assertEqual(config["model"], expected, str(path))
