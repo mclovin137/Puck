@@ -82,7 +82,7 @@ Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-testes-em-todo-pr-
 | Branch | O que roda |
 |---|---|
 | `dev` | PR de task: **CI rápida** (testes do projeto, segredos, até 30 arquivos). Sem agentes de revisão. Merge com tudo verde |
-| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) e **revisão por agentes**; merge autorizado; depois do merge, CHANGELOG, roadmap e tag (automáticos, `fechar-versao`); deploy só com autorização |
+| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) e **revisão por agentes**; merge autorizado; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` o agente cria a tag `vX.Y.Z` sem pedir autorização (`fechar-versao`, só em sessão: merge feito fora dela fica sem tag até a próxima sessão); release e deploy só com autorização |
 
 1. **Planejamento (agentes):** roadmap de até 10 tasks por versão, arquitetura, padrões, estratégia de testes.
 2. **Implementação (Severino ou sessão principal):** tasks pequenas, testes das regras de negócio, PR para `dev`.
