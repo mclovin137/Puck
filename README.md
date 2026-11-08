@@ -27,7 +27,7 @@ Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
 │   ├── agentes/              11 papéis; neo/ e ultron/ com material de apoio sob demanda
-│   ├── skills/               27 skills globais (SKILL.md autossuficiente)
+│   ├── skills/               28 skills globais (SKILL.md autossuficiente)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (7 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime: classificador, coletor de tokens, auditoria semanal,
@@ -111,7 +111,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 
 ![Skills](docs/assets/skills.svg)
 
-27 skills globais e 7 do plugin `fluxo`; só a descrição fica no contexto e o corpo carrega sob demanda. A `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
+28 skills globais e 7 do plugin `fluxo`; só a descrição fica no contexto e o corpo carrega sob demanda. A `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
 
 ## Hooks
 

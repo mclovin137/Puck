@@ -12,6 +12,7 @@ Aplicar [rules.md](../../rules.md#fluxo-por-versão-ci-em-todo-pr-revisão-no-fe
 3. **Uma rodada combinada de revisão e QA** por um agente independente de quem implementou, com briefing curto: item, aceite, `--stat`, arquivos de risco, SHA e relatório da CI.
    - Superfície de segurança (autorização, entrada/saída, segredos, dependências, hooks, CI, config de agentes): o revisor é o **Neo** (`security-audit`).
    - Interface web ou autenticação alterada: **Mr. Robot** roda o pentest (`pentest`), com triagem do Neo.
+   - Superfície de desempenho (consulta, ORM, concorrência, chamada externa, cache, fila, migração em tabela grande): **Patrick Jane** (evidência e orçamento de latência) ou **Jarvis** (capacidade e operação) aplica `performance-audit`.
    - Operação, migração ou publicação: **Jarvis** confere recuperação e checks operacionais.
    - Sem essas superfícies: Yoda (estrutura) ou Patrick Jane (testes), um só.
    - Resposta: veredito, bloqueantes e médios com arquivo:linha; baixos numa linha.

@@ -14,7 +14,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── agentes/               ← definições canônicas dos 11 papéis (neo/ e ultron/ com material de apoio)
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
-├── skills/                ← 25 skills globais
+├── skills/                ← 28 skills globais
 │     ├── ~/.claude/skills/<nome>    (links)
 │     └── Codex lê ~/.agents/skills diretamente
 ├── plugins/fluxo/         ← plugin com 7 skills, instalado nos dois como fluxo@pessoal

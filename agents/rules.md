@@ -16,6 +16,7 @@ Em todo projeto e em toda decisão de agente, quando dois objetivos conflitarem,
 Consequências práticas:
 
 - Economia de tokens ou prazo nunca dispensa verificação de segurança exigida pelo nível; teto de esforço não se aplica ao parecer de segurança de mudança crítica (ver [esforço](#esforço-modelos-e-custo)).
+- Desempenho do software entregue é verificado pela skill `performance-audit`, com medida; sem medida é hipótese, não bloqueio.
 - Ganho de desempenho que reduza controle de segurança é rejeitado; atalho que reduza qualidade para ganhar tempo exige registro explícito como dívida na tarefa/PR.
 - Em empate dentro do mesmo item, escolher o mais reversível e o mais simples.
 - Projetos registram esta ordem em `docs/rules.md`; podem endurecê-la, não invertê-la sem decisão explícita do usuário.
