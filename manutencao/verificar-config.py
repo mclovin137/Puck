@@ -172,6 +172,10 @@ def validate_ci_workflows(files: list[Path]) -> list[str]:
         for action in re.findall(r"(?m)^\s+-?\s*uses:\s*([^\s#]+)", content):
             if not re.fullmatch(r"[^@]+@[0-9a-f]{40}", action):
                 errors.append(f"{rel}: ação externa sem SHA imutável: {action}")
+        if path.name != "tag-versao.yml" and re.search(r"(?m)^\s+contents:\s*write\s*$", content):
+            errors.append(f"{rel}: permissão contents: write só é permitida em tag-versao.yml")
+        if path.name == "tag-versao.yml" and not re.search(r"(?m)^\s+workflow_run:\s*$", content):
+            errors.append(f"{rel}: deve ser disparado por workflow_run da CI")
         if "actions/checkout@" in content and not re.search(r"(?m)^\s+persist-credentials:\s*false\s*$", content):
             errors.append(f"{rel}: checkout deve desativar persist-credentials")
         if path.name != "ci.yml":

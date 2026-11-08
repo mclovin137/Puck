@@ -1,0 +1,60 @@
+# Tag de versão automática: depois que a CI completa passa num push em main, cria a tag anotada vX.Y.Z
+# no commit testado. Versão = primeira entrada "## vX.Y.Z" do CHANGELOG.md; se essa tag já existir (PR sem
+# entrada nova), incrementa o PATCH da tag mais recente. Cria só a tag: não faz release, publicação nem deploy.
+# Tag criada pelo GITHUB_TOKEN não dispara outros workflows.
+name: tag-versao
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tag-versao
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: tag
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Criar tag anotada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # Só o commit que ainda é a ponta de main: sem tag em commit antigo reexecutado.
+          git fetch --no-tags origin main
+          [ "$SHA" = "$(git rev-parse FETCH_HEAD)" ] || { echo "SHA não é a ponta de main; sem tag"; exit 0; }
+          git fetch --tags --force origin
+          atual=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+          topo=$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md 2>/dev/null | sed 's/^## //' || true)
+          if [ -n "$topo" ] && ! git rev-parse -q --verify "refs/tags/$topo" >/dev/null; then
+            versao="$topo"
+            mensagem=$(awk -v v="## $topo" 'index($0, v) == 1 {f=1; print; next} f && /^## / {exit} f {print}' CHANGELOG.md)
+          else
+            base=${atual:-v1.0.0}
+            IFS=. read -r maj min pat <<<"${base#v}"
+            versao="v${maj}.${min}.$((pat + 1))"
+            mensagem="$versao: merge em main ($SHA)"
+          fi
+          printf '%s' "$versao" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "versão inválida"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/$versao" >/dev/null; then echo "tag $versao já existe"; exit 0; fi
+          tag_sha=$(gh api "repos/$REPO/git/tags" -f tag="$versao" -f message="$mensagem" -f object="$SHA" -f type=commit --jq .sha)
+          gh api "repos/$REPO/git/refs" -f ref="refs/tags/$versao" -f sha="$tag_sha" >/dev/null
+          echo "tag $versao criada em $SHA"

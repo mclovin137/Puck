@@ -82,7 +82,7 @@ Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-testes-em-todo-pr-
 | Branch | O que roda |
 |---|---|
 | `dev` | PR de task: **CI rápida** (testes do projeto, segredos, até 30 arquivos). Sem agentes de revisão. Merge com tudo verde |
-| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) e **revisão por agentes**; merge autorizado; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` o agente cria a tag `vX.Y.Z` sem pedir autorização (`fechar-versao`, só em sessão: merge feito fora dela fica sem tag até a próxima sessão); release e deploy só com autorização |
+| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) e **revisão por agentes**; merge autorizado; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` com a CI verde o workflow `tag-versao.yml` cria a tag `vX.Y.Z` (versão do `CHANGELOG.md`; sem entrada nova, PATCH seguinte), sem pedir autorização; release e deploy só com autorização |
 
 1. **Planejamento (agentes):** roadmap de até 10 tasks por versão, arquitetura, padrões, estratégia de testes.
 2. **Implementação (Severino ou sessão principal):** tasks pequenas, testes das regras de negócio, PR para `dev`.
@@ -124,7 +124,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 | `guarda-push-gitleaks.sh` | PreToolUse (Bash) | Bloqueia `git push` com segredo nos commits a enviar |
 | `guarda-acionamento-pentest.sh` | PreToolUse (Bash) | Impede agentes de autorizar o próprio pentest ou de mexer em `vars`/`secrets` (melhor esforço) |
 | `sincronizar-config.sh` | SessionEnd | Só coleta métricas locais de tokens |
-| `alerta-sessao-longa.py` | UserPromptSubmit (Claude) | Avisa a partir de 200 respostas ou 150k de contexto e pede handoff; nunca bloqueia |
+| `alerta-sessao-longa.py` | UserPromptSubmit (Claude) | Avisa a partir de 200 respostas ou 150k de contexto e pede handoff e compactação (sem parar o trabalho); nunca bloqueia |
 
 Detalhes e servidor de memória: [hooks e memória](docs/guias/hooks-e-memoria.md).
 

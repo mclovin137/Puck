@@ -71,6 +71,13 @@ class VerificarConfigTests(unittest.TestCase):
             self.assertTrue(any("SHA imutável" in item for item in bad))
             self.assertTrue(any("persist-credentials" in item for item in bad))
 
+    def test_contents_write_so_no_workflow_de_tag(self):
+        self.assertEqual([], verificar.validate_ci_workflows([ROOT / ".github/workflows/tag-versao.yml"]))
+        with tempfile.TemporaryDirectory(dir=ROOT / ".github/workflows") as directory:
+            path = Path(directory) / "outro.yml"
+            path.write_text("permissions:\n  contents: read\njobs:\n  a:\n    permissions:\n      contents: write\n", encoding="utf-8")
+            self.assertTrue(any("contents: write" in item for item in verificar.validate_ci_workflows([path])))
+
 
 if __name__ == "__main__":
     unittest.main()

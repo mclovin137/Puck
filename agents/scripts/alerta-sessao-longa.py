@@ -57,8 +57,9 @@ def main():
         with open(marca, "w", encoding="utf-8") as arq:
             arq.write(str(faixa))
         aviso = (f"Sessão longa: {respostas} respostas, contexto ~{contexto // 1000}k tokens (meta: <= {limite_resp} respostas, <= 120k). "
-                 "Conclua o passo atual, registre o handoff (skill ai-memory-handoff) e continue em sessão nova com o quadro .contexto; "
-                 "não prossiga com trabalho novo nesta sessão.")
+                 "Registre o handoff (skill ai-memory-handoff) quando houver continuidade a preservar, compacte a conversa (resumo do contexto, "
+                 "compactação automática ou /compact) e continue o trabalho em andamento sem parar de responder; "
+                 "sessão nova com o quadro .contexto só se o assunto mudar.")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": aviso}}, ensure_ascii=False))
     except Exception:
         return 0
