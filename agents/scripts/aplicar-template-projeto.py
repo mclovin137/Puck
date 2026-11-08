@@ -23,6 +23,7 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     itens = [(f, f.relative_to(proj).as_posix()) for f in sorted(proj.rglob("*"))
              if f.is_file() and f not in proprios]
     itens += [(templates / "docs" / n, f"docs/{n}") for n in ("rules.md", "lib.md", "verificacao.md", "roadmap.md")]
+    itens += [(templates / "docs/CHANGELOG.md", "CHANGELOG.md")]
     itens += [(templates / "ci/ci.yml", ".github/workflows/ci.yml"),
               (templates / "ci/ci-rapida.yml", ".github/workflows/ci-rapida.yml"),
               (templates / "ci/metricas-fluxo.yml", ".github/workflows/metricas-fluxo.yml"),
