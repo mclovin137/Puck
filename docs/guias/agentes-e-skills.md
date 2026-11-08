@@ -26,7 +26,7 @@ Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yo
 
 ## Skills
 
-São 25 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 7 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 28 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 7 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
@@ -64,6 +64,7 @@ São 25 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 |---|---|---|
 | `entregar-tarefa` | Implementar e entregar | Testes/revisão conforme risco, evidências pertinentes e merge/release autorizados |
 | `pr-audit` | Revisão de PR/diff (usada pelo Yoda) | Auditoria híbrida: o CI decide os itens mecânicos e não é reexecutado. Diff em dois tempos: `--stat` primeiro, depois só os arquivos de risco. Contexto mínimo; revalida só o item reprovado |
+| `performance-audit` | Desempenho e resiliência: consultas, N+1, varredura completa, concorrência, timeouts, recursos, regressão de latência (usada por Patrick Jane ou Jarvis) | Percorre categorias com os playbooks de banco, backend e SRE; mede (EXPLAIN, contagem de consultas, benchmark base × head) em ambiente efêmero; sem medida o achado é hipótese |
 | `security-audit` | Segurança de código, dependências, CI e credenciais (usada pelo Neo) | Checklist pertinente ao ecossistema. Também audita a configuração dos agentes (`AGENTS.md`, `.claude/`, `.codex/`, hooks, MCPs, plugins). AgentShield `ecc-agentshield@1.6.0` é opcional e só serve como evidência auxiliar, sem `--fix` nem `--opus` |
 
 ### Falhas

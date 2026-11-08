@@ -30,6 +30,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Entregar tarefa com PR | `entregar-tarefa` |
 | Receber parecer de revisão, QA ou segurança | `receber-revisao` |
 | Auth, entrada/saída, segredos, dependências, CI, hooks, config de agentes | `security-audit` |
+| Consulta, ORM, concorrência, chamada externa, cache, fila, regressão de latência | `performance-audit` |
 | Pentest em ambiente efêmero | `pentest` |
 | Promoção `dev → main` (revisão do bloco) | `fechar-versao` → `pr-audit` |
 | Novo módulo/integração; decisão de arquitetura; funcionalidade a especificar | `gerar-hld`; `gerar-adr`; `gerar-prd` |
