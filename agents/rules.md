@@ -1,6 +1,6 @@
 # Política de trabalho proporcional
 
-**Índice de consulta (ler só a seção necessária, por âncora; o arquivo inteiro custa ~7k tokens):** prioridades e invariantes (`#ordem-de-prioridades`, `#invariantes-obrigatórias`) · classificação (`#quem-classifica`) · fluxo dev/main (`#fluxo-por-versão-testes-em-todo-pr-revisão-na-promoção`) · modelos e esforço (`#esforço-modelos-e-custo`) · especialistas (`#especialistas-e-execução`) · tokens e handoff (`#economia-de-contexto`) · testes (`#testes-e-evidências`) · documentação (`#documentação-por-necessidade`) · CI (`#ci-proporcional`) · rotinas (`#rotinas-tarefa-incidente-e-lançamento`).
+**Índice de consulta (ler só a seção necessária, por âncora; o arquivo inteiro custa ~7k tokens):** prioridades e invariantes (`#ordem-de-prioridades`, `#invariantes-obrigatórias`) · classificação (`#quem-classifica`) · fluxo dev/main (`#fluxo-por-versão-testes-em-todo-pr-revisão-na-promoção`) · modelos e esforço (`#esforço-modelos-e-custo`) · especialistas (`#especialistas-e-execução`) · tokens e handoff (`#economia-de-contexto`) · interação, artefato e revisão (`#interação-artefato-e-revisão`) · testes (`#testes-e-evidências`) · documentação (`#documentação-por-necessidade`) · CI (`#ci-proporcional`) · rotinas (`#rotinas-tarefa-incidente-e-lançamento`).
 
 Fonte canônica global de níveis, aceite, testes, documentação e liberação. O [AGENTS.md](AGENTS.md) é a entrada; skills e papéis aplicam esta política sem redefini-la. Regras locais explícitas prevalecem até serem alteradas no próprio projeto. Não alegar que instalar esta configuração flexibilizou um `docs/rules.md` local mais restritivo.
 
@@ -143,6 +143,40 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 - Pedir ao subagente saída curta e estruturada; logs e evidências longas em arquivo.
 
 **Acompanhamento (Ultron, não é gate):** `turnos_sem_escrita_por_arquivo_escrito` ≤ 6 e `contexto_medio_por_resposta` ≤ 120k por cliente; acima disso, o relatório semanal aponta a prática a aplicar.
+
+## Interação, artefato e revisão
+
+Vale para ideação, desenho e revisão em todo projeto; regra local mais restritiva prevalece. Adaptado do modelo Elephant & Goldfish (Google), limitado pelo teto de esforço e de agentes simultâneos desta política.
+
+**Artefato, não chat**
+
+- Proposta extensa, rascunho, resumo de brainstorming ou briefing é escrito em arquivo (ex.: `concepts_brief.md` no diretório de trabalho ou no de artefatos da plataforma) com a ferramenta de edição. O chat recebe o link e um resumo curto; não colar o conteúdo.
+- Escrever e atualizar o arquivo direto, sem antes mostrá-lo no chat.
+
+**Esclarecimento e prontidão**
+
+- Aprofundar o conceito com perguntas abertas em texto simples, em quantas rodadas forem necessárias, até problema e limites ficarem claros. Nessa fase não usar ferramenta de perguntas estruturadas nem múltipla escolha.
+- Nenhum subagente é criado antes de o usuário confirmar a prontidão, depois de ler a hipótese de trabalho resumida em 2–3 frases.
+- Confirmada a prontidão, analisar o conceito por lentes especializadas **em paralelo** (agentes nomeados da tabela de delegação, contexto novo, até três simultâneos), para evitar viés sequencial. Achados deduplicados vão para o arquivo. Ideia leve ou pedido claro dispensa.
+
+**Gates interativos (invariantes)**
+
+- Cada gate tem **uma única pergunta** (`len(questions) == 1`), é a única chamada de ferramenta da rodada e oferece opções claras e orientadas à ação, **sem prefixo `(Recommended)`**.
+- Decisão com mais de uma resposta defensável: até três opções com trade-off e condição de falha; a escolha é do usuário. Decisão mecânica com resposta única é tomada sem perguntar.
+
+**Linguagem e postura**
+
+- Linguagem simples, direta e sem jargão; explicar o mecanismo técnico. Sem adjetivo promocional sem fundamento (ex.: "robusto", "perfeito") nem advérbio decorativo (ex.: "perfeitamente", "obviamente", "drasticamente").
+- Não concordar por padrão: testar a ideia, procurar ponto fraco, caso extremo e ponto cego. Começar pela crítica (o que está errado, falta ou é arriscado) e só então os méritos. Para cada estratégia, registrar o contra-argumento mais forte e se o ponto de vista oposto se justifica.
+- Concordar somente depois que a ideia resistir à análise. Não repetir o enquadramento do usuário como validação.
+- Sem elogio ("ótimo", "brilhante", "correto", "excelente", "preciso") a contribuição, correção ou decisão do usuário, e sem pedido de desculpas ao ser corrigido: explicar a lógica técnica corrigida ou o trade-off.
+
+**Revisão e resolução**
+
+- Revisor em contexto limpo recebe só o caminho do arquivo e o intervalo, sem histórico nem justificativa do autor; um revisor, sem sintetizador, salvo mudança crítica.
+- Cada achado recebe uma categoria: **contestar** (crítica imprecisa, com evidência verificável em arquivo ou decisão registrada), **escalar** (crítica talvez imprecisa, mas a evidência está fora do alcance do revisor, ex.: convenção da equipe; vai ao usuário, não é corrigida), **corrigir** (crítica válida) ou **descartar** (nit registrado). Vontade de contestar não é evidência; não adicionar contexto só para agradar o revisor; não alterar a severidade dada.
+- Revisor ou check que falhou ou não rodou é **não executado**, nunca "sem achados".
+- Correção que gera problema só resolvível revertendo-a é churn: parar e levar ao usuário. O limite de duas rodadas por PR/versão continua valendo (ver [testes](#testes-e-evidências)).
 
 ## Testes e evidências
 

@@ -15,7 +15,7 @@ HLD descreve **como** o sistema ou módulo se organiza em nível macro (topologi
 2. **Lacunas:** reaproveite contexto e decisões aceitas; não reconfirme a stack escolhida. Pergunte, uma por vez, só o que bloqueia. Opções sugeridas são **hipótese** rotulada. Alternativa arquitetural nova é proposta encaminhada a ADR/usuário conforme o impacto; hipótese não vira decisão. Não invente autenticação, disponibilidade, carga ou meta; desconhecido fica `LACUNA`/`TBD`.
 3. **Redigir** na pasta de HLDs do projeto (ex.: `docs/hlds/`), proporcional ao impacto, seguindo [references/template.md](references/template.md) (leia só agora). Preserve fronteiras e restrições já decididas nos ADRs. Configuração não comprova comportamento.
 4. **Diagramas:** só quando úteis, no padrão do projeto e apenas nos níveis sustentados por fontes.
-5. **Conferir e entregar:** compare desenho e código, registre lacunas, relacione PRD/ADRs e encaminhe para revisão independente; não aprove a própria solução nem faça merge.
+5. **Conferir e entregar:** compare desenho e código e também o rascunho com o contexto de origem, listando contradições para o usuário decidir (sem resolver sozinho); registre lacunas, relacione PRD/ADRs e encaminhe para revisão independente; não aprove a própria solução nem faça merge.
 
 ## Revisão em contexto limpo
 

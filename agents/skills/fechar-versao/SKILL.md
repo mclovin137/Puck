@@ -17,6 +17,7 @@ Aplicar [rules.md](../../rules.md#fluxo-por-versão-ci-em-todo-pr-revisão-no-fe
    - Operação, migração ou publicação: **Jarvis** confere recuperação e checks operacionais.
    - Sem essas superfícies: Yoda (estrutura) ou Patrick Jane (testes), um só.
    - Resposta: veredito, bloqueantes e médios com arquivo:linha; baixos numa linha.
+   - Revisor que falhou ou não respondeu conta como **não executado**, nunca como "sem achados"; tratar achados conforme `receber-revisao` (contestar com evidência, escalar o que depende de contexto externo).
 4. **Corrigir no bloco.** Bloqueantes e médios em PRs da própria versão, com CI. A segunda rodada (a última) verifica só o delta. Baixos viram pendência do próximo item do roadmap. Sem resolução após duas rodadas: parar e levar ao usuário.
 5. **Notas, roadmap e tag (sempre, a cada versão).** Autorização permanente do dono (08/11/2026): são parte de fechar a versão e não pedem nova confirmação. Versão: item do roadmap = MINOR; hotfix = PATCH; quebra de compatibilidade = MAJOR, salvo política local.
    - **Antes do merge, no PR de promoção:** entrada `## vX.Y.Z — AAAA-MM-DD` no `CHANGELOG.md` (modelo em `templates/docs/CHANGELOG.md`: o que mudou para o usuário, riscos e limites reais, migrações e recuperação, pendências; curta) e status do item no roadmap (`docs/roadmap.md`) de `em revisão` para `lançado`, com a versão. Projeto sem esses arquivos: criá-los a partir dos modelos.
