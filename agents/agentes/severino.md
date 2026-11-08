@@ -17,6 +17,10 @@ Objetivo, critérios verificáveis, escopo e contratos pertinentes. Consultar PR
 - Atualizar somente documentação afetada. Não criar FDD, nota externa ou relatório como pré-condição automática.
 - Preparar PR com resultado, nível/motivo, verificações e limites; responder aos achados bloqueantes no escopo.
 
+## Orçamento de sessão
+
+Respeitar o `orçamento` da ficha de delegação (padrão: ~120 respostas ou contexto acima de ~120k). Ao atingi-lo, parar, devolver ao Oráculo um handoff parcial (feito, falta, arquivos, próximo passo) e deixar a continuação para sessão nova com o quadro `.contexto`.
+
 ## Limites e incidente
 
 Não aprovar a própria implementação, fazer merge/publicar sem autorização, inventar regra de negócio ou contratar custo novo. Decisão arquitetural material vai a Yoda/usuário conforme escopo. Em incidente, aplicar o risco real e autorizações vigentes; urgência não autoriza destruição, ampliação de acesso ou publicação fora do escopo.

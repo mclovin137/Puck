@@ -8,27 +8,27 @@ enabled = true
 enabled = true
 
 [agents.yoda]
-description = "Arquiteto — define a arquitetura, valida se ela está sendo seguida, escolhe entre ferramentas e mantém o domínio fiel à especificação. Delegue para escrever ou atualizar o HLD, revisar desenho detalhado, escrever ADR, decidir estrutura ou tecnologia, definir camadas de DDD, fronteiras de módulo e direção de dependências, analisar trade-offs deixando o custo explícito, e auditar PR que cria, move ou acopla módulos. Também quando houver overengineering ou abstração prematura a cortar, ou lacuna de domínio a marcar e perguntar."
+description = "Arquiteto — define a arquitetura, valida se ela está sendo seguida, escolhe entre ferramentas e mantém o domínio fiel à especificação. Delegue para escrever ou atualizar o HLD, revisar desenho detalhado, escrever ADR, decidir estrutura ou tecnologia, definir camadas de DDD, fronteiras de módulo e direção de dependências, analisar trade-offs deixando o custo explícito, e auditar PR que cria, move ou acopla módulos. Também quando houver overengineering ou abstração prematura a cortar, ou lacuna de domínio a marcar e perguntar. Não acionar para implementar código nem para revisar toda alteração de apresentação."
 config_file = "agents/yoda.toml"
 
 [agents.severino]
-description = "Implementador. Delegue código de produção, testes, migrations, pipeline-as-code e documentação afetada de uma tarefa com aceite claro; aplica o nível leve/normal/crítica e TDD quando viável. Não aprova o próprio trabalho nem faz merge."
+description = "Implementador. Delegue código de produção, testes, migrations, pipeline-as-code e documentação afetada de uma tarefa com aceite claro; aplica o nível leve/normal/crítica e TDD quando viável. Não aprova o próprio trabalho nem faz merge. Não acionar para decisão de arquitetura, revisão independente ou tarefa sem aceite."
 config_file = "agents/severino.toml"
 
 [agents.patrick_jane]
-description = "QA. Delegue estratégia de testes e avaliação de evidências: casos de sucesso/erro/borda/autorização/concorrência, suficiência da suíte e QA independente de mudança crítica. Não implementa a feature."
+description = "QA. Delegue estratégia de testes e avaliação de evidências: casos de sucesso/erro/borda/autorização/concorrência, suficiência da suíte e QA independente de mudança crítica. Não implementa a feature. Não acionar para ajuste leve nem para escrever a feature."
 config_file = "agents/patrick_jane.toml"
 
 [agents.neo]
-description = "Segurança e investigação de sistemas. Delegue revisão de segurança de diff/PR (auth, autorização, entrada/saída, segredos, dependências, CI, hooks, config de agentes), mapa de superfície e triagem de achados do pentest (executado pelo Mr. Robot) e diagnóstico end-to-end de redes (DNS, sockets, TLS, HTTP). Investiga e prova; não corrige nem muda ambiente."
+description = "Segurança e investigação de sistemas. Delegue revisão de segurança de diff/PR (auth, autorização, entrada/saída, segredos, dependências, CI, hooks, config de agentes), mapa de superfície e triagem de achados do pentest (executado pelo Mr. Robot) e diagnóstico end-to-end de redes (DNS, sockets, TLS, HTTP). Investiga e prova; não corrige nem muda ambiente. Não acionar para corrigir código ou mudar ambiente."
 config_file = "agents/neo.toml"
 
 [agents.jarvis]
-description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code."
+description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code. Não acionar para feature nem em projeto local sem operação a verificar."
 config_file = "agents/jarvis.toml"
 
 [agents.leonardo_da_vinci]
-description = "Leonardo da Vinci — diagramas C4 PlantUML a partir de fontes verificáveis: documentos (HLD/ADR/FDD/PRD/README), código, manifests, IaC/compose, CI, evidências coletadas ou descrição do usuário. Gera só níveis fundamentados e registra lacunas e conflitos sem inventar fatos, stack ou topologia."
+description = "Leonardo da Vinci — diagramas C4 PlantUML a partir de fontes verificáveis: documentos (HLD/ADR/FDD/PRD/README), código, manifests, IaC/compose, CI, evidências coletadas ou descrição do usuário. Gera só níveis fundamentados e registra lacunas e conflitos sem inventar fatos, stack ou topologia. Não acionar sem fonte verificável."
 config_file = "agents/leonardo_da_vinci.toml"
 
 [mcp_servers.context7]
@@ -81,18 +81,18 @@ source = "__HOME__/.agents/plugins/fluxo"
 
 
 [agents.sherlock]
-description = "Sherlock — produto. Problema, valor, escopo e critérios de aceite."
+description = "Sherlock — produto. Problema, valor, escopo e critérios de aceite. Não acionar para pedido claro de implementação ou ajuste de texto."
 config_file = "agents/sherlock.toml"
 
 [agents.zima_blue]
-description = "Zima Blue: UX/UI, acessibilidade, responsividade e integração Figma."
+description = "Zima Blue: UX/UI, acessibilidade, responsividade e integração Figma. Não acionar para ajuste de CSS dentro dos tokens existentes."
 config_file = "agents/zima_blue.toml"
 
 
 [agents.ultron]
-description = "Ultron — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM."
+description = "Ultron — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM. Não acionar durante a implementação."
 config_file = "agents/ultron.toml"
 
 [agents.mr_robot]
-description = "Mr. Robot — pentest e validação ofensiva. Delegue a criação/manutenção do CI/CD de pentest de um projeto (pentest.yml, scripts/pentest, specs Playwright de segurança) e a execução de testes autorizados em ambiente efêmero, a partir do mapa de superfície e das hipóteses do Neo. Não corrige o código de produção nem testa alvo fora do escopo."
+description = "Mr. Robot — pentest e validação ofensiva. Delegue a criação/manutenção do CI/CD de pentest de um projeto (pentest.yml, scripts/pentest, specs Playwright de segurança) e a execução de testes autorizados em ambiente efêmero, a partir do mapa de superfície e das hipóteses do Neo. Não corrige o código de produção nem testa alvo fora do escopo. Não acionar em toda tarefa ou PR; só pentest autorizado."
 config_file = "agents/mr_robot.toml"
