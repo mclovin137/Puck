@@ -13,6 +13,7 @@ Aplicar [rules.md](../../rules.md#fluxo-por-versão-ci-em-todo-pr-revisão-no-fe
    - Superfície de segurança (autorização, entrada/saída, segredos, dependências, hooks, CI, config de agentes): o revisor é o **Neo** (`security-audit`).
    - Interface web ou autenticação alterada: **Mr. Robot** roda o pentest (`pentest`), com triagem do Neo.
    - Superfície de desempenho (consulta, ORM, concorrência, chamada externa, cache, fila, migração em tabela grande): **Patrick Jane** (evidência e orçamento de latência) ou **Jarvis** (capacidade e operação) aplica `performance-audit`.
+   - Documentação de desenho tocada pelo bloco (HLD, ADR, PRD, `docs/rules.md`): o revisor confere a divergência entre documento e código **só nos documentos que o diff toca** (drift), sem varrer todos. Divergência que contradiz o contrato é bloqueante; as demais viram pendência do próximo item.
    - Operação, migração ou publicação: **Jarvis** confere recuperação e checks operacionais.
    - Sem essas superfícies: Yoda (estrutura) ou Patrick Jane (testes), um só.
    - Resposta: veredito, bloqueantes e médios com arquivo:linha; baixos numa linha.
