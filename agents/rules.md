@@ -152,6 +152,8 @@ Vale para ideação, desenho e revisão em todo projeto; regra local mais restri
 
 - Proposta extensa, rascunho, resumo de brainstorming ou briefing é escrito em arquivo (ex.: `concepts_brief.md` no diretório de trabalho ou no de artefatos da plataforma) com a ferramenta de edição. O chat recebe o link e um resumo curto; não colar o conteúdo.
 - Escrever e atualizar o arquivo direto, sem antes mostrá-lo no chat.
+- **Análise ou documento grande para leitura** (relatório, auditoria, comparação, parecer, resumo de pesquisa): no Claude, entregar como **artefato** (página privada, ferramenta Artifact) para facilitar a leitura; no Codex, que não tem artefato, entregar como arquivo Markdown e informar o caminho. Texto curto, resposta direta e código ficam no chat.
+- O artefato é veículo de leitura, não documentação nova nem fonte de verdade: o conteúdo durável segue a regra de [documentação por necessidade](#documentação-por-necessidade) e fica na tarefa/PR ou na seção existente. Publicar só conteúdo sem segredo, conversa, ID ou caminho pessoal; conteúdo sensível ou destinado a terceiros pede confirmação do usuário (publicar em serviço externo é outward-facing). Artefato não substitui evidência no PR.
 
 **Esclarecimento e prontidão**
 
