@@ -18,4 +18,22 @@ Consultar o agregado local do coletor: `python3 ~/.agents/scripts/monitor-tokens
 
 Produzir achados com evidência, proposta concreta, métrica a acompanhar, verificação esperada e risco/trade-off. O PR semanal contém métricas, método, lacunas de assertividade, logs sanitizados e propostas. O relatório semanal inclui obrigatoriamente o custo em tokens (saída e entrada, participação %, saída por arquivo) de geração de código vs documentação vs testes vs configuração vs sem escrita, com tendência frente à semana anterior quando houver dados (n/d caso contrário), e propõe ação quando documentação ou leitura/análise sem escrita dominar sem justificativa nos agregados. Sem valores em dinheiro. O relatório também acompanha, com tendência semanal, duas metas de economia de contexto (acompanhamento, não gate): `turnos_sem_escrita_por_arquivo_escrito` ≤ 6 e `contexto_medio_por_resposta` ≤ 120k tokens, por cliente e por agente quando houver dados. Ao estourar, propor ação citando as práticas de `rules.md#economia-de-contexto` (paralelizar leituras, sessão por bloco, saída longa em arquivo, leitura por trecho, exploração ampla em subagente barato, reutilizar o mapa do projeto da memória), com denominadores explícitos. Sem achado fundamentado, registrar somente o resultado local; sem PR vazio.
 
+## Validação de ajustes de fluxo
+
+Quando a tarefa ou o PR de um ajuste de fluxo declarar uma janela de validação, o relatório semanal inclui uma seção própria, só com métricas que o coletor já registra (sem coleta nova). Hoje há uma: a seção `rules.md#interação-artefato-e-revisão` (PR 31). Janela: quatro semanas depois do merge, comparadas com as quatro anteriores; sem a data de adoção no registro, declarar n/d.
+
+| Pergunta | Métrica já existente | Leitura |
+|---|---|---|
+| O gate de prontidão e as lentes encareceram o planejamento? | participação de planejamento e revisão (Sherlock, Yoda, Patrick Jane, sem escrita) e `tokens_por_entrega` | Sobe acima de 30–40% ou `tokens_por_entrega` sobe sem queda de retrabalho: custo sem retorno |
+| Menos retrabalho depois da ideia? | `retrabalhos`, `taxa_aceite`, resultados aceito, retrabalho e bloqueado | Queda de retrabalho com custo estável sustenta o ajuste |
+| A revisão converge em menos rodadas? | `rodadas_revisao` (média e soma) e `revisao` aprovada ou reprovada | Média acima de 2 sugere que a classificação de achados não ajudou |
+| O chat ficou mais leve? | `turnos_sem_escrita_por_arquivo_escrito` e `contexto_medio_por_resposta` | Dentro das metas de economia de contexto, sem subir |
+| A fase de ideia ficou mais longa? | duração das fases refinamento e planejamento | Sobe sem queda de retrabalho: atrito sem retorno |
+
+Regras da seção:
+
+- Associação contextual, não causa: tokens de contexto compartilhado não são aditivos e a janela pode misturar outras mudanças. Declarar n/d, amostras e denominadores; denominador pequeno não sustenta conclusão.
+- Não há instrumento para contar PRs com proposta colada no chat nem gates com várias perguntas; declarar a lacuna. Só propor instrumentação se a lacuna persistir e a conformidade for questionada.
+- Resultado possível: manter, restringir o gate e as lentes a mudança de nível normal ou crítica, ou reverter. O Ultron propõe com evidência; não altera regra, configuração nem faz merge.
+
 O agente não altera configuração, faz push/merge ou mantém loop LLM. A rotina determinística valida o relatório e publica somente o documento autorizado em branch isolada. Em uso manual, devolver análise somente quando solicitada. Retenção de logs ocorre fora do Git; não duplicar conversas na memória.

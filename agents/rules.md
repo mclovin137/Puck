@@ -246,6 +246,6 @@ Seguir o [guia de migração](https://github.com/mclovin137/Puck/blob/main/docs/
 
 ## Métricas do fluxo e Ultron
 
-O Ultron consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito.
+O Ultron consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito. Ajuste de fluxo que declarar janela de validação é acompanhado pelo Ultron com métricas já existentes (ver `agentes/ultron.md`); o relatório informa associação, não causa.
 
 A rotina autorizada roda segunda-feira 00:00 America/Sao_Paulo, Luna/medium, e prepara somente relatório/PR de achados sustentados no Puck. Não aplica correções, faz merge, expõe conversas ou troca destino Git por inferência.
