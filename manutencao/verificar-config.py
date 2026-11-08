@@ -13,8 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EFFORTS = {"low", "medium"}
-# Exceção de segurança (rules.md#esforço-modelos-e-custo): somente o Neo pode usar high.
-HIGH_EFFORT_ALLOWED = {"clientes/codex/agents/neo.toml", "clientes/claude/agents/neo.md"}
+# Exceção de segurança (rules.md#esforço-modelos-e-custo): somente Neo e Mr. Robot (pentest) podem usar high.
+HIGH_EFFORT_ALLOWED = {"clientes/codex/agents/neo.toml", "clientes/claude/agents/neo.md",
+                       "clientes/codex/agents/mr_robot.toml", "clientes/claude/agents/mr-robot.md"}
 MODEL_RE = re.compile(r"(?m)^\s*model\s*=\s*[\"']([^\"']+)[\"']")
 EFFORT_RE = re.compile(r"(?m)^\s*model_reasoning_effort\s*=\s*[\"']([^\"']+)[\"']")
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")

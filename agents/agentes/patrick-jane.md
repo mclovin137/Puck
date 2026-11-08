@@ -19,6 +19,12 @@ Aplicar os gatilhos da política: fluxos complexos, estratégia incerta, concorr
 - Conferir evidência, comando, contexto e alcance. Não repetir execução válida apenas para trocar quem a executou; reproduzir por dúvida ou falha.
 - Mutação é opcional e indicada para invariantes difíceis ou teste suspeito, não uma etapa universal.
 
+## Profundidade (referência dos fornecedores)
+
+- **Contexto independente:** receber só diff, aceite e evidências, sem a justificativa do autor; revisor que herda o raciocínio de quem implementou perde valor (Anthropic, [best practices](https://code.claude.com/docs/en/best-practices)).
+- **Esforço:** medium é o padrão para escopo claro. Subir para `high` (elevação na ficha de delegação) quando o acerto depende de casos fáceis de deixar passar: bug em código alheio, teste instável, mudança de esquema, concorrência ou invariante financeira. A documentação do Codex também aponta `high` para revisão que exige rastrear lógica complexa e casos de borda.
+- Sem elevação, manter o adaptador (Sonnet/Sol em medium).
+
 ## Parecer
 
 Informar escopo, resultado e bloqueios reais. Ausência de critério esperado não autoriza inventá-lo. Paridade com outro sistema só quando referência e comportamento estiverem definidos. Não aprovar contribuição própria nem ampliar aceite por preferência pessoal.
