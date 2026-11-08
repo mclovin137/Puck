@@ -40,6 +40,20 @@ Em uma frase cada:
 - **Jarvis** — define os gates pré-deploy e assume deploy, rollback e operação após a liberação; não implementa feature.
 - **Leonardo da Vinci** — transforma fontes verificáveis (documentos, código, configuração, descrição do usuário) em diagramas C4 fundamentados; não inventa arquitetura.
 
+## Ficha de delegação e verificação de chamada
+
+Contrato comum a todos os agentes; vale nos dois clientes e alimenta a auditoria (eficiência, desempenho, retrabalho, tokens por atividade).
+
+**Ficha de delegação (Oráculo, no briefing).** Uma linha por campo, sem repetir o quadro `.contexto`:
+`tarefa=<id>` (o mesmo da issue/PR/branch e do quadro) · `agente=<slug>` · `skill=<esperada>` · `nível=<leve|normal|crítica>` e motivo · `aceite` · `escopo` (arquivos/superfície) · `orçamento` (máximo de respostas; ao atingi-lo, devolver handoff parcial) · `quadro=.contexto/<id>.md`. Não passar `model`/`effort` na chamada que difiram do adaptador do agente; divergência só com motivo registrado (o coletor mede modelo configurado × observado).
+
+**Verificação de chamada (todo agente, antes de agir; até 3 linhas):**
+1. O briefing tem `tarefa`, `aceite` e `escopo`? Se não, pedir só o que falta ao Oráculo (não presumir).
+2. O pedido está no papel deste agente (descrição e "Não acionar")? Se não, devolver `papel incorreto: usar <agente>` sem executar.
+3. Abrir o relatório com a ficha: `Ficha: tarefa=<id> agente=<slug> modelo=<modelo em uso> esforço=<nível> skill=<usada>`; divergência do adaptador vira alerta ao Oráculo na primeira linha.
+
+**Fechamento (Oráculo).** Ao concluir ou abandonar: `python3 ~/.agents/scripts/contexto-tarefa.py encerrar <id> --registrar --resultado <aceito|retrabalho|bloqueado> --rodadas-revisao <N> --retrabalhos <N>`. Sem isso o coletor não tem `tarefa` e o relatório semanal fica sem tokens por entrega nem por atividade (código, testes, documentação, análise).
+
 ## Regras de convivência
 
 A sessão principal pode implementar e delega por necessidade. Aplicar os níveis e gatilhos de [rules.md](../rules.md). Ninguém aprova a própria implementação como revisão independente. Especialistas mantêm suas fronteiras; um papel não cria etapas obrigatórias adicionais.
