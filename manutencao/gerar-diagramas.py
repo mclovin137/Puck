@@ -80,7 +80,7 @@ def fluxo_versao(saida: Path):
         "Planejamento por agentes especializados"], AZUL)
     s.caixa(565, y + 28, 480, 112, "Planejamento (uma vez por versão)", [
         "Sherlock: escopo e aceite  ·  Yoda: arquitetura", "Zima Blue: padrão visual  ·  Leonardo: diagramas",
-        "Sem revisão pesada durante a implementação"], ROXO)
+        "Ideia ampla: perguntas abertas, prontidão, lentes (≤ 3)"], ROXO)
     y2 = y + 175
     s.secao(y2, "IMPLEMENTAÇÃO → DEV (CADA PR: ATÉ 30 ARQUIVOS)")
     larg = 235
@@ -103,10 +103,11 @@ def fluxo_versao(saida: Path):
     s.secao(y3 + 195, "REGRAS QUE MANTÊM O FLUXO LEVE")
     for i, l in enumerate(["Validação mecânica é da CI; o revisor lê o relatório e não reexecuta.",
                            "Achado baixo não reabre rodada: vira pendência da próxima versão.",
+                           "Achado: contestar, escalar, corrigir ou descartar; revisor que não rodou é \"não executado\", nunca \"sem achados\".",
                            "Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Ultron).",
                            "Segurança, testes críticos e estabilidade não entram no corte de custo."]):
         s.t(75, y3 + 238 + i * 26, "• " + l, 15)
-    s.salvar(saida / "fluxo-versao.svg", y3 + 360)
+    s.salvar(saida / "fluxo-versao.svg", y3 + 386)
 
 
 # ---------------------------------------------------------------- agentes

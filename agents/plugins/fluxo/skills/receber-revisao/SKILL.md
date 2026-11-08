@@ -8,8 +8,8 @@ description: Use ao receber pareceres de revisão, QA ou segurança (agentes ou 
 1. Leia todos os achados antes de mexer em qualquer coisa.
 2. Para cada um, verifique no código se procede. Classifique: **bloqueante** (vazamento, falso verde, comportamento errado, perda de dado, regressão) ou **não bloqueante**.
 3. Corrija os bloqueantes; para não bloqueantes, corrija se for barato ou registre `⚠️ DÍVIDA` junto ao ponto exato do código, com o que ficou aberto e por quê.
-4. Discorde com evidência quando o achado estiver errado ou contrariar uma decisão registrada; não implemente para agradar.
-5. Revalide no menor escopo que contém a correção. Correção que vira mudança nova (contrato, migração, segurança, diff maior que o achado) volta à revisão. Máximo de duas rodadas por PR; a terceira sobe para o usuário.
+4. Discorde com evidência verificável (arquivo, teste ou decisão registrada) quando o achado estiver errado; não implemente para agradar nem conteste por vontade. Se a crítica parece imprecisa mas a evidência está fora do alcance do revisor (convenção da equipe, contexto externo), **escale** ao usuário em vez de corrigir ou contestar sozinho. Nit sem custo-benefício é registrado e descartado. Não altere a severidade dada nem acrescente contexto só para agradar o revisor.
+5. Revalide no menor escopo que contém a correção. Correção que vira mudança nova (contrato, migração, segurança, diff maior que o achado) volta à revisão. Máximo de duas rodadas por PR; a terceira sobe para o usuário. Correção que gera problema só resolvível revertendo-a (churn) também sobe.
 
 Sem frases de concordância performática: responda com a ação feita ou o motivo técnico. Original: [UPSTREAM.md](UPSTREAM.md).
 
