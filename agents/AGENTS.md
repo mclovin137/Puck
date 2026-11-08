@@ -63,5 +63,5 @@ Delegação: usar o agente do papel; agente genérico só para busca ou tarefa s
 - Antes de trabalho não trivial, consultar memória e confrontar com Git/arquivos. Indisponibilidade não bloqueia trabalho independente; declarar a limitação. Registrar handoff ao pausar ou quando houver contexto útil para continuidade, sem duplicar o PR.
 - Textos longos destinados a outras pessoas passam pelo `humanizer`, preservando fatos; mudança pequena dispensa.
 - **Economia de contexto** (`rules.md#economia-de-contexto`): custo = turnos × contexto. Agrupar leituras/buscas independentes na mesma resposta; localizar com grep antes de ler e ler só trechos; saída longa em arquivo; uma sessão por bloco, com handoff; exploração ampla em subagente barato; reutilizar mapa do projeto e evidência válida. Nunca cortar verificação de segurança exigida.
-- Nunca versionar credenciais nem contornar `guarda-push-gitleaks.sh`. Merge, release, push forçado, custo novo e ações destrutivas exigem autorização explícita para o escopo. Criar PR não autoriza merge.
+- Nunca versionar credenciais nem contornar `guarda-push-gitleaks.sh`. Merge, release, push forçado, custo novo e ações destrutivas exigem autorização explícita para o escopo (exceção permanente: notas, roadmap e tag de versão em `fechar-versao`, após o merge na `main`). Criar PR não autoriza merge.
 

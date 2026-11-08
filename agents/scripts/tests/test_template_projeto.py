@@ -22,7 +22,7 @@ aplicador = carregar(SCRIPT, "aplicar_template")
 metricas = carregar(METRICAS, "metricas_fluxo")
 BASE = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/config.toml", ".agents/skills/README.md",
         ".gitleaks.toml", "scripts/ci/code-review.sh", "scripts/ci/security-review.sh", "scripts/ci/test-review.sh",
-        "scripts/ci/architecture-review.sh", "docs/rules.md", "docs/lib.md", "docs/verificacao.md", "docs/roadmap.md",
+        "scripts/ci/architecture-review.sh", "docs/rules.md", "docs/lib.md", "docs/verificacao.md", "docs/roadmap.md", "CHANGELOG.md",
         ".github/workflows/ci.yml", ".github/workflows/ci-rapida.yml", ".github/workflows/metricas-fluxo.yml",
         "scripts/ci/metricas-fluxo.py", "scripts/ci/sintaxe.sh", ".github/dependabot.yml",
         ".github/workflows/auditoria-dependencias.yml", "scripts/atualizar-dependencias.py"]

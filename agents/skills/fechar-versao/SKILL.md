@@ -1,6 +1,6 @@
 ---
 name: fechar-versao
-description: Use ao concluir um item do roadmap (versão) — PR de virada dev → main com CI completa, revisão e QA combinadas do bloco inteiro desde a última tag, pentest e operação por superfície, notas e tag só com autorização.
+description: Use ao concluir um item do roadmap (versão) — PR de virada dev → main com CI completa, revisão e QA combinadas do bloco inteiro desde a última tag, pentest e operação por superfície, notas (CHANGELOG), roadmap e tag sempre ao fechar a versão, por autorização permanente do dono; release e deploy só com autorização explícita.
 ---
 
 # Fechar versão
@@ -18,7 +18,10 @@ Aplicar [rules.md](../../rules.md#fluxo-por-versão-ci-em-todo-pr-revisão-no-fe
    - Sem essas superfícies: Yoda (estrutura) ou Patrick Jane (testes), um só.
    - Resposta: veredito, bloqueantes e médios com arquivo:linha; baixos numa linha.
 4. **Corrigir no bloco.** Bloqueantes e médios em PRs da própria versão, com CI. A segunda rodada (a última) verifica só o delta. Baixos viram pendência do próximo item do roadmap. Sem resolução após duas rodadas: parar e levar ao usuário.
-5. **Notas e tag.** Notas curtas: o que mudou para o usuário, riscos e limites reais, migrações e recuperação, pendências. Atualizar o status do item no roadmap (`lançado`). Criar tag `vMAJOR.MINOR.PATCH` (item do roadmap = MINOR; hotfix = PATCH; quebra de compatibilidade = MAJOR, salvo política local) e publicar **somente com autorização** do dono.
-6. **Registrar resultado** para o Ultron (`monitor-tokens.py --registrar-resultado --tarefa <versão> ...`).
+5. **Notas, roadmap e tag (sempre, a cada versão).** Autorização permanente do dono (08/11/2026): são parte de fechar a versão e não pedem nova confirmação. Versão: item do roadmap = MINOR; hotfix = PATCH; quebra de compatibilidade = MAJOR, salvo política local.
+   - **Antes do merge, no PR de promoção:** entrada `## vX.Y.Z — AAAA-MM-DD` no `CHANGELOG.md` (modelo em `templates/docs/CHANGELOG.md`: o que mudou para o usuário, riscos e limites reais, migrações e recuperação, pendências; curta) e status do item no roadmap (`docs/roadmap.md`) de `em revisão` para `lançado`, com a versão. Projeto sem esses arquivos: criá-los a partir dos modelos.
+   - **Depois que o dono mesclar `dev → main` e a CI da `main` estiver verde:** tag anotada `vX.Y.Z` no commit de merge da `main`, com a entrada do CHANGELOG como mensagem, e `git push origin vX.Y.Z`. Nunca antes do merge; CI reprovada ou merge revertido: sem tag e status do roadmap volta para `em revisão`.
+   - **Limites:** se o projeto tiver workflow disparado por tag (`grep -rn 'tags:' .github/workflows`), o push da tag aciona deploy: pedir a autorização de deploy antes de enviar a tag. GitHub Release, publicação e deploy continuam exigindo autorização explícita.
+6. **Registrar resultado** para o Ultron (`monitor-tokens.py --registrar-resultado --tarefa <versão> ...`) e fechar o quadro da tarefa (`contexto-tarefa.py encerrar <id> --registrar ...`).
 
-Não fazer: revisão por agente em cada PR da versão (salvo a exceção de segurança); repetir rodada por achado baixo; declarar versão revisada sem parecer real; publicar ou consumir `main` como se fosse versão.
+Não fazer: revisão por agente em cada PR da versão (salvo a exceção de segurança); repetir rodada por achado baixo; declarar versão revisada sem parecer real; criar tag antes do merge ou sem CHANGELOG e roadmap atualizados; publicar ou consumir `main` como se fosse versão.
