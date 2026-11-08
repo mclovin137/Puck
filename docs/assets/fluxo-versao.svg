@@ -55,7 +55,7 @@
 <rect x="765" y="583" width="280" height="128" rx="14" stroke="#3fb68b" fill="#0f1e36" stroke-width="2"/>
 <text x="781" y="613" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Release</text>
 <text x="781" y="639" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Merge em main (autorizado)</text>
-<text x="781" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Tag e notas curtas</text>
+<text x="781" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Tag automática (CI verde)</text>
 <text x="781" y="683" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Deploy pelo CI/CD do projeto</text>
 <line x1="391" y1="647" x2="409" y2="647" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>
 <line x1="746" y1="647" x2="764" y2="647" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>

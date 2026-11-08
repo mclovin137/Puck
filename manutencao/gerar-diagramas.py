@@ -98,7 +98,7 @@ def fluxo_versao(saida: Path):
     s.secao(y3, "PROMOÇÃO DEV → MAIN (UMA VEZ POR VERSÃO)")
     s.caixa(55, y3 + 28, 335, 128, "CI completa", ["code · security · test · architecture", "gate fail-closed", "pentest pela label (dono)"], LARANJA)
     s.caixa(410, y3 + 28, 335, 128, "Revisão especializada", ["Uma rodada combinada: revisão + QA", "Neo · Mr. Robot · Jarvis pela superfície", "Máx. 2 rodadas; a 2ª só no delta"], VERMELHO)
-    s.caixa(765, y3 + 28, 280, 128, "Release", ["Merge em main (autorizado)", "Tag e notas curtas", "Deploy pelo CI/CD do projeto"], VERDE)
+    s.caixa(765, y3 + 28, 280, 128, "Release", ["Merge em main (autorizado)", "Tag automática (CI verde)", "Deploy pelo CI/CD do projeto"], VERDE)
     s.linha(391, y3 + 92, 409, y3 + 92); s.linha(746, y3 + 92, 764, y3 + 92)
     s.secao(y3 + 195, "REGRAS QUE MANTÊM O FLUXO LEVE")
     for i, l in enumerate(["Validação mecânica é da CI; o revisor lê o relatório e não reexecuta.",
@@ -208,7 +208,7 @@ def ci_cd(saida: Path):
             "Sintaxe e limite de 30 arquivos", "Sem agentes de revisão", "Merge só com tudo verde"], LARANJA)
     s.caixa(397, y + 28, 325, 190, "PR dev → main · ci completa", ["code-review · security-review", "test-review · architecture-review",
             "gate fail-closed (falha, cancelamento", "ou ausência bloqueiam)", "+ revisão por agentes (fechar-versao)"], VERMELHO)
-    s.caixa(739, y + 28, 306, 190, "Release · main", ["Merge autorizado pelo dono", "Tag vMAJOR.MINOR.PATCH", "Notas curtas e riscos reais", "Deploy conforme o projeto", "Só tags revisadas são consumidas"], VERDE)
+    s.caixa(739, y + 28, 306, 190, "Release · main", ["Merge autorizado pelo dono", "Tag vX.Y.Z automática (CHANGELOG)", "Notas curtas e riscos reais", "Deploy conforme o projeto", "Só tags revisadas são consumidas"], VERDE)
     s.linha(381, y + 123, 396, y + 123); s.linha(723, y + 123, 738, y + 123)
     y2 = y + 255
     s.secao(y2, "ROTINAS AGENDADAS E SOB DEMANDA")
