@@ -105,10 +105,11 @@ for i, p in enumerate(passos):
 for i, (nivel, txt, cor) in enumerate([
         ("PR → dev", "CI rápida: testes, segredos, ≤ 30 arquivos; segurança = rodada curta do Neo", VERDE),
         ("dev → main", "CI completa + uma rodada de revisão e QA do bloco (Neo, Mr. Robot, Jarvis)", LARANJA),
-        ("Limite", "versão = até 10 tasks · máx. 2 rodadas (a 2ª só no delta) · meta ≤ 30–40% em plano + revisão", VERMELHO)]):
+        ("Limite", "versão = até 10 tasks · máx. 2 rodadas (a 2ª só no delta) · meta ≤ 30–40% em plano + revisão", VERMELHO),
+        ("Revisão", "contexto limpo no design · contestar/escalar/corrigir/descartar · não rodou = não executado", AZUL)]):
     t(75, y + 128 + i * 28, f"{nivel}:", 17, 700, cor)
     t(205, y + 128 + i * 28, txt, 17)
-t(75, y + 218, "Esforço: low/medium (teto medium) · exceção: Neo em high por segurança", 16, 400, TIT)
+t(75, y + 246, "Esforço: low/medium (teto medium) · exceção: Neo em high por segurança", 16, 400, TIT)
 
 # Pentest
 y = 1400

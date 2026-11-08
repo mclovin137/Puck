@@ -90,6 +90,8 @@ Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-testes-em-todo-pr-
 4. **Validação da versão:** skill `fechar-versao`, uma rodada combinada de revisão e QA (Neo, Mr. Robot e Jarvis pela superfície), no máximo 2 rodadas.
 5. **Exceção de segurança:** PR para `dev` que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva ganha rodada curta do Neo.
 
+**Ideação e revisão (inspirado no Elephant & Goldfish, Google):** proposta extensa vai em arquivo, não no chat; ideia ampla começa com perguntas abertas e só aciona subagentes depois de o usuário confirmar a prontidão; as lentes rodam em paralelo (até três agentes, contexto novo); todo gate tem uma única pergunta, sem `(Recommended)`; a postura é crítica, sem elogio nem pedido de desculpas; achados são contestados (com evidência), escalados ao usuário, corrigidos ou descartados, e revisor que não rodou conta como "não executado". Regras em [agents/rules.md](agents/rules.md#interação-artefato-e-revisão). O ciclo de até 5 rodadas do EGM não foi adotado: vale o limite de duas.
+
 Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo workflow `metricas-fluxo` e pelo Ultron. Esforço `low`/`medium` (Neo em `high`); a sessão principal do Claude usa Sonnet, e `/model opus` serve para mudança crítica.
 
 ## Agentes
