@@ -73,10 +73,21 @@ class VerificarConfigTests(unittest.TestCase):
 
     def test_contents_write_so_no_workflow_de_tag(self):
         self.assertEqual([], verificar.validate_ci_workflows([ROOT / ".github/workflows/tag-versao.yml"]))
+        formas = ["contents: write", "contents: \"write\"", "contents: 'write'", "contents: write # c",
+                  "actions: write", "pull-requests: write", "id-token: write", "permissions: write-all",
+                  "permissions: { contents: write }"]
+        for forma in formas:
+            with self.subTest(forma=forma), tempfile.TemporaryDirectory(dir=ROOT / ".github/workflows") as directory:
+                path = Path(directory) / "outro.yml"
+                path.write_text(f"permissions:\n  contents: read\njobs:\n  a:\n    permissions:\n      {forma}\n", encoding="utf-8")
+                self.assertTrue(any("write" in item for item in verificar.validate_ci_workflows([path])), forma)
+
+    def test_tag_versao_nao_aceita_escrita_extra(self):
+        base = (ROOT / ".github/workflows/tag-versao.yml").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory(dir=ROOT / ".github/workflows") as directory:
-            path = Path(directory) / "outro.yml"
-            path.write_text("permissions:\n  contents: read\njobs:\n  a:\n    permissions:\n      contents: write\n", encoding="utf-8")
-            self.assertTrue(any("contents: write" in item for item in verificar.validate_ci_workflows([path])))
+            path = Path(directory) / "tag-versao.yml"
+            path.write_text(base.replace("      contents: write\n", "      contents: write\n      pull-requests: write\n", 1), encoding="utf-8")
+            self.assertTrue(any("nenhuma outra escrita" in item for item in verificar.validate_ci_workflows([path])))
 
 
 if __name__ == "__main__":

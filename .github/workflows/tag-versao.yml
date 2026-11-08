@@ -42,6 +42,7 @@ jobs:
           git fetch --no-tags origin main
           [ "$SHA" = "$(git rev-parse FETCH_HEAD)" ] || { echo "SHA não é a ponta de main; sem tag"; exit 0; }
           git fetch --tags --force origin
+          if [ -n "$(git tag --points-at "$SHA" --list 'v[0-9]*.[0-9]*.[0-9]*')" ]; then echo "commit já tem tag de versão; sem nova tag"; exit 0; fi
           atual=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
           topo=$(grep -m1 -oE '^## v[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md 2>/dev/null | sed 's/^## //' || true)
           if [ -n "$topo" ] && ! git rev-parse -q --verify "refs/tags/$topo" >/dev/null; then
@@ -54,6 +55,9 @@ jobs:
             mensagem="$versao: merge em main ($SHA)"
           fi
           printf '%s' "$versao" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "versão inválida"; exit 1; }
+          if [ -n "$atual" ] && [ "$(printf '%s\n%s\n' "$atual" "$versao" | sort -V | tail -1)" != "$versao" ]; then
+            echo "versão $versao não é maior que a tag mais recente $atual; corrigir o CHANGELOG.md"; exit 1
+          fi
           if git rev-parse -q --verify "refs/tags/$versao" >/dev/null; then echo "tag $versao já existe"; exit 0; fi
           tag_sha=$(gh api "repos/$REPO/git/tags" -f tag="$versao" -f message="$mensagem" -f object="$SHA" -f type=commit --jq .sha)
           gh api "repos/$REPO/git/refs" -f ref="refs/tags/$versao" -f sha="$tag_sha" >/dev/null
