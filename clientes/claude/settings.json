@@ -1,8 +1,8 @@
 {
   "model": "sonnet",
+  "effortLevel": "medium",
   "env": {
-    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-    "CLAUDE_CODE_EFFORT_LEVEL": "medium"
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
   },
   "skillOverrides": {
     "anthropic-skills:internal-comms": "off",

@@ -12,7 +12,10 @@ ROOT = Path(__file__).resolve().parents[3]
 class ConfiguracaoEconomiaTests(unittest.TestCase):
     def test_settings_claude_define_esforco_medium(self):
         settings = json.loads((ROOT / "clientes/claude/settings.json").read_text())
-        self.assertEqual(settings["env"]["CLAUDE_CODE_EFFORT_LEVEL"], "medium")
+        # effortLevel define o padrão da sessão; a variável CLAUDE_CODE_EFFORT_LEVEL venceria o effort do frontmatter
+        # dos subagentes (Neo e Mr. Robot em high) e por isso não pode estar no env.
+        self.assertEqual(settings["effortLevel"], "medium")
+        self.assertNotIn("CLAUDE_CODE_EFFORT_LEVEL", settings.get("env", {}))
 
     def test_sessao_principal_claude_usa_sonnet(self):
         settings = json.loads((ROOT / "clientes/claude/settings.json").read_text())

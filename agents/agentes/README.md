@@ -45,7 +45,7 @@ Em uma frase cada:
 Contrato comum a todos os agentes; vale nos dois clientes e alimenta a auditoria (eficiência, desempenho, retrabalho, tokens por atividade).
 
 **Ficha de delegação (Oráculo, no briefing).** Uma linha por campo, sem repetir o quadro `.contexto`:
-`tarefa=<id>` (o mesmo da issue/PR/branch e do quadro) · `agente=<slug>` · `skill=<esperada>` · `nível=<leve|normal|crítica>` e motivo · `aceite` · `escopo` (arquivos/superfície) · `orçamento` (máximo de respostas; ao atingi-lo, devolver handoff parcial) · `quadro=.contexto/<id>.md`. Não passar `model`/`effort` na chamada que difiram do adaptador do agente; divergência só com motivo registrado (o coletor mede modelo configurado × observado).
+`tarefa=<id>` (o mesmo da issue/PR/branch e do quadro) · `agente=<slug>` · `skill=<esperada>` · `nível=<leve|normal|crítica>` e motivo · `aceite` · `escopo` (arquivos/superfície) · `orçamento` (máximo de respostas; ao atingi-lo, devolver handoff parcial) · `quadro=.contexto/<id>.md`. Não passar `model`/`effort` na chamada que difiram do adaptador do agente (o coletor mede modelo configurado × observado). **Única exceção, nível crítica:** o Oráculo pode elevar só o **modelo** de Severino e Patrick Jane (sonnet→opus no Claude; luna→sol no Codex) e registra na ficha `elevação=<agente: modelo> motivo=<…>`; o esforço continua ≤ medium, salvo o do **Patrick Jane**, que pode subir até `high` na mesma exceção (QA independente de mudança crítica), quando o cliente aceitar o parâmetro; `high` fixo no adaptador só para Neo e Mr. Robot.
 
 **Verificação de chamada (todo agente, antes de agir; até 3 linhas):**
 1. O briefing tem `tarefa`, `aceite` e `escopo`? Se não, pedir só o que falta ao Oráculo (não presumir).
