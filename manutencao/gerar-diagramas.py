@@ -124,7 +124,7 @@ def agentes(saida: Path):
         ("IMPLEMENTAR", VERDE, [("Severino", "código, testes e docs afetadas", "Sonnet · Luna"),
                                 ("Jarvis", "pipeline, deploy, recuperação", "Sonnet · Sol")]),
         ("VALIDAR A VERSÃO", VERMELHO, [("Neo", "segurança, superfície, triagem", "Opus · Sol · high"),
-                                        ("Mr. Robot", "pentest pela tela e ZAP", "Sonnet · Sol"),
+                                        ("Mr. Robot", "pentest pela tela e ZAP", "Opus · Sol"),
                                         ("Patrick Jane", "estratégia de testes e QA", "Sonnet · Sol")]),
         ("OBSERVAR", AZUL, [("Ultron", "tokens por agente e atividade", "Haiku · Luna")]),
     ]

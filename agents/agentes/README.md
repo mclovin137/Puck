@@ -23,7 +23,7 @@
 | [Leonardo da Vinci](leonardo-da-vinci.md) | Diagramas C4 | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Sherlock](sherlock.md) | Produto | planejar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Zima Blue](zima-blue.md) | UX/UI e design | planejar / implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Mr. Robot](mr-robot.md) | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Mr. Robot](mr-robot.md) | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | subagente nativo (`opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
 | [Ultron](ultron.md) | Analista de IA | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
 
 Em uma frase cada:
