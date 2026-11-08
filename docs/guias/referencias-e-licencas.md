@@ -37,6 +37,7 @@ Na revisão de segurança o Neo carrega a skill `security-audit`. No pentest ele
 | `humanizer` | [blader/humanizer](https://github.com/blader/humanizer) 3.1.0 |
 | `e2e-testing` | ECC (everything-claude-code) |
 | `grilling` | [mattpocock/skills](https://github.com/mattpocock/skills), commit `4ae2317`, MIT |
+| Teste de prontidão (`refinar-tarefa`), revisão em contexto limpo (`gerar-prd/hld/adr`) e conferência de drift (`fechar-versao`) | Ideias adaptadas, sem cópia de texto, de [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model), commit `e9e1f06`, Apache-2.0 |
 | `agent-browser` | [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser), commit `2d1271b`, Apache-2.0 |
 | Skills `ai-memory-*` | Ferramenta ai-memory |
 

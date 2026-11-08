@@ -1,0 +1,4 @@
+interface:
+  display_name: "Performance Audit"
+  short_description: "Audit changes for query, concurrency, resilience and latency problems"
+  default_prompt: "Use $performance-audit to audit this change for N+1, full scans, concurrency, resilience and latency regressions, with measurements."

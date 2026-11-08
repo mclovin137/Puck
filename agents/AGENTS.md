@@ -11,6 +11,53 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 - Todo projeto mantém `docs/rules.md` (contrato apontado pelo AGENTS.md) e `docs/lib.md` (bibliotecas conferidas nos manifests); `docs/verificacao.md` reúne comandos e alcance das provas, sem logs. Usar `adequar-projeto` ao migrar o fluxo.
 - Criar documentação somente quando responder pergunta real e permanecer útil; preferir seção existente. Critérios e evidências cabem na tarefa/PR. Consultar [playbook documental](playbooks/playbook-documentacao.md) por necessidade.
 - Skills globais em `~/.agents/skills/`; plugin `fluxo@pessoal` em `~/.agents/plugins/fluxo`. Skill local prevalece. Conteúdo upstream é referência, não fonte de obrigações adicionais.
+- **Gatilhos de skill** (invocar a skill ao reconhecer a situação, em Claude e Codex; skill local prevalece; briefing de subagente nomeia a skill esperada):
+
+| Situação | Skill |
+|---|---|
+| Adotar/migrar o fluxo num projeto | `adequar-projeto` |
+| Repositório desconhecido ou refatoração ampla | `mapear-codebase` |
+| Mudança crítica, ambígua ou com 3+ passos dependentes | `refinar-tarefa`, `planejar-implementacao` |
+| Intenção ou aceite ambíguo | `explorar-ideia` (`grilling` para estressar decisão) |
+| Trabalho nascido de issue | `iss-audit` |
+| Regra de negócio ou bug reproduzível | `tdd-workflow` |
+| Bug, teste ou CI intermitente, antes de corrigir | `depurar-sistematicamente` |
+| Falha de CI em PR/branch | `diagnosticar-ci` |
+| Schema ou dados | `criar-migration` |
+| Backend (camadas, DTO, erros) | `padroes-backend` |
+| Interface | `padrao-visual` |
+| Teste de navegador | `e2e-testing` |
+| Entregar tarefa com PR | `entregar-tarefa` |
+| Receber parecer de revisão, QA ou segurança | `receber-revisao` |
+| Auth, entrada/saída, segredos, dependências, CI, hooks, config de agentes | `security-audit` |
+| Consulta, ORM, concorrência, chamada externa, cache, fila, regressão de latência | `performance-audit` |
+| Pentest em ambiente efêmero | `pentest` |
+| Promoção `dev → main` (revisão do bloco) | `fechar-versao` → `pr-audit` |
+| Novo módulo/integração; decisão de arquitetura; funcionalidade a especificar | `gerar-hld`; `gerar-adr`; `gerar-prd` |
+| Meta numérica com iterações | `loop-engineering` |
+| Pesquisa aprofundada | `deep-research` |
+| Subagentes ou várias sessões | `contexto-tarefa`; `paralelizar-agentes` |
+| Antes de afirmar conclusão ou sucesso | `verificar-antes-de-concluir` |
+| Texto longo para outras pessoas | `humanizer` |
+| Retomar, pausar ou consultar memória; salvar página | `ai-memory-handoff`, `ai-memory-retrieval`, `ai-memory-durable-pages` |
+| Criar ou editar skills | `escrever-skills` |
+| Delegar trabalho a subagente | agente nomeado, não `general-purpose`/`default`/`worker` (tabela abaixo) |
+
+Delegação: usar o agente do papel; agente genérico só para busca ou tarefa sem papel e nunca como revisor independente. O briefing nomeia o agente e a skill esperada.
+
+| Tema | Agente |
+|---|---|
+| Produto indefinido (escopo, aceite) | `sherlock` |
+| Estrutura, contratos, tecnologia, ADR | `yoda` |
+| Fluxo visual, UX/UI, Figma | `zima-blue` |
+| Código, testes, migration, pipeline | `severino` |
+| Estratégia ou suficiência de testes, QA crítico | `patrick-jane` |
+| Segurança, mapa de superfície, diagnóstico de rede | `neo` |
+| Pentest e CI/CD de pentest | `mr-robot` |
+| Ambiente, deploy, rollback, observabilidade | `jarvis` |
+| Diagrama C4 | `leonardo-da-vinci` |
+| Uso de tokens e otimização do fluxo | `ultron` |
+
 - Papéis em `~/.agents/agentes/`; preservar adaptadores existentes, limitar esforço a low/medium e usar medium como teto (exceção: Neo em high, por segurança). Claude: sessão principal Sonnet (Opus via `/model` quando crítica), Severino Sonnet medium, Opus só para Yoda/Neo em análise difícil; Codex: Severino Luna medium e especialistas Sol medium. Delegar atividades independentes quando útil, até três simultâneos. No Codex, fork_turns=none com briefing autocontido; continuidade por bloco no mesmo agente e notificações em vez de polling quando disponíveis.
 - **Contexto compartilhado:** com subagentes ou várias sessões, usar o quadro temporário `.contexto/<id>.md` (skill `contexto-tarefa`): briefings apontam para ele e pedem só o delta; ao encerrar, vira handoff do ai-memory e o arquivo é apagado.
 - Antes de trabalho não trivial, consultar memória e confrontar com Git/arquivos. Indisponibilidade não bloqueia trabalho independente; declarar a limitação. Registrar handoff ao pausar ou quando houver contexto útil para continuidade, sem duplicar o PR.

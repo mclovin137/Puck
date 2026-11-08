@@ -16,6 +16,7 @@ Em todo projeto e em toda decisão de agente, quando dois objetivos conflitarem,
 Consequências práticas:
 
 - Economia de tokens ou prazo nunca dispensa verificação de segurança exigida pelo nível; teto de esforço não se aplica ao parecer de segurança de mudança crítica (ver [esforço](#esforço-modelos-e-custo)).
+- Desempenho do software entregue é verificado pela skill `performance-audit`, com medida; sem medida é hipótese, não bloqueio.
 - Ganho de desempenho que reduza controle de segurança é rejeitado; atalho que reduza qualidade para ganhar tempo exige registro explícito como dívida na tarefa/PR.
 - Em empate dentro do mesmo item, escolher o mais reversível e o mais simples.
 - Projetos registram esta ordem em `docs/rules.md`; podem endurecê-la, não invertê-la sem decisão explícita do usuário.
@@ -126,7 +127,7 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 
 **Contexto menor**
 
-- **Sessão longa:** acima de ~200 respostas na mesma sessão de um papel (Severino em especial), registrar handoff e abrir sessão nova com o quadro `.contexto`; meta de contexto médio ≤ 120k. O relatório do coletor (`alertas`) aponta as sessões e os papéis fora da meta. Ao encerrar a tarefa, `contexto-tarefa.py encerrar <id> --registrar` grava o `task_id` para medir tokens por entrega.
+- **Sessão longa:** acima de ~200 respostas na mesma sessão de um papel (Severino em especial), registrar handoff e abrir sessão nova com o quadro `.contexto`; meta de contexto médio ≤ 120k. O hook `alerta-sessao-longa.py` (UserPromptSubmit, Claude) avisa a partir de 200 respostas ou 150k de contexto, no máximo uma vez a cada 25 respostas; subagentes seguem o `orçamento` da ficha de delegação. O relatório do coletor (`alertas`) aponta as sessões e os papéis fora da meta. Ao encerrar a tarefa, `contexto-tarefa.py encerrar <id> --registrar` grava o `task_id` para medir tokens por entrega.
 - Uma sessão por bloco de trabalho; ao trocar de assunto ou concluir o bloco, registrar handoff e começar sessão nova em vez de arrastar contexto antigo. **O handoff é explícito** (skill `ai-memory-handoff`): objetivo, estado, decisões, próximo passo e arquivos/PR. A captura automática do hook guarda só a última frase da sessão (ex.: "pode sim") e não serve de continuidade; registrar antes de `/clear`, de trocar de assunto ou de encerrar.
 - Saída longa (logs, diffs, relatórios, JSON) vai para arquivo; no contexto entra só o resumo ou o trecho pertinente (`| tail`, `| head`, filtros, `--stat`).
 - Ler por intervalo (`offset`/`limit`) arquivos grandes; diff em dois tempos (`--stat`, depois só arquivos de risco); nunca despejar o patch ou o log inteiro.
