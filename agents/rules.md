@@ -26,7 +26,7 @@ Consequências práticas:
 - Preservar segurança, autorização por recurso, integridade dos dados e contratos aceitos. Não versionar segredos, expor dados sensíveis ou contornar scanners e permissões.
 - Não inventar regra de negócio, evidência, consenso, aprovação ou resultado. Lacuna que muda escopo, segurança ou comportamento crítico exige decisão antes do trabalho dependente.
 - Não aprovar a própria implementação como revisão independente. Executar verificações pertinentes e registrar resultado e limitações reais.
-- Preservar alterações existentes. Merge, release/tag/publicação, push forçado, custo novo e ações destrutivas exigem autorização explícita; autorizações existentes valem no escopo concedido.
+- Preservar alterações existentes. Merge, release/publicação, push forçado, custo novo e ações destrutivas exigem autorização explícita; autorizações existentes valem no escopo concedido. Exceção permanente do dono (08/11/2026): notas (CHANGELOG), status do roadmap e tag de versão fazem parte de `fechar-versao` e não pedem nova confirmação (tag após o merge `dev → main`; antes do push, conferir se há deploy disparado por tag).
 - Falha do classificador/scanner é falha de verificação, nunca aprovação. Corrigir ou registrar impedimento.
 - Nível baixo e urgência não dispensam estas invariantes.
 
@@ -202,7 +202,7 @@ Rotina é independente do nível de mudança. Urgência não reduz risco; tag de
 | Ajuste / bug / feature | Aplicar nível e provas pertinentes; branch/PR conforme projeto; sem release por rotina |
 | Refatoração | Provar preservação do comportamento com suíte afetada; sem ADR se arquitetura não mudou |
 | Hotfix / incidente | Classificar risco real; reproduzir falha quando viável, validar correção e fumaça do fluxo; usar recuperação conhecida. Reusar autorização vigente; ações destrutivas/custo/publicação fora dela exigem autorização |
-| Lançamento de versão | Skill `fechar-versao`: diff desde a última tag, CI no candidato integrado, uma rodada combinada de revisão/QA (Neo, Mr. Robot, Jarvis pela superfície), compatibilidade/migrações/recuperação pertinentes, notas curtas e autorização antes da tag/publicação |
+| Lançamento de versão | Skill `fechar-versao`: diff desde a última tag, CI no candidato integrado, uma rodada combinada de revisão/QA (Neo, Mr. Robot, Jarvis pela superfície), compatibilidade/migrações/recuperação pertinentes, CHANGELOG e roadmap no PR de promoção, tag anotada após o merge na `main` (autorização permanente) e autorização explícita só para release, publicação e deploy |
 
 Definir incremento de versão pela política do produto, sem impor SemVer a projeto que não o adota. Documentação isolada não exige tag/release. Patch não implica leve; correção de autorização é crítica mesmo em patch. Release de estudo local não exige infraestrutura de produção que o produto não usa. Não chamar rollback de seguro se dados não forem reversíveis: indicar recuperação para frente, backup/restore quando aplicável e limites verificados.
 

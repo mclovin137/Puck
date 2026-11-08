@@ -8,3 +8,4 @@ Modelos curtos copiados para `docs/` do projeto; substituir campos entre `<...>`
 | `lib.md` | Inventário de bibliotecas conferidas nos manifests |
 | `verificacao.md` | Comandos de verificação e alcance das provas |
 | `roadmap.md` | Roadmap por versão |
+| `CHANGELOG.md` | Notas por versão (raiz do projeto); entrada escrita pelo `fechar-versao` |
