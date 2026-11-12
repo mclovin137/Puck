@@ -26,6 +26,8 @@
 | 20 | [Checklist de arquitetura de sistema](#20-checklist-de-arquitetura-de-sistema) | todo fluxo novo, antes de implementar |
 | 21 | [Anti-overengineering](#21-anti-overengineering) | propor padrão, camada, serviço, abstração ou infraestrutura nova |
 
+Para decidir fronteira de módulo, acoplamento entre serviços, extração ou priorização de refatoração, consulte [playbook-coesao-acoplamento.md](playbook-coesao-acoplamento.md).
+
 ---
 
 ## 1. Idempotência

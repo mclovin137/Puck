@@ -26,5 +26,6 @@ ADRs e regras do projeto prevalecem; isto é o padrão preferido quando o projet
 | Idempotência, outbox/saga, consistência, backpressure, cache, rate limit, evolução de esquema, backfill | §1–19 |
 | Banco: modelagem, índices, concorrência | `~/.agents/playbooks/playbook-database.md` (migrações: skill `criar-migration`) |
 | Segurança de área sensível | `~/.agents/playbooks/playbook-security.md` |
+| Fronteira de módulo, acoplamento, extração, priorização de refatoração | `~/.agents/playbooks/playbook-coesao-acoplamento.md` |
 | Contrato de API (paginação, filtros, versionamento) | `references/api-design.md` |
 | Erros, timeouts, retries, fallback, compensação | `references/error-handling.md` |
