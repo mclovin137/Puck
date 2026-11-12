@@ -9,3 +9,4 @@ Material de consulta seletiva (abrir só a seção necessária); não cria obrig
 | `playbook-security.md` | Riscos de segurança, identificação e correção |
 | `playbook-sre.md` | Pipeline de entrega, migrações, rollback, RPO/RTO |
 | `playbook-documentacao.md` | Qual documento criar e quando |
+| `playbook-coesao-acoplamento.md` | Coesão, acoplamento, trade-offs e priorização de mudança, refatoração e extração de serviço |
