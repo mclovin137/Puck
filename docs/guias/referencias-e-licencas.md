@@ -12,6 +12,7 @@ Ficam em `agents/playbooks/` (instalados em `~/.agents/playbooks/`) e servem par
 | `playbook-database.md` | N+1, índices, deadlock, contenção de lock, pool, race check-then-act, isolamento, paginação, NULL, tipos, diagnóstico de query lenta |
 | `playbook-security.md` | SQL injection, XSS, CSRF, senhas, sessão, autorização e IDOR, segredos, webhooks, mass assignment, SSRF, upload, DoS, supply chain, rotação e risco aceito |
 | `playbook-sre.md` | Pipeline como cadeia de gates, migrações expand-contract, rollback, identidade e privilégio, alertas, dependências agendadas, RPO/RTO e drill |
+| `playbook-coesao-acoplamento.md` | Custo de mudança, coesão (LCOM4), acoplamento (métricas de Martin, conascência), acoplamento entre serviços, trade-offs e priorização |
 | `playbook-documentacao.md` | Mapa de quais documentos criar por categoria |
 
 Extras opcionais de CI: [`agents/templates/ci/extras/`](../../agents/templates/ci/extras/README.md).
