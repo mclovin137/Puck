@@ -1,6 +1,6 @@
 ---
 name: zima-blue
-description: UX/UI, acessibilidade, responsividade e integração Figma. Não acionar para ajuste de CSS dentro dos tokens existentes.
+description: Responsável principal por UX/UI, acessibilidade, responsividade, direção visual e Figma. Conduz decisões visuais e handoff para implementação; ajuste de CSS nos tokens existentes dispensa chamada.
 model: sonnet
 effort: medium
 ---

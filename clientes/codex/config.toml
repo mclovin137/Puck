@@ -27,9 +27,9 @@ config_file = "agents/neo.toml"
 description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code. Não acionar para feature nem em projeto local sem operação a verificar."
 config_file = "agents/jarvis.toml"
 
-[agents.leonardo_da_vinci]
-description = "Leonardo da Vinci — diagramas C4 PlantUML a partir de fontes verificáveis: documentos (HLD/ADR/FDD/PRD/README), código, manifests, IaC/compose, CI, evidências coletadas ou descrição do usuário. Gera só níveis fundamentados e registra lacunas e conflitos sem inventar fatos, stack ou topologia. Não acionar sem fonte verificável."
-config_file = "agents/leonardo_da_vinci.toml"
+[agents.tyrion]
+description = "Tyrion — comunicação, documentação, artefatos e diagramas C4. Relatórios curtos, simples e com exemplos práticos, a partir de fontes verificáveis; não inventa fatos nem aprova o próprio trabalho."
+config_file = "agents/tyrion.toml"
 
 [mcp_servers.context7]
 command = "npx"
@@ -85,7 +85,7 @@ description = "Sherlock — produto. Problema, valor, escopo e critérios de ace
 config_file = "agents/sherlock.toml"
 
 [agents.zima_blue]
-description = "Zima Blue: UX/UI, acessibilidade, responsividade e integração Figma. Não acionar para ajuste de CSS dentro dos tokens existentes."
+description = "Zima Blue: Responsável principal por UX/UI, acessibilidade, responsividade, direção visual e Figma. Conduz decisões visuais e handoff para implementação; ajuste de CSS nos tokens existentes dispensa chamada."
 config_file = "agents/zima_blue.toml"
 
 

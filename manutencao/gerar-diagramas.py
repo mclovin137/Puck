@@ -79,7 +79,7 @@ def fluxo_versao(saida: Path):
         "Cada versão: até 10 tasks pequenas e coesas", "Aceite, dependências, testes e decisões de arquitetura",
         "Planejamento por agentes especializados"], AZUL)
     s.caixa(565, y + 28, 480, 112, "Planejamento (uma vez por versão)", [
-        "Sherlock: escopo e aceite  ·  Yoda: arquitetura", "Zima Blue: padrão visual  ·  Leonardo: diagramas",
+        "Sherlock: escopo e aceite  ·  Yoda: arquitetura", "Zima Blue: padrão visual  ·  Tyrion: comunicação e C4",
         "Ideia ampla: perguntas abertas, prontidão, lentes (≤ 3)"], ROXO)
     y2 = y + 175
     s.secao(y2, "IMPLEMENTAÇÃO → DEV (CADA PR: ATÉ 30 ARQUIVOS)")
@@ -121,7 +121,7 @@ def agentes(saida: Path):
         ("PLANEJAR", ROXO, [("Sherlock", "problema, escopo e aceite", "Sonnet · Sol"),
                             ("Yoda", "arquitetura, ADRs, fronteiras", "Opus · Sol"),
                             ("Zima Blue", "UX/UI, padrão visual, Figma", "Sonnet · Sol"),
-                            ("Leonardo da Vinci", "diagramas C4 de várias fontes", "Sonnet · Sol")]),
+                            ("Tyrion", "comunicação, docs e C4", "Sonnet · Sol")]),
         ("IMPLEMENTAR", VERDE, [("Severino", "código, testes e docs afetadas", "Sonnet · Luna"),
                                 ("Jarvis", "pipeline, deploy, recuperação", "Sonnet · Sol")]),
         ("VALIDAR A VERSÃO", VERMELHO, [("Neo", "segurança, superfície, triagem", "Opus · Sol · high"),

@@ -39,7 +39,7 @@ CLIENTS = ("claude", "codex")
 EFFORTS = {"low", "medium", "high", "xhigh", "desconhecido", "n/d"}
 AGENTS = {
     "oraculo", "severino", "yoda", "patrick_jane", "neo", "jarvis", "c4_diagram_generator",
-    "sherlock", "leonardo_da_vinci", "leonardo-da-vinci", "mr_robot", "mr-robot",
+    "sherlock", "tyrion", "leonardo_da_vinci", "leonardo-da-vinci", "mr_robot", "mr-robot",
     "produto", "designer", "zima_blue", "zima-blue", "ultron", "worker", "main", "desconhecido", "outro",
 }
 SAFE_SLUG = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,63}$")

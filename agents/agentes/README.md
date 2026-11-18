@@ -1,5 +1,9 @@
 # Índice de agentes
 
+## Agentes e subagentes
+
+Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Cada um responde por seu domínio; Oráculo coordena as dependências entre áreas. **Subagentes** — Severino, Mr. Robot, Jarvis e Ultron, acionados para execução ou análise específica no seu escopo. Modelos, esforços e permissões permanecem os atuais. O mecanismo de chamada nativa disponível em cada cliente é preservado; esta organização não cria execução automática no Puck IA.
+
 **Origem:** adaptado de projeto doador público. Definição canônica única para **Claude Code** (`~/.claude/agents/*.md`) e **Codex** (`~/.codex/agents/*.toml`); os adaptadores só apontam para cá.
 
 ## Para o futuro agente
@@ -15,14 +19,14 @@
 | Agente | Especialidade | Responsabilidade | Encarnação | Esforço |
 |---|---|---|---|---|
 | [Oráculo](oraculo.md) | Orquestração | orquestrar | sessão principal | herda a sessão, máximo medium |
-| [Yoda](yoda.md) | Arquitetura | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
+| [Yoda](yoda.md) | Arquitetura | planejar / revisar | agente especialista; chamada nativa (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
 | [Severino](severino.md) | Implementação | implementar | subagente nativo (Claude `sonnet`, Codex `gpt-6-luna`) | medium |
-| [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Neo](neo.md) | Segurança (revisão e pentest) e investigação de sistemas/redes | planejar / revisar | subagente nativo (somente leitura; `opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
+| [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | agente especialista; chamada nativa (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Neo](neo.md) | Segurança (revisão e pentest) e investigação de sistemas/redes | planejar / revisar | agente especialista; chamada nativa (somente leitura; `opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
 | [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Leonardo da Vinci](leonardo-da-vinci.md) | Diagramas C4 | planejar / revisar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Sherlock](sherlock.md) | Produto | planejar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Zima Blue](zima-blue.md) | UX/UI e design | planejar / implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Tyrion](tyrion.md) | Comunicação, documentação, artefatos e C4 | sintetizar / documentar / diagramar | acionamento nativo (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Sherlock](sherlock.md) | Produto | planejar | agente especialista; chamada nativa (`sonnet` / `gpt-6.1-sol`) | medium |
+| [Zima Blue](zima-blue.md) | Responsável principal por UX/UI e design | conduzir / especificar / conferir visualmente | acionamento nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Mr. Robot](mr-robot.md) | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | subagente nativo (`opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
 | [Ultron](ultron.md) | Analista de IA | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
 
@@ -38,7 +42,7 @@ Em uma frase cada:
 - **Zima Blue** — UX/UI, estados, acessibilidade e Figma.
 - **Ultron** — analisa uso de tokens e resultados registrados; propõe otimizações.
 - **Jarvis** — define os gates pré-deploy e assume deploy, rollback e operação após a liberação; não implementa feature.
-- **Leonardo da Vinci** — transforma fontes verificáveis (documentos, código, configuração, descrição do usuário) em diagramas C4 fundamentados; não inventa arquitetura.
+- **Tyrion** — transforma fontes verificáveis (documentos, código, configuração, descrição do usuário) em diagramas C4 fundamentados; não inventa arquitetura.
 
 ## Ficha de delegação e verificação de chamada
 
@@ -61,7 +65,7 @@ A sessão principal pode implementar e delega por necessidade. Aplicar os nívei
 ## Decisões desta configuração
 
 - **Papéis nativos:** cada ferramenta executa os agentes com o próprio mecanismo de subagente; nenhum LLM encaminha trabalho para o outro via shell.
-- **Modelos e esforço:** seguir [rules.md](../rules.md#esforço-modelos-e-custo) e os adaptadores de cada cliente; esforço máximo medium, inclusive para Sherlock e Leonardo da Vinci.
+- **Modelos e esforço:** seguir [rules.md](../rules.md#esforço-modelos-e-custo) e os adaptadores de cada cliente; esforço máximo medium, inclusive para Sherlock e Tyrion.
 - **Ferramentas:** Yoda e Neo são somente leitura por definição. No Codex isso é imposto pelo sandbox `read-only`; no Claude eles têm Bash (para `git diff`, `gh`, testes de leitura) e a restrição vale por instrução.
 - **Validação:** conforme nível e gatilhos de rules.md; sem trio universal.
 - **Delegação em segundo plano autorizada** para assuntos independentes (skill `paralelizar-agentes`, modo conversa).

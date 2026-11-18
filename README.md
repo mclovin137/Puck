@@ -101,7 +101,7 @@ Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo wo
 | Papel | Quando entra |
 |---|---|
 | **Oráculo** | Sessão principal: classifica, implementa ou delega |
-| **Sherlock · Yoda · Zima Blue · Leonardo da Vinci** | Planejamento: produto, arquitetura, interface e diagramas |
+| **Sherlock · Yoda · Zima Blue · Tyrion** | Planejamento: produto, arquitetura, interface e diagramas |
 | **Severino** | Implementação: código, testes e documentação afetada |
 | **Jarvis** | Pipeline, deploy, recuperação e observabilidade |
 | **Neo · Mr. Robot · Patrick Jane** | Validação da versão: segurança e triagem, pentest, QA |
