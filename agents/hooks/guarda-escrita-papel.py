@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""PreToolUse (Claude Code): fronteira de escrita por papel de subagente.
+"""PreToolUse (Claude Code): fronteira de escrita por papel de subagente, em modelo de allowlist.
 
-Papel = campo `agent_type` do payload (documentado pelo Claude Code: presente quando o hook dispara
-dentro de um subagente). Sem `agent_type` (sessão principal, outros papéis) o hook não decide: permite.
-Papéis restritos:
-  Write/Edit/NotebookEdit: só dentro dos prefixos abaixo, relativos à raiz do projeto.
-  Bash: negado, exceto para quem o adaptador lista com Bash (neo, spock).
-LIMITE: Bash liberado a neo/spock pode escrever fora da fronteira (redirecionamento, tee, sed -i...).
-O hook não faz parsing de shell; a restrição de Bash desses dois papéis vale por instrução e revisão.
-Fail-closed: erro do hook ou payload ilegível com papel restrito identificável nega (exit 2); sem
-papel restrito identificável, permite. Exit 2 bloqueia a chamada; a razão vai ao stderr.
+Papel = campo `agent_type` do payload (documentado: presente quando o hook dispara dentro de um
+subagente). Sem `agent_type` restrito (sessão principal, outros papéis) o hook não decide: permite.
+Para papel restrito, TODA ferramenta fora da allowlist é negada (Monitor, PowerShell, mcp__*, Agent...):
+  - leitura/consulta: Read, Grep, Glob, WebFetch, WebSearch, Skill, TodoWrite (o adaptador do papel
+    define quais ele realmente tem);
+  - Write/Edit/MultiEdit/NotebookEdit: só sob a fronteira do papel; TODOS os campos de caminho
+    presentes (file_path, notebook_path, path, edits[*].file_path) são validados;
+  - Bash: só neo e spock.
+Caminho: realpath (symlink e `..`) contra a raiz do projeto; o diretório permitido não pode ser symlink.
+LIMITES: (1) Bash de neo/spock pode escrever fora da fronteira (sem parsing de shell); vale por
+instrução e revisão. (2) Fail-closed só cobre erro DENTRO do Python; timeout do hook, python3 ausente ou
+erro de sintaxe deixam passar (exit diferente de 2 não bloqueia no Claude Code). (3) A raiz vem de
+CLAUDE_PROJECT_DIR, senão do `cwd` do payload (que muda após `cd`). (4) Comparação de caminhos
+diferencia caixa; em /mnt/c (NTFS) caixas diferentes apontam o mesmo arquivo.
+Exit 2 bloqueia a chamada; a razão vai ao stderr.
 """
 import json
 import os
@@ -27,11 +33,13 @@ FRONTEIRAS = {
     "spock": (),
 }
 BASH_PERMITIDO = {"neo", "spock"}
-FERRAMENTAS_ESCRITA = {"Write", "Edit", "NotebookEdit", "MultiEdit"}
+FERRAMENTAS_ESCRITA = {"write", "edit", "multiedit", "notebookedit"}
+FERRAMENTAS_LIVRES = {"read", "grep", "glob", "webfetch", "websearch", "skill", "todowrite"}
+CAMPOS_CAMINHO = ("file_path", "notebook_path", "path")
 
 
 def negar(papel, motivo):
-    print(f"BLOQUEADO (guarda-escrita-papel): {papel}: {motivo}. Escrita fora da fronteira do papel; "
+    print(f"BLOQUEADO (guarda-escrita-papel): {papel}: {motivo}. Fora da allowlist/fronteira do papel; "
           "entregue a proposta ao Oráculo ou ao papel executor.", file=sys.stderr)
     sys.exit(2)
 
@@ -48,28 +56,49 @@ def dentro(caminho, base):
     return caminho == base or caminho.startswith(base + os.sep)
 
 
+def caminhos_da_chamada(papel, entrada):
+    caminhos = []
+    for campo in CAMPOS_CAMINHO:
+        if campo in entrada:
+            caminhos.append(entrada[campo])
+    if "edits" in entrada:
+        edits = entrada["edits"]
+        if not isinstance(edits, list):
+            negar(papel, "campo edits inválido")
+        for item in edits:
+            if not isinstance(item, dict):
+                negar(papel, "item de edits inválido")
+            if "file_path" in item:
+                caminhos.append(item["file_path"])
+    if not caminhos:
+        negar(papel, "caminho de escrita ausente")
+    return caminhos
+
+
 def verificar_escrita(papel, dados):
     entrada = dados.get("tool_input")
     if not isinstance(entrada, dict):
         negar(papel, "tool_input ausente")
-    alvo = entrada.get("file_path") or entrada.get("notebook_path")
-    if not isinstance(alvo, str) or not alvo.strip() or "\x00" in alvo:
-        negar(papel, "caminho de escrita ausente ou inválido")
     cwd = dados.get("cwd") if isinstance(dados.get("cwd"), str) else ""
     raiz_bruta = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
     if not raiz_bruta or not os.path.isabs(raiz_bruta):
         negar(papel, "raiz do projeto indeterminada")
     raiz = os.path.realpath(raiz_bruta)
     base = cwd if os.path.isabs(cwd) else raiz
-    absoluto = alvo if os.path.isabs(alvo) else os.path.join(base, alvo)
-    real = os.path.realpath(absoluto)  # resolve symlinks e ".."
-    if not dentro(real, raiz) or real == raiz:
-        negar(papel, "caminho fora da raiz do projeto")
+    permitidos = []
     for prefixo in FRONTEIRAS[papel]:
-        permitido = os.path.realpath(os.path.join(raiz, prefixo))
-        if dentro(permitido, raiz) and dentro(real, permitido) and real != permitido:
-            return
-    negar(papel, f"{os.path.relpath(real, raiz)} fora de {list(FRONTEIRAS[papel]) or 'nenhum diretório'}")
+        nominal = os.path.normpath(os.path.join(raiz, prefixo))
+        if os.path.realpath(nominal) == nominal:  # diretório permitido não pode ser symlink
+            permitidos.append(nominal)
+    for alvo in caminhos_da_chamada(papel, entrada):
+        if not isinstance(alvo, str) or not alvo.strip() or "\x00" in alvo:
+            negar(papel, "caminho de escrita inválido")
+        absoluto = alvo if os.path.isabs(alvo) else os.path.join(base, alvo)
+        real = os.path.realpath(absoluto)  # resolve symlinks e ".."
+        if not dentro(real, raiz) or real == raiz:
+            negar(papel, "caminho fora da raiz do projeto")
+        if not any(dentro(real, d) and real != d for d in permitidos):
+            negar(papel, f"{os.path.relpath(real, raiz)} fora de {list(FRONTEIRAS[papel]) or 'nenhum diretório'}")
 
 
 def decidir(dados):
@@ -77,10 +106,18 @@ def decidir(dados):
     if papel is None:
         return
     ferramenta = dados.get("tool_name")
-    if ferramenta in FERRAMENTAS_ESCRITA:
+    if not isinstance(ferramenta, str) or not ferramenta.strip():
+        negar(papel, "tool_name ausente ou inválido")
+    nome = ferramenta.strip().lower()
+    if nome in FERRAMENTAS_LIVRES:
+        return
+    if nome in FERRAMENTAS_ESCRITA:
         verificar_escrita(papel, dados)
-    elif ferramenta == "Bash" and papel not in BASH_PERMITIDO:
-        negar(papel, "Bash não faz parte das ferramentas deste papel")
+    elif nome == "bash":
+        if papel not in BASH_PERMITIDO:
+            negar(papel, "Bash não faz parte das ferramentas deste papel")
+    else:
+        negar(papel, f"ferramenta {ferramenta} fora da allowlist")
 
 
 def main():

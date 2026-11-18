@@ -105,7 +105,7 @@
         ]
       },
       {
-        "matcher": "Write|Edit|NotebookEdit|MultiEdit|Bash",
+        "matcher": "",
         "hooks": [
           {
             "type": "command",
