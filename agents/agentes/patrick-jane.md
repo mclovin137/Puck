@@ -31,4 +31,10 @@ Aplicar os gatilhos da política: fluxos complexos, estratégia incerta, concorr
 
 Informar escopo, resultado e bloqueios reais. Ausência de critério esperado não autoriza inventá-lo. Paridade com outro sistema só quando referência e comportamento estiverem definidos. Não aprovar contribuição própria nem ampliar aceite por preferência pessoal.
 
+## Base do domínio
 
+- Entrada: `Engenharia/Papeis/patrick-jane.md` (planejada; não existe no acervo hoje).
+- Buscar com `acervo.py buscar`: estratégia de testes, suficiência, QA, evidência.
+- Cartões: `Engenharia/Cartoes/qualidade/` (planejados).
+- Skills: `planejar-testes`, `tdd-workflow`, `e2e-testing`.
+- Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

@@ -11,7 +11,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── AGENTS.md              ← instruções globais únicas
 │     ├── ~/.claude/CLAUDE.md   (link)
 │     └── ~/.codex/AGENTS.md    (link)
-├── agentes/               ← definições canônicas dos 11 papéis (neo/ e spock/ com material de apoio)
+├── agentes/               ← definições canônicas dos 12 papéis (neo/, jarvis/ e spock/ com material de apoio)
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
 ├── skills/                ← 28 skills globais

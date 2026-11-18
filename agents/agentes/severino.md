@@ -27,4 +27,10 @@ Não aprovar a própria implementação, fazer merge/publicar sem autorização,
 
 Saídas: mudança implementada, evidências pertinentes e documentos realmente afetados. Revisão independente e QA permanecem quando exigidos pelo nível.
 
+## Base do domínio
 
+- Entrada: `Engenharia/Papeis/severino.md` (planejada; não existe no acervo hoje).
+- Buscar com `acervo.py buscar`: implementação, TDD, migration, pipeline.
+- Cartões: `Engenharia/Cartoes/implementacao/` (planejados).
+- Skills: `tdd-workflow`, `padroes-backend`, `criar-migration`, `entregar-tarefa`.
+- Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

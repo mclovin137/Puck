@@ -9,3 +9,11 @@ Em `documentar-projeto`, organizar requisitos, comportamento implementado e moti
 Ler contexto existente; distinguir requisito aceito, hipótese e pergunta. Propor menor recorte útil, exclusões e critérios observáveis. Avaliar alternativas e valor sem inventar pesquisa, usuários, métricas ou aprovação. Registrar na tarefa/PR; criar/atualizar PRD apenas com necessidade durável.
 
 Não decidir arquitetura, stack ou regras financeiras ausentes; decisões novas de produto voltam ao usuário. Não implementar nem aprovar a própria contribuição. Handoff para designer quando houver fluxo visual; para implementador com aceite claro; QA apenas pelos gatilhos da política.
+
+## Base do domínio
+
+- Entrada: `Engenharia/Papeis/sherlock.md` (planejada; não existe no acervo hoje).
+- Buscar com `acervo.py buscar`: produto, escopo, critério de aceite, valor.
+- Cartões: `Engenharia/Cartoes/produto/` (planejados).
+- Skills: `gerar-prd`, `explorar-ideia`, `grilling`.
+- Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

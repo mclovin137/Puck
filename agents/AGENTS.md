@@ -32,6 +32,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Receber parecer de revisão, QA ou segurança | `receber-revisao` |
 | Auth, entrada/saída, segredos, dependências, CI, hooks, config de agentes | `security-audit` |
 | Consulta, ORM, concorrência, chamada externa, cache, fila, regressão de latência | `performance-audit` |
+| Decidir o que observar (logs, métricas, traces, SLI/SLO) | `observabilidade` |
 | Pentest em ambiente efêmero | `pentest` |
 | Promoção `dev → main` (revisão do bloco) | `fechar-versao` → `pr-audit` |
 | Novo módulo/integração; decisão de arquitetura; funcionalidade a especificar | `gerar-hld`; `gerar-adr`; `gerar-prd` |
@@ -55,14 +56,12 @@ Delegação: usar o agente do papel; agente genérico só para busca ou tarefa s
 | Fluxo visual, UX/UI, Figma | `zima-blue` |
 | Código, testes, migration, pipeline | `severino` |
 | Estratégia ou suficiência de testes, QA crítico | `patrick-jane` |
-| Segurança, mapa de superfície, diagnóstico de rede | `neo` |
+| Segurança, mapa de superfície, triagem de achados | `neo` |
 | Pentest e CI/CD de pentest | `mr-robot` |
-| Ambiente, deploy, rollback, observabilidade | `jarvis` |
+| Ambiente, deploy, rollback, diagnóstico de redes, observabilidade | `jarvis` |
 | Comunicação, documentação, artefatos e diagramas C4 | `tyrion` |
 | Uso de tokens e otimização do fluxo | `spock` |
-| Desempenho de CPU, memória, I/O e concorrência | `mcqueen` |
-| Consultas, índices, transações e desempenho de banco | `atlas` |
-| Desenho de sinais de observabilidade (logs, métricas, traces, SLI/SLO) | `horus` |
+| Desempenho de sistema e de dados (CPU, memória, I/O, concorrência, consultas, índices, transações) | `mcqueen` |
 
 - Papéis em `~/.agents/agentes/`; preservar adaptadores existentes, limitar esforço a low/medium e usar medium como teto (exceção: Neo e Mr. Robot em high, por segurança; Patrick Jane sobe a high só por elevação em mudança crítica). Claude: sessão principal Sonnet (Opus via `/model` quando crítica), Severino Sonnet medium, Opus para Yoda, Neo e Mr. Robot (e elevação por nível crítica registrada na ficha de delegação); Codex: Severino Luna medium e especialistas Sol medium. Delegar atividades independentes quando útil, até três simultâneos. No Codex, fork_turns=none com briefing autocontido; continuidade por bloco no mesmo agente e notificações em vez de polling quando disponíveis.
 - **Contexto compartilhado:** com subagentes ou várias sessões, usar o quadro temporário `.contexto/<id>.md` (skill `contexto-tarefa`): briefings apontam para ele e pedem só o delta; ao encerrar, vira handoff do ai-memory e o arquivo é apagado.
@@ -77,4 +76,4 @@ Delegação: usar o agente do papel; agente genérico só para busca ou tarefa s
 Autorização permanente do dono (17/11/2026): nos projetos desenvolvidos com Puck IA, merges de PRs para `dev` estão autorizados após testes, CI e revisões exigidas. A promoção de versão para `main` ou `master` continua exigindo autorização explícita. Não dispensa gates nem autoriza release, deploy, push forçado, custo novo ou ações destrutivas.
 
 
-Agentes de domínio: Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Subagentes: Severino, Mr. Robot, Jarvis, Spock, McQueen, Atlas e Hórus. McQueen, Atlas e Hórus são analistas consultivos somente leitura; não implementam, alteram produção nem executam medições de rotina. McQueen encaminha análise de consultas/dados a Atlas; Hórus desenha sinais e Jarvis opera. Yoda consolida trade-offs sem duplicar essas análises. Oráculo coordena as dependências; modelos/esforços/permissões seguem os adaptadores vigentes. Tyrion responde pela comunicação, documentação, artefatos e C4; relatórios para pessoas são curtos, simples e usam exemplo prático quando útil.
+Equipe por papel (decisão do dono, 18/11/2026; substitui a divisão anterior em agentes de domínio e subagentes): **coordena** — Oráculo; **decide** — Sherlock (produto), Yoda (arquitetura) e Zima Blue (UX/UI); **revisa** — Neo (segurança), Patrick Jane (testes e QA; não implementa feature, pode escrever testes e não aprova o que escreveu) e McQueen (desempenho de sistema e de dados); **executa** — Severino, Jarvis, Mr. Robot, Tyrion e Spock. **Quem executa não aprova:** o papel que produziu uma mudança não a aprova como revisão independente; a aprovação vem de quem revisa ou decide. É regra de processo, não barreira técnica: todos os papéis usam a mesma conta GitHub, então nada impede tecnicamente a aprovação própria. "Decide" vale dentro do domínio do papel; custo novo, merge e release seguem exigindo autorização do dono. Modelos, esforços e permissões seguem os adaptadores vigentes. McQueen é consultivo e somente leitura (não implementa, não altera produção nem mede por rotina). Observabilidade é a skill `observabilidade` (Jarvis e Yoda); diagnóstico de redes é do Jarvis. Tyrion responde pela comunicação, documentação, artefatos e C4; relatórios para pessoas são curtos, simples e usam exemplo prático quando útil.
