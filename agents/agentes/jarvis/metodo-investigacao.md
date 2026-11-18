@@ -24,7 +24,7 @@ Usar quando houver:
 - revisão que alegue comportamento de rede ou sistema sem prova operacional.
 
 Não usar para explicar apenas regra de negócio, implementar correção ou executar mudança de
-ambiente. Use `security-review` em conjunto quando houver superfície de segurança.
+ambiente. Use `security-audit` em conjunto quando houver superfície de segurança.
 
 ## Pré-condições e segurança
 
