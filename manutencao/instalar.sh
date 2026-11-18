@@ -32,7 +32,11 @@ rm -f -- "$HOME/.agents/agentes/produto.md" "$HOME/.agents/agentes/c4-diagram-ge
   "$HOME/.codex/agents/produto.toml" "$HOME/.codex/agents/c4_diagram_generator.toml" \
   "$HOME/.agents/agentes/leonardo-da-vinci.md" "$HOME/.claude/agents/leonardo-da-vinci.md" \
   "$HOME/.codex/agents/leonardo_da_vinci.toml" \
-  "$HOME/.agents/agentes/ultron.md" "$HOME/.claude/agents/ultron.md" "$HOME/.codex/agents/ultron.toml"
+  "$HOME/.agents/agentes/ultron.md" "$HOME/.claude/agents/ultron.md" "$HOME/.codex/agents/ultron.toml" \
+  "$HOME/.agents/agentes/atlas.md" "$HOME/.claude/agents/atlas.md" "$HOME/.codex/agents/atlas.toml" \
+  "$HOME/.agents/agentes/horus.md" "$HOME/.claude/agents/horus.md" "$HOME/.codex/agents/horus.toml"
+rm -rf -- "$HOME/.agents/agentes/neo/system-prompt.md" "$HOME/.agents/agentes/neo/metodo-investigacao.md" \
+  "$HOME/.agents/agentes/neo/playbook-redes.md"
 sed "s|__HOME__|$HOME|g" "$repo/clientes/claude/settings.json" > "$HOME/.claude/settings.json"
 sed "s|__HOME__|$HOME|g" "$repo/clientes/codex/hooks.json" > "$HOME/.codex/hooks.json"
 # config.toml: preserva [projects.*]/[hooks.state] locais e substitui o resto pelo do repositório.

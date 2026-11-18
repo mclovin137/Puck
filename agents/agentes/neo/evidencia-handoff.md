@@ -1,11 +1,11 @@
-# Contrato de evidência e handoff do Neo
+# Contrato de evidência e handoff (Neo e Jarvis)
 
 Origem: adaptado de projeto doador público.
 
 ## Para o futuro agente
 
 Este contrato define a unidade de observação, a linguagem epistêmica e o pacote de transferência de
-uma investigação do Neo. É neutro de ferramenta, tecnologia e domínio. Seu objetivo é impedir
+uma investigação (Neo, em segurança; Jarvis, em redes). É neutro de ferramenta, tecnologia e domínio. Seu objetivo é impedir
 conclusões sem lastro, perda de contexto entre agentes e ciclos de comandos repetidos.
 
 ## Unidade TRACE
@@ -113,7 +113,7 @@ Decisões mínimas para encerramento:
 Todo handoff contém:
 
 ```markdown
-### Handoff Neo → <destino>
+### Handoff <origem> → <destino>
 - Motivo da transferência:
 - Escopo e autorização vigentes:
 - Sintoma e impacto:
@@ -138,12 +138,12 @@ Todo handoff contém:
 ### Jarvis
 
 Inclua efeito operacional, janela, blast radius, pré-condições, observabilidade durante a ação,
-rollback e teste pós-mitigação. Neo não executa a mudança.
+rollback e teste pós-mitigação. O investigador não executa a mudança.
 
 ### Severino
 
 Inclua reprodução mínima, camada/cause, arquivos ou contrato suspeitos apenas quando observados,
-resultado esperado e teste de regressão. Neo não prescreve implementação interna sem necessidade.
+resultado esperado e teste de regressão. O investigador não prescreve implementação interna sem necessidade.
 
 ### Yoda
 
@@ -171,10 +171,10 @@ fronteira `Prova/Não prova` ou pedir uma mutação sem verificação pós-açã
 O contexto permanente guarda o método, não detalhes da aplicação. Durante a tarefa, TRACE,
 Hypothesis Ledger e Decision Log formam a memória operacional. Ao encerrar, apenas padrões
 reutilizáveis e redigidos podem virar playbook por fluxo governado; nomes, IPs, entidades, secrets e
-topologia específica não migram para a identidade do Neo.
+topologia específica não migram para a identidade do investigador.
 
 ## Relações
 
 - [`../agentes/neo.md`](../neo.md)
-- [`metodo-investigacao.md`](metodo-investigacao.md)
-- [`playbook-redes.md`](playbook-redes.md)
+- [`metodo-investigacao.md`](../jarvis/metodo-investigacao.md)
+- [`playbook-redes.md`](../jarvis/playbook-redes.md)

@@ -4,7 +4,7 @@ Origem: adaptado de projeto doador público.
 
 ## Como usar
 
-Referência seletiva para o Neo. Consulte a seção disparada pela hipótese; não execute o documento
+Referência seletiva para o Jarvis. Consulte a seção disparada pela hipótese; não execute o documento
 como checklist linear. O método prescritivo está em
 [`investigar-sistemas-redes`](metodo-investigacao.md). Ferramentas citadas são
 adapters possíveis para capacidades permanentes, não dependências do agente.
@@ -536,8 +536,8 @@ podem ser melhores quando preservam o mesmo fato.
 ## 13. Superfícies defensivas por camada
 
 Esta seção orienta **identificação defensiva** durante A0/A1. Não autoriza exploração, payloads,
-enumeração indiscriminada ou varredura fora do alvo. Ao encontrar risco, Neo compõe imediatamente
-[`security-review`](../../skills/security-audit/SKILL.md), preserva evidência mínima e faz handoff; não
+enumeração indiscriminada ou varredura fora do alvo. Ao encontrar risco, Jarvis aciona
+imediatamente o Neo (skill [`security-audit`](../../skills/security-audit/SKILL.md)), preserva evidência mínima e faz handoff; não
 “confirma explorabilidade” executando abuso.
 
 ### Processo e runtime
@@ -660,6 +660,6 @@ Número de linhas sozinho não justifica split.
 
 ## Relações
 
-- Agente: [`../agentes/neo.md`](../neo.md)
+- Agente: [`../jarvis.md`](../jarvis.md)
 - Skill: [`metodo-investigacao.md`](metodo-investigacao.md)
-- Contrato: [`evidencia-handoff.md`](evidencia-handoff.md)
+- Contrato: [`evidencia-handoff.md`](../neo/evidencia-handoff.md)

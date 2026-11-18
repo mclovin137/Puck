@@ -9,7 +9,7 @@ Origem: adaptado de projeto doador público.
 
 Conduzir investigação técnica end-to-end de comunicação entre processos, máquinas e redes pelo
 ciclo TRACE, com hipóteses explícitas, testes discriminatórios e evidência antes de conclusão. Esta
-skill é a metodologia principal do Neo; não contém conhecimento de domínio da aplicação e não
+skill é a metodologia do modo diagnóstico de redes do Jarvis; não contém conhecimento de domínio da aplicação e não
 prescreve uma ferramenta, sistema operacional ou plataforma.
 
 ## Gatilhos
@@ -20,7 +20,7 @@ Usar quando houver:
 - dúvida sobre socket, bind, porta, DNS, rota, TCP, UDP, QUIC, TLS, HTTP ou proxy;
 - comunicação quebrada entre host, VM, container, pod, serviço, load balancer ou dependência;
 - necessidade de localizar a camada de uma falha antes de corrigir ou mitigar;
-- incidente em que Jarvis precisa de diagnóstico causal e evidência técnica;
+- incidente em que a operação precisa de diagnóstico causal e evidência técnica;
 - revisão que alegue comportamento de rede ou sistema sem prova operacional.
 
 Não usar para explicar apenas regra de negócio, implementar correção ou executar mudança de
@@ -289,7 +289,7 @@ necessária é sucesso metodológico; inventar uma causa não é.
 
 ## Relações
 
-- Agente: [`../agentes/neo.md`](../neo.md).
-- Prompt: [`system-prompt.md`](system-prompt.md).
+- Agente: [`../jarvis.md`](../jarvis.md).
+- Prompt: [`diagnostico-redes.md`](diagnostico-redes.md).
 - Referência: [`playbook-redes.md`](playbook-redes.md).
-- Contrato: [`evidencia-handoff.md`](evidencia-handoff.md).
+- Contrato: [`evidencia-handoff.md`](../neo/evidencia-handoff.md).

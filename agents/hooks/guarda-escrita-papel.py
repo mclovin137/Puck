@@ -28,6 +28,8 @@ FRONTEIRAS = {
     "neo": CONTEXTO,  # inclui .contexto/relatorios/ (convenção de relatório do Neo)
     "sherlock": ("docs/prd",) + CONTEXTO,
     "mcqueen": (),
+    # Compatibilidade (v1.3.0): atlas e horus deixaram de existir como agentes; os nomes seguem
+    # restritos para uma instalação antiga que ainda tenha os adaptadores. Remover na v1.4.0.
     "atlas": (),
     "horus": (),
     "spock": (),
