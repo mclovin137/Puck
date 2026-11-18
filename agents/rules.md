@@ -46,12 +46,14 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 
 ## Fluxo por versão: testes em todo PR, revisão na promoção
 
+**Alinhamento do dono — 18/11/2026:** planejar o bloco de forma detalhada antes de implementar, fechando requisitos, alternativas, fronteiras, riscos, testes e critérios de aceite para reduzir redescobertas. Implementar em fatias ágeis e usar ao máximo CI/CD e scripts determinísticos para as verificações mecânicas. Na promoção para `main`/`master`, a ordem é **CI/scripts → revisão humana → revisão dos agentes**, concentrada nas decisões e riscos que a automação não resolve. A revisão humana obrigatória é na promoção, não em toda PR para `dev`; os gates e a exceção curta do Neo continuam válidos em `dev`. Evidência válida não é reexecutada apenas para mudar o revisor.
+
 **Princípio:** concentrar as verificações pesadas na promoção `dev → main`, em vez de revisar tudo a cada task. O planejamento especializado orienta a implementação, os testes automatizados validam continuamente e a revisão por agentes acontece na entrega de versão.
 
 **Branches**
 
 - **`dev`:** integração contínua das tasks. PR para `dev` roda só a **CI rápida** (`ci-rapida.yml`): testes automatizados obrigatórios do projeto, varredura de segredos e limite de tamanho do PR. Não aciona agentes de revisão. O merge exige a CI rápida verde.
-- **`main`:** versão estável e referência de release. O **PR de promoção `dev → main`** roda a **CI completa** (code/security/test/architecture review, gate; `pentest.yml` pela label quando aplicável) e a **revisão pelos agentes especializados**. Merge só com todas as verificações obrigatórias aprovadas; o deploy segue o CI/CD do projeto.
+- **`main`:** versão estável e referência de release. O **PR de promoção `dev → main`** roda a **CI completa** (code/security/test/architecture review, gate; `pentest.yml` pela label quando aplicável) seguida de **revisão humana e revisão pelos agentes especializados**, nessa ordem. Merge só com todas as verificações obrigatórias aprovadas; o deploy segue o CI/CD do projeto.
 
 **Roadmap e tasks**
 
@@ -68,7 +70,7 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 
 **Exceção de segurança.** PR para `dev` que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva recebe uma rodada curta do Neo antes do merge. A autorização de merge dos PRs de uma versão pode ser dada pelo dono uma vez, ao abrir a versão, para PRs com a CI rápida verde.
 
-**Fluxo resumido:** planejamento multiagente → implementação → PR `dev` → testes → task concluída → PR `dev → main` → revisão especializada + CI completa → release.
+**Fluxo resumido:** planejamento multiagente → implementação → PR `dev` → testes → task concluída → PR `dev → main` → CI/scripts → revisão humana → revisão especializada → promoção autorizada → publicação autorizada.
 
 **Regras de otimização**
 

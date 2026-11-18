@@ -59,6 +59,24 @@ class ContextoTarefaTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_cli("novo", "../fora")
 
+    def test_novo_recusa_diretorio_contexto_link_simbolico(self):
+        externo = self.raiz.parent / (self.raiz.name + "-externo")
+        externo.mkdir()
+        self.addCleanup(lambda: __import__("shutil").rmtree(externo, ignore_errors=True))
+        (self.raiz / ".contexto").symlink_to(externo, target_is_directory=True)
+        with self.assertRaises(SystemExit):
+            self.run_cli("novo", "t1")
+        self.assertEqual(list(externo.iterdir()), [])
+
+    def test_ler_recusa_fifo_sem_bloquear(self):
+        import os, subprocess, sys
+        contexto = self.raiz / ".contexto"
+        contexto.mkdir()
+        os.mkfifo(contexto / "fila.md")
+        result = subprocess.run([sys.executable, str(SCRIPT), "--raiz", str(self.raiz), "ler", "fila"],
+                                capture_output=True, text=True, timeout=2)
+        self.assertNotEqual(result.returncode, 0)
+
     def test_encerrar_apaga(self):
         self.run_cli("novo", "t1")
         self.run_cli("encerrar", "t1")
