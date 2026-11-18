@@ -5,6 +5,7 @@ Este arquivo guarda comandos e alcance, não histórico de resultados. Evidênci
 | Comando, na raiz | O que comprova | Limite |
 | --- | --- | --- |
 | `python3 -B -m unittest discover -s agents/scripts/tests -v` | Classificação, configuração, coleta e rotinas com fixtures | Não comprova API externa, disponibilidade de cliente nem qualidade geral do código |
+| `python3 -B -m unittest agents.scripts.tests.test_documentar_projeto agents.scripts.tests.test_contexto_tarefa -v` | Contrato do hook de documentação, estado privado no workspace, leitura não bloqueante e vínculo/projeção, com concorrência e payloads simulados dos dois clientes | Não comprova carregamento da configuração, execução da skill ou smoke em Claude Code/Codex reais |
 | `python3 manutencao/verificar-config.py` | Configurações/invariantes determinísticas declaradas | Flags e superfícies verificadas estão no --help e na implementação; não é revisão semântica |
 | `python3 manutencao/revisar-arquitetura.py --help` | Interface do verificador arquitetural próprio | Execução base/head deve usar refs válidas; cobertura e método constam do relatório |
 | `python3 manutencao/verificar-instalacao.py` | Divergência entre repositório e instalação (aplica a troca `__HOME__`) | Só leitura; skills `ai-memory-*` não versionadas são ignoradas; não valida `~/.claude`/`~/.codex` |

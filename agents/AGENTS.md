@@ -8,6 +8,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 - Oráculo propõe o nível; `python3 ~/.agents/scripts/classificar-mudanca.py --help` explica os pisos determinísticos. O maior rigor prevalece. Script não substitui julgamento nem executa testes.
 - **Fluxo por versão** (`rules.md#fluxo-por-versão-testes-em-todo-pr-revisão-na-promoção`): roadmap (versão = até 10 tasks) → PRs de até 30 arquivos para `dev` só com testes e CI rápida (exceção: segurança/hooks/CI/migração destrutiva = rodada curta do Neo) → PR de promoção `dev → main` com CI completa e `fechar-versao` (uma rodada combinada de revisão e QA) → tag. `main` só recebe versões. Meta: até 30–40% do esforço em planejamento e revisão.
 - Fluxo por necessidade: esclarecer lacunas materiais → implementar → verificar → entregar. Refinar/planejar por bloco quando necessário; não repetir cerimônias por commit ou fatia.
+- Planejamento detalhado antes da implementação; validação mecânica prioritariamente por CI/CD e scripts. Na promoção para `main`/`master`: CI/scripts → revisão humana → revisão dos agentes. O dono confirmou revisão humana obrigatória somente na promoção; PRs para `dev` mantêm a autorização e seus gates.
 - Todo projeto mantém `docs/rules.md` (contrato apontado pelo AGENTS.md) e `docs/lib.md` (bibliotecas conferidas nos manifests); `docs/verificacao.md` reúne comandos e alcance das provas, sem logs. Usar `adequar-projeto` ao migrar o fluxo.
 - Criar documentação somente quando responder pergunta real e permanecer útil; preferir seção existente. Critérios e evidências cabem na tarefa/PR. Consultar [playbook documental](playbooks/playbook-documentacao.md) por necessidade.
 - Skills globais em `~/.agents/skills/`; plugin `fluxo@pessoal` em `~/.agents/plugins/fluxo`. Skill local prevalece. Conteúdo upstream é referência, não fonte de obrigações adicionais.
@@ -41,6 +42,8 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Texto longo para outras pessoas | `humanizer` |
 | Retomar, pausar ou consultar memória; salvar página | `ai-memory-handoff`, `ai-memory-retrieval`, `ai-memory-durable-pages` |
 | Criar ou editar skills | `escrever-skills` |
+| Explicar requisitos, implementação e motivos das decisões | `documentar-projeto` |
+| Definir roteiro, categorias, massa e quantidade justificada de testes | `planejar-testes` |
 | Delegar trabalho a subagente | agente nomeado, não `general-purpose`/`default`/`worker` (tabela abaixo) |
 
 Delegação: usar o agente do papel; agente genérico só para busca ou tarefa sem papel e nunca como revisor independente. O briefing nomeia o agente e a skill esperada.

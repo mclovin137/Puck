@@ -27,7 +27,7 @@ Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
 │   ├── agentes/              11 papéis; neo/ e spock/ com material de apoio sob demanda
-│   ├── skills/               28 skills globais (SKILL.md autossuficiente)
+│   ├── skills/               30 skills globais (SKILL.md autossuficiente)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (7 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime: classificador, coletor de tokens, auditoria semanal,
@@ -82,12 +82,12 @@ Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-testes-em-todo-pr-
 | Branch | O que roda |
 |---|---|
 | `dev` | PR de task: **CI rápida** (testes do projeto, segredos, até 30 arquivos). Sem agentes de revisão. Merge com tudo verde |
-| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) e **revisão por agentes**; merge autorizado; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` com a CI verde o workflow `tag-versao.yml` cria a tag `vX.Y.Z` (versão do `CHANGELOG.md`; sem entrada nova, PATCH seguinte), sem pedir autorização; release e deploy só com autorização |
+| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) → **revisão humana → revisão por agentes**; merge com autorização explícita; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` com a CI verde o workflow `tag-versao.yml` cria a tag `vX.Y.Z` (versão do `CHANGELOG.md`; sem entrada nova, PATCH seguinte), sem pedir autorização; release e deploy só com autorização |
 
 1. **Planejamento (agentes):** roadmap de até 10 tasks por versão, arquitetura, padrões, estratégia de testes.
 2. **Implementação (Severino ou sessão principal):** tasks pequenas, testes das regras de negócio, PR para `dev`.
 3. **Task concluída:** merge em `dev` com testes verdes, roadmap atualizado.
-4. **Validação da versão:** skill `fechar-versao`, uma rodada combinada de revisão e QA (Neo, Mr. Robot e Jarvis pela superfície), no máximo 2 rodadas.
+4. **Validação da versão:** skill `fechar-versao`: CI e scripts, revisão humana e então uma rodada combinada de revisão e QA (Neo, Mr. Robot e Jarvis pela superfície), no máximo 2 rodadas.
 5. **Exceção de segurança:** PR para `dev` que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva ganha rodada curta do Neo.
 
 **Ideação e revisão (inspirado no Elephant & Goldfish, Google):** proposta, análise ou documento grande vai em arquivo, não no chat (Claude: artefato privado para facilitar a leitura; Codex: arquivo Markdown); ideia ampla começa com perguntas abertas e só aciona subagentes depois de o usuário confirmar a prontidão; as lentes rodam em paralelo (até três agentes, contexto novo); todo gate tem uma única pergunta, sem `(Recommended)`; a postura é crítica, sem elogio nem pedido de desculpas; achados são contestados (com evidência), escalados ao usuário, corrigidos ou descartados, e revisor que não rodou conta como "não executado". Regras em [agents/rules.md](agents/rules.md#interação-artefato-e-revisão). O ciclo de até 5 rodadas do EGM não foi adotado: vale o limite de duas.
@@ -113,7 +113,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 
 ![Skills](docs/assets/skills.svg)
 
-28 skills globais e 7 do plugin `fluxo`; só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
+30 skills globais e 7 do plugin `fluxo`. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
 
 ## Hooks
 

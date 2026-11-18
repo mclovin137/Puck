@@ -12,6 +12,41 @@ Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras n
 | sincronizar-config | SessionEnd | ✅ | ✅ | Ao fim de cada sessão, em segundo plano, só coleta metadados de tokens (`monitor-tokens.py`). Não exporta, não commita e não faz push; a proposta de mudanças vai por PR na rotina diária. Log em `~/.local/state/Puck/sincronizar.log` |
 | guarda-push-gitleaks | PreToolUse (matcher `Bash` nos dois clientes) | ✅ | ✅ | Em `git push` (inclusive `git -C` e `git -c … push`), roda o gitleaks só nos commits ainda não enviados (`@{u}..HEAD`), com a configuração fixa `hooks/gitleaks.toml` e ignorando o `.gitleaks.toml` do repositório auditado; bloqueia (exit 2) se achar segredo. Respeita o `cwd` do hook. |
 | guarda-acionamento-pentest | PreToolUse (matcher `Bash`) | ✅ | ✅ | Bloqueia (exit 2) agentes de alterar `vars`/`secrets`, disparar ou reexecutar workflows, aplicar a label `pentest`, criar alias do `gh`, extrair o token e chamar a API do GitHub direto; entrada ilegível bloqueia. **Melhor esforço**: o controle forte é um token de agente sem essas permissões e environment com aprovação |
+| documentar-projeto | Stop | ✅ | ✅ | Com opt-in explícito da raiz, reserva uma solicitação para a sessão principal com contexto fechado útil e pede à sessão ativa que execute a skill; usa `session_id` do payload comum dos dois clientes, nunca `thread_id` nem variável herdada. [Contrato Codex](https://learn.chatgpt.com/docs/hooks#common-input-fields) |
+
+### Documentação ao encerrar uma tarefa
+
+O opt-in é um arquivo declarativo na raiz Git do projeto: `.puck-documentacao.json` com exatamente `{"version":1,"enabled":true}`. Sem o arquivo, com JSON inválido ou em outra raiz, o hook não solicita nada. O recurso permanece desligado para os demais projetos.
+
+Antes da tarefa, habilite o opt-in na raiz conforme o contrato acima. Para vincular uma tarefa nova à sessão principal, crie o quadro com identidade explícita; o helper não associa quadros que já existiam e não infere identidade por mtime ou variável herdada:
+
+```sh
+python3 ~/.agents/scripts/contexto-tarefa.py novo T-123 --principal --cliente codex --sessao <id-da-sessao>
+```
+
+No encerramento, passe os mesmos valores para preservar uma projeção breve das seções de objetivo, decisões, evidências e lacunas antes de apagar o quadro:
+
+```sh
+python3 ~/.agents/scripts/contexto-tarefa.py encerrar T-123 --cliente codex --sessao <id-da-sessao>
+```
+
+O estado fica em `.contexto/.docflow/`, ignorado pelo Git e com permissão `0700`; guarda IDs de tarefa, hashes (incluindo hash da sessão), projeção útil e estado do ciclo, sem transcript. A identidade é local à raiz, cliente, sessão, tarefa e hash útil da revisão. Ao parar, o hook valida o payload do cliente, o opt-in, a raiz e o vínculo explícito, e reserva atomicamente uma única solicitação (`solicitado`). O texto fixo pede a skill e aponta para o helper instalado. A sessão consulta o contexto fechado assim:
+
+```sh
+python3 ~/.agents/scripts/contexto-tarefa.py documentacao-contexto T-123
+```
+
+Concluir exige Markdown rastreado pelo índice Git (até 1 MiB), ou o ponteiro `.acervo.json` rastreado, com formato estrito do projeto (até 256 KiB). O helper registra o SHA-256 dos bytes, tipo e caminho; isso comprova a identidade do artefato, não revisão semântica. Não faz `git add` automático. Para `.acervo.json`, a sessão deve primeiro ler a fonte pelo leitor fixado e só então confirmar essa verificação:
+
+```sh
+python3 ~/.agents/scripts/contexto-tarefa.py documentacao-ack T-123 --artefato docs/guia.md
+# Para o ponteiro externo: primeiro python3 scripts/acervo.py ler "<documento fixado>"
+python3 ~/.agents/scripts/contexto-tarefa.py documentacao-ack T-123 --artefato .acervo.json --fonte-acervo-verificada
+```
+
+Ou dispensar com uma justificativa limitada: `sem-atualizacao-util`, `sem-documentacao-versionada` ou `sem-evidencia-suficiente`. A emissão do `block` significa apenas que a solicitação foi reservada; só `documentacao-ack` registra conclusão/dispensa e remove a projeção útil. Falhas e retomadas não criam solicitação repetida para a mesma revisão. Para reprocessar, a tarefa precisa ter novo contexto útil e novo vínculo explícito.
+
+O hook ignora evento diferente de `Stop`, `stop_hook_active`, identidade ausente/ambígua, subagente, raiz ou configuração não confiável. Ele não chama modelo, rede, CLI de cliente ou comandos da configuração. Fixtures automatizadas não comprovam carregamento/execução real nos clientes; esse smoke depende das CLIs instaladas.
 
 ### Servidor de memória
 
