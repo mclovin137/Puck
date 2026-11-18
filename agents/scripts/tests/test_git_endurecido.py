@@ -110,6 +110,39 @@ class GitEndurecido(unittest.TestCase):
             finally:
                 os.chdir(antigo)
 
+    def test_raiz_do_git_diferente_do_candidato_devolve_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            a, b = base / "a", base / "b"
+            a.mkdir()
+            b.mkdir()
+            git_init(a)
+            git_init(b)
+            (a / ".puck-documentacao.json").write_text("{}")
+            (b / ".puck-documentacao.json").write_text("{}")
+            subprocess.run(["git", "-C", str(a), "config", "core.worktree", str(b)], check=True)
+            self.assertIsNone(docflow.project_root(str(a)))
+
+    def test_git_invalido_nao_sobe_para_repositorio_pai(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pai = Path(tmp).resolve() / "pai"
+            filho = pai / "filho"
+            filho.mkdir(parents=True)
+            git_init(pai)
+            (pai / ".puck-documentacao.json").write_text("{}")
+            (filho / ".git").write_text("gitdir: /nao/existe\n")
+            (filho / ".puck-documentacao.json").write_text("{}")
+            self.assertIsNone(docflow.project_root(str(filho)))
+
+    def test_executavel_git_absoluto_sem_path_relativo(self):
+        with mock.patch.dict(os.environ, {"PATH": f".:{os.pathsep}relativo{os.pathsep}/usr/bin{os.pathsep}/bin"}):
+            docflow.git_executavel.cache_clear()
+            try:
+                caminho = docflow.git_executavel()
+            finally:
+                docflow.git_executavel.cache_clear()
+        self.assertTrue(os.path.isabs(caminho))
+
     def test_scripts_nao_chamam_git_com_subprocess_cru(self):
         for nome in ("docflow.py", "contexto-tarefa.py"):
             texto = (SCRIPTS / nome).read_text()

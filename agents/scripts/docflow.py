@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import re
 import stat
+import functools
+import shutil
 import subprocess
 import secrets
 from contextlib import contextmanager
@@ -181,10 +183,20 @@ def git_env():
     return env
 
 
+@functools.lru_cache(maxsize=1)
+def git_executavel():
+    """Caminho absoluto do git, resolvido uma vez com PATH sem entradas vazias, '.' ou relativas."""
+    entradas = [x for x in os.environ.get("PATH", "").split(os.pathsep) if x and os.path.isabs(x)]
+    achado = shutil.which("git", path=os.pathsep.join(entradas))
+    if not achado:
+        raise FileNotFoundError("git não encontrado em PATH absoluto")
+    return achado
+
+
 def git_seguro(args, cwd, timeout=GIT_TIMEOUT):
     """git com ambiente limpo, hooks e fsmonitor neutralizados, sem stdin e com timeout.
     Repositório de outro dono falha fechado (sem safe.directory global)."""
-    comando = ["git", "--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args]
+    comando = [git_executavel(), "--no-pager", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args]
     return subprocess.run(comando, cwd=cwd, env=git_env(), stdin=subprocess.DEVNULL, capture_output=True,
                           text=True, timeout=timeout, check=True)
 
@@ -214,13 +226,19 @@ def project_root(cwd):
     if not start.is_dir():
         return None
     resolved = start.resolve(strict=True)
-    if candidato_com_optin(resolved) is None:
+    candidato = candidato_com_optin(resolved)
+    if candidato is None:
         return None  # sem opt-in o hook não age e não chama git
     try:
         result = git_seguro(["rev-parse", "--show-toplevel"], resolved)
     except (OSError, subprocess.SubprocessError):
         return None
-    root = Path(result.stdout.strip()).resolve(strict=True)
+    try:
+        root = Path(result.stdout.strip()).resolve(strict=True)
+    except OSError:
+        return None
+    if root != candidato.resolve(strict=True):
+        return None  # core.worktree ou .git inválido levaram o git a outra raiz
     return root if root.is_dir() else None
 
 
