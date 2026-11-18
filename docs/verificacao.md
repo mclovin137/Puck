@@ -19,6 +19,6 @@ Este arquivo guarda comandos e alcance, não histórico de resultados. Evidênci
 | `python3 agents/scripts/classificar-mudanca.py --base <base> --head <head> --nivel normal --politica manutencao/politica-classificacao.json` | Piso de risco com a política aditiva do Puck (clientes, manutenção e infra = crítica) | Não executa checks nem aprova |
 | `python3 agents/scripts/gateway-config.py validar` | Política do gateway: só provedores locais, sem segredo literal, `apis_pagas` falso, aliases válidos | Não sobe o motor nem chama modelo |
 | `python3 agents/scripts/gateway-config.py smoke` | Gateway local de pé: chave exigida, alias responde, modelo fora da política recusado, latência | Exige gateway rodando e Ollama com o modelo; gasta 1 token local |
-| `systemd-analyze calendar 'Mon *-*-* 00:00:00 America/Sao_Paulo'` | Agenda da rotina Ultron | Execução exige host/WSL e credenciais; Persistent recupera execução perdida |
+| `systemd-analyze calendar 'Mon *-*-* 00:00:00 America/Sao_Paulo'` | Agenda da rotina Spock | Execução exige host/WSL e credenciais; Persistent recupera execução perdida |
 
 Os workflows separam code-review, security-review, test-review e architecture-review; o gate integra resultados obrigatórios. Scripts não chamam LLM nesses checks. O deploy padrão é template manual a adaptar ao ambiente autorizado, sem publicação fictícia.

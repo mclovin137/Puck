@@ -26,7 +26,7 @@ Outros diagramas: [fluxo por versão](docs/assets/fluxo-versao.svg) · [agentes]
 Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
-│   ├── agentes/              11 papéis; neo/ e ultron/ com material de apoio sob demanda
+│   ├── agentes/              11 papéis; neo/ e spock/ com material de apoio sob demanda
 │   ├── skills/               28 skills globais (SKILL.md autossuficiente)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (7 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
@@ -92,7 +92,7 @@ Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-testes-em-todo-pr-
 
 **Ideação e revisão (inspirado no Elephant & Goldfish, Google):** proposta, análise ou documento grande vai em arquivo, não no chat (Claude: artefato privado para facilitar a leitura; Codex: arquivo Markdown); ideia ampla começa com perguntas abertas e só aciona subagentes depois de o usuário confirmar a prontidão; as lentes rodam em paralelo (até três agentes, contexto novo); todo gate tem uma única pergunta, sem `(Recommended)`; a postura é crítica, sem elogio nem pedido de desculpas; achados são contestados (com evidência), escalados ao usuário, corrigidos ou descartados, e revisor que não rodou conta como "não executado". Regras em [agents/rules.md](agents/rules.md#interação-artefato-e-revisão). O ciclo de até 5 rodadas do EGM não foi adotado: vale o limite de duas.
 
-Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo workflow `metricas-fluxo` e pelo Ultron. Esforço `low`/`medium` (Neo em `high`); a sessão principal do Claude usa Sonnet, e `/model opus` serve para mudança crítica.
+Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo workflow `metricas-fluxo` e pelo Spock. Esforço `low`/`medium` (Neo em `high`); a sessão principal do Claude usa Sonnet, e `/model opus` serve para mudança crítica.
 
 ## Agentes
 
@@ -105,9 +105,9 @@ Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo wo
 | **Severino** | Implementação: código, testes e documentação afetada |
 | **Jarvis** | Pipeline, deploy, recuperação e observabilidade |
 | **Neo · Mr. Robot · Patrick Jane** | Validação da versão: segurança e triagem, pentest, QA |
-| **Ultron** | Tokens por agente, skill e atividade; propostas semanais |
+| **Spock** | Tokens por agente, skill e atividade; propostas semanais |
 
-Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. Detalhes: [agentes e skills](docs/guias/agentes-e-skills.md). Todo agente segue a **ficha de delegação** (tarefa, agente, skill, nível, aceite, escopo, orçamento) e a **verificação de chamada** antes de agir ([contrato](agents/agentes/README.md#ficha-de-delegação-e-verificação-de-chamada)); o fechamento registra retrabalho e tokens por entrega para a auditoria do Ultron.
+Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. Detalhes: [agentes e skills](docs/guias/agentes-e-skills.md). Todo agente segue a **ficha de delegação** (tarefa, agente, skill, nível, aceite, escopo, orçamento) e a **verificação de chamada** antes de agir ([contrato](agents/agentes/README.md#ficha-de-delegação-e-verificação-de-chamada)); o fechamento registra retrabalho e tokens por entrega para a auditoria do Spock.
 
 ## Skills
 
@@ -151,9 +151,9 @@ Templates em [agents/templates/ci/](agents/templates/ci/); guia em [CI, pentest 
 - **Mesma tarefa em Claude e Codex:** identificador comum, estado vivo no PR, um escritor por arquivo e `memory_message_send` entre sessões (skill `paralelizar-agentes`).
 - **Graphify:** avaliação em [docs/guias/graphify-avaliacao.md](docs/guias/graphify-avaliacao.md); recomendação de piloto mensurável, sem adoção global.
 
-## Tokens e Ultron
+## Tokens e Spock
 
-O custo é **turnos × contexto**. As regras de [economia de contexto](agents/rules.md#economia-de-contexto): leituras e buscas em paralelo, leitura por trecho, saída longa em arquivo, uma sessão por bloco com handoff e exploração ampla em subagente barato. O coletor local, sem LLM e sem conteúdo de conversa, mede tokens por agente, skill e atividade; toda segunda-feira o Ultron prepara um PR com os achados. Metas de acompanhamento: até 6 turnos sem escrita por arquivo escrito e contexto médio de até 120k. Detalhes: [tokens e Ultron](docs/guias/tokens-e-ultron.md).
+O custo é **turnos × contexto**. As regras de [economia de contexto](agents/rules.md#economia-de-contexto): leituras e buscas em paralelo, leitura por trecho, saída longa em arquivo, uma sessão por bloco com handoff e exploração ampla em subagente barato. O coletor local, sem LLM e sem conteúdo de conversa, mede tokens por agente, skill e atividade; toda segunda-feira o Spock prepara um PR com os achados. Metas de acompanhamento: até 6 turnos sem escrita por arquivo escrito e contexto médio de até 120k. Detalhes: [tokens e Spock](docs/guias/tokens-e-spock.md).
 
 ## Sincronização e segurança da própria configuração
 
@@ -164,5 +164,5 @@ O custo é **turnos × contexto**. As regras de [economia de contexto](agents/ru
 ## Mais informações
 
 - [Instalação, sincronização e manutenção](docs/guias/instalacao-e-sincronizacao.md) · [Agentes, skills e plugin](docs/guias/agentes-e-skills.md) · [Hooks, memória e MCPs](docs/guias/hooks-e-memoria.md)
-- [CI, pentest e dependências](docs/guias/ci-e-pentest.md) · [Tokens e Ultron](docs/guias/tokens-e-ultron.md) · [Referências e licenças](docs/guias/referencias-e-licencas.md) · [Mapeamento das referências removidas](docs/guias/mapeamento-referencias.md)
+- [CI, pentest e dependências](docs/guias/ci-e-pentest.md) · [Tokens e Spock](docs/guias/tokens-e-spock.md) · [Referências e licenças](docs/guias/referencias-e-licencas.md) · [Mapeamento das referências removidas](docs/guias/mapeamento-referencias.md)
 - Contrato deste repositório: [docs/rules.md](docs/rules.md) · [docs/lib.md](docs/lib.md) · [docs/verificacao.md](docs/verificacao.md) · [guia de migração](docs/migracao-rules.md)
