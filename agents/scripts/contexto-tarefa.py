@@ -20,7 +20,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from docflow import (acervo_lock_valid, atomic_json, key_path, lock_path, parse_config,
-                     useful_projection, read_record, sha, state_dir, json_sem_duplicatas)
+                     useful_projection, read_record, sha, json_sem_duplicatas,
+                     delete_record, open_project_file)
 
 SECOES = [
     "Objetivo e aceite",
@@ -39,6 +40,8 @@ SEGREDOS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|-----BEGIN"),
 ]
 ID_VALIDO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+SESSAO_VALIDA = re.compile(r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|thread_[A-Za-z0-9_-]{1,121})\Z")
+REVISAO_VALIDA = re.compile(r"[0-9a-f]{64}\Z")
 
 
 def raiz_repo(raiz):
@@ -66,9 +69,44 @@ def caminho(raiz, tarefa):
     return destino
 
 
-def ler_quadro(arq):
+def sessao_documentacao_valida(cliente, sessao):
+    if cliente not in {"claude", "codex"} or not isinstance(sessao, str) or not SESSAO_VALIDA.fullmatch(sessao):
+        return False
+    variavel = "CLAUDE_CODE_SESSION_ID" if cliente == "claude" else "CODEX_THREAD_ID"
+    ambiente = os.environ.get(variavel)
+    return ambiente is None or ambiente == sessao
+
+
+def identidade_documentacao_valida(tarefa, cliente, sessao, revisao):
+    return (isinstance(tarefa, str) and ID_VALIDO.fullmatch(tarefa) is not None
+            and sessao_documentacao_valida(cliente, sessao)
+            and isinstance(revisao, str) and REVISAO_VALIDA.fullmatch(revisao) is not None)
+
+
+def registro_solicitado_confere(registro, tarefa, cliente, sessao, revisao):
+    return (registro is not None and registro.get("status") == "solicitado"
+            and registro.get("version") == 1 and type(registro.get("version")) is int
+            and registro.get("task") == tarefa and registro.get("client") == cliente
+            and registro.get("session_hash") == sha(sessao)
+            and registro.get("context_hash") == revisao
+            and isinstance(registro.get("projection"), str) and bool(registro["projection"])
+            and sha(registro["projection"]) == revisao)
+
+
+def caminho_solicitacao(raiz, tarefa, cliente, sessao, revisao):
+    if not identidade_documentacao_valida(tarefa, cliente, sessao, revisao):
+        sys.exit("identidade da solicitação inválida ou divergente da sessão atual")
+    path = key_path(raiz, cliente, sessao, tarefa, revisao)
+    esperado = (f"{sha(str(raiz.resolve()))[:32]}-{cliente}-{sha(sessao)[:32]}-"
+                f"{sha(tarefa)[:24]}-{revisao[:32]}.json")
+    if path.name != esperado:
+        sys.exit("nome do vínculo privado inválido")
+    return path
+
+
+def ler_quadro(raiz, tarefa):
     try:
-        fd = os.open(arq, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = open_project_file(raiz, f".contexto/{tarefa}.md", os.O_RDONLY)
         with os.fdopen(fd, "r", encoding="utf-8") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_size > 32 * 1024:
@@ -142,6 +180,8 @@ def novo(args):
     raiz = raiz_repo(args.raiz)
     if args.principal and not parse_config(raiz):
         sys.exit("vínculo principal exige opt-in válido .puck-documentacao.json na raiz")
+    if args.principal and not sessao_documentacao_valida(args.cliente, args.sessao):
+        sys.exit("sessão principal inválida ou divergente do cliente atual")
     arq = caminho(raiz, args.id)
     if arq.exists():
         sys.exit(f"já existe: {arq}")
@@ -150,7 +190,7 @@ def novo(args):
         sys.exit("recusado: .contexto não pode ser link simbólico")
     garantir_gitignore(raiz)
     corpo = f"# Tarefa {args.id}\n\n<!-- inicio: {agora()} -->\n\n" + "".join(f"## {s}\n\n" for s in SECOES)
-    fd = os.open(arq, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    fd = open_project_file(raiz, f".contexto/{args.id}.md", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         stream.write(corpo)
     if args.principal:
@@ -168,8 +208,9 @@ def novo(args):
 
 
 def ler(args):
-    arq = caminho(raiz_repo(args.raiz), args.id)
-    print(ler_quadro(arq), end="")
+    raiz = raiz_repo(args.raiz)
+    caminho(raiz, args.id)
+    print(ler_quadro(raiz, args.id), end="")
 
 
 def achar_secao(nome):
@@ -188,7 +229,7 @@ def anotar(args):
     secao = achar_secao(args.secao)
     autor = args.autor or os.environ.get("USER", "desconhecido")
     data = datetime.date.today().isoformat()
-    linhas = ler_quadro(arq).splitlines()
+    linhas = ler_quadro(arq.parent.parent, args.id).splitlines()
     texto = " ".join(args.texto.split())
     nova = f"- [{data} {autor}] {texto}"
     idx = linhas.index(f"## {secao}")
@@ -218,8 +259,11 @@ def anotar(args):
 
 
 def encerrar(args):
-    arq = caminho(raiz_repo(args.raiz), args.id)
-    texto = ler_quadro(arq)
+    raiz = raiz_repo(args.raiz)
+    arq = caminho(raiz, args.id)
+    if args.cliente and args.sessao and parse_config(raiz) and not sessao_documentacao_valida(args.cliente, args.sessao):
+        sys.exit("sessão principal inválida ou divergente do cliente atual")
+    texto = ler_quadro(raiz, args.id)
     print(texto, end="")
     if args.cliente and args.sessao and parse_config(arq.parent.parent):
         projection = useful_projection(texto)
@@ -233,12 +277,12 @@ def encerrar(args):
                     if not fechado.exists():
                         record.update(status="fechado", projection=projection, context_hash=sha(projection))
                         atomic_json(fechado, record)
-                    aberto.unlink(missing_ok=True)
+                    delete_record(aberto)
             finally:
                 os.close(fd)
     elif args.cliente and args.sessao:
             aberto = key_path(arq.parent.parent, args.cliente, args.sessao, args.id)
-            aberto.unlink(missing_ok=True)
+            delete_record(aberto)
     if getattr(args, "registrar", False):
         registrar(args, texto)
     arq.unlink()
@@ -250,14 +294,12 @@ def encerrar(args):
 
 def documentacao_ack(args):
     raiz = raiz_repo(args.raiz)
-    path = localizar_vinculo(raiz, args.id)
-    if not path:
-        sys.exit("vínculo de documentação ausente ou ambíguo")
+    path = caminho_solicitacao(raiz, args.id, args.cliente, args.sessao, args.revisao)
     fd = lock_path(path)
     try:
         record = read_record(path)
-        if not record or record.get("status") != "solicitado":
-            sys.exit("não há solicitação de documentação pendente para esta sessão e tarefa")
+        if not registro_solicitado_confere(record, args.id, args.cliente, args.sessao, args.revisao):
+            sys.exit("solicitação ausente, encerrada ou divergente da identidade explícita")
         if args.artefato and args.justificativa:
             sys.exit("use --artefato ou --justificativa, não ambos")
         if args.artefato:
@@ -280,7 +322,7 @@ def documentacao_ack(args):
             if extensao != ".md" and not eh_acervo:
                 sys.exit("ack aceita somente Markdown ou .acervo.json")
             try:
-                fd_artifact = os.open(candidato, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                fd_artifact = open_project_file(raiz, relativo, os.O_RDONLY)
                 with os.fdopen(fd_artifact, "rb") as stream:
                     info = os.fstat(stream.fileno())
                     limite = 256 * 1024 if eh_acervo else 1024 * 1024
@@ -322,25 +364,18 @@ def documentacao_ack(args):
     print("ack registrado")
 
 
-def localizar_vinculo(raiz, tarefa):
-    prefixo = sha(str(raiz.resolve()))[:32] + "-"
-    achados = []
-    for path in state_dir(raiz).glob(prefixo + "*-" + sha(tarefa)[:24] + "-*.json"):
-        record = read_record(path)
-        partes = path.stem.split("-")
-        if (record and record.get("task") == tarefa and record.get("status") == "solicitado"
-                and len(partes) == 5 and partes[1] == record["client"]
-                and partes[3] == sha(tarefa)[:24]):
-            achados.append(path)
-    return achados[0] if len(achados) == 1 else None
-
-
 def documentacao_contexto(args):
-    path = localizar_vinculo(raiz_repo(args.raiz), args.id)
-    record = read_record(path) if path else None
-    if not record or record.get("status") != "solicitado" or not record.get("projection"):
-        sys.exit("contexto fechado indisponível ou ambíguo")
-    print(record["projection"])
+    raiz = raiz_repo(args.raiz)
+    path = caminho_solicitacao(raiz, args.id, args.cliente, args.sessao, args.revisao)
+    fd = lock_path(path)
+    try:
+        record = read_record(path)
+        if not registro_solicitado_confere(record, args.id, args.cliente, args.sessao, args.revisao):
+            sys.exit("contexto fechado ausente, encerrado ou divergente da identidade explícita")
+        projection = record["projection"]
+    finally:
+        os.close(fd)
+    print(projection)
 
 
 def main(argv=None):
@@ -366,6 +401,9 @@ def main(argv=None):
         s.set_defaults(fn=fn)
     s = sub.add_parser("documentacao-ack", help="concluir ou dispensar solicitação de documentação")
     s.add_argument("id")
+    s.add_argument("--cliente", choices=("claude", "codex"), required=True)
+    s.add_argument("--sessao", required=True, help="ID explícito da sessão principal")
+    s.add_argument("--revisao", required=True, help="SHA-256 da projeção útil recebida no Stop")
     s.add_argument("--artefato", help="arquivo de documentação versionado no projeto")
     s.add_argument("--fonte-acervo-verificada", action="store_true",
                    help="atesta que a fonte foi lida pelo leitor fixado antes de confirmar .acervo.json")
@@ -373,6 +411,9 @@ def main(argv=None):
     s.set_defaults(fn=documentacao_ack)
     s = sub.add_parser("documentacao-contexto", help="mostrar somente a projeção útil fechada da tarefa")
     s.add_argument("id")
+    s.add_argument("--cliente", choices=("claude", "codex"), required=True)
+    s.add_argument("--sessao", required=True, help="ID explícito da sessão principal")
+    s.add_argument("--revisao", required=True, help="SHA-256 da projeção útil recebida no Stop")
     s.set_defaults(fn=documentacao_contexto)
     s = sub.add_parser("anotar")
     s.add_argument("id")
@@ -385,6 +426,9 @@ def main(argv=None):
         p.error("--principal requer --cliente e --sessao explícitos")
     if getattr(args, "principal", False) and len(args.sessao) > 256:
         p.error("--sessao excede o limite")
+    if getattr(args, "cmd", None) in {"documentacao-contexto", "documentacao-ack"} and not identidade_documentacao_valida(
+            args.id, args.cliente, args.sessao, args.revisao):
+        p.error("identidade de documentação inválida ou divergente da sessão atual")
     args.fn(args)
 
 

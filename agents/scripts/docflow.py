@@ -7,7 +7,9 @@ import os
 from pathlib import Path
 import re
 import stat
-import tempfile
+import secrets
+from contextlib import contextmanager
+from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
 MAX_CONTEXT_BYTES = 32 * 1024
@@ -34,22 +36,71 @@ def json_sem_duplicatas(raw):
     return json.loads(raw, object_pairs_hook=_sem_chaves_duplicadas)
 
 
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def open_project_file(root, relative, flags, mode=0o600):
+    """Abre uma folha relativa sem reavaliar ancestrais por caminho."""
+    relative = Path(relative)
+    if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+        raise ValueError("caminho relativo inválido")
+    parent = os.open(root, DIR_FLAGS)
+    try:
+        for name in relative.parts[:-1]:
+            child = os.open(name, DIR_FLAGS, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        return os.open(relative.name, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                       mode, dir_fd=parent)
+    finally:
+        os.close(parent)
+
+
+@contextmanager
+def _state_fd(root, create=False):
+    """Fixa cada diretório; chmod e I/O nunca seguem um ancestral trocado."""
+    current = os.open(root, DIR_FLAGS)
+    try:
+        for name in (".contexto", ".docflow"):
+            if create:
+                try:
+                    os.mkdir(name, 0o700, dir_fd=current)
+                except FileExistsError:
+                    pass
+            child = os.open(name, DIR_FLAGS, dir_fd=current)
+            os.close(current)
+            current = child
+            if create:
+                os.fchmod(current, 0o700)
+        yield current
+    finally:
+        os.close(current)
+
+
 def state_dir(root):
-    contexto = root / ".contexto"
-    if contexto.is_symlink():
-        raise OSError("diretório de estado inválido")
-    contexto.mkdir(mode=0o700, exist_ok=True)
-    if contexto.is_symlink() or not contexto.is_dir():
-        raise OSError("diretório de estado inválido")
-    os.chmod(contexto, 0o700)
-    path = contexto / ".docflow"
-    if path.is_symlink():
-        raise OSError("diretório de estado inválido")
-    path.mkdir(mode=0o700, exist_ok=True)
-    if path.is_symlink() or not path.is_dir():
-        raise OSError("diretório de estado inválido")
-    os.chmod(path, 0o700)
-    return path
+    with _state_fd(root, create=True):
+        pass
+    return root / ".contexto" / ".docflow"
+
+
+def _record_root(path):
+    if path.parent.name != ".docflow" or path.parent.parent.name != ".contexto":
+        raise ValueError("registro fora do diretório de estado")
+    return path.parent.parent.parent
+
+
+def iter_state_paths(root, pattern):
+    with _state_fd(root) as directory:
+        names = sorted(name for name in os.listdir(directory) if fnmatchcase(name, pattern))
+    return [root / ".contexto" / ".docflow" / name for name in names]
+
+
+def delete_record(path):
+    try:
+        with _state_fd(_record_root(path)) as directory:
+            os.unlink(path.name, dir_fd=directory)
+    except FileNotFoundError:
+        pass
 
 
 def key_path(root, client, session, task, context_hash="aberto"):
@@ -57,29 +108,40 @@ def key_path(root, client, session, task, context_hash="aberto"):
 
 
 def lock_path(path):
-    lock = path.with_suffix(".lock")
-    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-    if not stat.S_ISREG(os.fstat(fd).st_mode):
+    with _state_fd(_record_root(path)) as directory:
+        fd = os.open(path.with_suffix(".lock").name,
+                     os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                     0o600, dir_fd=directory)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise OSError("arquivo de lock inválido")
+        os.fchmod(fd, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return fd
+    except BaseException:
         os.close(fd)
-        raise OSError("arquivo de lock inválido")
-    os.fchmod(fd, 0o600)
-    fcntl.flock(fd, fcntl.LOCK_EX)
-    return fd
+        raise
 
 
 def atomic_json(path, value):
-    fd, tmp = tempfile.mkstemp(prefix=".docflow-", dir=path.parent)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(value, stream, ensure_ascii=False, sort_keys=True)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+    with _state_fd(_record_root(path)) as directory:
+        tmp = ".docflow-" + secrets.token_hex(16)
+        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(value, stream, ensure_ascii=False, sort_keys=True)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+            os.fsync(directory)
+        finally:
+            try:
+                os.unlink(tmp, dir_fd=directory)
+            except FileNotFoundError:
+                pass
 
 
 def useful_projection(text):
@@ -130,7 +192,7 @@ def project_root(cwd):
 def parse_config(root):
     path = root / ".puck-documentacao.json"
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = open_project_file(root, path.name, os.O_RDONLY)
         with os.fdopen(fd, "r", encoding="utf-8") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
@@ -148,7 +210,8 @@ def parse_config(root):
 
 def read_record(path):
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        root = _record_root(path)
+        fd = open_project_file(root, path.relative_to(root), os.O_RDONLY)
         with os.fdopen(fd, "r", encoding="utf-8") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONTEXT_BYTES:
@@ -161,10 +224,12 @@ def read_record(path):
                 return None
             if (record.get("version") != 1 or type(record.get("version")) is not int
                     or not isinstance(record.get("task"), str) or not TASK_ID_RE.fullmatch(record["task"])
-                    or record.get("client") not in {"claude", "codex"}
+                    or not isinstance(record.get("client"), str)
+                    or record["client"] not in {"claude", "codex"}
                     or not isinstance(record.get("session_hash"), str)
                     or not re.fullmatch(r"[0-9a-f]{64}", record["session_hash"])
-                    or record.get("status") not in {"aberto", "fechado", "solicitado", "concluido", "dispensado"}):
+                    or not isinstance(record.get("status"), str)
+                    or record["status"] not in {"aberto", "fechado", "solicitado", "concluido", "dispensado"}):
                 return None
             if "projection" in record and not isinstance(record["projection"], str):
                 return None

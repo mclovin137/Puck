@@ -3,15 +3,18 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
 
 from docflow import (atomic_json, json_sem_duplicatas, lock_path, parse_config,
-                     project_root, read_record, sha, state_dir)
+                     project_root, read_record, sha, iter_state_paths)
 
 MAX_INPUT = 16 * 1024
 TASK_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+SESSION_RE = re.compile(r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|thread_[A-Za-z0-9_-]{1,121})\Z")
+REVISION_RE = re.compile(r"[0-9a-f]{64}\Z")
 REASON = "Execute a skill documentar-projeto para o contexto fechado indicado no caminho validado."
 
 
@@ -35,7 +38,10 @@ def main(argv=None):
             return nothing()
         # Ambos os clientes documentam session_id no payload de hooks; nunca usar env herdado.
         session = payload.get("session_id")
-        if not isinstance(session, str) or not session or len(session) > 256:
+        if not isinstance(session, str) or not SESSION_RE.fullmatch(session):
+            return nothing()
+        session_env = os.environ.get("CLAUDE_CODE_SESSION_ID" if args.cliente == "claude" else "CODEX_THREAD_ID")
+        if session_env is not None and session_env != session:
             return nothing()
         if ("stop_hook_active" in payload and type(payload["stop_hook_active"]) is not bool):
             return nothing()
@@ -50,7 +56,7 @@ def main(argv=None):
             return nothing()
         prefix = sha(str(root))[:32] + "-" + args.cliente + "-" + sha(session)[:32] + "-"
         candidates = []
-        for path in state_dir(root).glob(prefix + "*.json"):
+        for path in iter_state_paths(root, prefix + "*.json"):
             record = read_record(path)
             projection = record.get("projection", "") if record else ""
             parts = path.stem.split("-")
@@ -59,6 +65,7 @@ def main(argv=None):
                     and record.get("session_hash") == sha(session) and len(parts) == 5
                     and parts[0] == sha(str(root))[:32] and parts[1] == args.cliente
                     and parts[2] == sha(session)[:32] and parts[3] == sha(record["task"])[:24]
+                    and REVISION_RE.fullmatch(record["context_hash"])
                     and parts[4] == record["context_hash"][:32]):
                 candidates.append((path, record))
         if len(candidates) != 1:
@@ -72,7 +79,11 @@ def main(argv=None):
         try:
             current = read_record(path)
             if (not current or current.get("status") != "fechado" or current.get("task") != record["task"]
-                    or current.get("context_hash") != record.get("context_hash")):
+                    or current.get("client") != args.cliente or current.get("session_hash") != sha(session)
+                    or current.get("context_hash") != record.get("context_hash")
+                    or current.get("context_hash") != sha(current.get("projection", ""))
+                    or path.name != (f"{sha(str(root))[:32]}-{args.cliente}-{sha(session)[:32]}-"
+                                     f"{sha(record['task'])[:24]}-{record['context_hash'][:32]}.json")):
                 return nothing()
             projection = current.get("projection", "")
             if not isinstance(projection, str) or not projection or len(projection.encode()) > 12_000:
@@ -80,9 +91,10 @@ def main(argv=None):
             current.update(status="solicitado")
             atomic_json(path, current)
         finally:
-            import os
             os.close(fd)
-        reason = f"{REASON} Caminho validado: ~/.agents/scripts/contexto-tarefa.py documentacao-contexto {record['task']}."
+        reason = (f"{REASON} python3 ~/.agents/scripts/contexto-tarefa.py documentacao-contexto "
+                  f"{record['task']} --cliente {args.cliente} --sessao {session} "
+                  f"--revisao {record['context_hash']}")
         print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
         return 0
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, TypeError):

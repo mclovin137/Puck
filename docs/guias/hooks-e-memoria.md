@@ -16,6 +16,8 @@ Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras n
 
 ### Documentação ao encerrar uma tarefa
 
+Escolhemos `Stop` porque ele pode pedir continuação na sessão ativa; `SessionEnd` encerra o ciclo e não oferece esse caminho para produzir o texto. Assim, o contexto curto chega ao mesmo agente, sem abrir outra CLI ou contratar uma API. Contratos: [Codex](https://learn.chatgpt.com/docs/hooks#stop) e [Claude Code](https://code.claude.com/docs/en/hooks#stop).
+
 O opt-in é um arquivo declarativo na raiz Git do projeto: `.puck-documentacao.json` com exatamente `{"version":1,"enabled":true}`. Sem o arquivo, com JSON inválido ou em outra raiz, o hook não solicita nada. O recurso permanece desligado para os demais projetos.
 
 Antes da tarefa, habilite o opt-in na raiz conforme o contrato acima. Para vincular uma tarefa nova à sessão principal, crie o quadro com identidade explícita; o helper não associa quadros que já existiam e não infere identidade por mtime ou variável herdada:
@@ -33,18 +35,18 @@ python3 ~/.agents/scripts/contexto-tarefa.py encerrar T-123 --cliente codex --se
 O estado fica em `.contexto/.docflow/`, ignorado pelo Git e com permissão `0700`; guarda IDs de tarefa, hashes (incluindo hash da sessão), projeção útil e estado do ciclo, sem transcript. A identidade é local à raiz, cliente, sessão, tarefa e hash útil da revisão. Ao parar, o hook valida o payload do cliente, o opt-in, a raiz e o vínculo explícito, e reserva atomicamente uma única solicitação (`solicitado`). O texto fixo pede a skill e aponta para o helper instalado. A sessão consulta o contexto fechado assim:
 
 ```sh
-python3 ~/.agents/scripts/contexto-tarefa.py documentacao-contexto T-123
+python3 ~/.agents/scripts/contexto-tarefa.py documentacao-contexto T-123 --cliente codex --sessao <id-da-sessao> --revisao <sha256-da-revisao>
 ```
 
 Concluir exige Markdown rastreado pelo índice Git (até 1 MiB), ou o ponteiro `.acervo.json` rastreado, com formato estrito do projeto (até 256 KiB). O helper registra o SHA-256 dos bytes, tipo e caminho; isso comprova a identidade do artefato, não revisão semântica. Não faz `git add` automático. Para `.acervo.json`, a sessão deve primeiro ler a fonte pelo leitor fixado e só então confirmar essa verificação:
 
 ```sh
-python3 ~/.agents/scripts/contexto-tarefa.py documentacao-ack T-123 --artefato docs/guia.md
+python3 ~/.agents/scripts/contexto-tarefa.py documentacao-ack T-123 --cliente codex --sessao <id-da-sessao> --revisao <sha256-da-revisao> --artefato docs/guia.md
 # Para o ponteiro externo: primeiro python3 scripts/acervo.py ler "<documento fixado>"
-python3 ~/.agents/scripts/contexto-tarefa.py documentacao-ack T-123 --artefato .acervo.json --fonte-acervo-verificada
+python3 ~/.agents/scripts/contexto-tarefa.py documentacao-ack T-123 --cliente codex --sessao <id-da-sessao> --revisao <sha256-da-revisao> --artefato .acervo.json --fonte-acervo-verificada
 ```
 
-Ou dispensar com uma justificativa limitada: `sem-atualizacao-util`, `sem-documentacao-versionada` ou `sem-evidencia-suficiente`. A emissão do `block` significa apenas que a solicitação foi reservada; só `documentacao-ack` registra conclusão/dispensa e remove a projeção útil. Falhas e retomadas não criam solicitação repetida para a mesma revisão. Para reprocessar, a tarefa precisa ter novo contexto útil e novo vínculo explícito.
+Use os mesmos `--cliente`, `--sessao` e `--revisao` que o hook colocou no comando de consulta; IDs de sessão devem ser UUID nativo ou `thread_...` ASCII, e a revisão é o SHA-256 completo exibido pelo hook. Não os recupere de variáveis herdadas nem substitua por um ID de outra tarefa/sessão. Ou dispense com uma justificativa limitada: `sem-atualizacao-util`, `sem-documentacao-versionada` ou `sem-evidencia-suficiente`, mantendo os mesmos três campos. O helper relê e confere o vínculo sob lock antes de consultar ou concluir. Isso evita misturar sessões e revisões; não autentica contra um processo malicioso com todas as permissões do mesmo usuário. A emissão do `block` significa apenas que a solicitação foi reservada; só `documentacao-ack` registra conclusão/dispensa e remove a projeção útil. Falhas e retomadas não criam solicitação repetida para a mesma revisão. Para reprocessar, a tarefa precisa ter novo contexto útil e novo vínculo explícito.
 
 O hook ignora evento diferente de `Stop`, `stop_hook_active`, identidade ausente/ambígua, subagente, raiz ou configuração não confiável. Ele não chama modelo, rede, CLI de cliente ou comandos da configuração. Fixtures automatizadas não comprovam carregamento/execução real nos clientes; esse smoke depende das CLIs instaladas.
 
