@@ -198,7 +198,7 @@ class GuardaEscritaPapelTests(unittest.TestCase):
     # --- modelo allowlist (parecer Neo M1) ---
     def test_ferramentas_fora_da_allowlist_negadas_para_restritos(self):
         for papel in ("yoda", "neo", "sherlock", "mcqueen", "atlas", "horus", "spock"):
-            for f in ("Monitor", "PowerShell", "mcp__x__y", "Agent", "Task", "ToolSearch_inexistente", "WebFetchX"):
+            for f in ("Monitor", "PowerShell", "mcp__x__y", "Agent", "Task", "Skill", "ToolSearch_inexistente", "WebFetchX"):
                 with self.subTest(papel=papel, ferramenta=f):
                     r = self.rodar_completo(self.chamada(papel, f))
                     self.assertEqual(r.returncode, 2, r.stderr)
@@ -206,7 +206,7 @@ class GuardaEscritaPapelTests(unittest.TestCase):
 
     def test_leitura_permitida_para_restritos(self):
         for papel in ("yoda", "neo", "sherlock", "mcqueen", "atlas", "horus", "spock"):
-            for f in ("Read", "Grep", "Glob", "WebFetch", "WebSearch", "Skill", "TodoWrite"):
+            for f in ("Read", "Grep", "Glob", "WebFetch", "WebSearch", "TodoWrite"):
                 with self.subTest(papel=papel, ferramenta=f):
                     r = self.rodar_completo(self.chamada(papel, f, "/qualquer/lugar"))
                     self.assertEqual((r.returncode, r.stderr), (0, ""))

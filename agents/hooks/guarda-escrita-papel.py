@@ -34,7 +34,8 @@ FRONTEIRAS = {
 }
 BASH_PERMITIDO = {"neo", "spock"}
 FERRAMENTAS_ESCRITA = {"write", "edit", "multiedit", "notebookedit"}
-FERRAMENTAS_LIVRES = {"read", "grep", "glob", "webfetch", "websearch", "skill", "todowrite"}
+FERRAMENTAS_LIVRES = {"read", "grep", "glob", "webfetch", "websearch", "todowrite"}
+# Skill fica fora: skill com `context: fork` poderia delegar a um papel livre (parecer Neo, rodada 2).
 CAMPOS_CAMINHO = ("file_path", "notebook_path", "path")
 
 
