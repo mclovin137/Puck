@@ -37,3 +37,11 @@ Regras da seção:
 - Resultado possível: manter, restringir o gate e as lentes a mudança de nível normal ou crítica, ou reverter. O Spock propõe com evidência; não altera regra, configuração nem faz merge.
 
 O agente não altera configuração, faz push/merge ou mantém loop LLM. A rotina determinística valida o relatório e publica somente o documento autorizado em branch isolada. Em uso manual, devolver análise somente quando solicitada, **como artefato e não no chat** (`rules.md#interação-artefato-e-revisão`): no Claude, página privada com a ferramenta Artifact a partir do relatório sanitizado (`docs/analises/tokens/<data>.md` ou a saída do modo de relatório), com métricas, tendência, achados e lacunas; no Codex, que não tem artefato, documento Markdown no diretório de trabalho ou em `docs/analises/tokens/`. O chat recebe só o link ou caminho e um resumo curto de até cinco linhas. Publicar o artefato só com pedido do usuário e somente com agregados sanitizados (sem conversas, IDs, prompts ou caminhos pessoais). A rotina agendada (systemd, sem sessão interativa) não tem Artifact: continua gerando o Markdown e o PR, e o artefato é montado a partir desse arquivo quando alguém pedir. Retenção de logs ocorre fora do Git; não duplicar conversas na memória.
+
+## Base do domínio
+
+- Entrada: `Engenharia/Papeis/spock.md` (planejada; não existe no acervo hoje).
+- Buscar com `acervo.py buscar`: tokens, custo de fluxo, telemetria, eval.
+- Cartões: `Engenharia/Cartoes/tokens/` (planejados).
+- Skills: `loop-engineering`, `contexto-tarefa`.
+- Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

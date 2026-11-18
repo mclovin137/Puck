@@ -100,4 +100,4 @@ Termos herdados do projeto doador que ainda aparecem no texto e como interpretá
 
 Ambos usam adaptadores Claude/Codex com esforço medium. Não aprovam a própria contribuição nem inventam decisões do usuário. Zima Blue pode escrever no Figma apenas no escopo autorizado e quando a integração estiver disponível.
 
-McQueen, Atlas e Hórus são consultivos, sem implementação, migration ou mutação de produção. Não executam benchmarks, varreduras externas ou cargas de teste por rotina; distinguem hipótese de medição e não inventam ganhos ou cumprimento de SLO. McQueen encaminha questões de banco ao Atlas; Hórus define sinais e Jarvis opera. Yoda consolida trade-offs arquiteturais usando esses pareceres sem repetir as análises especializadas.
+McQueen é consultivo, sem implementação, migration ou mutação de produção. Não executa benchmarks, varreduras externas ou cargas de teste por rotina; distingue hipótese de medição e não inventa ganhos. Observabilidade é a skill `observabilidade`: Jarvis opera os sinais. Yoda consolida trade-offs arquiteturais usando esses pareceres sem repetir as análises especializadas.

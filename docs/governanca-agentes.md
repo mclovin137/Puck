@@ -2,7 +2,7 @@
 
 ## Agentes e subagentes
 
-Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Cada um responde por seu domínio; Oráculo coordena as dependências entre áreas. **Subagentes** — Severino, Mr. Robot, Jarvis e Spock, acionados para execução ou análise específica no seu escopo. Modelos, esforços e permissões permanecem os atuais. O mecanismo de chamada nativa disponível em cada cliente é preservado; esta organização não cria execução automática no Puck IA.
+Equipe por papel (decisão do dono, 18/11/2026; substitui a divisão anterior em agentes de domínio e subagentes): **coordena** — Oráculo; **decide** — Sherlock (produto), Yoda (arquitetura) e Zima Blue (UX/UI); **revisa** — Neo (segurança), Patrick Jane (testes e QA) e McQueen (desempenho de sistema e de dados); **executa** — Severino, Jarvis, Mr. Robot, Tyrion e Spock. **Quem executa não aprova:** o papel que produziu uma mudança não a aprova como revisão independente; a aprovação vem de quem revisa ou decide. "Decide" vale dentro do domínio do papel; custo novo, merge e release seguem exigindo autorização do dono. Modelos, esforços e permissões seguem os adaptadores vigentes. McQueen é consultivo e somente leitura (não implementa, não altera produção nem mede por rotina). Observabilidade é a skill `observabilidade` (Jarvis e Yoda); diagnóstico de redes é do Jarvis. Tyrion responde pela comunicação, documentação, artefatos e C4; relatórios para pessoas são curtos, simples e usam exemplo prático quando útil. O mecanismo de chamada nativa disponível em cada cliente é preservado; esta organização não cria execução automática no Puck IA.
 
 A política canônica está em [agents/rules.md](../agents/rules.md). O [AGENTS.md](../agents/AGENTS.md) aponta para ela; este documento e o SVG servem à navegação.
 
@@ -18,19 +18,36 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 | Severino | Código, testes e documentação afetada |
 | Yoda | Arquitetura, contratos e governança material |
 | Patrick Jane | Estratégia e suficiência dos testes |
-| Neo | Diagnóstico e segurança contextual |
-| Jarvis | Operação, recuperação e liberação |
+| Neo | Revisa segurança, mapa de superfície e triagem de achados |
+| Jarvis | Operação, recuperação, liberação, diagnóstico de redes e observabilidade (skill `observabilidade`) |
 | Sherlock | Problema, valor, recorte e aceite |
 | Zima Blue | Responsável principal por UX/UI: experiência, direção visual, Figma, estados e acessibilidade |
 | Tyrion | Comunicação, documentação, artefatos e C4 com fontes verificáveis |
 | Mr. Robot | Pentest e validação ofensiva: CI/CD de pentest e testes pela tela, com mapa e triagem do Neo |
 | Spock | Analista de IA: métricas de tokens, qualidade observada e propostas de melhoria |
+| McQueen | Revisa desempenho de sistema e de dados (consultivo, somente leitura): CPU, memória, I/O, concorrência, consultas, índices e transações |
 
 | Nível | Validação |
 | --- | --- |
 | Leve | Prova pertinente, sem agentes obrigatórios |
 | Normal | Testes afetados e uma revisão independente |
 | Crítica | Invariantes/provas integradas pertinentes, revisão e QA independentes; segurança/operação por gatilho |
+
+## Rótulos e critério para papel novo
+
+| Rótulo | Papéis | Regra |
+| --- | --- | --- |
+| Coordena | Oráculo | Classifica, delega e integra |
+| Decide | Sherlock, Yoda, Zima Blue | Decide no domínio (produto, arquitetura, UX/UI) |
+| Revisa | Neo, Patrick Jane, McQueen | Avalia e aconselha; não implementa |
+| Executa | Severino, Jarvis, Mr. Robot, Tyrion, Spock | Produz a mudança; **não aprova o próprio trabalho** |
+
+Papel novo só entra com os quatro itens abaixo; sem eles, o caminho é uma skill ou um modo de papel existente (foi o que ocorreu com Atlas incorporado ao McQueen, Hórus virando a skill `observabilidade` e o Macintyre, cancelado; refinamento colaborativo é modo da skill `explorar-ideia`):
+
+1. problema observado, com evidência (PR, falha, retrabalho ou métrica), e não preferência;
+2. papel atual e skill existente já tentados e insuficientes;
+3. fronteira de ferramentas impositível (adaptador `tools:`/sandbox e hook), não só instrução;
+4. caso de eval que mostre a diferença com e sem o papel.
 
 ## Documentação e rotina
 

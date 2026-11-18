@@ -26,8 +26,8 @@ Outros diagramas: [fluxo por versão](docs/assets/fluxo-versao.svg) · [agentes]
 Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
-│   ├── agentes/              11 papéis; neo/ e spock/ com material de apoio sob demanda
-│   ├── skills/               30 skills globais (SKILL.md autossuficiente)
+│   ├── agentes/              12 papéis; neo/, jarvis/ e spock/ com material de apoio sob demanda
+│   ├── skills/               31 skills globais (SKILL.md autossuficiente)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (7 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime: classificador, coletor de tokens, auditoria semanal,
@@ -101,10 +101,12 @@ Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo wo
 | Papel | Quando entra |
 |---|---|
 | **Oráculo** | Sessão principal: classifica, implementa ou delega |
-| **Sherlock · Yoda · Zima Blue · Tyrion** | Planejamento: produto, arquitetura, interface e diagramas |
+| **Sherlock · Yoda · Zima Blue** | Decidem: produto, arquitetura e interface |
+| **Tyrion** | Comunicação, documentação, artefatos e diagramas |
 | **Severino** | Implementação: código, testes e documentação afetada |
-| **Jarvis** | Pipeline, deploy, recuperação e observabilidade |
-| **Neo · Mr. Robot · Patrick Jane** | Validação da versão: segurança e triagem, pentest, QA |
+| **Jarvis** | Pipeline, deploy, recuperação, redes e observabilidade |
+| **Neo · Patrick Jane · McQueen** | Revisam: segurança e triagem, QA, desempenho de sistema e de dados |
+| **Mr. Robot** | Pentest e validação ofensiva (executa; Neo triagem) |
 | **Spock** | Tokens por agente, skill e atividade; propostas semanais |
 
 Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. Detalhes: [agentes e skills](docs/guias/agentes-e-skills.md). Todo agente segue a **ficha de delegação** (tarefa, agente, skill, nível, aceite, escopo, orçamento) e a **verificação de chamada** antes de agir ([contrato](agents/agentes/README.md#ficha-de-delegação-e-verificação-de-chamada)); o fechamento registra retrabalho e tokens por entrega para a auditoria do Spock.
@@ -113,7 +115,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 
 ![Skills](docs/assets/skills.svg)
 
-30 skills globais e 7 do plugin `fluxo`. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
+31 skills globais e 7 do plugin `fluxo`. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
 
 ## Hooks
 

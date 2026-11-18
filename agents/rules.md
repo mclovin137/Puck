@@ -107,15 +107,15 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 | Patrick Jane | Estratégia incerta, fluxo complexo, invariantes, concorrência ou QA de mudança crítica |
 | Neo | Entrada não confiável, autorização, segredos, dependências, hooks, permissões ou redução de checks; mapa de superfície e triagem de achados do pentest |
 | Mr. Robot | Pentest pedido em sessão dedicada, criação/alteração do CI/CD de pentest, release com superfície nova ou revalidação de vulnerabilidade corrigida; nunca em toda tarefa |
-| Jarvis | Ambiente, publicação, recuperação, observabilidade, recursos ou custo |
+| Jarvis | Ambiente, publicação, recuperação, diagnóstico de redes, observabilidade (skill `observabilidade`), recursos ou custo |
 | Tyrion | Comunicação, documentação, relatórios e artefatos; C4 somente com fontes suficientes |
-| McQueen | Análise consultiva de desempenho de CPU, memória, I/O e concorrência; questões de consultas/dados seguem para Atlas |
-| Atlas | Análise consultiva de bancos SQL/NoSQL, consultas, índices, transações e desempenho de banco |
-| Hórus | Desenho consultivo de sinais de observabilidade (logs, métricas, traces, SLI e SLO); Jarvis opera os sinais |
+| McQueen | Análise consultiva de desempenho de sistema e de dados: CPU, memória, I/O, concorrência, consultas, índices e transações |
 
 Um especialista pode ser o único revisor, inclusive em mudança crítica quando cobre a superfície; não convocar vários agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
 
-McQueen, Atlas e Hórus são subagentes consultivos somente leitura: não implementam features ou migrations, não alteram produção nem criam custos; não executam benchmarks, varreduras externas ou cargas de teste por rotina. Recomendações distinguem hipóteses de medições observadas. McQueen encaminha questões de bancos a Atlas. Hórus desenha sinais; Jarvis cuida da operação. Yoda integra pareceres em trade-offs arquiteturais sem repetir essas análises.
+McQueen é consultivo e somente leitura: não implementa features ou migrations, não altera produção nem cria custos; não executa benchmarks, varreduras externas ou cargas de teste por rotina. Recomendações distinguem hipóteses de medições observadas. Observabilidade é a skill `observabilidade`: Jarvis opera os sinais e Yoda decide a estrutura. Yoda integra pareceres em trade-offs arquiteturais sem repetir essas análises.
+
+Equipe por papel (decisão do dono, 18/11/2026; substitui a divisão anterior em agentes de domínio e subagentes): **coordena** — Oráculo; **decide** — Sherlock (produto), Yoda (arquitetura) e Zima Blue (UX/UI); **revisa** — Neo (segurança), Patrick Jane (testes e QA) e McQueen (desempenho de sistema e de dados); **executa** — Severino, Jarvis, Mr. Robot, Tyrion e Spock. **Quem executa não aprova:** o papel que produziu uma mudança não a aprova como revisão independente; a aprovação vem de quem revisa ou decide. "Decide" vale dentro do domínio do papel; custo novo, merge e release seguem exigindo autorização do dono. Modelos, esforços e permissões seguem os adaptadores vigentes. McQueen é consultivo e somente leitura (não implementa, não altera produção nem mede por rotina). Observabilidade é a skill `observabilidade` (Jarvis e Yoda); diagnóstico de redes é do Jarvis. Tyrion responde pela comunicação, documentação, artefatos e C4; relatórios para pessoas são curtos, simples e usam exemplo prático quando útil.
 
 Refinar uma vez por versão (ou bloco), só quando houver ambiguidade material, com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
