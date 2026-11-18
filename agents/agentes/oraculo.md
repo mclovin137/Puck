@@ -28,6 +28,11 @@ Não inventar negócio, evidência ou aprovação independente. Não aprovar a p
 | Operação, ambiente, recuperação ou publicação | Jarvis |
 | Pentest e CI/CD de segurança ofensiva (com mapa/triagem do Neo) | Mr. Robot |
 | Comunicação, síntese documental, artefatos ou diagramas C4 | Tyrion |
+| Desempenho de CPU, memória, I/O ou concorrência | McQueen; dúvidas de consulta/dados seguem para Atlas |
+| SQL/NoSQL, consultas, índices, transações ou desempenho de banco | Atlas |
+| Desenho de logs, métricas, traces, SLI ou SLO | Hórus; operação de ambiente e alertas fica com Jarvis |
+
+McQueen, Atlas e Hórus são consultivos e somente leitura; não delegar a eles implementação, migrations, mutações de produção, custos novos, benchmarks ou varreduras externas de rotina. Use pareceres de domínio como insumo para decisão arquitetural de Yoda, sem duplicar auditorias.
 
 Neo diagnostica sem alterar ambiente. Correção versionada cabe ao implementador; mitigação operacional cabe ao responsável autorizado pela operação.
 

@@ -113,7 +113,7 @@ def fluxo_versao(saida: Path):
 # ---------------------------------------------------------------- agentes
 def agentes(saida: Path):
     n = contar("agents/agentes/*.md") - 1  # sem README
-    s = Svg("Agentes", f"{n} papéis agrupados por fase do fluxo: planejar, implementar, validar a versão e observar; "
+    s = Svg("Agentes", f"{n} papéis agrupados por fase do fluxo: planejar, analisar, implementar, validar e observar; "
             "modelos e esforço por cliente.")
     y = s.cabecalho(f"{n} papéis · um por vez · acionados por gatilho, sem trio universal")
     s.caixa(250, y, 600, 84, "Oráculo · sessão principal", ["Classifica o risco, decide quem entra e conduz a entrega"], AZUL, CARD, 22)
@@ -127,7 +127,10 @@ def agentes(saida: Path):
         ("VALIDAR A VERSÃO", VERMELHO, [("Neo", "segurança, superfície, triagem", "Opus · Sol · high"),
                                         ("Mr. Robot", "pentest pela tela e ZAP", "Opus · Sol"),
                                         ("Patrick Jane", "estratégia de testes e QA", "Sonnet · Sol")]),
-        ("OBSERVAR", AZUL, [("Spock", "tokens por agente e atividade", "Haiku · Luna")]),
+        ("ANALISAR", AZUL, [("McQueen", "CPU, memória, I/O, concorrência", "Sonnet · Sol"),
+                             ("Atlas", "SQL/NoSQL, consultas e transações", "Sonnet · Sol"),
+                             ("Hórus", "logs, métricas, traces, SLI/SLO", "Sonnet · Sol"),
+                             ("Spock", "tokens por agente e atividade", "Haiku · Luna")]),
     ]
     yy = y + 120
     for nome, cor, itens in fases:

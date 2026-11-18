@@ -107,8 +107,13 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 | Mr. Robot | Pentest pedido em sessão dedicada, criação/alteração do CI/CD de pentest, release com superfície nova ou revalidação de vulnerabilidade corrigida; nunca em toda tarefa |
 | Jarvis | Ambiente, publicação, recuperação, observabilidade, recursos ou custo |
 | Tyrion | Comunicação, documentação, relatórios e artefatos; C4 somente com fontes suficientes |
+| McQueen | Análise consultiva de desempenho de CPU, memória, I/O e concorrência; questões de consultas/dados seguem para Atlas |
+| Atlas | Análise consultiva de bancos SQL/NoSQL, consultas, índices, transações e desempenho de banco |
+| Hórus | Desenho consultivo de sinais de observabilidade (logs, métricas, traces, SLI e SLO); Jarvis opera os sinais |
 
 Um especialista pode ser o único revisor, inclusive em mudança crítica quando cobre a superfície; não convocar vários agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
+
+McQueen, Atlas e Hórus são subagentes consultivos somente leitura: não implementam features ou migrations, não alteram produção nem criam custos; não executam benchmarks, varreduras externas ou cargas de teste por rotina. Recomendações distinguem hipóteses de medições observadas. McQueen encaminha questões de bancos a Atlas. Hórus desenha sinais; Jarvis cuida da operação. Yoda integra pareceres em trade-offs arquiteturais sem repetir essas análises.
 
 Refinar uma vez por versão (ou bloco), só quando houver ambiguidade material, com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
