@@ -546,7 +546,7 @@ imediatamente o Neo (skill [`security-audit`](../../skills/security-audit/SKILL.
 |---|---|---|---|---|---|
 | serviço/processo desnecessário | superfície e privilégio sem função | inventário de processo, owner, listener e origem de inicialização | allowlist de serviços e remoção/desativação governada | A0: correlacionar processo→socket→contrato; sem probing amplo | Jarvis para ambiente; Severino para manifesto versionado |
 | execução como identidade excessiva | impacto maior após falha | usuário/token, grupos/roles, capabilities/entitlements e acesso efetivo | mínimo privilégio e separação de identidade | A0: comparar identidade efetiva com contrato | Jarvis/Severino; Yoda se mudar modelo de confiança |
-| runtime/dependência vulnerável ou sem manutenção | execução indevida, indisponibilidade, supply-chain | versão resolvida, lock/SBOM, advisory atual e alcance | versão suportada, pin, proveniência e atualização governada | A0: `auditar-dependencias`; não explorar CVE | Severino + Neo/security-review |
+| runtime/dependência vulnerável ou sem manutenção | execução indevida, indisponibilidade, supply-chain | versão resolvida, lock/SBOM, advisory atual e alcance | versão suportada, pin, proveniência e atualização governada | A0: `auditar-dependencias`; não explorar CVE | Severino + Neo/security-audit |
 | segredo em env, argv, dump, log ou trace | credencial reutilizável/exposição lateral | configuração redigida e ocorrência segura; nunca copiar valor | secret store, escopo mínimo, redação e rotação | A0: presença/fluxo do segredo sem materializar conteúdo | Jarvis para rotação/ambiente; Severino para logging/config |
 
 ### Syscall, privilégio e limites do host
@@ -562,7 +562,7 @@ imediatamente o Neo (skill [`security-audit`](../../skills/security-audit/SKILL.
 | Fraqueza/superfície | Consequência | Evidência observável | Controle esperado | Teste defensivo autorizado | Handoff |
 |---|---|---|---|---|---|
 | bind wildcard/exposto sem necessidade | serviço alcançável por redes não pretendidas | listener com namespace/família/endereço/porta e rota de exposição | bind/interface mínimos + filtro em profundidade | A0: listener; A1: conexão só de origens autorizadas | Severino se config; Jarvis se override/filtro |
-| porta/serviço legado ou de debug | bypass e informação sensível | inventário listener→PID→imagem/config→owner | nenhum listener sem dono/contrato; debug fechado | A0: mapear; não enumerar rede | Severino/Jarvis + security-review |
+| porta/serviço legado ou de debug | bypass e informação sensível | inventário listener→PID→imagem/config→owner | nenhum listener sem dono/contrato; debug fechado | A0: mapear; não enumerar rede | Severino/Jarvis + security-audit |
 | reuse/backlog/timeout permissivo ou incoerente | hijack local, DoS, starvation ou conexão presa conforme plataforma | opções do socket, filas/drops, config e estados | defaults revisados, limites e lifecycle | A0/A1: observar estado e teste de carga mínima, nunca stress | Severino/Jarvis |
 | autenticação/autorização ausente na fronteira | acesso indevido apesar de rede funcionar | contrato, middleware/policy e respostas negativas controladas | authn/authz server-side e deny-by-default | A1: caso negativo autorizado e idempotente, sem brute force | Severino; Patrick valida comportamento; Neo gate |
 
@@ -587,7 +587,7 @@ imediatamente o Neo (skill [`security-audit`](../../skills/security-audit/SKILL.
 | Fraqueza/superfície | Consequência | Evidência observável | Controle esperado | Teste defensivo autorizado | Handoff |
 |---|---|---|---|---|---|
 | rota default/estática/policy route permissiva ou errada | egress indevido, blackhole ou bypass | route lookup efetivo por origem/destino, next hop e retorno | rotas mínimas, ownership e revisão | A0: lookup; A1: trace dirigido ao destino autorizado | Jarvis/Yoda |
-| NAT/port-forward público não intencional | exposição direta e bypass de proxy | tradução/regra efetiva e endpoint observado | publicação explícita, inventário e filtro | A0 + conexão dirigida de origem autorizada | Jarvis + Neo/security-review |
+| NAT/port-forward público não intencional | exposição direta e bypass de proxy | tradução/regra efetiva e endpoint observado | publicação explícita, inventário e filtro | A0 + conexão dirigida de origem autorizada | Jarvis + Neo/security-audit |
 | egress irrestrito/SSRF alcança rede interna | acesso a serviços internos/metadata | policy de egress, rotas, DNS/proxy e logs de destinos | egress allowlist/proxy, validação de destino, proteção de metadata | A0: revisar controles; A1: somente caso benigno aprovado, sem tocar metadata real | Severino/Jarvis/Yoda |
 | anúncio/propagação BGP anômala ou prefixo sem proteção | hijack/leak/indisponibilidade | fontes de roteamento autorizadas, visibilidade multi-ponto e mudança temporal | filtros, RPKI/ROA e política do operador quando aplicável | A0: consultar observações públicas/autorizadas; sem anunciar rota | operador/ISP/Jarvis; Yoda se arquitetura |
 
@@ -596,7 +596,7 @@ imediatamente o Neo (skill [`security-audit`](../../skills/security-audit/SKILL.
 | Fraqueza/superfície | Consequência | Evidência observável | Controle esperado | Teste defensivo autorizado | Handoff |
 |---|---|---|---|---|---|
 | registro/zone/delegação incorretos | desvio, indisponibilidade ou takeover conforme contexto | resposta por recursivo/autoritativo, NS/delegação, TTL e config/IaC | ownership, revisão, least privilege e mudança auditada | A0/A1: consultas dirigidas a servidores conhecidos | Jarvis/Severino; Yoda se ownership |
-| cache poisoning/hijack ou resolver não autorizado | cliente recebe destino controlado/errado | diferenças entre resolvers/pontos, origem da config, DNSSEC quando adotado | resolver confiável, transporte/policy e validação aplicável | A1: comparar consultas; nunca injetar resposta | Jarvis + security-review |
+| cache poisoning/hijack ou resolver não autorizado | cliente recebe destino controlado/errado | diferenças entre resolvers/pontos, origem da config, DNSSEC quando adotado | resolver confiável, transporte/policy e validação aplicável | A1: comparar consultas; nunca injetar resposta | Jarvis + security-audit |
 | split DNS e search suffix mal configurados | destino interno/externo trocado | resolver efetivo da aplicação, search list e resposta por contexto | namespace/zone explícitos e teste por ambiente | A0/A1 dirigido | Jarvis/Severino |
 | DNS de container/cluster permissivo ou spoofable | redirecionamento/lateral movement | config do runtime/cluster, policies e logs do resolver | policies, isolamento e identidade do serviço | A0; sem envenenamento simulado | Jarvis/Yoda |
 
@@ -607,26 +607,26 @@ imediatamente o Neo (skill [`security-audit`](../../skills/security-audit/SKILL.
 | trust store/CA excessiva ou inesperada | certificados indevidos aceitos | cadeia validada, store efetivo e policy | raízes mínimas, gestão/rotação e validação ativa | A1: handshake com hostname/SNI corretos; sem desabilitar trust como aceite | Jarvis/Severino + Neo |
 | hostname/SNI/certificado divergentes | impersonation warning/falha/virtual host errado | SNI enviado, SAN, cadeia e erro exato | identidade correta por hostname e renovação | A1: handshake dirigido e redigido | Jarvis/Severino |
 | versão/cipher/ALPN incompatível ou legado | downgrade, falha ou protocolo inesperado | negociação efetiva por cliente autorizado | política moderna compatível com requisito | A1: enumerar somente negociações necessárias/permitidas, sem varredura ampla | Yoda/Severino/Jarvis |
-| mTLS ausente, opcional ou trust/client mapping incorretos | cliente indevido ou bloqueio legítimo | exigência, cadeia cliente, mapping de identidade e decisão | mTLS deny-by-default quando requerido, identidade/autorização separadas | A1 com credencial de teste autorizada, nunca material real em output | Severino/Jarvis + security-review |
+| mTLS ausente, opcional ou trust/client mapping incorretos | cliente indevido ou bloqueio legítimo | exigência, cadeia cliente, mapping de identidade e decisão | mTLS deny-by-default quando requerido, identidade/autorização separadas | A1 com credencial de teste autorizada, nunca material real em output | Severino/Jarvis + security-audit |
 | terminação TLS cria upstream sem proteção/validação | trecho interno interceptável ou destino errado | configuração e handshake da perna upstream | TLS/identidade conforme modelo de ameaça | A0/A1 na perna autorizada | Yoda/Jarvis/Severino |
 
 ### HTTP, proxy, load balancer e CDN
 
 | Fraqueza/superfície | Consequência | Evidência observável | Controle esperado | Teste defensivo autorizado | Handoff |
 |---|---|---|---|---|---|
-| confiança indevida em `Host`, forwarded headers ou IP do cliente | auth/routing/log/policy bypass | cadeia de proxies, headers reescritos e lista de proxies confiáveis | sobrescrever/normalizar na borda e confiar só em hops definidos | A1: requests benignos com variações controladas no ambiente de teste | Severino + Neo/security-review |
+| confiança indevida em `Host`, forwarded headers ou IP do cliente | auth/routing/log/policy bypass | cadeia de proxies, headers reescritos e lista de proxies confiáveis | sobrescrever/normalizar na borda e confiar só em hops definidos | A1: requests benignos com variações controladas no ambiente de teste | Severino + Neo/security-audit |
 | acesso direto ao upstream/proxy bypass | contorna TLS, WAF, auth ou rate limit | rotas/listeners/DNS e policy que permitem perna direta | upstream privado/autenticado e filtros | A0/A1 dirigido apenas ao endpoint autorizado | Jarvis/Yoda/Severino |
 | request smuggling/desync por parsing/framing divergente | troca de fronteira entre requests, cache/route indevidos | versões/config de parsers, normalização, logs de framing/anomalias | cadeia atualizada, um contrato de framing e rejeição ambígua | revisão conceitual/config + testes oficiais seguros em laboratório; sem payload de exploração | Severino/Yoda + Neo; bloqueante |
 | cache/CDN key ou conteúdo sensível incorretos | vazamento entre usuários/contexts | headers de cache, key policy e resposta de casos autorizados | cache explícito, `private/no-store` e vary/key corretos | A1: usuários/dados sintéticos em teste idempotente | Severino/Jarvis/Patrick |
 | authn/authz apenas no proxy ou apenas na aplicação sem contrato | bypass por rota alternativa | policies e testes negativos em cada fronteira | responsabilidade explícita e defesa em profundidade | A1: teste negativo autorizado por caminho | Severino/Yoda + Neo |
-| logs/capturas contêm headers, cookies ou bodies sensíveis | exposição operacional | schema/redaction e amostra segura sem copiar segredo | allowlist/redaction, retenção e acesso mínimos | A0: verificar metadados/presença com valores mascarados | Severino/Jarvis + security-review |
+| logs/capturas contêm headers, cookies ou bodies sensíveis | exposição operacional | schema/redaction e amostra segura sem copiar segredo | allowlist/redaction, retenção e acesso mínimos | A0: verificar metadados/presença com valores mascarados | Severino/Jarvis + security-audit |
 
 ### Containers, Kubernetes e service mesh
 
 | Fraqueza/superfície | Consequência | Evidência observável | Controle esperado | Teste defensivo autorizado | Handoff |
 |---|---|---|---|---|---|
 | namespace compartilhado/host network desnecessário | isolamento reduzido e portas colidindo/expostas | spec/runtime e namespace efetivo | namespace isolado salvo justificativa | A0: mapear processo/socket/namespace | Yoda/Jarvis/Severino |
-| privileged/capabilities/mount/socket do runtime excessivos | controle de host/escape com impacto alto | spec efetiva, capabilities, mounts e device access | rootless/minimum capabilities, readonly e policy | A0: comparar com contrato; não tentar escape | Jarvis/Severino + security-review |
+| privileged/capabilities/mount/socket do runtime excessivos | controle de host/escape com impacto alto | spec efetiva, capabilities, mounts e device access | rootless/minimum capabilities, readonly e policy | A0: comparar com contrato; não tentar escape | Jarvis/Severino + security-audit |
 | Service/Ingress/NetworkPolicy amplo ou selector errado | exposição/lateral movement/tráfego ao backend errado | endpoints selecionados, policy efetiva e flow logs | selectors e policies deny-by-default | A0/A1 dirigido, sem descoberta ampla de cluster | Jarvis/Yoda |
 | mesh permite bypass do sidecar/gateway ou identidade frouxa | contorna mTLS/policy/telemetria | rotas, listeners, policy e identidade da perna direta | captura/redirect robusto, mTLS e policy explícita | A0/A1 somente em fixture/autorizado | Jarvis/Yoda + Neo |
 | secret em env, volume, annotation ou log | exposição entre workloads/operadores | presença e ACL redigidas | secret store, montagem mínima, rotação e redação | A0 sem ler valor | Jarvis/Severino |

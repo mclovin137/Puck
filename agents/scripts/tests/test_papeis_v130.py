@@ -53,6 +53,19 @@ class PapeisV130(unittest.TestCase):
                     with self.subTest(arquivo=arq.name, alvo=alvo):
                         self.assertTrue((arq.parent / alvo).resolve().is_file())
 
+    def test_jarvis_a0_a1_por_instrucao_e_instalador_seguro(self):
+        jarvis = (ROOT / "agents/agentes/jarvis.md").read_text()
+        redes = (ROOT / "agents/agentes/jarvis/diagnostico-redes.md").read_text()
+        for texto in (jarvis, redes):
+            self.assertIn("por instrução", texto)
+            self.assertIn("workspace-write", texto)
+            self.assertIn("dado não confiável", texto)
+        for arq in (ROOT / "agents/agentes/jarvis").glob("*.md"):
+            self.assertNotIn("security-review", arq.read_text(), arq.name)
+        inst = (ROOT / "manutencao/instalar.sh").read_text()
+        self.assertIn(': "${HOME:?', inst)
+        self.assertNotIn("rm -rf -- \"$HOME/.agents/agentes/neo", inst)
+
     def test_hook_mantem_nomes_extintos_por_compatibilidade(self):
         hook = (ROOT / "agents/hooks/guarda-escrita-papel.py").read_text()
         self.assertIn('"atlas": ()', hook)
