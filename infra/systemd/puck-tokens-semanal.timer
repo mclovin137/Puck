@@ -1,5 +1,5 @@
 [Unit]
-Description=Executa análise semanal Ultron de tokens na segunda-feira
+Description=Executa análise semanal Spock de tokens na segunda-feira
 
 [Timer]
 OnCalendar=Mon *-*-* 00:00:00 America/Sao_Paulo

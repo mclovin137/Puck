@@ -237,6 +237,8 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         self.assertTrue((ROOT / "agents/agentes/spock/tokens-semanal/findings.schema.json").is_file())
         script = (ROOT / "agents/scripts/auditar-tokens-semanal.py").read_text()
         self.assertIn('"ultron"', script)
+        self.assertNotIn("automation/ultron", script)
+        self.assertIn("automation/spock-tokens-", script)
         self.assertIn('"spock"', script)
 
     def test_novos_especialistas_resolvem_nos_dois_clientes_com_sandbox_read_only(self):

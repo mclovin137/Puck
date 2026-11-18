@@ -1,5 +1,5 @@
 [Unit]
-Description=Análise semanal Ultron de métricas agregadas de tokens
+Description=Análise semanal Spock de métricas agregadas de tokens
 After=network-online.target
 Wants=network-online.target
 

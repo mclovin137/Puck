@@ -19,16 +19,16 @@ Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock
 | Agente | Especialidade | Responsabilidade | Encarnação | Esforço |
 |---|---|---|---|---|
 | [Oráculo](oraculo.md) | Orquestração | orquestrar | sessão principal | herda a sessão, máximo medium |
-| [Yoda](yoda.md) | Arquitetura | planejar / revisar | agente especialista; chamada nativa (somente leitura; `opus` / `gpt-6.1-sol`) | medium |
+| [Yoda](yoda.md) | Arquitetura | planejar / revisar | agente especialista; chamada nativa (Codex: somente leitura por sandbox; Claude: escreve só em `docs/adr`, `docs/arquitetura` e `.contexto`, imposto por hook; `opus` / `gpt-6.1-sol`) | medium |
 | [Severino](severino.md) | Implementação | implementar | subagente nativo (Claude `sonnet`, Codex `gpt-6-luna`) | medium |
 | [Patrick Jane](patrick-jane.md) | QA | planejar / revisar | agente especialista; chamada nativa (`sonnet` / `gpt-6.1-sol`) | medium |
-| [Neo](neo.md) | Segurança (revisão e pentest) e investigação de sistemas/redes | planejar / revisar | agente especialista; chamada nativa (somente leitura; `opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
+| [Neo](neo.md) | Segurança (revisão e pentest) e investigação de sistemas/redes | planejar / revisar | agente especialista; chamada nativa (Codex: somente leitura por sandbox; Claude: sem Write/Edit, com Bash não confinado e escrita por instrução; `opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
 | [Jarvis](jarvis.md) | Gates pré-deploy e operação (SRE/DevOps) | implementar | subagente nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Tyrion](tyrion.md) | Comunicação, documentação, artefatos e C4 | sintetizar / documentar / diagramar | acionamento nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Sherlock](sherlock.md) | Produto | planejar | agente especialista; chamada nativa (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Zima Blue](zima-blue.md) | Responsável principal por UX/UI e design | conduzir / especificar / conferir visualmente | acionamento nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Mr. Robot](mr-robot.md) | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | subagente nativo (`opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
-| [Spock](spock.md) | Analista de IA | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
+| [Spock](spock.md) | Analista de IA | planejar / revisar | subagente nativo (Claude: Read/Grep/Glob/Bash, escrita negada por hook, Bash por instrução; `haiku` / `gpt-6-luna`) | medium |
 | [McQueen](mcqueen.md) | Desempenho de CPU, memória, I/O e concorrência | análise consultiva | subagente nativo (somente leitura; `sonnet` / `gpt-6.1-sol`) | medium |
 | [Atlas](atlas.md) | Bancos SQL/NoSQL, consultas, índices e transações | análise consultiva | subagente nativo (somente leitura; `sonnet` / `gpt-6.1-sol`) | medium |
 | [Hórus](horus.md) | Observabilidade, logs, métricas, traces, SLI e SLO | análise consultiva | subagente nativo (somente leitura; `sonnet` / `gpt-6.1-sol`) | medium |
@@ -72,7 +72,7 @@ A sessão principal pode implementar e delega por necessidade. Aplicar os nívei
 
 - **Papéis nativos:** cada ferramenta executa os agentes com o próprio mecanismo de subagente; nenhum LLM encaminha trabalho para o outro via shell.
 - **Modelos e esforço:** seguir [rules.md](../rules.md#esforço-modelos-e-custo) e os adaptadores de cada cliente; esforço máximo medium, inclusive para Sherlock e Tyrion.
-- **Ferramentas:** Yoda e Neo são somente leitura por definição. No Codex isso é imposto pelo sandbox `read-only`; no Claude eles têm Bash (para `git diff`, `gh`, testes de leitura) e a restrição vale por instrução.
+- **Ferramentas e fronteira de escrita:** no Codex, Yoda e Neo são somente leitura por sandbox `read-only`. No Claude a fronteira é imposta pelo hook `guarda-escrita-papel.py` (PreToolUse, campo `agent_type`): Yoda escreve só em `docs/adr/**`, `docs/arquitetura/**` e `.contexto/**` (adaptador com Write/Edit, sem Bash); Neo só em `.contexto/**` (inclui `.contexto/relatorios/`); Sherlock só em `docs/prd/**` e `.contexto/**`; McQueen, Atlas, Hórus e Spock não escrevem. O hook funciona por allowlist: para esses papéis nega toda ferramenta fora de leitura/consulta (Read, Grep, Glob, WebFetch, WebSearch, TodoWrite; Skill fica de fora porque skill em fork poderia delegar a um papel livre), das de escrita confinadas e de Bash (só Neo e Spock); Monitor, PowerShell, Agent e `mcp__*` são negados. Sherlock tem `tools:` explícito (Read, Grep, Glob, Write, Edit). Caminhos (todos os campos presentes) são canonizados (symlink e `..`), comparados à raiz do projeto, e o diretório permitido não pode ser symlink. **Fail-closed só vale para erro dentro do Python:** timeout, `python3` ausente ou erro de sintaxe deixam a chamada passar. A raiz vem de `CLAUDE_PROJECT_DIR` ou do `cwd` do payload, e a comparação diferencia caixa (em `/mnt/c` caixas diferentes alcançam o mesmo arquivo). **Limite:** Neo e Spock mantêm Bash, e o hook não faz parsing de shell; redirecionamentos e `tee` por Bash não são impedidos, e a restrição de escrita por Bash vale por instrução e revisão. Bash é negado pelo hook aos demais papéis restritos. Tyrion não tem Bash no Claude: o Claude Code não oferece restrição de comando por agente (só por `permissions` globais ou hook), então o leitor do acervo fica com o Oráculo.
 - **Validação:** conforme nível e gatilhos de rules.md; sem trio universal.
 - **Delegação em segundo plano autorizada** para assuntos independentes (skill `paralelizar-agentes`, modo conversa).
 

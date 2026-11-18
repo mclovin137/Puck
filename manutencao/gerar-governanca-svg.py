@@ -129,7 +129,7 @@ for i, linha in enumerate([
 
 # Spock
 y = 1660
-secao(y, "ULTRON · ROTINA SEMANAL")
+secao(y, "SPOCK · ROTINA SEMANAL")
 for i, linha in enumerate([
         "Segunda-feira · 00:00 · America/Sao_Paulo · roda da cópia instalada",
         "Tokens por agente, skill e atividade: código · teste · documentação · configuração · sem escrita",
