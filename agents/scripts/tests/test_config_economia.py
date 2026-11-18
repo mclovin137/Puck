@@ -199,10 +199,26 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
                 xml.dom.minidom.parse(str(Path(tmp) / f"{nome}.svg"))
             gov = (Path(tmp) / "g.svg").read_text()
             for papel in ("Oráculo", "Yoda", "Severino", "Patrick Jane", "Neo", "Mr. Robot", "Jarvis",
-                          "Leonardo da Vinci", "Sherlock", "Zima Blue", "Ultron"):
+                          "Tyrion", "Sherlock", "Zima Blue", "Ultron"):
                 self.assertIn(papel, gov)
         for nome in ("governanca-agentes", "fluxo-versao", "agentes", "skills", "ci-cd", "escopo-projeto"):
             self.assertTrue((ROOT / f"docs/assets/{nome}.svg").is_file(), f"gerar com manutencao/gerar-diagramas.py: {nome}")
+
+    def test_tyrion_resolve_nos_dois_clientes_sem_perder_historico(self):
+        config = tomllib.loads((ROOT / "clientes/codex/config.toml").read_text())
+        self.assertIn("tyrion", config["agents"])
+        self.assertNotIn("leonardo_da_vinci", config["agents"])
+        adapter = ROOT / "clientes/codex" / config["agents"]["tyrion"]["config_file"]
+        self.assertEqual(tomllib.loads(adapter.read_text())["model_reasoning_effort"], "medium")
+        claude = (ROOT / "clientes/claude/agents/tyrion.md").read_text()
+        self.assertIn("name: tyrion", claude)
+        self.assertFalse((ROOT / "clientes/claude/agents/leonardo-da-vinci.md").exists())
+        canonical = (ROOT / "agents/agentes/tyrion.md").read_text()
+        self.assertIn("Comunicação para pessoas", canonical)
+        self.assertIn("Diagramas C4", canonical)
+        historical = (ROOT / "agents/scripts/auditar-tokens-semanal.py").read_text()
+        self.assertIn('"leonardo_da_vinci"', historical)
+        self.assertIn('"tyrion"', historical)
 
     def test_adaptadores_respeitam_modelos_e_esforco_maximo(self):
         for path in (ROOT / "clientes/claude/agents").glob("*.md"):

@@ -72,7 +72,7 @@ papeis = [("Yoda", "Arquitetura", "ADRs · fronteiras · revisão", AZUL),
           ("Neo", "Segurança e investigação", "revisão · mapa de superfície · triagem", VERMELHO),
           ("Mr. Robot", "Pentest", "CI/CD de pentest · testes pela tela", VERMELHO),
           ("Jarvis", "SRE / DevOps", "liberação · recuperação · operação", LARANJA),
-          ("Leonardo da Vinci", "Diagramas C4", "várias fontes verificáveis", ROXO),
+          ("Tyrion", "Comunicação e C4", "documentação e artefatos", ROXO),
           ("Sherlock", "Produto", "problema · escopo · aceite", ROXO),
           ("Zima Blue", "Interface e design", "UX/UI · Figma · acessibilidade", ROXO),
           ("Ultron", "Analista de IA", "tokens por atividade · melhorias", AZUL)]

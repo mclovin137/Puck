@@ -1,5 +1,9 @@
 # Governança de agentes de IA
 
+## Agentes e subagentes
+
+Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Cada um responde por seu domínio; Oráculo coordena as dependências entre áreas. **Subagentes** — Severino, Mr. Robot, Jarvis e Ultron, acionados para execução ou análise específica no seu escopo. Modelos, esforços e permissões permanecem os atuais. O mecanismo de chamada nativa disponível em cada cliente é preservado; esta organização não cria execução automática no Puck IA.
+
 A política canônica está em [agents/rules.md](../agents/rules.md). O [AGENTS.md](../agents/AGENTS.md) aponta para ela; este documento e o SVG servem à navegação.
 
 ![Mapa da governança](assets/governanca-agentes.svg)
@@ -17,8 +21,8 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 | Neo | Diagnóstico e segurança contextual |
 | Jarvis | Operação, recuperação e liberação |
 | Sherlock | Problema, valor, recorte e aceite |
-| Zima Blue | UX/UI, Figma, estados e acessibilidade |
-| Leonardo da Vinci | Diagramas necessários e fundamentados |
+| Zima Blue | Responsável principal por UX/UI: experiência, direção visual, Figma, estados e acessibilidade |
+| Tyrion | Comunicação, documentação, artefatos e C4 com fontes verificáveis |
 | Mr. Robot | Pentest e validação ofensiva: CI/CD de pentest e testes pela tela, com mapa e triagem do Neo |
 | Ultron | Analista de IA: métricas de tokens, qualidade observada e propostas de melhoria |
 

@@ -16,7 +16,7 @@
 <rect x="565" y="213" width="480" height="112" rx="14" stroke="#a27bff" fill="#0f1e36" stroke-width="2"/>
 <text x="581" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Planejamento (uma vez por versão)</text>
 <text x="581" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Sherlock: escopo e aceite  ·  Yoda: arquitetura</text>
-<text x="581" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Zima Blue: padrão visual  ·  Leonardo: diagramas</text>
+<text x="581" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Zima Blue: padrão visual  ·  Tyrion: comunicação e C4</text>
 <text x="581" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Ideia ampla: perguntas abertas, prontidão, lentes (≤ 3)</text>
 <text x="55" y="360" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">IMPLEMENTAÇÃO → DEV (CADA PR: ATÉ 30 ARQUIVOS)</text>
 <line x1="55" y1="372" x2="1045" y2="372" stroke="#61a1ff" stroke-opacity="0.35"/>

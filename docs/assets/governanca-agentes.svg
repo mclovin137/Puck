@@ -54,9 +54,9 @@
 <text x="745.0" y="782" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#f0a33a" text-anchor="start">SRE / DevOps</text>
 <text x="745.0" y="808" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">liberação · recuperação · operação</text>
 <rect x="55.0" y="842" width="318.0" height="104" rx="14" stroke="#a27bff" fill="#0f1e36" stroke-width="2"/>
-<text x="73.0" y="876" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="700" fill="#f2f5fc" text-anchor="start">Leonardo da Vinci</text>
-<text x="73.0" y="902" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#a27bff" text-anchor="start">Diagramas C4</text>
-<text x="73.0" y="928" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">várias fontes verificáveis</text>
+<text x="73.0" y="876" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="700" fill="#f2f5fc" text-anchor="start">Tyrion</text>
+<text x="73.0" y="902" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#a27bff" text-anchor="start">Comunicação e C4</text>
+<text x="73.0" y="928" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">documentação e artefatos</text>
 <rect x="391.0" y="842" width="318.0" height="104" rx="14" stroke="#a27bff" fill="#0f1e36" stroke-width="2"/>
 <text x="409.0" y="876" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="700" fill="#f2f5fc" text-anchor="start">Sherlock</text>
 <text x="409.0" y="902" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#a27bff" text-anchor="start">Produto</text>
