@@ -7,6 +7,7 @@ Scripts executados pelos clientes (registrados em `clientes/*/settings.json` e `
 | `guarda-push-gitleaks.sh` | PreToolUse | Bloqueia `git push` com segredo nos commits não enviados |
 | `gitleaks.toml` | (config) | Regras fixas usadas pela guarda de push |
 | `guarda-acionamento-pentest.sh` | PreToolUse | Impede agente de autorizar pentest ou mexer nos controles do GitHub |
+| `guarda-escrita-papel.py` | PreToolUse (Claude) | Fronteira de escrita por papel de subagente (`agent_type`): Yoda, Neo, Sherlock em diretórios fixos; McQueen, Atlas, Hórus e Spock sem escrita; Bash só para Neo e Spock. Fail-closed para esses papéis; Bash de Neo/Spock não é confinado |
 | `../scripts/alerta-sessao-longa.py` | UserPromptSubmit (Claude) | Avisa sessão longa (≥200 respostas ou ≥150k de contexto) e pede handoff; nunca bloqueia |
 | `marcar-memoria.sh` | SessionStart | Cria `.ai-memory.toml` para captura de memória |
 | `sincronizar-config.sh` | SessionEnd | Coleta metadados locais de tokens, sem exportar nem commitar |

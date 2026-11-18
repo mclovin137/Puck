@@ -451,7 +451,7 @@ def get_week() -> tuple[str, str, str]:
     now = datetime.now(ZoneInfo("America/Sao_Paulo"))
     iso = now.isocalendar()
     week = f"{iso.year}-W{iso.week:02d}"
-    return now.strftime("%Y-%m-%d"), week, f"automation/ultron-tokens-{week}"
+    return now.strftime("%Y-%m-%d"), week, f"automation/spock-tokens-{week}"
 
 
 def collect(repo: Path) -> dict[str, Any]:
