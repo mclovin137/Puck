@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from docflow import (acervo_lock_valid, atomic_json, key_path, lock_path, parse_config,
+from docflow import (acervo_lock_valid, atomic_json, git_seguro, key_path, lock_path, parse_config,
                      useful_projection, read_record, sha, json_sem_duplicatas,
                      delete_record, open_project_file)
 
@@ -48,12 +48,9 @@ def raiz_repo(raiz):
     if raiz:
         return Path(raiz).resolve()
     try:
-        saida = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True,
-        ).stdout.strip()
+        saida = git_seguro(["rev-parse", "--show-toplevel"], Path.cwd()).stdout.strip()
         return Path(saida)
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except (subprocess.SubprocessError, OSError):
         return Path.cwd()
 
 
@@ -334,8 +331,7 @@ def documentacao_ack(args):
             except OSError:
                 sys.exit("artefato inválido")
             try:
-                rastreado = subprocess.run(["git", "ls-files", "--error-unmatch", "--", relativo.as_posix()],
-                                           cwd=raiz, capture_output=True, text=True, timeout=2, check=True)
+                rastreado = git_seguro(["ls-files", "--error-unmatch", "--", relativo.as_posix()], raiz)
             except (OSError, subprocess.SubprocessError):
                 sys.exit("artefato precisa estar rastreado no índice Git; não houve git add automático")
             if rastreado.stdout.splitlines() != [relativo.as_posix()]:

@@ -11,7 +11,7 @@ rsync -a --delete --exclude '_arquivo/' --exclude '.git/' --exclude '.puck-repo'
   "$HOME/.agents/" "$repo/agents/"
 mkdir -p "$repo/clientes/claude/agents" "$repo/clientes/codex/agents"
 rsync -a --delete "$HOME/.claude/agents/" "$repo/clientes/claude/agents/"
-jq 'del(.skipDangerousModePermissionPrompt, .effortLevel, .theme, .agentPushNotifEnabled)' "$HOME/.claude/settings.json" > "$repo/clientes/claude/settings.json"
+jq 'del(.skipDangerousModePermissionPrompt, .theme, .agentPushNotifEnabled)' "$HOME/.claude/settings.json" > "$repo/clientes/claude/settings.json"
 rsync -a --delete "$HOME/.codex/agents/" "$repo/clientes/codex/agents/"
 cp "$HOME/.codex/hooks.json" "$repo/clientes/codex/hooks.json"
 # config.toml sem confiança de projetos, estado de hooks, avisos e preferências de TUI (específicos da máquina).
