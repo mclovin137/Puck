@@ -26,8 +26,8 @@ Outros diagramas: [fluxo por versão](docs/assets/fluxo-versao.svg) · [agentes]
 Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
-│   ├── agentes/              11 papéis; neo/ e ultron/ com material de apoio sob demanda
-│   ├── skills/               28 skills globais (SKILL.md autossuficiente)
+│   ├── agentes/              11 papéis; neo/ e spock/ com material de apoio sob demanda
+│   ├── skills/               30 skills globais (SKILL.md autossuficiente)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (7 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime: classificador, coletor de tokens, auditoria semanal,
@@ -82,17 +82,17 @@ Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-testes-em-todo-pr-
 | Branch | O que roda |
 |---|---|
 | `dev` | PR de task: **CI rápida** (testes do projeto, segredos, até 30 arquivos). Sem agentes de revisão. Merge com tudo verde |
-| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) e **revisão por agentes**; merge autorizado; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` com a CI verde o workflow `tag-versao.yml` cria a tag `vX.Y.Z` (versão do `CHANGELOG.md`; sem entrada nova, PATCH seguinte), sem pedir autorização; release e deploy só com autorização |
+| `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) → **revisão humana → revisão por agentes**; merge com autorização explícita; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` com a CI verde o workflow `tag-versao.yml` cria a tag `vX.Y.Z` (versão do `CHANGELOG.md`; sem entrada nova, PATCH seguinte), sem pedir autorização; release e deploy só com autorização |
 
 1. **Planejamento (agentes):** roadmap de até 10 tasks por versão, arquitetura, padrões, estratégia de testes.
 2. **Implementação (Severino ou sessão principal):** tasks pequenas, testes das regras de negócio, PR para `dev`.
 3. **Task concluída:** merge em `dev` com testes verdes, roadmap atualizado.
-4. **Validação da versão:** skill `fechar-versao`, uma rodada combinada de revisão e QA (Neo, Mr. Robot e Jarvis pela superfície), no máximo 2 rodadas.
+4. **Validação da versão:** skill `fechar-versao`: CI e scripts, revisão humana e então uma rodada combinada de revisão e QA (Neo, Mr. Robot e Jarvis pela superfície), no máximo 2 rodadas.
 5. **Exceção de segurança:** PR para `dev` que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva ganha rodada curta do Neo.
 
 **Ideação e revisão (inspirado no Elephant & Goldfish, Google):** proposta, análise ou documento grande vai em arquivo, não no chat (Claude: artefato privado para facilitar a leitura; Codex: arquivo Markdown); ideia ampla começa com perguntas abertas e só aciona subagentes depois de o usuário confirmar a prontidão; as lentes rodam em paralelo (até três agentes, contexto novo); todo gate tem uma única pergunta, sem `(Recommended)`; a postura é crítica, sem elogio nem pedido de desculpas; achados são contestados (com evidência), escalados ao usuário, corrigidos ou descartados, e revisor que não rodou conta como "não executado". Regras em [agents/rules.md](agents/rules.md#interação-artefato-e-revisão). O ciclo de até 5 rodadas do EGM não foi adotado: vale o limite de duas.
 
-Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo workflow `metricas-fluxo` e pelo Ultron. Esforço `low`/`medium` (Neo em `high`); a sessão principal do Claude usa Sonnet, e `/model opus` serve para mudança crítica.
+Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo workflow `metricas-fluxo` e pelo Spock. Esforço `low`/`medium` (Neo em `high`); a sessão principal do Claude usa Sonnet, e `/model opus` serve para mudança crítica.
 
 ## Agentes
 
@@ -101,19 +101,19 @@ Meta: no máximo 30–40% do esforço em planejamento e revisão, medida pelo wo
 | Papel | Quando entra |
 |---|---|
 | **Oráculo** | Sessão principal: classifica, implementa ou delega |
-| **Sherlock · Yoda · Zima Blue · Leonardo da Vinci** | Planejamento: produto, arquitetura, interface e diagramas |
+| **Sherlock · Yoda · Zima Blue · Tyrion** | Planejamento: produto, arquitetura, interface e diagramas |
 | **Severino** | Implementação: código, testes e documentação afetada |
 | **Jarvis** | Pipeline, deploy, recuperação e observabilidade |
 | **Neo · Mr. Robot · Patrick Jane** | Validação da versão: segurança e triagem, pentest, QA |
-| **Ultron** | Tokens por agente, skill e atividade; propostas semanais |
+| **Spock** | Tokens por agente, skill e atividade; propostas semanais |
 
-Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. Detalhes: [agentes e skills](docs/guias/agentes-e-skills.md). Todo agente segue a **ficha de delegação** (tarefa, agente, skill, nível, aceite, escopo, orçamento) e a **verificação de chamada** antes de agir ([contrato](agents/agentes/README.md#ficha-de-delegação-e-verificação-de-chamada)); o fechamento registra retrabalho e tokens por entrega para a auditoria do Ultron.
+Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. Detalhes: [agentes e skills](docs/guias/agentes-e-skills.md). Todo agente segue a **ficha de delegação** (tarefa, agente, skill, nível, aceite, escopo, orçamento) e a **verificação de chamada** antes de agir ([contrato](agents/agentes/README.md#ficha-de-delegação-e-verificação-de-chamada)); o fechamento registra retrabalho e tokens por entrega para a auditoria do Spock.
 
 ## Skills
 
 ![Skills](docs/assets/skills.svg)
 
-28 skills globais e 7 do plugin `fluxo`; só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
+30 skills globais e 7 do plugin `fluxo`. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
 
 ## Hooks
 
@@ -151,9 +151,9 @@ Templates em [agents/templates/ci/](agents/templates/ci/); guia em [CI, pentest 
 - **Mesma tarefa em Claude e Codex:** identificador comum, estado vivo no PR, um escritor por arquivo e `memory_message_send` entre sessões (skill `paralelizar-agentes`).
 - **Graphify:** avaliação em [docs/guias/graphify-avaliacao.md](docs/guias/graphify-avaliacao.md); recomendação de piloto mensurável, sem adoção global.
 
-## Tokens e Ultron
+## Tokens e Spock
 
-O custo é **turnos × contexto**. As regras de [economia de contexto](agents/rules.md#economia-de-contexto): leituras e buscas em paralelo, leitura por trecho, saída longa em arquivo, uma sessão por bloco com handoff e exploração ampla em subagente barato. O coletor local, sem LLM e sem conteúdo de conversa, mede tokens por agente, skill e atividade; toda segunda-feira o Ultron prepara um PR com os achados. Metas de acompanhamento: até 6 turnos sem escrita por arquivo escrito e contexto médio de até 120k. Detalhes: [tokens e Ultron](docs/guias/tokens-e-ultron.md).
+O custo é **turnos × contexto**. As regras de [economia de contexto](agents/rules.md#economia-de-contexto): leituras e buscas em paralelo, leitura por trecho, saída longa em arquivo, uma sessão por bloco com handoff e exploração ampla em subagente barato. O coletor local, sem LLM e sem conteúdo de conversa, mede tokens por agente, skill e atividade; toda segunda-feira o Spock prepara um PR com os achados. Metas de acompanhamento: até 6 turnos sem escrita por arquivo escrito e contexto médio de até 120k. Detalhes: [tokens e Spock](docs/guias/tokens-e-spock.md).
 
 ## Sincronização e segurança da própria configuração
 
@@ -164,5 +164,5 @@ O custo é **turnos × contexto**. As regras de [economia de contexto](agents/ru
 ## Mais informações
 
 - [Instalação, sincronização e manutenção](docs/guias/instalacao-e-sincronizacao.md) · [Agentes, skills e plugin](docs/guias/agentes-e-skills.md) · [Hooks, memória e MCPs](docs/guias/hooks-e-memoria.md)
-- [CI, pentest e dependências](docs/guias/ci-e-pentest.md) · [Tokens e Ultron](docs/guias/tokens-e-ultron.md) · [Referências e licenças](docs/guias/referencias-e-licencas.md) · [Mapeamento das referências removidas](docs/guias/mapeamento-referencias.md)
+- [CI, pentest e dependências](docs/guias/ci-e-pentest.md) · [Tokens e Spock](docs/guias/tokens-e-spock.md) · [Referências e licenças](docs/guias/referencias-e-licencas.md) · [Mapeamento das referências removidas](docs/guias/mapeamento-referencias.md)
 - Contrato deste repositório: [docs/rules.md](docs/rules.md) · [docs/lib.md](docs/lib.md) · [docs/verificacao.md](docs/verificacao.md) · [guia de migração](docs/migracao-rules.md)

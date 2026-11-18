@@ -60,7 +60,7 @@
 <text x="71" y="793" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Abre PR; nunca envia para main</text>
 <text x="71" y="815" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Nada do repositório é executado sozinho</text>
 <rect x="555" y="693" width="490" height="140" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
-<text x="571" y="723" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Ultron · segunda-feira 00:00</text>
+<text x="571" y="723" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Spock · segunda-feira 00:00</text>
 <text x="571" y="749" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Tokens por agente, skill e atividade</text>
 <text x="571" y="771" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Metas: ≤ 6 turnos sem escrita/arquivo</text>
 <text x="571" y="793" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">e ≤ 120k de contexto médio por resposta</text>

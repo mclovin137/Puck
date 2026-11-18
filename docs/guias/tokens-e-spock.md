@@ -1,4 +1,4 @@
-# Economia de tokens e Ultron
+# Economia de tokens e Spock
 
 Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras normativas: [agents/rules.md](../../agents/rules.md).
 
@@ -24,7 +24,7 @@ Linha de base: `python3 agents/scripts/monitor-tokens.py --somente-relatorio --j
 
 ## Monitoramento local de tokens
 
-O Ultron é o analista de IA do fluxo. O agente `ultron` (Claude e Codex) consulta métricas existentes sob demanda: Haiku/Luna, esforço medium e sem escrita. O coletor Python roda sem modelo, rede ou serviço novo, no fim de sessão pelo hook de sincronização já existente e na rotina diária. Em branch de trabalho, a sincronização automática coleta métricas e não exporta, commita ou envia alterações; publicação desta branch continua explícita.
+O Spock é o analista de IA do fluxo. O agente `spock` (Claude e Codex) consulta métricas existentes sob demanda: Haiku/Luna, esforço medium e sem escrita. O coletor Python roda sem modelo, rede ou serviço novo, no fim de sessão pelo hook de sincronização já existente e na rotina diária. Em branch de trabalho, a sincronização automática coleta métricas e não exporta, commita ou envia alterações; publicação desta branch continua explícita.
 
 ```bash
 python3 ~/.agents/scripts/monitor-tokens.py --dias 7
@@ -35,9 +35,9 @@ Dados em `${XDG_STATE_HOME:-~/.local/state}/Puck/tokens/usage.sqlite3`, fora do 
 
 A primeira coleta importa o histórico suportado disponível; as seguintes leem incrementalmente. Cobertura, formatos antigos ausentes, campos desconhecidos e linhas inválidas são limites explícitos. As métricas não comprovam economia antes de comparação entre tarefas equivalentes concluídas. O monitor não mantém um agente LLM em execução contínua.
 
-## Análise semanal Ultron de tokens
+## Análise semanal Spock de tokens
 
-Às segundas-feiras à meia-noite (America/Sao_Paulo), o timer `Puck-tokens-semanal.timer` consulta somente agregados do coletor local em janelas móveis de 24 horas e 7 dias. O Ultron usa Codex `gpt-6-luna` em esforço `medium`, em execução efêmera e sandbox `read-only`, com entrada agregada mínima e saída limitada a JSON validado. Sem métricas ou achados sustentados, registra o resultado localmente e não abre PR.
+Às segundas-feiras à meia-noite (America/Sao_Paulo), o timer `Puck-tokens-semanal.timer` consulta somente agregados do coletor local em janelas móveis de 24 horas e 7 dias. O Spock usa Codex `gpt-6-luna` em esforço `medium`, em execução efêmera e sandbox `read-only`, com entrada agregada mínima e saída limitada a JSON validado. Sem métricas ou achados sustentados, registra o resultado localmente e não abre PR.
 
 Com achados, prepara `docs/analises/tokens/AAAA-MM-DD.md` em branch semanal criada de `origin/main`; aplica gitleaks e a guarda habitual antes de push e abertura da PR. A mesma semana é idempotente: PR existente, branch local/remota existente ou publicação concorrente não é sobrescrita. Erros e eventos são registrados sem prompts, saídas do modelo, IDs ou tokens de autenticação em `${XDG_STATE_HOME:-~/.local/state}/Puck/tokens/semanal/`. Execução de diagnóstico sem modelo: `python3 ~/.agents/scripts/auditar-tokens-semanal.py --dry-run`.
 

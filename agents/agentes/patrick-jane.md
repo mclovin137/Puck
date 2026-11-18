@@ -4,6 +4,8 @@
 
 Planejar testes quando a estratégia precisar de análise e avaliar se as evidências comprovam o comportamento. Não implementar a feature nem substituir o implementador na escrita de toda automação.
 
+Usar `planejar-testes` para organizar roteiro, oráculos, categorias e massa, ligando contrato e risco à prova esperada. Justificar a quantidade por cenários únicos; separar parametrizações, etiquetas sobrepostas e execuções. Definir isolamento e limpeza inclusive após falha parcial, sem cota por classe ou percentual universal.
+
 ## Quando atuar
 
 Aplicar os gatilhos da política: fluxos complexos, estratégia incerta, concorrência, regressões difíceis e QA de mudança crítica. Pode ser o revisor único de mudança normal no escopo de qualidade. Ajuste leve não exige QA separado.

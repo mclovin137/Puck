@@ -27,8 +27,8 @@ def aggregate(days=7):
             "codex": {"eventos": 4, "linhas_invalidas": 0},
             "claude": {"eventos": 2, "linhas_invalidas": 1}}},
         "por_config": [{"cliente": "codex", "modelo": "gpt-6-luna", "esforco": "medium",
-                        "papel": "ultron", "respostas": 4, "tokens": tokens()}],
-        "por_agente": [{"cliente": "codex", "agente": "ultron", "respostas": 4,
+                        "papel": "spock", "respostas": 4, "tokens": tokens()}],
+        "por_agente": [{"cliente": "codex", "agente": "spock", "respostas": 4,
                         "tokens": tokens(), "qualidade": {"amostras": 2, "aceitos": 1}}],
         "por_tarefa": [{"cliente": "codex", "categoria": "desconhecida", "respostas": 4,
                         "tokens": tokens(), "qualidade": {"amostras": 2, "aceitos": 1,
@@ -360,7 +360,7 @@ class AuditarTokensSemanalTests(unittest.TestCase):
         self.assertIn(" -I ", exec_line)
         self.assertNotIn("__REPO__", service)
         # Layout instalado: apoio sob ~/.agents, monitor instalado, config do scanner lida do git (origin/main).
-        self.assertEqual(routine.SUPPORT, routine.AGENTS_ROOT / "agentes/ultron/tokens-semanal")
+        self.assertEqual(routine.SUPPORT, routine.AGENTS_ROOT / "agentes/spock/tokens-semanal")
         self.assertEqual(routine.MONITOR, Path.home() / ".agents/scripts/monitor-tokens.py")
         self.assertTrue(routine.GITLEAKS_CONFIG_REF.startswith("origin/main:"))
         self.assertIn("core.hooksPath=/dev/null", routine.NO_HOOKS)
@@ -393,12 +393,12 @@ class AuditarTokensSemanalTests(unittest.TestCase):
         import subprocess
         if not shutil.which("systemd-analyze"):
             self.skipTest("parser systemd não disponível no host")
-        with tempfile.TemporaryDirectory(prefix="ultron systemd ") as tmp:
+        with tempfile.TemporaryDirectory(prefix="spock systemd ") as tmp:
             root = Path(tmp) / "config repo"
             root.mkdir()
             service = (routine.ROOT / "infra/systemd/puck-tokens-semanal.service").read_text()
             service = service.replace("__HOME__", str(Path.home())).replace("__REPO__", str(root)).replace("__BIN_DIR__", "/usr/bin")
-            unit = Path(tmp) / "ultron-path-regression.service"
+            unit = Path(tmp) / "spock-path-regression.service"
             unit.write_text(service)
             result = subprocess.run(["systemd-analyze", "verify", str(unit)], capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stderr)

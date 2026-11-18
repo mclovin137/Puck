@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="941" viewBox="0 0 1100 941" role="img" aria-labelledby="title desc">
 <title id="title">Fluxo por versão</title>
-<desc id="desc">Roadmap com versões de até 10 tasks; PRs de até 30 arquivos para dev com CI rápida; PR de promoção dev para main com CI completa e revisão por agentes; release.</desc>
+<desc id="desc">Roadmap com versões de até 10 tasks; PRs de até 30 arquivos para dev com CI rápida; PR de promoção dev para main com CI completa, revisão humana e dos agentes; publicação autorizada.</desc>
 <defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
 <rect width="1100" height="941" fill="#0a1425"/>
 <text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
@@ -16,7 +16,7 @@
 <rect x="565" y="213" width="480" height="112" rx="14" stroke="#a27bff" fill="#0f1e36" stroke-width="2"/>
 <text x="581" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Planejamento (uma vez por versão)</text>
 <text x="581" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Sherlock: escopo e aceite  ·  Yoda: arquitetura</text>
-<text x="581" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Zima Blue: padrão visual  ·  Leonardo: diagramas</text>
+<text x="581" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Zima Blue: padrão visual  ·  Tyrion: comunicação e C4</text>
 <text x="581" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Ideia ampla: perguntas abertas, prontidão, lentes (≤ 3)</text>
 <text x="55" y="360" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">IMPLEMENTAÇÃO → DEV (CADA PR: ATÉ 30 ARQUIVOS)</text>
 <line x1="55" y1="372" x2="1045" y2="372" stroke="#61a1ff" stroke-opacity="0.35"/>
@@ -45,18 +45,18 @@
 <rect x="55" y="583" width="335" height="128" rx="14" stroke="#f0a33a" fill="#0f1e36" stroke-width="2"/>
 <text x="71" y="613" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">CI completa</text>
 <text x="71" y="639" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">code · security · test · architecture</text>
-<text x="71" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">gate fail-closed</text>
+<text x="71" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">gate fail-closed; depois revisão humana</text>
 <text x="71" y="683" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">pentest pela label (dono)</text>
 <rect x="410" y="583" width="335" height="128" rx="14" stroke="#ff6b6b" fill="#0f1e36" stroke-width="2"/>
 <text x="426" y="613" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Revisão especializada</text>
-<text x="426" y="639" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Uma rodada combinada: revisão + QA</text>
-<text x="426" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Neo · Mr. Robot · Jarvis pela superfície</text>
+<text x="426" y="639" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Após revisão humana: revisão + QA</text>
+<text x="426" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Especialistas conforme a superfície</text>
 <text x="426" y="683" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Máx. 2 rodadas; a 2ª só no delta</text>
 <rect x="765" y="583" width="280" height="128" rx="14" stroke="#3fb68b" fill="#0f1e36" stroke-width="2"/>
-<text x="781" y="613" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Release</text>
-<text x="781" y="639" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Merge em main (autorizado)</text>
-<text x="781" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Tag automática (CI verde)</text>
-<text x="781" y="683" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Deploy pelo CI/CD do projeto</text>
+<text x="781" y="613" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Versão</text>
+<text x="781" y="639" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Merge main: autorização explícita</text>
+<text x="781" y="661" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Tag após merge e CI verde</text>
+<text x="781" y="683" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Release/deploy: autorização própria</text>
 <line x1="391" y1="647" x2="409" y2="647" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>
 <line x1="746" y1="647" x2="764" y2="647" stroke="#61a1ff" stroke-width="2" marker-end="url(#ponta)"/>
 <text x="55" y="750" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">REGRAS QUE MANTÊM O FLUXO LEVE</text>
@@ -64,6 +64,6 @@
 <text x="75" y="793" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Validação mecânica é da CI; o revisor lê o relatório e não reexecuta.</text>
 <text x="75" y="819" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Achado baixo não reabre rodada: vira pendência da próxima versão.</text>
 <text x="75" y="845" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Achado: contestar, escalar, corrigir ou descartar; revisor que não rodou é "não executado", nunca "sem achados".</text>
-<text x="75" y="871" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Ultron).</text>
+<text x="75" y="871" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Spock).</text>
 <text x="75" y="897" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Segurança, testes críticos e estabilidade não entram no corte de custo.</text>
 </svg>

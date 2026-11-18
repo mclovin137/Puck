@@ -1,5 +1,9 @@
 # Governança de agentes de IA
 
+## Agentes e subagentes
+
+Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Cada um responde por seu domínio; Oráculo coordena as dependências entre áreas. **Subagentes** — Severino, Mr. Robot, Jarvis e Spock, acionados para execução ou análise específica no seu escopo. Modelos, esforços e permissões permanecem os atuais. O mecanismo de chamada nativa disponível em cada cliente é preservado; esta organização não cria execução automática no Puck IA.
+
 A política canônica está em [agents/rules.md](../agents/rules.md). O [AGENTS.md](../agents/AGENTS.md) aponta para ela; este documento e o SVG servem à navegação.
 
 ![Mapa da governança](assets/governanca-agentes.svg)
@@ -17,10 +21,10 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 | Neo | Diagnóstico e segurança contextual |
 | Jarvis | Operação, recuperação e liberação |
 | Sherlock | Problema, valor, recorte e aceite |
-| Zima Blue | UX/UI, Figma, estados e acessibilidade |
-| Leonardo da Vinci | Diagramas necessários e fundamentados |
+| Zima Blue | Responsável principal por UX/UI: experiência, direção visual, Figma, estados e acessibilidade |
+| Tyrion | Comunicação, documentação, artefatos e C4 com fontes verificáveis |
 | Mr. Robot | Pentest e validação ofensiva: CI/CD de pentest e testes pela tela, com mapa e triagem do Neo |
-| Ultron | Analista de IA: métricas de tokens, qualidade observada e propostas de melhoria |
+| Spock | Analista de IA: métricas de tokens, qualidade observada e propostas de melhoria |
 
 | Nível | Validação |
 | --- | --- |
@@ -38,11 +42,11 @@ Segredos, integridade, independência da revisão e evidência verdadeira perman
 
 Para projetos com regras antigas, seguir o [guia de migração](migracao-rules.md); instalação global não modifica regras nem CI locais. Atualizar este mapa/SVG quando mudar a política ou o conjunto de papéis.
 
-## Ultron e economia de tokens
+## Spock e economia de tokens
 
 Esforço máximo medium. Reutilizar contexto útil no mesmo bloco; tarefas independentes no Codex recebem briefing autocontido, sem histórico integral por rotina. O coletor guarda somente metadados locais e não faz chamadas a modelo.
 
-Às segundas-feiras, 00:00 America/Sao_Paulo, a rotina do Ultron analisa agregados e prepara PR de achados no Puck quando houver evidência. O documento inclui métricas por agente/tarefa/skill quando disponíveis, assertividade com amostras e método, logs sanitizados e propostas verificáveis. Lacunas ficam explícitas; associação com skill não é atribuição causal de custo. Sem merge automático nem divulgação de conversas.
+Às segundas-feiras, 00:00 America/Sao_Paulo, a rotina do Spock analisa agregados e prepara PR de achados no Puck quando houver evidência. O documento inclui métricas por agente/tarefa/skill quando disponíveis, assertividade com amostras e método, logs sanitizados e propostas verificáveis. Lacunas ficam explícitas; associação com skill não é atribuição causal de custo. Sem merge automático nem divulgação de conversas.
 
 ## Sincronização da configuração
 

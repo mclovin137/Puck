@@ -46,12 +46,14 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 
 ## Fluxo por versão: testes em todo PR, revisão na promoção
 
+**Alinhamento do dono — 18/11/2026:** planejar o bloco de forma detalhada antes de implementar, fechando requisitos, alternativas, fronteiras, riscos, testes e critérios de aceite para reduzir redescobertas. Implementar em fatias ágeis e usar ao máximo CI/CD e scripts determinísticos para as verificações mecânicas. Na promoção para `main`/`master`, a ordem é **CI/scripts → revisão humana → revisão dos agentes**, concentrada nas decisões e riscos que a automação não resolve. A revisão humana obrigatória é na promoção, não em toda PR para `dev`; os gates e a exceção curta do Neo continuam válidos em `dev`. Evidência válida não é reexecutada apenas para mudar o revisor.
+
 **Princípio:** concentrar as verificações pesadas na promoção `dev → main`, em vez de revisar tudo a cada task. O planejamento especializado orienta a implementação, os testes automatizados validam continuamente e a revisão por agentes acontece na entrega de versão.
 
 **Branches**
 
 - **`dev`:** integração contínua das tasks. PR para `dev` roda só a **CI rápida** (`ci-rapida.yml`): testes automatizados obrigatórios do projeto, varredura de segredos e limite de tamanho do PR. Não aciona agentes de revisão. O merge exige a CI rápida verde.
-- **`main`:** versão estável e referência de release. O **PR de promoção `dev → main`** roda a **CI completa** (code/security/test/architecture review, gate; `pentest.yml` pela label quando aplicável) e a **revisão pelos agentes especializados**. Merge só com todas as verificações obrigatórias aprovadas; o deploy segue o CI/CD do projeto.
+- **`main`:** versão estável e referência de release. O **PR de promoção `dev → main`** roda a **CI completa** (code/security/test/architecture review, gate; `pentest.yml` pela label quando aplicável) seguida de **revisão humana e revisão pelos agentes especializados**, nessa ordem. Merge só com todas as verificações obrigatórias aprovadas; o deploy segue o CI/CD do projeto.
 
 **Roadmap e tasks**
 
@@ -68,14 +70,14 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 
 **Exceção de segurança.** PR para `dev` que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva recebe uma rodada curta do Neo antes do merge. A autorização de merge dos PRs de uma versão pode ser dada pelo dono uma vez, ao abrir a versão, para PRs com a CI rápida verde.
 
-**Fluxo resumido:** planejamento multiagente → implementação → PR `dev` → testes → task concluída → PR `dev → main` → revisão especializada + CI completa → release.
+**Fluxo resumido:** planejamento multiagente → implementação → PR `dev` → testes → task concluída → PR `dev → main` → CI/scripts → revisão humana → revisão especializada → promoção autorizada → publicação autorizada.
 
 **Regras de otimização**
 
 - **Validação mecânica é da CI.** Tudo que um script verifica (sintaxe, links, testes, inventário, permissões, segredos, fronteiras, tamanho do PR) vira check, não pedido de revisor. O revisor lê o relatório da CI e não reexecuta o que ela já provou.
 - Reutilizar decisões arquiteturais do planejamento; não repetir análises já feitas, exceto com alteração relevante; evitar acionar agentes sem necessidade; documentação só quando houver necessidade real.
 - **Achado baixo não reabre rodada:** vira pendência da versão seguinte ou é corrigido junto quando barato. Após duas rodadas sem resolver bloqueante, parar e levar ao usuário.
-- **Meta de equilíbrio:** no máximo 30–40% do esforço em planejamento e revisão; medida pelo workflow `metricas-fluxo` (horas até o merge, commits depois da abertura do PR, falhas de CI, participação de documentação, até 40% dos arquivos) e pelo Ultron (tokens por atividade e agente). Acompanhamento, não gate.
+- **Meta de equilíbrio:** no máximo 30–40% do esforço em planejamento e revisão; medida pelo workflow `metricas-fluxo` (horas até o merge, commits depois da abertura do PR, falhas de CI, participação de documentação, até 40% dos arquivos) e pelo Spock (tokens por atividade e agente). Acompanhamento, não gate.
 - **Segurança, testes críticos e estabilidade não entram no corte de custo.** O que sai do PR de implementação é a repetição (pipeline completo e revisão por agente); a varredura de segredos continua em todo PR, a guarda local de push continua, a exceção de segurança continua antes do merge em `dev` e nada não revisado chega a `main`.
 - **Hotfix** de produção ou vulnerabilidade crítica é uma versão PATCH própria, com revisão curta do Neo antes da tag.
 - **Dependências:** a rotina diária de auditoria abre PR de atualização para `dev`; vulnerabilidade crítica também gera PR para `main` (ver `agents/templates/ci/dependencias/`).
@@ -89,7 +91,7 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 - Esforços permitidos nesta configuração: `low` e `medium`; `medium` é o teto. Use `low` para tarefas mecânicas quando a ferramenta permitir e a qualidade esperada não cair. Não aumente a configuração global medium por rotina.
 - **Exceção de segurança:** Neo e Mr. Robot usam `high` (Mr. Robot também em Opus no Claude, por decisão do dono), pois só são acionados por gatilho de segurança/controles, diagnóstico difícil ou pentest dedicado. Nenhum outro adaptador passa de medium (Patrick Jane só sobe a `high` por elevação na ficha de delegação em mudança crítica, nunca fixo no adaptador); `manutencao/verificar-config.py` impõe a exceção nos TOML do Codex e `test_config_economia.py` nos adaptadores Claude.
 - Sessão principal (Oráculo) no Claude: Sonnet por padrão em `clientes/claude/settings.json`; trocar para Opus (`/model`) na sessão que classificar mudança crítica ou decidir arquitetura difícil. A sessão principal concentra cerca de 2/3 do consumo observado; o modelo dela pesa mais que o dos subagentes.
-- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda, Neo e Mr. Robot (análise arquitetural, segurança e pentest) e à elevação de modelo de Severino e Patrick Jane em mudança crítica, registrada na ficha de delegação. QA, Leonardo da Vinci, Jarvis, Sherlock e Zima Blue usam Sonnet em medium quando acionados.
+- Claude: Severino usa Sonnet em medium para implementação; agentes próprios ficam em no máximo medium. Opus fica reservado a Yoda, Neo e Mr. Robot (análise arquitetural, segurança e pentest) e à elevação de modelo de Severino e Patrick Jane em mudança crítica, registrada na ficha de delegação. QA, Tyrion, Jarvis, Sherlock e Zima Blue usam Sonnet em medium quando acionados.
 - Codex: Severino usa Luna em medium; especialistas usam Sol em medium (Neo e Mr. Robot em high). Manter essa escolha proporcional à tarefa.
 - Agentes genéricos (`worker`, `general-purpose`, `default`, `Explore`, `Plan`) só para busca ou tarefa sem papel; usam o modelo e o esforço da sessão principal (Claude: sonnet/medium; Codex: `config.toml`, sol/medium), nunca acima de medium, e não valem como revisor independente. Não usá-los quando houver papel próprio; agentes legados de projetos (ex.: `backend-dev`, `qa`) devem ser migrados com `adequar-projeto`.
 - Escolha modelo e esforço no começo de cada bloco de trabalho, pelo risco e pela competência. Evite repetir decisões de configuração durante fatias do mesmo bloco.
@@ -106,9 +108,14 @@ Uma dependência não implica crítica automaticamente; avaliar privilégios, or
 | Neo | Entrada não confiável, autorização, segredos, dependências, hooks, permissões ou redução de checks; mapa de superfície e triagem de achados do pentest |
 | Mr. Robot | Pentest pedido em sessão dedicada, criação/alteração do CI/CD de pentest, release com superfície nova ou revalidação de vulnerabilidade corrigida; nunca em toda tarefa |
 | Jarvis | Ambiente, publicação, recuperação, observabilidade, recursos ou custo |
-| Leonardo da Vinci | Diagrama necessário para esclarecer topologia/fluxo; somente níveis apoiados pelas fontes |
+| Tyrion | Comunicação, documentação, relatórios e artefatos; C4 somente com fontes suficientes |
+| McQueen | Análise consultiva de desempenho de CPU, memória, I/O e concorrência; questões de consultas/dados seguem para Atlas |
+| Atlas | Análise consultiva de bancos SQL/NoSQL, consultas, índices, transações e desempenho de banco |
+| Hórus | Desenho consultivo de sinais de observabilidade (logs, métricas, traces, SLI e SLO); Jarvis opera os sinais |
 
 Um especialista pode ser o único revisor, inclusive em mudança crítica quando cobre a superfície; não convocar vários agentes para preencher uma tabela. Agentes de leitura não implementam. Testes podem ser escritos/executados pelo implementador; QA independente avalia estratégia, suficiência e evidências sem precisar repetir tudo.
+
+McQueen, Atlas e Hórus são subagentes consultivos somente leitura: não implementam features ou migrations, não alteram produção nem criam custos; não executam benchmarks, varreduras externas ou cargas de teste por rotina. Recomendações distinguem hipóteses de medições observadas. McQueen encaminha questões de bancos a Atlas. Hórus desenha sinais; Jarvis cuida da operação. Yoda integra pareceres em trade-offs arquiteturais sem repetir essas análises.
 
 Refinar uma vez por versão (ou bloco), só quando houver ambiguidade material, com objetivo e aceite comuns; manter o mesmo agente responsável ao longo do bloco quando isso evitar reexplicar contexto; complementar somente com mudança material de risco/escopo. Planejar por resultado verificável quando houver dependências ou vários passos; não exigir microtarefas cronometradas, commit por passo ou arquivo de plano. Pedido claro e local segue direto.
 
@@ -142,7 +149,7 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 - Delegar só quando o ganho (paralelismo, independência, contexto isolado) superar o custo de começar do zero; briefing autocontido e curto, com arquivos e critério de pronto, para o agente não reexplorar.
 - Pedir ao subagente saída curta e estruturada; logs e evidências longas em arquivo.
 
-**Acompanhamento (Ultron, não é gate):** `turnos_sem_escrita_por_arquivo_escrito` ≤ 6 e `contexto_medio_por_resposta` ≤ 120k por cliente; acima disso, o relatório semanal aponta a prática a aplicar.
+**Acompanhamento (Spock, não é gate):** `turnos_sem_escrita_por_arquivo_escrito` ≤ 6 e `contexto_medio_por_resposta` ≤ 120k por cliente; acima disso, o relatório semanal aponta a prática a aplicar.
 
 ## Interação, artefato e revisão
 
@@ -246,8 +253,11 @@ Definir incremento de versão pela política do produto, sem impor SemVer a proj
 
 Seguir o [guia de migração](https://github.com/mclovin137/Puck/blob/main/docs/migracao-rules.md) do repositório Puck para adequar um projeto existente. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
 
-## Métricas do fluxo e Ultron
+## Métricas do fluxo e Spock
 
-O Ultron consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito. Ajuste de fluxo que declarar janela de validação é acompanhado pelo Ultron com métricas já existentes (ver `agentes/ultron.md`); o relatório informa associação, não causa.
+O Spock consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito. Ajuste de fluxo que declarar janela de validação é acompanhado pelo Spock com métricas já existentes (ver `agentes/spock.md`); o relatório informa associação, não causa.
 
 A rotina autorizada roda segunda-feira 00:00 America/Sao_Paulo, Luna/medium, e prepara somente relatório/PR de achados sustentados no Puck. Não aplica correções, faz merge, expõe conversas ou troca destino Git por inferência.
+
+
+Autorização permanente do dono (17/11/2026): nos projetos desenvolvidos com Puck IA, merges de PRs para `dev` estão autorizados após testes, CI e revisões exigidas. A promoção de versão para `main` ou `master` continua exigindo autorização explícita. Não dispensa gates nem autoriza release, deploy, push forçado, custo novo ou ações destrutivas.

@@ -1,0 +1,4 @@
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+sandbox_mode = "read-only"
+developer_instructions = "Definição canônica: ~/.agents/agentes/mcqueen.md. Leia-a e siga-a. Atua somente em análise consultiva de desempenho; encaminha consultas e dados ao Atlas. Não implementa nem executa benchmarks ou varreduras externas por rotina. Siga as regras do projeto. Todo output em pt-BR. Antes de agir, aplique a Verificação de chamada de ~/.agents/agentes/README.md (briefing completo, papel correto, ficha no relatório)."

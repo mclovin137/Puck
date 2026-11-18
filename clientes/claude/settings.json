@@ -1,5 +1,6 @@
 {
   "model": "sonnet",
+  "effortLevel": "medium",
   "env": {
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
   },
@@ -129,6 +130,16 @@
       }
     ],
     "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 __HOME__/.agents/scripts/documentar-projeto.py --cliente claude",
+            "timeout": 5
+          }
+        ]
+      },
       {
         "matcher": "",
         "hooks": [

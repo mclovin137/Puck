@@ -11,7 +11,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── AGENTS.md              ← instruções globais únicas
 │     ├── ~/.claude/CLAUDE.md   (link)
 │     └── ~/.codex/AGENTS.md    (link)
-├── agentes/               ← definições canônicas dos 11 papéis (neo/ e ultron/ com material de apoio)
+├── agentes/               ← definições canônicas dos 11 papéis (neo/ e spock/ com material de apoio)
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
 ├── skills/                ← 28 skills globais
@@ -103,7 +103,7 @@ systemctl --user status Puck-sincronizar.service
 systemctl --user start Puck-sincronizar.service
 ```
 
-A agenda diária usa o fuso do host e atraso aleatório de até 15 minutos. `Persistent=true` recupera uma execução perdida quando o host volta. Logs: `~/.local/state/Puck/sincronizar-diario.log` e `sincronizar.log`. A rotina semanal do Ultron é separada e usa explicitamente `America/Sao_Paulo`.
+A agenda diária usa o fuso do host e atraso aleatório de até 15 minutos. `Persistent=true` recupera uma execução perdida quando o host volta. Logs: `~/.local/state/Puck/sincronizar-diario.log` e `sincronizar.log`. A rotina semanal do Spock é separada e usa explicitamente `America/Sao_Paulo`.
 
 ## Manutenção
 

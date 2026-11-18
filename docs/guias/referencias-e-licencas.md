@@ -43,4 +43,4 @@ Na revisão de segurança o Neo carrega a skill `security-audit`. No pentest ele
 | Skills `ai-memory-*` | Ferramenta ai-memory |
 
 
-Os identificadores nativos são `sherlock` nos dois clientes, `leonardo-da-vinci` no Claude e `leonardo_da_vinci` no Codex. Ultron permanece `ultron`. A instalação remove os arquivos gerenciados dos nomes anteriores após criar backup; as métricas históricas conservam `produto` e `c4_diagram_generator`. Reinicie os clientes para carregar os novos nomes.
+Os identificadores nativos são `sherlock` nos dois clientes, `tyrion` nos dois clientes. Spock usa `spock` nos dois clientes. A instalação remove os arquivos gerenciados dos nomes anteriores após criar backup; as métricas históricas conservam `produto`, `c4_diagram_generator`, `leonardo-da-vinci` e `leonardo_da_vinci`. Métricas antigas também conservam `ultron`; o identificador técnico da branch semanal `automation/ultron-tokens-*` é preservado para evitar duplicar a mesma semana durante a troca de nome. Reinicie os clientes para carregar os novos nomes.

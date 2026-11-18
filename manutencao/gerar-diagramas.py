@@ -72,14 +72,14 @@ def contar(padrao: str) -> int:
 # ---------------------------------------------------------------- fluxo por versão
 def fluxo_versao(saida: Path):
     s = Svg("Fluxo por versão", "Roadmap com versões de até 10 tasks; PRs de até 30 arquivos para dev com CI rápida; "
-            "PR de promoção dev para main com CI completa e revisão por agentes; release.")
+            "PR de promoção dev para main com CI completa, revisão humana e dos agentes; publicação autorizada.")
     y = s.cabecalho("Testes em todo PR · revisão pesada só na promoção dev → main")
     s.secao(y, "ROADMAP → VERSÃO (SPRINT SEM DATA)")
     s.caixa(55, y + 28, 480, 112, "Roadmap = lista de versões", [
         "Cada versão: até 10 tasks pequenas e coesas", "Aceite, dependências, testes e decisões de arquitetura",
         "Planejamento por agentes especializados"], AZUL)
     s.caixa(565, y + 28, 480, 112, "Planejamento (uma vez por versão)", [
-        "Sherlock: escopo e aceite  ·  Yoda: arquitetura", "Zima Blue: padrão visual  ·  Leonardo: diagramas",
+        "Sherlock: escopo e aceite  ·  Yoda: arquitetura", "Zima Blue: padrão visual  ·  Tyrion: comunicação e C4",
         "Ideia ampla: perguntas abertas, prontidão, lentes (≤ 3)"], ROXO)
     y2 = y + 175
     s.secao(y2, "IMPLEMENTAÇÃO → DEV (CADA PR: ATÉ 30 ARQUIVOS)")
@@ -96,15 +96,15 @@ def fluxo_versao(saida: Path):
     s.t(75, y2 + 158, "Exceção de segurança: PR que toca autorização, segredos, hooks, permissões, CI ou migração destrutiva ganha rodada curta do Neo. Sessão longa (≥200 respostas): handoff e sessão nova.", 14, 400, VERMELHO)
     y3 = y2 + 195
     s.secao(y3, "PROMOÇÃO DEV → MAIN (UMA VEZ POR VERSÃO)")
-    s.caixa(55, y3 + 28, 335, 128, "CI completa", ["code · security · test · architecture", "gate fail-closed", "pentest pela label (dono)"], LARANJA)
-    s.caixa(410, y3 + 28, 335, 128, "Revisão especializada", ["Uma rodada combinada: revisão + QA", "Neo · Mr. Robot · Jarvis pela superfície", "Máx. 2 rodadas; a 2ª só no delta"], VERMELHO)
-    s.caixa(765, y3 + 28, 280, 128, "Release", ["Merge em main (autorizado)", "Tag automática (CI verde)", "Deploy pelo CI/CD do projeto"], VERDE)
+    s.caixa(55, y3 + 28, 335, 128, "CI completa", ["code · security · test · architecture", "gate fail-closed; depois revisão humana", "pentest pela label (dono)"], LARANJA)
+    s.caixa(410, y3 + 28, 335, 128, "Revisão especializada", ["Após revisão humana: revisão + QA", "Especialistas conforme a superfície", "Máx. 2 rodadas; a 2ª só no delta"], VERMELHO)
+    s.caixa(765, y3 + 28, 280, 128, "Versão", ["Merge main: autorização explícita", "Tag após merge e CI verde", "Release/deploy: autorização própria"], VERDE)
     s.linha(391, y3 + 92, 409, y3 + 92); s.linha(746, y3 + 92, 764, y3 + 92)
     s.secao(y3 + 195, "REGRAS QUE MANTÊM O FLUXO LEVE")
     for i, l in enumerate(["Validação mecânica é da CI; o revisor lê o relatório e não reexecuta.",
                            "Achado baixo não reabre rodada: vira pendência da próxima versão.",
                            "Achado: contestar, escalar, corrigir ou descartar; revisor que não rodou é \"não executado\", nunca \"sem achados\".",
-                           "Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Ultron).",
+                           "Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Spock).",
                            "Segurança, testes críticos e estabilidade não entram no corte de custo."]):
         s.t(75, y3 + 238 + i * 26, "• " + l, 15)
     s.salvar(saida / "fluxo-versao.svg", y3 + 386)
@@ -113,7 +113,7 @@ def fluxo_versao(saida: Path):
 # ---------------------------------------------------------------- agentes
 def agentes(saida: Path):
     n = contar("agents/agentes/*.md") - 1  # sem README
-    s = Svg("Agentes", f"{n} papéis agrupados por fase do fluxo: planejar, implementar, validar a versão e observar; "
+    s = Svg("Agentes", f"{n} papéis agrupados por fase do fluxo: planejar, analisar, implementar, validar e observar; "
             "modelos e esforço por cliente.")
     y = s.cabecalho(f"{n} papéis · um por vez · acionados por gatilho, sem trio universal")
     s.caixa(250, y, 600, 84, "Oráculo · sessão principal", ["Classifica o risco, decide quem entra e conduz a entrega"], AZUL, CARD, 22)
@@ -121,13 +121,16 @@ def agentes(saida: Path):
         ("PLANEJAR", ROXO, [("Sherlock", "problema, escopo e aceite", "Sonnet · Sol"),
                             ("Yoda", "arquitetura, ADRs, fronteiras", "Opus · Sol"),
                             ("Zima Blue", "UX/UI, padrão visual, Figma", "Sonnet · Sol"),
-                            ("Leonardo da Vinci", "diagramas C4 de várias fontes", "Sonnet · Sol")]),
+                            ("Tyrion", "comunicação, docs e C4", "Sonnet · Sol")]),
         ("IMPLEMENTAR", VERDE, [("Severino", "código, testes e docs afetadas", "Sonnet · Luna"),
                                 ("Jarvis", "pipeline, deploy, recuperação", "Sonnet · Sol")]),
         ("VALIDAR A VERSÃO", VERMELHO, [("Neo", "segurança, superfície, triagem", "Opus · Sol · high"),
                                         ("Mr. Robot", "pentest pela tela e ZAP", "Opus · Sol"),
                                         ("Patrick Jane", "estratégia de testes e QA", "Sonnet · Sol")]),
-        ("OBSERVAR", AZUL, [("Ultron", "tokens por agente e atividade", "Haiku · Luna")]),
+        ("ANALISAR", AZUL, [("McQueen", "CPU, memória, I/O, concorrência", "Sonnet · Sol"),
+                             ("Atlas", "SQL/NoSQL, consultas e transações", "Sonnet · Sol"),
+                             ("Hórus", "logs, métricas, traces, SLI/SLO", "Sonnet · Sol"),
+                             ("Spock", "tokens por agente e atividade", "Haiku · Luna")]),
     ]
     yy = y + 120
     for nome, cor, itens in fases:
@@ -153,9 +156,9 @@ def agentes(saida: Path):
 # ---------------------------------------------------------------- skills
 GRUPOS = [
     ("Entender e decidir", AZUL, ["refinar-tarefa", "mapear-codebase", "iss-audit", "grilling", "deep-research", "explorar-ideia", "contexto-tarefa"]),
-    ("Documentar", ROXO, ["gerar-prd", "gerar-hld", "gerar-adr", "humanizer"]),
+    ("Documentar", ROXO, ["documentar-projeto", "gerar-prd", "gerar-hld", "gerar-adr", "humanizer"]),
     ("Construir", VERDE, ["padroes-backend", "tdd-workflow", "criar-migration", "e2e-testing", "agent-browser", "padrao-visual", "planejar-implementacao", "depurar-sistematicamente"]),
-    ("Validar e entregar", LARANJA, ["entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
+    ("Validar e entregar", LARANJA, ["planejar-testes", "entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
     ("Segurança ofensiva", VERMELHO, ["pentest"]),
     ("Projeto e memória", TIT, ["adequar-projeto", "ai-memory-retrieval", "ai-memory-handoff", "ai-memory-durable-pages", "paralelizar-agentes", "escrever-skills"]),
 ]
@@ -218,7 +221,7 @@ def ci_cd(saida: Path):
     y3 = y2 + 225
     s.secao(y3, "CONFIGURAÇÃO DE IA (ESTE REPOSITÓRIO)")
     s.caixa(55, y3 + 28, 490, 140, "Sincronização · diária", ["Exporta a máquina numa worktree", "gitleaks com a config de origin/main", "Abre PR; nunca envia para main", "Nada do repositório é executado sozinho"], ROXO)
-    s.caixa(555, y3 + 28, 490, 140, "Ultron · segunda-feira 00:00", ["Tokens por agente, skill e atividade", "Metas: ≤ 6 turnos sem escrita/arquivo", "e ≤ 120k de contexto médio por resposta", "PR de achados; sem merge automático"], AZUL)
+    s.caixa(555, y3 + 28, 490, 140, "Spock · segunda-feira 00:00", ["Tokens por agente, skill e atividade", "Metas: ≤ 6 turnos sem escrita/arquivo", "e ≤ 120k de contexto médio por resposta", "PR de achados; sem merge automático"], AZUL)
     s.t(55, y3 + 200, "Todos os workflows: permissions mínimas · ações por SHA imutável · persist-credentials false · sem LLM nos checks.", 14, 700, TIT)
     s.salvar(saida / "ci-cd.svg", y3 + 235)
 

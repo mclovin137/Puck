@@ -8,7 +8,7 @@ enabled = true
 enabled = true
 
 [agents.yoda]
-description = "Arquiteto — define a arquitetura, valida se ela está sendo seguida, escolhe entre ferramentas e mantém o domínio fiel à especificação. Delegue para escrever ou atualizar o HLD, revisar desenho detalhado, escrever ADR, decidir estrutura ou tecnologia, definir camadas de DDD, fronteiras de módulo e direção de dependências, analisar trade-offs deixando o custo explícito, e auditar PR que cria, move ou acopla módulos. Também quando houver overengineering ou abstração prematura a cortar, ou lacuna de domínio a marcar e perguntar. Não acionar para implementar código nem para revisar toda alteração de apresentação."
+description = "Arquiteto — avalia domínio, fronteiras e responsabilidades de módulos; contratos API/eventos, compatibilidade e evolução; integrações síncronas/assíncronas, idempotência e falhas parciais; stack, bibliotecas e trade-offs; dívida e migração gradual; restrições arquiteturais verificáveis em CI. Usa análises de McQueen, Atlas e Hórus como insumos sem repetir seu trabalho. Não assume operação (Jarvis), segurança (Neo), QA (Patrick Jane) nem implementação (Severino); corta over-engineering."
 config_file = "agents/yoda.toml"
 
 [agents.severino]
@@ -27,9 +27,9 @@ config_file = "agents/neo.toml"
 description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code. Não acionar para feature nem em projeto local sem operação a verificar."
 config_file = "agents/jarvis.toml"
 
-[agents.leonardo_da_vinci]
-description = "Leonardo da Vinci — diagramas C4 PlantUML a partir de fontes verificáveis: documentos (HLD/ADR/FDD/PRD/README), código, manifests, IaC/compose, CI, evidências coletadas ou descrição do usuário. Gera só níveis fundamentados e registra lacunas e conflitos sem inventar fatos, stack ou topologia. Não acionar sem fonte verificável."
-config_file = "agents/leonardo_da_vinci.toml"
+[agents.tyrion]
+description = "Tyrion — comunicação, documentação, artefatos e diagramas C4. Relatórios curtos, simples e com exemplos práticos, a partir de fontes verificáveis; não inventa fatos nem aprova o próprio trabalho."
+config_file = "agents/tyrion.toml"
 
 [mcp_servers.context7]
 command = "npx"
@@ -85,15 +85,27 @@ description = "Sherlock — produto. Problema, valor, escopo e critérios de ace
 config_file = "agents/sherlock.toml"
 
 [agents.zima_blue]
-description = "Zima Blue: UX/UI, acessibilidade, responsividade e integração Figma. Não acionar para ajuste de CSS dentro dos tokens existentes."
+description = "Zima Blue: Responsável principal por UX/UI, acessibilidade, responsividade, direção visual e Figma. Conduz decisões visuais e handoff para implementação; ajuste de CSS nos tokens existentes dispensa chamada."
 config_file = "agents/zima_blue.toml"
 
 
-[agents.ultron]
-description = "Ultron — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM. Não acionar durante a implementação."
-config_file = "agents/ultron.toml"
+[agents.spock]
+description = "Spock — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM. Não acionar durante a implementação."
+config_file = "agents/spock.toml"
 
 [agents.mr_robot]
 description = "Mr. Robot — pentest e validação ofensiva. Delegue a criação/manutenção do CI/CD de pentest de um projeto (pentest.yml, scripts/pentest, specs Playwright de segurança) e a execução de testes autorizados em ambiente efêmero, a partir do mapa de superfície e das hipóteses do Neo. Não corrige o código de produção nem testa alvo fora do escopo. Não acionar em toda tarefa ou PR; só pentest autorizado."
 config_file = "agents/mr_robot.toml"
+
+[agents.mcqueen]
+description = "Analista consultivo de desempenho de CPU, memória, I/O e concorrência. Baseia recomendações em evidências; encaminha questões de consultas e dados ao Atlas. Não implementa nem executa benchmarks ou varreduras externas por rotina."
+config_file = "agents/mcqueen.toml"
+
+[agents.atlas]
+description = "Analista consultivo de bancos SQL/NoSQL, consultas, índices, transações e desempenho de banco. Não altera schema/dados nem executa benchmarks ou cargas por rotina."
+config_file = "agents/atlas.toml"
+
+[agents.horus]
+description = "Analista consultivo de observabilidade: logs, métricas, traces, SLI e SLO. Desenha sinais; Jarvis opera ambiente e alertas. Não altera produção nem cria custos."
+config_file = "agents/horus.toml"
 

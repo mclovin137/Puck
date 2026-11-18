@@ -8,6 +8,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 - Oráculo propõe o nível; `python3 ~/.agents/scripts/classificar-mudanca.py --help` explica os pisos determinísticos. O maior rigor prevalece. Script não substitui julgamento nem executa testes.
 - **Fluxo por versão** (`rules.md#fluxo-por-versão-testes-em-todo-pr-revisão-na-promoção`): roadmap (versão = até 10 tasks) → PRs de até 30 arquivos para `dev` só com testes e CI rápida (exceção: segurança/hooks/CI/migração destrutiva = rodada curta do Neo) → PR de promoção `dev → main` com CI completa e `fechar-versao` (uma rodada combinada de revisão e QA) → tag. `main` só recebe versões. Meta: até 30–40% do esforço em planejamento e revisão.
 - Fluxo por necessidade: esclarecer lacunas materiais → implementar → verificar → entregar. Refinar/planejar por bloco quando necessário; não repetir cerimônias por commit ou fatia.
+- Planejamento detalhado antes da implementação; validação mecânica prioritariamente por CI/CD e scripts. Na promoção para `main`/`master`: CI/scripts → revisão humana → revisão dos agentes. O dono confirmou revisão humana obrigatória somente na promoção; PRs para `dev` mantêm a autorização e seus gates.
 - Todo projeto mantém `docs/rules.md` (contrato apontado pelo AGENTS.md) e `docs/lib.md` (bibliotecas conferidas nos manifests); `docs/verificacao.md` reúne comandos e alcance das provas, sem logs. Usar `adequar-projeto` ao migrar o fluxo.
 - Criar documentação somente quando responder pergunta real e permanecer útil; preferir seção existente. Critérios e evidências cabem na tarefa/PR. Consultar [playbook documental](playbooks/playbook-documentacao.md) por necessidade.
 - Skills globais em `~/.agents/skills/`; plugin `fluxo@pessoal` em `~/.agents/plugins/fluxo`. Skill local prevalece. Conteúdo upstream é referência, não fonte de obrigações adicionais.
@@ -41,6 +42,8 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Texto longo para outras pessoas | `humanizer` |
 | Retomar, pausar ou consultar memória; salvar página | `ai-memory-handoff`, `ai-memory-retrieval`, `ai-memory-durable-pages` |
 | Criar ou editar skills | `escrever-skills` |
+| Explicar requisitos, implementação e motivos das decisões | `documentar-projeto` |
+| Definir roteiro, categorias, massa e quantidade justificada de testes | `planejar-testes` |
 | Delegar trabalho a subagente | agente nomeado, não `general-purpose`/`default`/`worker` (tabela abaixo) |
 
 Delegação: usar o agente do papel; agente genérico só para busca ou tarefa sem papel e nunca como revisor independente. O briefing nomeia o agente e a skill esperada.
@@ -55,8 +58,11 @@ Delegação: usar o agente do papel; agente genérico só para busca ou tarefa s
 | Segurança, mapa de superfície, diagnóstico de rede | `neo` |
 | Pentest e CI/CD de pentest | `mr-robot` |
 | Ambiente, deploy, rollback, observabilidade | `jarvis` |
-| Diagrama C4 | `leonardo-da-vinci` |
-| Uso de tokens e otimização do fluxo | `ultron` |
+| Comunicação, documentação, artefatos e diagramas C4 | `tyrion` |
+| Uso de tokens e otimização do fluxo | `spock` |
+| Desempenho de CPU, memória, I/O e concorrência | `mcqueen` |
+| Consultas, índices, transações e desempenho de banco | `atlas` |
+| Desenho de sinais de observabilidade (logs, métricas, traces, SLI/SLO) | `horus` |
 
 - Papéis em `~/.agents/agentes/`; preservar adaptadores existentes, limitar esforço a low/medium e usar medium como teto (exceção: Neo e Mr. Robot em high, por segurança; Patrick Jane sobe a high só por elevação em mudança crítica). Claude: sessão principal Sonnet (Opus via `/model` quando crítica), Severino Sonnet medium, Opus para Yoda, Neo e Mr. Robot (e elevação por nível crítica registrada na ficha de delegação); Codex: Severino Luna medium e especialistas Sol medium. Delegar atividades independentes quando útil, até três simultâneos. No Codex, fork_turns=none com briefing autocontido; continuidade por bloco no mesmo agente e notificações em vez de polling quando disponíveis.
 - **Contexto compartilhado:** com subagentes ou várias sessões, usar o quadro temporário `.contexto/<id>.md` (skill `contexto-tarefa`): briefings apontam para ele e pedem só o delta; ao encerrar, vira handoff do ai-memory e o arquivo é apagado.
@@ -66,3 +72,9 @@ Delegação: usar o agente do papel; agente genérico só para busca ou tarefa s
 - **Economia de contexto** (`rules.md#economia-de-contexto`): custo = turnos × contexto. Agrupar leituras/buscas independentes na mesma resposta; localizar com grep antes de ler e ler só trechos; saída longa em arquivo; uma sessão por bloco, com handoff; exploração ampla em subagente barato; reutilizar mapa do projeto e evidência válida. Nunca cortar verificação de segurança exigida.
 - Nunca versionar credenciais nem contornar `guarda-push-gitleaks.sh`. Merge, release, push forçado, custo novo e ações destrutivas exigem autorização explícita para o escopo (exceção permanente: notas, roadmap e tag de versão em `fechar-versao`, após todo merge na `main`, sem confirmação; deploy disparado por tag continua exigindo autorização). Criar PR não autoriza merge.
 
+
+
+Autorização permanente do dono (17/11/2026): nos projetos desenvolvidos com Puck IA, merges de PRs para `dev` estão autorizados após testes, CI e revisões exigidas. A promoção de versão para `main` ou `master` continua exigindo autorização explícita. Não dispensa gates nem autoriza release, deploy, push forçado, custo novo ou ações destrutivas.
+
+
+Agentes de domínio: Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Subagentes: Severino, Mr. Robot, Jarvis, Spock, McQueen, Atlas e Hórus. McQueen, Atlas e Hórus são analistas consultivos somente leitura; não implementam, alteram produção nem executam medições de rotina. McQueen encaminha análise de consultas/dados a Atlas; Hórus desenha sinais e Jarvis opera. Yoda consolida trade-offs sem duplicar essas análises. Oráculo coordena as dependências; modelos/esforços/permissões seguem os adaptadores vigentes. Tyrion responde pela comunicação, documentação, artefatos e C4; relatórios para pessoas são curtos, simples e usam exemplo prático quando útil.

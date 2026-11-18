@@ -39,7 +39,7 @@ def seta(x, y):
 y = 48
 t(55, y, "AGENTIC ENGINEERING", 18, 700, TIT, spacing=6)
 t(55, y + 60, "Minha governança de IA", 46, 700, "#f0f5fe")
-t(55, y + 100, "11 papéis · especialistas por gatilho · Claude Code + Codex", 21)
+t(55, y + 100, "14 papéis · especialistas por gatilho · Claude Code + Codex", 21)
 
 # Prioridades
 y = 190
@@ -72,10 +72,10 @@ papeis = [("Yoda", "Arquitetura", "ADRs · fronteiras · revisão", AZUL),
           ("Neo", "Segurança e investigação", "revisão · mapa de superfície · triagem", VERMELHO),
           ("Mr. Robot", "Pentest", "CI/CD de pentest · testes pela tela", VERMELHO),
           ("Jarvis", "SRE / DevOps", "liberação · recuperação · operação", LARANJA),
-          ("Leonardo da Vinci", "Diagramas C4", "várias fontes verificáveis", ROXO),
+          ("Tyrion", "Comunicação e C4", "documentação e artefatos", ROXO),
           ("Sherlock", "Produto", "problema · escopo · aceite", ROXO),
           ("Zima Blue", "Interface e design", "UX/UI · Figma · acessibilidade", ROXO),
-          ("Ultron", "Analista de IA", "tokens por atividade · melhorias", AZUL)]
+          ("Spock", "Analista de IA", "tokens por atividade · melhorias", AZUL)]
 cw, ch, gap = (W - 110 - 2 * 18) / 3, 104, 16
 for i, (nome, papel, desc, cor) in enumerate(papeis):
     col, lin = i % 3, i // 3
@@ -127,7 +127,7 @@ for i, linha in enumerate([
         "Hook bloqueia agentes de autorizar o próprio pentest (label, workflow, vars/secrets) — melhor esforço"]):
     t(75, y + 122 + i * 26, linha, 15)
 
-# Ultron
+# Spock
 y = 1660
 secao(y, "ULTRON · ROTINA SEMANAL")
 for i, linha in enumerate([
@@ -171,7 +171,7 @@ t(75, y + 108, "Regras canônicas em agents/rules.md · PR propõe; revisão e a
 H = y + 140
 cabeca = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" '
           f'aria-labelledby="title desc">\n<title id="title">Governança de IA do puck</title>\n'
-          f'<desc id="desc">Prioridades segurança, desempenho, qualidade e tempo; Oráculo e dez especialistas acionados por '
-          f'gatilho, incluindo Neo e Mr. Robot no pentest sob demanda; fluxo proporcional ao risco; Ultron semanal; '
+          f'<desc id="desc">Prioridades segurança, desempenho, qualidade e tempo; Oráculo e treze especialistas acionados por '
+          f'gatilho, incluindo Neo e Mr. Robot no pentest sob demanda; fluxo proporcional ao risco; Spock semanal; '
           f'sincronização por PR sem execução automática.</desc>\n<rect width="{W}" height="{H}" fill="{BG}"/>')
 open(sys.argv[1], "w", encoding="utf-8").write(cabeca + "\n" + "\n".join(out) + "\n</svg>\n")
