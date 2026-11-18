@@ -89,9 +89,9 @@ description = "Zima Blue: Responsável principal por UX/UI, acessibilidade, resp
 config_file = "agents/zima_blue.toml"
 
 
-[agents.ultron]
-description = "Ultron — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM. Não acionar durante a implementação."
-config_file = "agents/ultron.toml"
+[agents.spock]
+description = "Spock — analista de IA. Analisa métricas locais de tokens do Claude e Codex sob demanda, sem ler conteúdo de conversa nem executar loops de LLM. Não acionar durante a implementação."
+config_file = "agents/spock.toml"
 
 [agents.mr_robot]
 description = "Mr. Robot — pentest e validação ofensiva. Delegue a criação/manutenção do CI/CD de pentest de um projeto (pentest.yml, scripts/pentest, specs Playwright de segurança) e a execução de testes autorizados em ambiente efêmero, a partir do mapa de superfície e das hipóteses do Neo. Não corrige o código de produção nem testa alvo fora do escopo. Não acionar em toda tarefa ou PR; só pentest autorizado."

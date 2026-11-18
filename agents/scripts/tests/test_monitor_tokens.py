@@ -184,7 +184,7 @@ class MonitorTokensTests(unittest.TestCase):
             session = "66666666-6666-4666-8666-666666666666"
             common = ["--db", str(db_path)]
             result_args = common + ["--registrar-resultado", "--cliente", "codex", "--sessao", session,
-                "--tarefa", "T-123", "--resultado", "aceito", "--agente", "ultron",
+                "--tarefa", "T-123", "--resultado", "aceito", "--agente", "spock",
                 "--testes-passaram", "2", "--testes-falharam", "1", "--revisao", "aprovada", "--evidencia-id", "ev-abc"]
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(monitor.main(result_args), 0)

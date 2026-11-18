@@ -75,7 +75,7 @@ papeis = [("Yoda", "Arquitetura", "ADRs · fronteiras · revisão", AZUL),
           ("Tyrion", "Comunicação e C4", "documentação e artefatos", ROXO),
           ("Sherlock", "Produto", "problema · escopo · aceite", ROXO),
           ("Zima Blue", "Interface e design", "UX/UI · Figma · acessibilidade", ROXO),
-          ("Ultron", "Analista de IA", "tokens por atividade · melhorias", AZUL)]
+          ("Spock", "Analista de IA", "tokens por atividade · melhorias", AZUL)]
 cw, ch, gap = (W - 110 - 2 * 18) / 3, 104, 16
 for i, (nome, papel, desc, cor) in enumerate(papeis):
     col, lin = i % 3, i // 3
@@ -127,7 +127,7 @@ for i, linha in enumerate([
         "Hook bloqueia agentes de autorizar o próprio pentest (label, workflow, vars/secrets) — melhor esforço"]):
     t(75, y + 122 + i * 26, linha, 15)
 
-# Ultron
+# Spock
 y = 1660
 secao(y, "ULTRON · ROTINA SEMANAL")
 for i, linha in enumerate([
@@ -172,6 +172,6 @@ H = y + 140
 cabeca = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" '
           f'aria-labelledby="title desc">\n<title id="title">Governança de IA do puck</title>\n'
           f'<desc id="desc">Prioridades segurança, desempenho, qualidade e tempo; Oráculo e dez especialistas acionados por '
-          f'gatilho, incluindo Neo e Mr. Robot no pentest sob demanda; fluxo proporcional ao risco; Ultron semanal; '
+          f'gatilho, incluindo Neo e Mr. Robot no pentest sob demanda; fluxo proporcional ao risco; Spock semanal; '
           f'sincronização por PR sem execução automática.</desc>\n<rect width="{W}" height="{H}" fill="{BG}"/>')
 open(sys.argv[1], "w", encoding="utf-8").write(cabeca + "\n" + "\n".join(out) + "\n</svg>\n")

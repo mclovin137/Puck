@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 AGENTS_ROOT = Path(__file__).resolve().parents[1]
 ROOT = AGENTS_ROOT.parent
-SUPPORT = AGENTS_ROOT / "agentes/ultron/tokens-semanal"
+SUPPORT = AGENTS_ROOT / "agentes/spock/tokens-semanal"
 PROMPT = SUPPORT / "prompt.md"
 FINDINGS_SCHEMA = SUPPORT / "findings.schema.json"
 MONITOR = Path.home() / ".agents/scripts/monitor-tokens.py"
@@ -40,7 +40,7 @@ EFFORTS = {"low", "medium", "high", "xhigh", "desconhecido", "n/d"}
 AGENTS = {
     "oraculo", "severino", "yoda", "patrick_jane", "neo", "jarvis", "c4_diagram_generator",
     "sherlock", "tyrion", "leonardo_da_vinci", "leonardo-da-vinci", "mr_robot", "mr-robot",
-    "produto", "designer", "zima_blue", "zima-blue", "ultron", "worker", "main", "desconhecido", "outro",
+    "produto", "designer", "zima_blue", "zima-blue", "spock", "ultron", "worker", "main", "desconhecido", "outro",
 }
 SAFE_SLUG = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,63}$")
 UUID = re.compile(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b")
@@ -592,7 +592,7 @@ def run_analysis(windows: dict[str, Any]) -> list[dict[str, str]]:
     input_blob = json.dumps(windows, ensure_ascii=False, separators=(",", ":"))
     if len(input_blob.encode("utf-8")) > MAX_INPUT_BYTES:
         raise RoutineError("entrada_fora_do_limite")
-    with tempfile.TemporaryDirectory(prefix="ultron-tokens-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="spock-tokens-") as tmp:
         work = Path(tmp)
         schema = work / "schema.json"
         output = work / "answer.json"
@@ -612,7 +612,7 @@ def fmt(value: Any) -> str:
 
 
 def report_markdown(date: str, week: str, windows: dict[str, Any], findings: list[dict[str, str]]) -> str:
-    lines = [f"# Análise semanal Ultron de tokens — {date}", "", f"Semana ISO: {week}.",
+    lines = [f"# Análise semanal Spock de tokens — {date}", "", f"Semana ISO: {week}.",
              "", "## Método e limites", "", "Foram consultadas apenas métricas agregadas já coletadas pelo monitor local, em janelas móveis de 24 horas e 7 dias. Nenhum prompt, saída, comando, caminho, UUID ou identificador de conversa foi enviado à análise. A janela de 24 horas não representa necessariamente um dia civil.",
              "", "A amostra pode ser incompleta. `n/d` e denominadores são mantidos como observados; dados ausentes não demonstram ausência de uso. Tokens associados a skills compartilham sessões e não são aditivos nem custo atribuído. Indicadores de aceitação, testes e revisão dependem de registros explícitos e não medem assertividade geral."]
     for period_name in ("ultimas_1_dias", "ultimas_7_dias"):
@@ -702,7 +702,7 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
                   f"**Métrica a acompanhar:** {finding['target_metric']}", "", f"**Risco:** {finding['risk']}", "",
                   f"**Prova:** {finding['proof']}", ""]
     lines += ["## Registro da execução", "", f"- Coleta agregada validada em duas janelas ({len(windows)}).",
-              "- Resposta do Ultron validada pelo schema e pelos limites locais; texto gerado não foi executado.",
+              "- Resposta do Spock validada pelo schema e pelos limites locais; texto gerado não foi executado.",
               "- Execução programada semanal, sem leitura de conteúdo de conversa.", ""]
     return "\n".join(lines)
 
@@ -791,7 +791,7 @@ def publish(repo: Path, date: str, week: str, branch: str, windows: dict[str, An
     already = existing_pr_or_branch(repo, branch)
     if already:
         return already
-    workdir_obj = tempfile.TemporaryDirectory(prefix="ultron-tokens-worktree-")
+    workdir_obj = tempfile.TemporaryDirectory(prefix="spock-tokens-worktree-")
     workdir = Path(workdir_obj.name) / "repo"
     branch_created = False
     added_worktree = False
@@ -807,8 +807,8 @@ def publish(repo: Path, date: str, week: str, branch: str, windows: dict[str, An
         stage = call(["git", "-C", str(workdir), "add", "--", str(rel)])
         if stage.returncode != 0:
             raise RoutineError("stage_falhou")
-        commit = call(["git", *NO_HOOKS, "-C", str(workdir), "-c", "user.name=Ultron", "-c", "user.email=ultron@users.noreply.github.com",
-                       "commit", "-m", f"docs: relatório semanal Ultron de tokens {week}"])
+        commit = call(["git", *NO_HOOKS, "-C", str(workdir), "-c", "user.name=Spock", "-c", "user.email=spock@users.noreply.github.com",
+                       "commit", "-m", f"docs: relatório semanal Spock de tokens {week}"])
         if commit.returncode != 0:
             raise RoutineError("commit_falhou")
         scanner_config = workdir.parent / "gitleaks-origin-main.toml"
@@ -830,9 +830,9 @@ def publish(repo: Path, date: str, week: str, branch: str, windows: dict[str, An
         if existing_pr_after_push(repo, branch):
             return "pr_ou_branch_apareceu_concorrente"
         body = workdir / "pr-body.md"
-        body.write_text(f"Relatório semanal Ultron com achados fundamentados e métricas agregadas.\n\nSemana ISO: {week}.\n\nSem conteúdo de conversas, IDs, prompts ou caminhos pessoais. Texto do agente validado pelo schema; nenhuma saída foi executada.\n", encoding="utf-8")
+        body.write_text(f"Relatório semanal Spock com achados fundamentados e métricas agregadas.\n\nSemana ISO: {week}.\n\nSem conteúdo de conversas, IDs, prompts ou caminhos pessoais. Texto do agente validado pelo schema; nenhuma saída foi executada.\n", encoding="utf-8")
         pr = call(["gh", "pr", "create", "--repo", PUBLISH_REPO, "--base", "main", "--head", branch,
-                   "--title", f"Ultron: análise semanal de tokens {week}", "--body-file", str(body), "--no-maintainer-edit"], cwd=workdir, timeout=120)
+                   "--title", f"Spock: análise semanal de tokens {week}", "--body-file", str(body), "--no-maintainer-edit"], cwd=workdir, timeout=120)
         if pr.returncode != 0:
             raise RoutineError("criacao_pr_falhou")
         return "pr_criada"

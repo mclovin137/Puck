@@ -2,7 +2,7 @@
 
 ## Agentes e subagentes
 
-Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Cada um responde por seu domínio; Oráculo coordena as dependências entre áreas. **Subagentes** — Severino, Mr. Robot, Jarvis e Ultron, acionados para execução ou análise específica no seu escopo. Modelos, esforços e permissões permanecem os atuais. O mecanismo de chamada nativa disponível em cada cliente é preservado; esta organização não cria execução automática no Puck IA.
+Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Cada um responde por seu domínio; Oráculo coordena as dependências entre áreas. **Subagentes** — Severino, Mr. Robot, Jarvis e Spock, acionados para execução ou análise específica no seu escopo. Modelos, esforços e permissões permanecem os atuais. O mecanismo de chamada nativa disponível em cada cliente é preservado; esta organização não cria execução automática no Puck IA.
 
 **Origem:** adaptado de projeto doador público. Definição canônica única para **Claude Code** (`~/.claude/agents/*.md`) e **Codex** (`~/.codex/agents/*.toml`); os adaptadores só apontam para cá.
 
@@ -28,7 +28,7 @@ Definição do dono em 17/11/2026: **agentes** — Oráculo, Yoda, Neo, Sherlock
 | [Sherlock](sherlock.md) | Produto | planejar | agente especialista; chamada nativa (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Zima Blue](zima-blue.md) | Responsável principal por UX/UI e design | conduzir / especificar / conferir visualmente | acionamento nativo (`sonnet` / `gpt-6.1-sol`) | medium |
 | [Mr. Robot](mr-robot.md) | Pentest e validação ofensiva | implementar (testes e pipeline de pentest) | subagente nativo (`opus` / `gpt-6.1-sol`) | high (exceção de segurança) |
-| [Ultron](ultron.md) | Analista de IA | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
+| [Spock](spock.md) | Analista de IA | planejar / revisar | subagente nativo (somente leitura; `haiku` / `gpt-6-luna`) | medium |
 
 Em uma frase cada:
 
@@ -40,9 +40,9 @@ Em uma frase cada:
 - **Mr. Robot** — cria e mantém o CI/CD de pentest e executa os testes de validação a partir do mapa e das hipóteses do Neo; não corrige produção.
 - **Sherlock** — define problema, valor, escopo e aceite quando o produto está indefinido.
 - **Zima Blue** — UX/UI, estados, acessibilidade e Figma.
-- **Ultron** — analisa uso de tokens e resultados registrados; propõe otimizações.
+- **Spock** — analisa uso de tokens e resultados registrados; propõe otimizações.
 - **Jarvis** — define os gates pré-deploy e assume deploy, rollback e operação após a liberação; não implementa feature.
-- **Tyrion** — transforma fontes verificáveis (documentos, código, configuração, descrição do usuário) em diagramas C4 fundamentados; não inventa arquitetura.
+- **Tyrion** — conduz comunicação, documentação, artefatos e C4 com fontes verificáveis; escreve para pessoas, com sínteses simples e exemplos úteis.
 
 ## Ficha de delegação e verificação de chamada
 
@@ -88,7 +88,7 @@ Termos herdados do projeto doador que ainda aparecem no texto e como interpretá
 ## Material de apoio (carregado sob demanda)
 
 - `neo/` — prompt operacional, método de investigação, contrato de evidência/handoff e playbook de redes do Neo; cada modo carrega só o necessário.
-- `ultron/tokens-semanal/` — prompt e schema da rotina semanal do Ultron.
+- `spock/tokens-semanal/` — prompt e schema da rotina semanal do Spock.
 
 ## Produto e design
 

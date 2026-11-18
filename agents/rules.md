@@ -75,7 +75,7 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 - **Validação mecânica é da CI.** Tudo que um script verifica (sintaxe, links, testes, inventário, permissões, segredos, fronteiras, tamanho do PR) vira check, não pedido de revisor. O revisor lê o relatório da CI e não reexecuta o que ela já provou.
 - Reutilizar decisões arquiteturais do planejamento; não repetir análises já feitas, exceto com alteração relevante; evitar acionar agentes sem necessidade; documentação só quando houver necessidade real.
 - **Achado baixo não reabre rodada:** vira pendência da versão seguinte ou é corrigido junto quando barato. Após duas rodadas sem resolver bloqueante, parar e levar ao usuário.
-- **Meta de equilíbrio:** no máximo 30–40% do esforço em planejamento e revisão; medida pelo workflow `metricas-fluxo` (horas até o merge, commits depois da abertura do PR, falhas de CI, participação de documentação, até 40% dos arquivos) e pelo Ultron (tokens por atividade e agente). Acompanhamento, não gate.
+- **Meta de equilíbrio:** no máximo 30–40% do esforço em planejamento e revisão; medida pelo workflow `metricas-fluxo` (horas até o merge, commits depois da abertura do PR, falhas de CI, participação de documentação, até 40% dos arquivos) e pelo Spock (tokens por atividade e agente). Acompanhamento, não gate.
 - **Segurança, testes críticos e estabilidade não entram no corte de custo.** O que sai do PR de implementação é a repetição (pipeline completo e revisão por agente); a varredura de segredos continua em todo PR, a guarda local de push continua, a exceção de segurança continua antes do merge em `dev` e nada não revisado chega a `main`.
 - **Hotfix** de produção ou vulnerabilidade crítica é uma versão PATCH própria, com revisão curta do Neo antes da tag.
 - **Dependências:** a rotina diária de auditoria abre PR de atualização para `dev`; vulnerabilidade crítica também gera PR para `main` (ver `agents/templates/ci/dependencias/`).
@@ -142,7 +142,7 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 - Delegar só quando o ganho (paralelismo, independência, contexto isolado) superar o custo de começar do zero; briefing autocontido e curto, com arquivos e critério de pronto, para o agente não reexplorar.
 - Pedir ao subagente saída curta e estruturada; logs e evidências longas em arquivo.
 
-**Acompanhamento (Ultron, não é gate):** `turnos_sem_escrita_por_arquivo_escrito` ≤ 6 e `contexto_medio_por_resposta` ≤ 120k por cliente; acima disso, o relatório semanal aponta a prática a aplicar.
+**Acompanhamento (Spock, não é gate):** `turnos_sem_escrita_por_arquivo_escrito` ≤ 6 e `contexto_medio_por_resposta` ≤ 120k por cliente; acima disso, o relatório semanal aponta a prática a aplicar.
 
 ## Interação, artefato e revisão
 
@@ -246,9 +246,9 @@ Definir incremento de versão pela política do produto, sem impor SemVer a proj
 
 Seguir o [guia de migração](https://github.com/mclovin137/Puck/blob/main/docs/migracao-rules.md) do repositório Puck para adequar um projeto existente. Instalação global não altera regras de projetos, CI, ADRs ou autorizações existentes. O guia é referência para migração, não leitura obrigatória a cada tarefa.
 
-## Métricas do fluxo e Ultron
+## Métricas do fluxo e Spock
 
-O Ultron consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito. Ajuste de fluxo que declarar janela de validação é acompanhado pelo Ultron com métricas já existentes (ver `agentes/ultron.md`); o relatório informa associação, não causa.
+O Spock consulta agregados, não conversas. Quando o identificador do bloco/sessão e os resultados forem conhecidos, registrar resultado/etapa explicitamente junto à verificação já necessária, sem nova cerimônia de aprovação nem loop LLM. Tokens por contexto compartilhado não são aditivos por task/skill; taxas exigem denominadores e evidência. Não transformar teste verde, exit zero ou merge em correção geral. Ausência de registro é n/d, nunca sucesso implícito. Ajuste de fluxo que declarar janela de validação é acompanhado pelo Spock com métricas já existentes (ver `agentes/spock.md`); o relatório informa associação, não causa.
 
 A rotina autorizada roda segunda-feira 00:00 America/Sao_Paulo, Luna/medium, e prepara somente relatório/PR de achados sustentados no Puck. Não aplica correções, faz merge, expõe conversas ou troca destino Git por inferência.
 
