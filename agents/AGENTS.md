@@ -57,6 +57,9 @@ Delegação: usar o agente do papel; agente genérico só para busca ou tarefa s
 | Ambiente, deploy, rollback, observabilidade | `jarvis` |
 | Comunicação, documentação, artefatos e diagramas C4 | `tyrion` |
 | Uso de tokens e otimização do fluxo | `spock` |
+| Desempenho de CPU, memória, I/O e concorrência | `mcqueen` |
+| Consultas, índices, transações e desempenho de banco | `atlas` |
+| Desenho de sinais de observabilidade (logs, métricas, traces, SLI/SLO) | `horus` |
 
 - Papéis em `~/.agents/agentes/`; preservar adaptadores existentes, limitar esforço a low/medium e usar medium como teto (exceção: Neo e Mr. Robot em high, por segurança; Patrick Jane sobe a high só por elevação em mudança crítica). Claude: sessão principal Sonnet (Opus via `/model` quando crítica), Severino Sonnet medium, Opus para Yoda, Neo e Mr. Robot (e elevação por nível crítica registrada na ficha de delegação); Codex: Severino Luna medium e especialistas Sol medium. Delegar atividades independentes quando útil, até três simultâneos. No Codex, fork_turns=none com briefing autocontido; continuidade por bloco no mesmo agente e notificações em vez de polling quando disponíveis.
 - **Contexto compartilhado:** com subagentes ou várias sessões, usar o quadro temporário `.contexto/<id>.md` (skill `contexto-tarefa`): briefings apontam para ele e pedem só o delta; ao encerrar, vira handoff do ai-memory e o arquivo é apagado.
@@ -71,4 +74,4 @@ Delegação: usar o agente do papel; agente genérico só para busca ou tarefa s
 Autorização permanente do dono (17/11/2026): nos projetos desenvolvidos com Puck IA, merges de PRs para `dev` estão autorizados após testes, CI e revisões exigidas. A promoção de versão para `main` ou `master` continua exigindo autorização explícita. Não dispensa gates nem autoriza release, deploy, push forçado, custo novo ou ações destrutivas.
 
 
-Agentes de domínio: Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Subagentes: Severino, Mr. Robot, Jarvis e Spock. Oráculo coordena as dependências; modelos/esforços/permissões seguem os adaptadores vigentes. Tyrion responde pela comunicação, documentação, artefatos e C4; relatórios para pessoas são curtos, simples e usam exemplo prático quando útil.
+Agentes de domínio: Oráculo, Yoda, Neo, Sherlock, Patrick Jane, Zima Blue e Tyrion. Subagentes: Severino, Mr. Robot, Jarvis, Spock, McQueen, Atlas e Hórus. McQueen, Atlas e Hórus são analistas consultivos somente leitura; não implementam, alteram produção nem executam medições de rotina. McQueen encaminha análise de consultas/dados a Atlas; Hórus desenha sinais e Jarvis opera. Yoda consolida trade-offs sem duplicar essas análises. Oráculo coordena as dependências; modelos/esforços/permissões seguem os adaptadores vigentes. Tyrion responde pela comunicação, documentação, artefatos e C4; relatórios para pessoas são curtos, simples e usam exemplo prático quando útil.

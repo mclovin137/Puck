@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1097" viewBox="0 0 1100 1097" role="img" aria-labelledby="title desc">
 <title id="title">Agentes</title>
-<desc id="desc">11 papéis agrupados por fase do fluxo: planejar, implementar, validar a versão e observar; modelos e esforço por cliente.</desc>
+<desc id="desc">14 papéis agrupados por fase do fluxo: planejar, analisar, implementar, validar e observar; modelos e esforço por cliente.</desc>
 <defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
 <rect width="1100" height="1097" fill="#0a1425"/>
 <text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
 <text x="55" y="104" font-family="Arial,Helvetica,sans-serif" font-size="40" font-weight="700" fill="#f0f5fe" text-anchor="start">Agentes</text>
-<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">11 papéis · um por vez · acionados por gatilho, sem trio universal</text>
+<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">14 papéis · um por vez · acionados por gatilho, sem trio universal</text>
 <rect x="250" y="185" width="600" height="84" rx="14" stroke="#468fff" fill="#122541" stroke-width="2"/>
 <text x="266" y="215" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#f2f5fc" text-anchor="start">Oráculo · sessão principal</text>
 <text x="266" y="241" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Classifica o risco, decide quem entra e conduz a entrega</text>
@@ -51,12 +51,24 @@
 <text x="569" y="679" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Patrick Jane</text>
 <text x="569" y="703" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#aebddd" text-anchor="start">estratégia de testes e QA</text>
 <text x="569" y="725" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#ff6b6b" text-anchor="start">Sonnet · Sol</text>
-<text x="55" y="779" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#468fff" text-anchor="start">OBSERVAR</text>
+<text x="55" y="779" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#468fff" text-anchor="start">ANALISAR</text>
 <line x1="55" y1="791" x2="1045" y2="791" stroke="#468fff" stroke-opacity="0.35"/>
 <rect x="55" y="809" width="238" height="88" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
-<text x="69" y="837" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Spock</text>
-<text x="69" y="861" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#aebddd" text-anchor="start">tokens por agente e atividade</text>
-<text x="69" y="883" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#468fff" text-anchor="start">Haiku · Luna</text>
+<text x="69" y="837" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">McQueen</text>
+<text x="69" y="861" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#aebddd" text-anchor="start">CPU, memória, I/O, concorrência</text>
+<text x="69" y="883" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#468fff" text-anchor="start">Sonnet · Sol</text>
+<rect x="305" y="809" width="238" height="88" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
+<text x="319" y="837" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Atlas</text>
+<text x="319" y="861" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#aebddd" text-anchor="start">SQL/NoSQL, consultas e transações</text>
+<text x="319" y="883" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#468fff" text-anchor="start">Sonnet · Sol</text>
+<rect x="555" y="809" width="238" height="88" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
+<text x="569" y="837" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Hórus</text>
+<text x="569" y="861" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#aebddd" text-anchor="start">logs, métricas, traces, SLI/SLO</text>
+<text x="569" y="883" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#468fff" text-anchor="start">Sonnet · Sol</text>
+<rect x="805" y="809" width="238" height="88" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
+<text x="819" y="837" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Spock</text>
+<text x="819" y="861" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#aebddd" text-anchor="start">tokens por agente e atividade</text>
+<text x="819" y="883" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#468fff" text-anchor="start">Haiku · Luna</text>
 <text x="55" y="937" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">LEGENDA E REGRAS</text>
 <line x1="55" y1="949" x2="1045" y2="949" stroke="#61a1ff" stroke-opacity="0.35"/>
 <text x="75" y="979" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Modelos: Claude · Codex (esforço low/medium; Neo em high por segurança).</text>
