@@ -31,6 +31,16 @@ class PapeisDocsV130(unittest.TestCase):
                 self.assertIn("commit do lock", bloco)
                 self.assertLessEqual(len([x for x in bloco.splitlines() if x.strip()]), 6)
 
+    def test_patrick_jane_e_regra_de_processo_e_roadmap_condicionado(self):
+        for arq in ("agents/AGENTS.md", "agents/rules.md", "docs/governanca-agentes.md"):
+            texto = (ROOT / arq).read_text()
+            with self.subTest(arquivo=arq):
+                self.assertIn("pode escrever testes e não aprova o que escreveu", texto)
+                self.assertIn("regra de processo", texto)
+                self.assertIn("mesma conta GitHub", texto)
+        self.assertIn("por instrução", (ROOT / "docs/guias/agentes-e-skills.md").read_text())
+        self.assertIn("nenhum adaptador antigo", (ROOT / "docs/roadmap.md").read_text())
+
     def test_rotulos_e_criterio_de_papel_novo(self):
         for arq in ("agents/AGENTS.md", "agents/rules.md", "agents/agentes/README.md", "docs/governanca-agentes.md"):
             texto = (ROOT / arq).read_text()
