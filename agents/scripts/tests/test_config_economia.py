@@ -199,7 +199,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
                 xml.dom.minidom.parse(str(Path(tmp) / f"{nome}.svg"))
             gov = (Path(tmp) / "g.svg").read_text()
             for papel in ("Oráculo", "Yoda", "Severino", "Patrick Jane", "Neo", "Mr. Robot", "Jarvis",
-                          "Tyrion", "Sherlock", "Zima Blue", "Ultron"):
+                          "Tyrion", "Sherlock", "Zima Blue", "Spock"):
                 self.assertIn(papel, gov)
         for nome in ("governanca-agentes", "fluxo-versao", "agentes", "skills", "ci-cd", "escopo-projeto"):
             self.assertTrue((ROOT / f"docs/assets/{nome}.svg").is_file(), f"gerar com manutencao/gerar-diagramas.py: {nome}")
@@ -220,6 +220,22 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         self.assertIn('"leonardo_da_vinci"', historical)
         self.assertIn('"tyrion"', historical)
 
+    def test_spock_preserva_modelos_e_identidade_historica(self):
+        config = tomllib.loads((ROOT / "clientes/codex/config.toml").read_text())
+        self.assertIn("spock", config["agents"])
+        self.assertNotIn("ultron", config["agents"])
+        path = ROOT / "clientes/codex" / config["agents"]["spock"]["config_file"]
+        settings = tomllib.loads(path.read_text())
+        self.assertEqual(settings["model"], "gpt-6-luna")
+        self.assertEqual(settings["model_reasoning_effort"], "medium")
+        claude = (ROOT / "clientes/claude/agents/spock.md").read_text()
+        self.assertIn("model: haiku", claude)
+        self.assertIn("effort: medium", claude)
+        self.assertTrue((ROOT / "agents/agentes/spock/tokens-semanal/findings.schema.json").is_file())
+        script = (ROOT / "agents/scripts/auditar-tokens-semanal.py").read_text()
+        self.assertIn('"ultron"', script)
+        self.assertIn('"spock"', script)
+
     def test_adaptadores_respeitam_modelos_e_esforco_maximo(self):
         for path in (ROOT / "clientes/claude/agents").glob("*.md"):
             text = path.read_text()
@@ -228,7 +244,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             model = re_search(r"(?m)^model: (\S+)$", text)
             if path.stem in {"yoda", "neo", "mr-robot"}:
                 expected = "opus"
-            elif path.stem == "ultron":
+            elif path.stem == "spock":
                 expected = "haiku"
             else:
                 expected = "sonnet"
@@ -238,7 +254,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
             config = tomllib.loads(path.read_text())
             permitidos = {"high"} if path.stem in {"neo", "mr_robot"} else {"low", "medium"}
             self.assertIn(config["model_reasoning_effort"], permitidos, str(path))
-            expected = "gpt-6-luna" if path.stem in {"severino", "ultron"} else "gpt-6.1-sol"
+            expected = "gpt-6-luna" if path.stem in {"severino", "spock"} else "gpt-6.1-sol"
             self.assertEqual(config["model"], expected, str(path))
 
     def test_humanizer_core_curto_preserva_fluxo_embutido_e_referencia(self):

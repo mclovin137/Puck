@@ -31,7 +31,8 @@ rm -f -- "$HOME/.agents/agentes/produto.md" "$HOME/.agents/agentes/c4-diagram-ge
   "$HOME/.claude/agents/produto.md" "$HOME/.claude/agents/c4-diagram-generator.md" \
   "$HOME/.codex/agents/produto.toml" "$HOME/.codex/agents/c4_diagram_generator.toml" \
   "$HOME/.agents/agentes/leonardo-da-vinci.md" "$HOME/.claude/agents/leonardo-da-vinci.md" \
-  "$HOME/.codex/agents/leonardo_da_vinci.toml"
+  "$HOME/.codex/agents/leonardo_da_vinci.toml" \
+  "$HOME/.agents/agentes/ultron.md" "$HOME/.claude/agents/ultron.md" "$HOME/.codex/agents/ultron.toml"
 sed "s|__HOME__|$HOME|g" "$repo/clientes/claude/settings.json" > "$HOME/.claude/settings.json"
 sed "s|__HOME__|$HOME|g" "$repo/clientes/codex/hooks.json" > "$HOME/.codex/hooks.json"
 # config.toml: preserva [projects.*]/[hooks.state] locais e substitui o resto pelo do repositório.

@@ -104,7 +104,7 @@ def fluxo_versao(saida: Path):
     for i, l in enumerate(["Validação mecânica é da CI; o revisor lê o relatório e não reexecuta.",
                            "Achado baixo não reabre rodada: vira pendência da próxima versão.",
                            "Achado: contestar, escalar, corrigir ou descartar; revisor que não rodou é \"não executado\", nunca \"sem achados\".",
-                           "Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Ultron).",
+                           "Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Spock).",
                            "Segurança, testes críticos e estabilidade não entram no corte de custo."]):
         s.t(75, y3 + 238 + i * 26, "• " + l, 15)
     s.salvar(saida / "fluxo-versao.svg", y3 + 386)
@@ -127,7 +127,7 @@ def agentes(saida: Path):
         ("VALIDAR A VERSÃO", VERMELHO, [("Neo", "segurança, superfície, triagem", "Opus · Sol · high"),
                                         ("Mr. Robot", "pentest pela tela e ZAP", "Opus · Sol"),
                                         ("Patrick Jane", "estratégia de testes e QA", "Sonnet · Sol")]),
-        ("OBSERVAR", AZUL, [("Ultron", "tokens por agente e atividade", "Haiku · Luna")]),
+        ("OBSERVAR", AZUL, [("Spock", "tokens por agente e atividade", "Haiku · Luna")]),
     ]
     yy = y + 120
     for nome, cor, itens in fases:
@@ -218,7 +218,7 @@ def ci_cd(saida: Path):
     y3 = y2 + 225
     s.secao(y3, "CONFIGURAÇÃO DE IA (ESTE REPOSITÓRIO)")
     s.caixa(55, y3 + 28, 490, 140, "Sincronização · diária", ["Exporta a máquina numa worktree", "gitleaks com a config de origin/main", "Abre PR; nunca envia para main", "Nada do repositório é executado sozinho"], ROXO)
-    s.caixa(555, y3 + 28, 490, 140, "Ultron · segunda-feira 00:00", ["Tokens por agente, skill e atividade", "Metas: ≤ 6 turnos sem escrita/arquivo", "e ≤ 120k de contexto médio por resposta", "PR de achados; sem merge automático"], AZUL)
+    s.caixa(555, y3 + 28, 490, 140, "Spock · segunda-feira 00:00", ["Tokens por agente, skill e atividade", "Metas: ≤ 6 turnos sem escrita/arquivo", "e ≤ 120k de contexto médio por resposta", "PR de achados; sem merge automático"], AZUL)
     s.t(55, y3 + 200, "Todos os workflows: permissions mínimas · ações por SHA imutável · persist-credentials false · sem LLM nos checks.", 14, 700, TIT)
     s.salvar(saida / "ci-cd.svg", y3 + 235)
 

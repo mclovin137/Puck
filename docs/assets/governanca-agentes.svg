@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="2480" viewBox="0 0 1100 2480" role="img" aria-labelledby="title desc">
 <title id="title">Governança de IA do puck</title>
-<desc id="desc">Prioridades segurança, desempenho, qualidade e tempo; Oráculo e dez especialistas acionados por gatilho, incluindo Neo e Mr. Robot no pentest sob demanda; fluxo proporcional ao risco; Ultron semanal; sincronização por PR sem execução automática.</desc>
+<desc id="desc">Prioridades segurança, desempenho, qualidade e tempo; Oráculo e dez especialistas acionados por gatilho, incluindo Neo e Mr. Robot no pentest sob demanda; fluxo proporcional ao risco; Spock semanal; sincronização por PR sem execução automática.</desc>
 <rect width="1100" height="2480" fill="#0a1425"/>
 <text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
 <text x="55" y="108" font-family="Arial,Helvetica,sans-serif" font-size="46" font-weight="700" fill="#f0f5fe" text-anchor="start">Minha governança de IA</text>
@@ -66,7 +66,7 @@
 <text x="745.0" y="902" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#a27bff" text-anchor="start">Interface e design</text>
 <text x="745.0" y="928" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">UX/UI · Figma · acessibilidade</text>
 <rect x="55.0" y="962" width="318.0" height="104" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
-<text x="73.0" y="996" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="700" fill="#f2f5fc" text-anchor="start">Ultron</text>
+<text x="73.0" y="996" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="700" fill="#f2f5fc" text-anchor="start">Spock</text>
 <text x="73.0" y="1022" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#468fff" text-anchor="start">Analista de IA</text>
 <text x="73.0" y="1048" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">tokens por atividade · melhorias</text>
 <rect x="391.0" y="962" width="654.0" height="104" rx="14" stroke="#ff6b6b" fill="#0a1425" stroke-width="1"/>

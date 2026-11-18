@@ -64,6 +64,6 @@
 <text x="75" y="793" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Validação mecânica é da CI; o revisor lê o relatório e não reexecuta.</text>
 <text x="75" y="819" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Achado baixo não reabre rodada: vira pendência da próxima versão.</text>
 <text x="75" y="845" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Achado: contestar, escalar, corrigir ou descartar; revisor que não rodou é "não executado", nunca "sem achados".</text>
-<text x="75" y="871" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Ultron).</text>
+<text x="75" y="871" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Meta: até 30–40% do esforço em planejamento e revisão (métrica semanal do fluxo e do Spock).</text>
 <text x="75" y="897" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Segurança, testes críticos e estabilidade não entram no corte de custo.</text>
 </svg>
