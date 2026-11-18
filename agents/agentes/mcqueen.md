@@ -15,4 +15,3 @@ Houver suspeita ou necessidade concreta de entender uso de CPU/memória, I/O, co
 - Distingue hipótese, observação e conclusão; registra ambiente, método e limites da evidência disponível.
 - Encaminha decisões de arquitetura, dependências, resiliência e trade-offs estruturais ao Yoda; Yoda mantém a decisão arquitetural.
 - Severino implementa mudanças aprovadas. Jarvis cuida de ambiente, capacidade e operação quando houver superfície operacional.
-
