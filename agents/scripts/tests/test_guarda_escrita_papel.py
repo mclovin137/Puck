@@ -184,8 +184,7 @@ class GuardaEscritaPapelTests(unittest.TestCase):
         self.assertEqual(tools("yoda"), {"Read", "Grep", "Glob", "Write", "Edit"})
         self.assertEqual(tools("spock"), {"Read", "Grep", "Glob", "Bash"})
         self.assertNotIn("Bash", tools("tyrion"))
-        for nome in ("mcqueen", "atlas", "horus"):
-            self.assertEqual(tools(nome), {"Read", "Grep", "Glob"})
+        self.assertEqual(tools("mcqueen"), {"Read", "Grep", "Glob"})
         self.assertFalse((ROOT / "agents/agentes/ultron").exists())
 
     def test_registrado_no_settings_do_claude(self):
@@ -327,6 +326,9 @@ class GuardaEscritaPapelTests(unittest.TestCase):
         for nome, ferramentas in esperado.items():
             self.assertEqual(tools(nome), ferramentas)
         for papel in mod.FRONTEIRAS:
+            if papel in {"atlas", "horus"}:  # extintos na v1.3.0; só restrição por compatibilidade
+                self.assertFalse((ROOT / f"clientes/claude/agents/{papel}.md").exists())
+                continue
             t = tools(papel)
             self.assertEqual("Bash" in t, papel in mod.BASH_PERMITIDO, papel)
             if not mod.FRONTEIRAS[papel]:
