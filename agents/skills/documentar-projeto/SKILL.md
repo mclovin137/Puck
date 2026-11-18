@@ -28,4 +28,6 @@ Começar pelo resultado, em pt-BR, com texto curto e linguagem simples. Incluir 
 
 Conferir cada afirmação material contra a fonte e os links depois da edição. Informar artefato/seção atualizada e limites; se nenhuma atualização for útil, justificar a dispensa. Quando acionada pelo hook, registrar conclusão ou dispensa pelo helper documental indicado no projeto, somente depois dessa conferência. Emitir a solicitação do hook não significa que a documentação foi produzida.
 
+No fluxo instalado, consultar `python3 ~/.agents/scripts/contexto-tarefa.py documentacao-contexto <id>` e concluir com `documentacao-ack <id> --artefato <arquivo.md>` somente após conferir o Markdown rastreado pelo Git. Projeto com acervo externo pode usar `.acervo.json --fonte-acervo-verificada` depois de ler a fonte pelo leitor fixado e conferir a documentação: o recibo guarda o hash do ponteiro, sem alegar por si só revisão semântica do acervo. Para dispensar, usar uma justificativa permitida pelo helper. Não criar Markdown local só para satisfazer o recibo.
+
 **Exemplo ilustrativo:** “O cancelamento encerra o subprocesso, conforme o contrato e o teste X no SHA Y. O motivo da escolha do mecanismo não está registrado.” Não completar a última frase com uma razão presumida.
