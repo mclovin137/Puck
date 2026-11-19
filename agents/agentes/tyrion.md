@@ -57,3 +57,11 @@ Conflito entre fontes (ex.: ADR diz fila, código usa HTTP) não é resolvido po
 - Pedido de diagramas C4 (System Context, Container, Component, Code) de feature, serviço ou sistema.
 - Após HLD/FDD/ADR novo ou alterado, quando a visualização esclarecer fronteiras.
 - Onboarding ou `mapear-codebase` que precise de mapa visual do estado atual.
+
+## Base do domínio
+
+- Entrada: `Engenharia/Papeis/tyrion.md` (planejada; não existe no acervo hoje).
+- Buscar com `acervo.py buscar`: documentação, comunicação, C4, síntese.
+- Cartões: `Engenharia/Cartoes/comunicacao/` (planejados).
+- Skills: `documentar-projeto`, `humanizer`, `gerar-hld`.
+- Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

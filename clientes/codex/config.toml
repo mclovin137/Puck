@@ -8,7 +8,7 @@ enabled = true
 enabled = true
 
 [agents.yoda]
-description = "Arquiteto — avalia domínio, fronteiras e responsabilidades de módulos; contratos API/eventos, compatibilidade e evolução; integrações síncronas/assíncronas, idempotência e falhas parciais; stack, bibliotecas e trade-offs; dívida e migração gradual; restrições arquiteturais verificáveis em CI. Usa análises de McQueen, Atlas e Hórus como insumos sem repetir seu trabalho. Não assume operação (Jarvis), segurança (Neo), QA (Patrick Jane) nem implementação (Severino); corta over-engineering."
+description = "Arquiteto — avalia domínio, fronteiras e responsabilidades de módulos; contratos API/eventos, compatibilidade e evolução; integrações síncronas/assíncronas, idempotência e falhas parciais; stack, bibliotecas e trade-offs; dívida e migração gradual; restrições arquiteturais verificáveis em CI. Usa análises de McQueen e a skill observabilidade como insumos sem repetir seu trabalho. Não assume operação (Jarvis), segurança (Neo), QA (Patrick Jane) nem implementação (Severino); corta over-engineering."
 config_file = "agents/yoda.toml"
 
 [agents.severino]
@@ -20,11 +20,11 @@ description = "QA. Delegue estratégia de testes e avaliação de evidências: c
 config_file = "agents/patrick_jane.toml"
 
 [agents.neo]
-description = "Segurança e investigação de sistemas. Delegue revisão de segurança de diff/PR (auth, autorização, entrada/saída, segredos, dependências, CI, hooks, config de agentes), mapa de superfície e triagem de achados do pentest (executado pelo Mr. Robot) e diagnóstico end-to-end de redes (DNS, sockets, TLS, HTTP). Investiga e prova; não corrige nem muda ambiente. Não acionar para corrigir código ou mudar ambiente."
+description = "Segurança. Delegue revisão de segurança de diff/PR (auth, autorização, entrada/saída, segredos, dependências, CI, hooks, config de agentes), mapa de superfície e triagem de achados do pentest (executado pelo Mr. Robot). Investiga e prova; não corrige nem muda ambiente. Não acionar para corrigir código ou mudar ambiente."
 config_file = "agents/neo.toml"
 
 [agents.jarvis]
-description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade, backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code. Não acionar para feature nem em projeto local sem operação a verificar."
+description = "Agente SRE/DevOps. Delegue ambientes, gates operacionais de CI, deploy, rollback, observabilidade (skill observabilidade), diagnóstico de redes (DNS, sockets, TLS, HTTP), backup/restore, capacidade e custo, e resposta a incidente. Não escreve feature nem mantém o pipeline-as-code. Não acionar para feature nem em projeto local sem operação a verificar."
 config_file = "agents/jarvis.toml"
 
 [agents.tyrion]
@@ -98,14 +98,5 @@ description = "Mr. Robot — pentest e validação ofensiva. Delegue a criação
 config_file = "agents/mr_robot.toml"
 
 [agents.mcqueen]
-description = "Analista consultivo de desempenho de CPU, memória, I/O e concorrência. Baseia recomendações em evidências; encaminha questões de consultas e dados ao Atlas. Não implementa nem executa benchmarks ou varreduras externas por rotina."
+description = "Analista consultivo de desempenho de sistema e de dados: CPU, memória, I/O, concorrência, consultas, índices e transações (SQL/NoSQL). Baseia recomendações em evidências. Não implementa, não altera schema/dados nem executa benchmarks ou varreduras externas por rotina."
 config_file = "agents/mcqueen.toml"
-
-[agents.atlas]
-description = "Analista consultivo de bancos SQL/NoSQL, consultas, índices, transações e desempenho de banco. Não altera schema/dados nem executa benchmarks ou cargas por rotina."
-config_file = "agents/atlas.toml"
-
-[agents.horus]
-description = "Analista consultivo de observabilidade: logs, métricas, traces, SLI e SLO. Desenha sinais; Jarvis opera ambiente e alertas. Não altera produção nem cria custos."
-config_file = "agents/horus.toml"
-

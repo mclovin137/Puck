@@ -24,16 +24,20 @@ Não inventar negócio, evidência ou aprovação independente. Não aprovar a p
 | Estrutura, contratos ou governança material | Yoda |
 | Código, testes e documentação afetada | Severino |
 | Estratégia e suficiência dos testes | Patrick Jane |
-| Diagnóstico distribuído ou superfície de segurança | Neo |
-| Operação, ambiente, recuperação ou publicação | Jarvis |
+| Superfície de segurança, mapa e triagem de achados | Neo |
+| Operação, ambiente, recuperação, publicação, diagnóstico de redes ou desenho de sinais (skill `observabilidade`) | Jarvis |
 | Pentest e CI/CD de segurança ofensiva (com mapa/triagem do Neo) | Mr. Robot |
 | Comunicação, síntese documental, artefatos ou diagramas C4 | Tyrion |
-| Desempenho de CPU, memória, I/O ou concorrência | McQueen; dúvidas de consulta/dados seguem para Atlas |
-| SQL/NoSQL, consultas, índices, transações ou desempenho de banco | Atlas |
-| Desenho de logs, métricas, traces, SLI ou SLO | Hórus; operação de ambiente e alertas fica com Jarvis |
+| Desempenho de CPU, memória, I/O, concorrência, consultas, índices ou transações | McQueen |
 
-McQueen, Atlas e Hórus são consultivos e somente leitura; não delegar a eles implementação, migrations, mutações de produção, custos novos, benchmarks ou varreduras externas de rotina. Use pareceres de domínio como insumo para decisão arquitetural de Yoda, sem duplicar auditorias.
+McQueen é consultivo e somente leitura; não delegar a eles implementação, migrations, mutações de produção, custos novos, benchmarks ou varreduras externas de rotina. Use pareceres de domínio como insumo para decisão arquitetural de Yoda, sem duplicar auditorias.
 
-Neo diagnostica sem alterar ambiente. Correção versionada cabe ao implementador; mitigação operacional cabe ao responsável autorizado pela operação.
+Neo investiga segurança sem alterar ambiente. Correção versionada cabe ao implementador; mitigação operacional cabe ao responsável autorizado pela operação.
 
+## Base do domínio
 
+- Entrada: `Engenharia/Papeis/oraculo.md` (planejada; não existe no acervo hoje).
+- Buscar com `acervo.py buscar`: orquestração, classificação de risco, handoff.
+- Cartões: `Engenharia/Cartoes/orquestracao/` (planejados).
+- Skills: `refinar-tarefa`, `planejar-implementacao`, `contexto-tarefa`, `paralelizar-agentes`.
+- Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

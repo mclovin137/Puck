@@ -13,7 +13,7 @@ Aplicar [rules.md](../../rules.md#fluxo-por-versão-testes-em-todo-pr-revisão-n
 4. **Uma rodada combinada de revisão e QA** por um agente independente de quem implementou, com briefing curto: item, aceite, `--stat`, arquivos de risco, SHA e relatório da CI.
    - Superfície de segurança (autorização, entrada/saída, segredos, dependências, hooks, CI, config de agentes): o revisor é o **Neo** (`security-audit`).
    - Interface web ou autenticação alterada: **Mr. Robot** roda o pentest (`pentest`), com triagem do Neo.
-   - Superfície de desempenho: **McQueen** analisa o sistema; **Atlas**, consultas e dados. **Hórus** trata observabilidade e **Jarvis**, capacidade/operação no escopo real. **Patrick Jane** avalia suficiência das provas. Acionar apenas os papéis pertinentes, reaproveitando evidência válida.
+   - Superfície de desempenho: **McQueen** analisa sistema e dados (consultas, índices, transações). Observabilidade (skill `observabilidade`) e capacidade/operação ficam com o **Jarvis**, no escopo real. **Patrick Jane** avalia suficiência das provas. Acionar apenas os papéis pertinentes, reaproveitando evidência válida.
    - Documentação de desenho tocada pelo bloco (HLD, ADR, PRD, `docs/rules.md`): o revisor confere a divergência entre documento e código **só nos documentos que o diff toca** (drift), sem varrer todos. Divergência que contradiz o contrato é bloqueante; as demais viram pendência do próximo item.
    - Operação, migração ou publicação: **Jarvis** confere recuperação e checks operacionais.
    - Sem essas superfícies: Yoda (estrutura) ou Patrick Jane (testes), um só.

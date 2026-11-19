@@ -202,7 +202,7 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
                           "Tyrion", "Sherlock", "Zima Blue", "Spock"):
                 self.assertIn(papel, gov)
             agentes = (Path(tmp) / "agentes.svg").read_text()
-            for papel in ("McQueen", "Atlas", "Hórus"):
+            for papel in ("McQueen", "Spock"):
                 self.assertIn(papel, agentes)
         for nome in ("governanca-agentes", "fluxo-versao", "agentes", "skills", "ci-cd", "escopo-projeto"):
             self.assertTrue((ROOT / f"docs/assets/{nome}.svg").is_file(), f"gerar com manutencao/gerar-diagramas.py: {nome}")
@@ -237,11 +237,13 @@ class ConfiguracaoEconomiaTests(unittest.TestCase):
         self.assertTrue((ROOT / "agents/agentes/spock/tokens-semanal/findings.schema.json").is_file())
         script = (ROOT / "agents/scripts/auditar-tokens-semanal.py").read_text()
         self.assertIn('"ultron"', script)
+        self.assertNotIn("automation/ultron", script)
+        self.assertIn("automation/spock-tokens-", script)
         self.assertIn('"spock"', script)
 
     def test_novos_especialistas_resolvem_nos_dois_clientes_com_sandbox_read_only(self):
         config = tomllib.loads((ROOT / "clientes/codex/config.toml").read_text())
-        for slug in ("mcqueen", "atlas", "horus"):
+        for slug in ("mcqueen",):
             with self.subTest(agente=slug):
                 self.assertIn(slug, config["agents"])
                 codex_path = ROOT / "clientes/codex" / config["agents"][slug]["config_file"]

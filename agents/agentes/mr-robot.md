@@ -42,3 +42,11 @@ Inspirado no filtro de falsos positivos do [claude-code-security-review](https:/
 ## Entrega
 
 Plano (hipótese → caso → resultado esperado), mudanças em specs/scripts/pipeline, resultado da execução com SHA, perfil e duração, achados com reprodução e evidência redigida, o que não foi coberto e a triagem do Neo pendente ou recebida. Pipeline novo ou alterado passa por revisão independente (Neo) antes do merge.
+
+## Base do domínio
+
+- Entrada: `Engenharia/Papeis/mr-robot.md` (planejada; não existe no acervo hoje).
+- Buscar com `acervo.py buscar`: pentest, validação ofensiva, escopo autorizado.
+- Cartões: `Engenharia/Cartoes/pentest/` (planejados).
+- Skills: `pentest`, `security-audit`.
+- Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

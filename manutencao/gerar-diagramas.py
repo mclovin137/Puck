@@ -127,9 +127,7 @@ def agentes(saida: Path):
         ("VALIDAR A VERSÃO", VERMELHO, [("Neo", "segurança, superfície, triagem", "Opus · Sol · high"),
                                         ("Mr. Robot", "pentest pela tela e ZAP", "Opus · Sol"),
                                         ("Patrick Jane", "estratégia de testes e QA", "Sonnet · Sol")]),
-        ("ANALISAR", AZUL, [("McQueen", "CPU, memória, I/O, concorrência", "Sonnet · Sol"),
-                             ("Atlas", "SQL/NoSQL, consultas e transações", "Sonnet · Sol"),
-                             ("Hórus", "logs, métricas, traces, SLI/SLO", "Sonnet · Sol"),
+        ("ANALISAR", AZUL, [("McQueen", "sistema e dados: CPU, I/O, consultas", "Sonnet · Sol"),
                              ("Spock", "tokens por agente e atividade", "Haiku · Luna")]),
     ]
     yy = y + 120
