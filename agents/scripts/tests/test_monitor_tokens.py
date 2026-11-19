@@ -531,5 +531,96 @@ class RelatorioSessaoModeloTests(unittest.TestCase):
             self.assertEqual(monitor.expected_models(c, x), {("claude", "severino"): "sonnet", ("codex", "patrick_jane"): "gpt-6.1-sol"})
 
 
+class NomesCanonicosETiposDePapelTests(unittest.TestCase):
+    def test_canonical_name_normaliza_prefixo_separador_e_alias(self):
+        for bruto, esperado in (("fluxo:verificar-antes-de-concluir", "verificar-antes-de-concluir"),
+                                ("fluxo-verificar-antes-de-concluir", "verificar-antes-de-concluir"),
+                                ("Patrick_Jane", "patrick-jane"), ("mr_robot", "mr-robot"),
+                                ("ultron", "spock"), ("produto", "sherlock"), ("severino", "severino")):
+            self.assertEqual(monitor.canonical_name(bruto), esperado, bruto)
+        self.assertIsNone(monitor.canonical_name(None))
+        self.assertIsNone(monitor.canonical_name("../x"))
+
+    def test_canonical_skill_nao_aplica_alias_de_papel(self):
+        self.assertEqual(monitor.canonical_skill("fluxo:explorar-ideia"), "explorar-ideia")
+        self.assertEqual(monitor.canonical_skill("designer"), "designer")
+
+    def test_resolve_role_infere_oraculo_so_sem_papel_e_sem_pai(self):
+        self.assertEqual(monitor.resolve_role({"role": None, "parent_id": None}), ("oraculo", True))
+        self.assertEqual(monitor.resolve_role({"role": "ultron"}), ("spock", False))
+        self.assertEqual(monitor.resolve_role({"role": None, "parent_id": "p1"}), ("desconhecido", False))
+
+    def _banco(self, d):
+        db = sqlite3.connect(Path(d) / "uso.sqlite3")
+        monitor.init_db(db)
+        agora = datetime.now(timezone.utc).isoformat()
+        def uso(i, role, entrada, activity=None, files=0, parent=None, sess="s"):
+            db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,parent_id,role,input_tokens,output_tokens,activity,files_codigo) "
+                       "VALUES ('claude',?,?,?,?,?,?,?,?,?)", (f"e{i}", agora, f"{sess}-{role}", parent, role, entrada, 10, activity, files))
+        i = 0
+        for role, n, entrada, act, files in (("ultron", 4, 50_000, "sem_escrita", 0), ("spock", 2, 50_000, "sem_escrita", 0),
+                                              (None, 3, 150_000, "codigo", 1), ("neo", 3, 60_000, "sem_escrita", 0)):
+            for _ in range(n):
+                i += 1
+                uso(i, role, entrada, act, files)
+        # severino: 14 turnos sem escrita e 2 arquivos => 7 por arquivo, acima da meta 6
+        for _ in range(14):
+            i += 1; uso(i, "severino", 40_000, "sem_escrita")
+        for _ in range(2):
+            i += 1; uso(i, "severino", 40_000, "codigo", 1)
+        # fork sem papel mas com pai: não vira oraculo
+        i += 1; uso(i, None, 1_000, "sem_escrita", 0, parent="p", sess="fork")
+        db.execute("INSERT INTO skill_events (client,session_id,event_id,skill,timestamp,status,provenance,confidence) VALUES "
+                   "('claude','s','k1','fluxo:explorar-ideia',?,'desconhecido','x','alta'),('claude','s','k2','fluxo-explorar-ideia',?,'desconhecido','x','alta'),"
+                   "('claude','s','k3','explorar-ideia',?,'desconhecido','x','alta')", (agora, agora, agora))
+        db.commit()
+        return db
+
+    def test_relatorio_unifica_papeis_skills_e_atribui_oraculo_inferido(self):
+        with tempfile.TemporaryDirectory() as d:
+            rel = monitor.json_report(self._banco(d), 7)
+        agentes = {a["agente"]: a for a in rel["por_agente"]}
+        self.assertEqual(agentes["spock"]["respostas"], 6)  # ultron + spock
+        self.assertNotIn("ultron", agentes)
+        self.assertEqual(agentes["oraculo"]["metodo"], "inferido: sessão principal")
+        self.assertEqual(agentes["oraculo"]["respostas_inferidas"], 3)
+        self.assertIn("desconhecido", agentes)  # fork com pai segue desconhecido
+        self.assertEqual(agentes["desconhecido"]["respostas"], 1)
+        skills = [s for s in rel["por_skill"] if s["skill"] == "explorar-ideia"]
+        self.assertEqual(len(skills), 1)
+        self.assertEqual(skills[0]["invocacoes"], 3)
+        self.assertFalse([s for s in rel["por_skill"] if "fluxo" in s["skill"]])
+
+    def test_metas_por_tipo_de_papel_e_alertas(self):
+        with tempfile.TemporaryDirectory() as d:
+            rel = monitor.json_report(self._banco(d), 7)
+        por = {p["papel"]: p for p in rel["por_sessao"]}
+        self.assertEqual(por["severino"]["tipo_papel"], "executa")
+        self.assertEqual(por["severino"]["turnos_sem_escrita_por_arquivo_escrito"], 7.0)
+        self.assertEqual(por["neo"]["tipo_papel"], "revisa")
+        self.assertNotIn("turnos_sem_escrita_por_arquivo_escrito", por["neo"])
+        self.assertEqual(por["neo"]["metas"]["turnos_sem_escrita_por_arquivo_escrito"], "não se aplica")
+        alertas = {(a["tipo"], a["papel"]) for a in rel["alertas"]}
+        self.assertIn(("turnos_sem_escrita_acima_da_meta", "severino"), alertas)
+        self.assertNotIn(("turnos_sem_escrita_acima_da_meta", "neo"), alertas)
+        self.assertNotIn(("turnos_sem_escrita_acima_da_meta", "spock"), alertas)  # executa, mas ratio n/d (0 arquivos)
+        self.assertIn(("contexto_medio_acima_da_meta", "oraculo"), alertas)
+        self.assertEqual(por["oraculo"]["inferido"], 3)
+
+    def test_revisor_respostas_por_revisao_usa_amostras_com_revisao_informada(self):
+        rows = [{"client": "claude", "role": "neo", "session_id": "s", "input_tokens": 1} for _ in range(10)]
+        sess, _, _ = monitor.session_and_model_reports(rows, {}, {("claude", "neo"): 2})
+        self.assertEqual(sess[0]["respostas_por_revisao"], 5.0)
+        sess, _, _ = monitor.session_and_model_reports(rows, {})
+        self.assertIsNone(sess[0]["respostas_por_revisao"])
+
+    def test_resumo_textual_usa_nome_canonico(self):
+        with tempfile.TemporaryDirectory() as d:
+            texto = monitor.summarize(self._banco(d), 7)
+        self.assertIn("papel spock |", texto)
+        self.assertNotIn("papel ultron", texto)
+        self.assertIn("papel oraculo (inferido: sessão principal)", texto)
+
+
 if __name__ == "__main__":
     unittest.main()

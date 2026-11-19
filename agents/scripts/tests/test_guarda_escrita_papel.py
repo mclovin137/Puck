@@ -334,6 +334,53 @@ class GuardaEscritaPapelTests(unittest.TestCase):
             if not mod.FRONTEIRAS[papel]:
                 self.assertFalse(t & {"Write", "Edit", "NotebookEdit", "MultiEdit"}, papel)
 
+    def test_estado_docflow_fora_da_fronteira(self):
+        (self.proj / ".contexto/.docflow").mkdir()
+        for papel in ("yoda", "sherlock", "neo"):
+            for ferramenta in ("Write", "Edit", "MultiEdit"):
+                self.negado(papel, ferramenta, ".contexto/.docflow/x.json")
+            self.negado(papel, "Write", ".contexto/.DocFlow/x.json")
+        self.negado("yoda", "Write", str(self.proj / ".contexto/.docflow/estado.json"))
+        self.permitido("yoda", "Write", ".contexto/quadro.md")
+
+    def com_entrada(self, papel, ferramenta, caminho, **campos):
+        p = self.chamada(papel, ferramenta, caminho)
+        p["tool_input"].update(campos)
+        return p
+
+    def test_segredo_no_quadro_e_negado(self):
+        segredos = ["AKIA" + "A" * 16, "ghp_" + "a" * 24, "-----BEGIN PRIVATE KEY-----"]
+        for papel in ("yoda", "sherlock", "neo"):
+            for segredo in segredos:
+                p = self.com_entrada(papel, "Write", ".contexto/q.md", content="nota " + segredo)
+                r = self.rodar_completo(p)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("segredo", r.stderr)
+        p = self.com_entrada("neo", "Edit", ".contexto/q.md", new_string="x " + segredos[1])
+        self.assertEqual(self.rodar_completo(p).returncode, 2)
+        p = self.com_entrada("neo", "MultiEdit", ".contexto/q.md",
+                         edits=[{"file_path": ".contexto/q.md", "new_string": segredos[0]}])
+        p["tool_input"].pop("file_path", None)
+        self.assertEqual(self.rodar_completo(p).returncode, 2)
+        ok = self.com_entrada("neo", "Write", ".contexto/q.md", content="nota sem segredo")
+        self.assertEqual(self.rodar_completo(ok).returncode, 0)
+
+    def test_segredo_fora_do_quadro_nao_e_checado_pelo_hook(self):
+        p = self.com_entrada("yoda", "Write", "docs/adr/a.md", content="-----BEGIN exemplo")
+        self.assertEqual(self.rodar_completo(p).returncode, 0)
+
+    def test_regex_de_segredo_em_paridade_com_contexto_tarefa(self):
+        import importlib.util
+        def carregar(nome, caminho):
+            spec = importlib.util.spec_from_file_location(nome, caminho)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+        hook = carregar("hook_guarda", HOOK)
+        ctx = carregar("ctx_tarefa", ROOT / "agents/scripts/contexto-tarefa.py")
+        self.assertEqual([(r.pattern, r.flags) for r in hook.SEGREDOS],
+                         [(r.pattern, r.flags) for r in ctx.SEGREDOS])
+
 
 if __name__ == "__main__":
     unittest.main()

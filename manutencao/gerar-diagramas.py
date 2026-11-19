@@ -71,12 +71,12 @@ def contar(padrao: str) -> int:
 
 # ---------------------------------------------------------------- fluxo por versão
 def fluxo_versao(saida: Path):
-    s = Svg("Fluxo por versão", "Roadmap com versões de até 10 tasks; PRs de até 30 arquivos para dev com CI rápida; "
+    s = Svg("Fluxo por versão", "Roadmap com versões agrupadas por tema e risco; PRs de até 30 arquivos para dev com CI rápida; "
             "PR de promoção dev para main com CI completa, revisão humana e dos agentes; publicação autorizada.")
     y = s.cabecalho("Testes em todo PR · revisão pesada só na promoção dev → main")
     s.secao(y, "ROADMAP → VERSÃO (SPRINT SEM DATA)")
     s.caixa(55, y + 28, 480, 112, "Roadmap = lista de versões", [
-        "Cada versão: até 10 tasks pequenas e coesas", "Aceite, dependências, testes e decisões de arquitetura",
+        "Cada versão: tasks agrupadas por tema e risco", "Aceite, dependências, testes e decisões de arquitetura",
         "Planejamento por agentes especializados"], AZUL)
     s.caixa(565, y + 28, 480, 112, "Planejamento (uma vez por versão)", [
         "Sherlock: escopo e aceite  ·  Yoda: arquitetura", "Zima Blue: padrão visual  ·  Tyrion: comunicação e C4",
@@ -153,10 +153,10 @@ def agentes(saida: Path):
 
 # ---------------------------------------------------------------- skills
 GRUPOS = [
-    ("Entender e decidir", AZUL, ["refinar-tarefa", "mapear-codebase", "iss-audit", "grilling", "deep-research", "explorar-ideia", "contexto-tarefa"]),
+    ("Entender e decidir", AZUL, ["refinar-tarefa", "mapear-codebase", "iss-audit", "consultar-base", "curar-fonte", "deep-research", "explorar-ideia", "contexto-tarefa"]),
     ("Documentar", ROXO, ["documentar-projeto", "gerar-prd", "gerar-hld", "gerar-adr", "humanizer"]),
-    ("Construir", VERDE, ["padroes-backend", "tdd-workflow", "criar-migration", "e2e-testing", "agent-browser", "padrao-visual", "planejar-implementacao", "depurar-sistematicamente"]),
-    ("Validar e entregar", LARANJA, ["planejar-testes", "entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
+    ("Construir", VERDE, ["padroes-backend", "tdd-workflow", "criar-migration", "e2e-testing", "agent-browser", "padrao-visual", "depurar-sistematicamente"]),
+    ("Validar e entregar", LARANJA, ["planejar-testes", "rodar-evals", "entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
     ("Segurança ofensiva", VERMELHO, ["pentest"]),
     ("Projeto e memória", TIT, ["adequar-projeto", "ai-memory-retrieval", "ai-memory-handoff", "ai-memory-durable-pages", "paralelizar-agentes", "escrever-skills"]),
 ]

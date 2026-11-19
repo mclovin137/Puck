@@ -4,7 +4,7 @@ Skills globais, uma pasta por skill com `SKILL.md` (carga sob demanda), `referen
 
 | Grupo | Skills |
 |---|---|
-| Entender e decidir | `refinar-tarefa`, `mapear-codebase`, `iss-audit`, `grilling`, `deep-research`, `contexto-tarefa` |
+| Entender e decidir | `refinar-tarefa`, `mapear-codebase`, `iss-audit`, `deep-research`, `contexto-tarefa`, `consultar-base`, `curar-fonte`, `rodar-evals` |
 | Documentar | `gerar-prd`, `gerar-hld`, `gerar-adr`, `humanizer` |
 | Implementar e verificar | `entregar-tarefa`, `tdd-workflow`, `criar-migration`, `padroes-backend`, `loop-engineering`, `e2e-testing`, `padrao-visual` |
 | Revisar e proteger | `pr-audit`, `security-audit`, `performance-audit`, `observabilidade`, `pentest`, `diagnosticar-ci` |
