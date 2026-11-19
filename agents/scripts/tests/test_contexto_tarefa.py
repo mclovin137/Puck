@@ -79,7 +79,7 @@ class ContextoTarefaTest(unittest.TestCase):
 
     def test_encerrar_apaga(self):
         self.run_cli("novo", "t1")
-        self.run_cli("encerrar", "t1")
+        self.run_cli("encerrar", "t1", "--resultado", "aceito")
         self.assertFalse((self.raiz / ".contexto" / "t1.md").exists())
         with self.assertRaises(SystemExit):
             self.run_cli("ler", "t1")
@@ -104,8 +104,58 @@ class ContextoTarefaTest(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ, {}, clear=False):
             for var in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
                 os.environ.pop(var, None)
-            self.run_cli("encerrar", "T-8", "--registrar")
+            self.run_cli("encerrar", "T-8", "--registrar", "--resultado", "aceito")
         self.assertFalse((self.raiz / ".contexto" / "T-8.md").exists())
+
+    def test_novo_grava_task_id_e_fase(self):
+        self.run_cli("novo", "t1", "--task-id", "T-12", "--fase", "implementacao")
+        texto = (self.raiz / ".contexto" / "t1.md").read_text(encoding="utf-8")
+        self.assertIn("<!-- task-id: T-12 -->", texto)
+        self.assertIn("<!-- fase: implementacao -->", texto)
+
+    def test_novo_sem_task_id_e_fase_avisa_sem_quebrar(self):
+        import contextlib, io
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro):
+            self.run_cli("novo", "t1")
+        self.assertIn("--task-id e --fase", erro.getvalue())
+        self.assertTrue((self.raiz / ".contexto" / "t1.md").exists())
+
+    def test_novo_com_ambos_nao_avisa(self):
+        import contextlib, io
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro):
+            self.run_cli("novo", "t1", "--task-id", "T-1", "--fase", "revisao")
+        self.assertNotIn("aviso", erro.getvalue())
+
+    def test_novo_rejeita_fase_e_task_id_invalidos(self):
+        import contextlib, io
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                self.run_cli("novo", "t1", "--fase", "inexistente")
+            with self.assertRaises(SystemExit):
+                self.run_cli("novo", "t1", "--task-id", "../x")
+
+    def test_encerrar_sem_resultado_falha_com_instrucao_e_preserva_quadro(self):
+        import contextlib, io
+        self.run_cli("novo", "t1")
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro):
+            with self.assertRaises(SystemExit):
+                self.run_cli("encerrar", "t1")
+        self.assertIn("--resultado aceito", erro.getvalue())
+        self.assertTrue((self.raiz / ".contexto" / "t1.md").exists())
+
+    def test_registrar_usa_task_id_e_fase_gravados(self):
+        import json, subprocess, sys
+        db = self.raiz / "uso.sqlite3"
+        monitor = Path(__file__).resolve().parents[1] / "monitor-tokens.py"
+        self.run_cli("novo", "quadro-x", "--task-id", "T-77", "--fase", "revisao")
+        self.run_cli("encerrar", "quadro-x", "--registrar", "--cliente", "claude", "--sessao", "s2",
+                     "--resultado", "aceito", "--db", str(db), "--monitor", str(monitor))
+        import sqlite3
+        linhas = sqlite3.connect(db).execute("SELECT task_id, phase FROM flow_events").fetchall()
+        self.assertEqual(linhas, [("T-77", "revisao")])
 
 
 if __name__ == "__main__":

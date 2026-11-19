@@ -118,3 +118,14 @@ Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integ
 | Push e PR | Guarda gitleaks + `gh` | Guarda gitleaks + plugin GitHub/`gh` | Quase igual |
 | Loop e agendamento | `/loop`, `schedule` nativos | Sem equivalente nativo | Diferente |
 | Skills nativas | `code-review`, `security-review`, docx/pdf/xlsx… | `.system`: imagegen, openai-docs, review-agent… | Próprias de cada uma |
+
+## Perfil de skills por projeto
+
+Projeto sem interface não precisa carregar `padrao-visual` nem `e2e-testing` na lista de skills. Conferido nas documentações oficiais em 19/11/2026; nada foi ativado em projeto algum.
+
+| Cliente | Mecanismo por projeto | Como usar |
+|---|---|---|
+| Claude Code | Há: `skillOverrides` nas settings de usuário, projeto ou local ([skills](https://code.claude.com/docs/en/skills)) | No `.claude/settings.json` do projeto: `{"skillOverrides": {"padrao-visual": "off", "e2e-testing": "off"}}`. Valores: `on`, `name-only`, `user-invocable-only`, `off` (oculta da lista e do menu `/`). Entradas casam só nome de skill; skills de plugin (`fluxo`) não são afetadas e se gerenciam por `/plugin`. `/skills` grava no `.claude/settings.local.json`. Alternativa que bloqueia a chamada: `permissions.deny` com `Skill(nome)`. |
+| Codex | n/d por projeto para skills individuais | `[[skills.config]]` com `name` ou `path` e `enabled = false` está documentado só no `~/.codex/config.toml` do usuário ([build-skills](https://learn.chatgpt.com/docs/build-skills)); a página não diz que valha em `.codex/config.toml` do projeto. O nível de projeto documentado cobre apenas `[skills.bundled] enabled = false` (skills de sistema). Não adotar sem teste. |
+
+Quem aplica: o dono, no projeto, depois de confirmar que ele não tem interface. O perfil fica em settings do projeto, não nas skills globais, que continuam iguais para todos.
