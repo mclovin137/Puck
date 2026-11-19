@@ -16,6 +16,7 @@ sys.path.insert(0, str(AQUI))
 from docflow import git_seguro  # noqa: E402
 
 TIMEOUT_GIT = 30
+CONFIG_TESTE = {"pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini", "conftest.py"}
 IGNORADOS = {".md", ".txt", ".rst", ".svg", ".png", ".jpg", ".gif", ".json", ".toml", ".yml", ".yaml", ".lock"}
 
 
@@ -52,7 +53,10 @@ def selecionar(raiz, arquivos):
     testes, sem = set(), []
     for arq in arquivos:
         p = Path(arq)
-        if p.suffix.lower() in IGNORADOS or not (raiz / arq).exists() and not eh_teste(arq):
+        if arq.startswith("-") or p.name in CONFIG_TESTE:
+            sem.append(arq)
+            continue
+        if p.suffix.lower() in IGNORADOS:
             continue
         if eh_teste(arq):
             if (raiz / arq).exists():
@@ -72,7 +76,7 @@ def comando_para(resumido, raiz, testes):
     if base[-2:] == ["unittest", "discover"]:
         mods = [Path(t).with_suffix("").as_posix().replace("/", ".") for t in testes]
         return [sys.executable, "-m", "unittest", *mods]
-    return [*base, *testes]
+    return [*base, "--", *testes]
 
 
 def principal(argv=None, cwd=None):
@@ -83,9 +87,13 @@ def principal(argv=None, cwd=None):
     p.add_argument("--linhas", default="15")
     p.add_argument("--timeout", default="600")
     args = p.parse_args(argv)
-    raiz = Path(cwd or os.getcwd())
+    if args.base.startswith("-"):
+        print("erro: --base inválida (não pode começar com '-')")
+        return 2
     resumido = carregar_resumido()
     try:
+        inicio = Path(cwd or os.getcwd())
+        raiz = Path(git_seguro(["rev-parse", "--show-toplevel"], inicio, timeout=TIMEOUT_GIT).stdout.strip())
         arquivos = alterados(raiz, args.base)
     except Exception as e:  # git ausente, base inválida, timeout
         print(f"erro ao consultar o git: {type(e).__name__}; use testar-resumido para a suíte inteira")

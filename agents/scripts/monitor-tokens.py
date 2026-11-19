@@ -890,7 +890,7 @@ def overhead_report(flow_rows: list[dict[str, Any]], client_usage: dict[str, lis
                          "tokens_implementacao_e_demais": total - overhead, "fracao_tokens": fraction,
                          "por_categoria": dict(sorted(categories.items())),
                          "acima_do_limite": fraction is not None and fraction > LIMITE_OVERHEAD})
-    return {"limite_fracao": LIMITE_OVERHEAD, "categorias": list(OVERHEAD_CATEGORIES), "por_versao": versions,
+    return {"limite_fracao": LIMITE_OVERHEAD, "categorias": list(OVERHEAD_CATEGORIES), "por_tarefa": versions,
             "por_categoria": dict(sorted(totals_by_category.items())),
             "metodo": "janelas explícitas de fase; overhead separado de implementação e demais fases"}
 
@@ -1088,9 +1088,9 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
     report["por_sessao"], report["modelo_esperado_vs_observado"], report["alertas"] = session_and_model_reports(usage_rows, expected or {}, review_counts)
     report["overhead"] = overhead_report(flow_rows, client_usage)
     report["fase_conhecida"] = phase_known_report(flow_rows, usage_rows)
-    for item in report["overhead"]["por_versao"]:
+    for item in report["overhead"]["por_tarefa"]:
         if item["acima_do_limite"]:
-            report["alertas"].append({"tipo": "overhead_acima_de_40pct_da_versao", "papel": "todos", "tarefa_hash": item["tarefa_hash"],
+            report["alertas"].append({"tipo": "overhead_acima_de_40pct_da_tarefa", "papel": "todos", "tarefa_hash": item["tarefa_hash"],
                                       "valor": f'{round(100 * item["fracao_tokens"], 1)}% dos tokens', "meta": f"<= {round(100 * LIMITE_OVERHEAD)}%"})
     if report["fase_conhecida"]["abaixo_da_meta"]:
         report["alertas"].append({"tipo": "fase_conhecida_abaixo_da_meta", "papel": "todos", "valor": f'{round(100 * report["fase_conhecida"]["fracao"], 1)}% das respostas',
@@ -1174,14 +1174,16 @@ def backup_db(source: Path, directory: Path) -> int:
     target = directory / f"usage-{stamp}.sqlite3"
     fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     os.close(fd)
-    src = sqlite3.connect(f"file:{source}?mode=ro", uri=True, timeout=30)
-    dst = sqlite3.connect(target)
+    src = dst = None
     try:
+        src = sqlite3.connect(f"file:{source}?mode=ro", uri=True, timeout=30)
+        dst = sqlite3.connect(target)
         src.backup(dst)
         dst.commit()
     except sqlite3.Error as exc:
-        dst.close()
-        src.close()
+        for conexao in (dst, src):
+            if conexao is not None:
+                conexao.close()
         target.unlink(missing_ok=True)
         print(f"Falha no backup: {exc}", file=sys.stderr)
         return 1

@@ -106,6 +106,20 @@ class ResumidoTest(unittest.TestCase):
         self.assertEqual(resumido.extrair_falhas(texto)[0][0], "test_x")
 
 
+class SeguroTest(unittest.TestCase):
+    def test_contexto_symlink_recusado_e_pai_do_log_0700(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "alvo").mkdir()
+            (d / ".contexto").symlink_to(d / "alvo")
+            with self.assertRaises(SystemExit):
+                resumido.abrir_log(d)
+            log = d / "novo" / "sub" / "x.log"
+            _, f = resumido.abrir_log(d, log)
+            f.close()
+            self.assertEqual(stat.S_IMODE(log.parent.stat().st_mode), 0o700)
+
+
 class AfetadosTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -169,6 +183,33 @@ class AfetadosTest(unittest.TestCase):
     def test_base_invalida(self):
         codigo, out = rodar(afetados, ["--base", "nao-existe"], self.dir)
         self.assertEqual(codigo, 2)
+
+    def test_m1a_codigo_apagado_cai_para_fallback(self):
+        (self.dir / "pkg" / "outro.py").unlink()
+        testes, sem = self.selecionar()
+        self.assertEqual(sem, ["pkg/outro.py"])
+
+    def test_m1b_funciona_de_subdiretorio(self):
+        (self.dir / "pkg" / "meu-mod.py").write_text("X = 4\n")
+        codigo, out = rodar(afetados, ["--base", "HEAD"], self.dir / "pkg")
+        self.assertEqual(codigo, 0)
+        self.assertIn("tests/test_meu_mod.py", out)
+
+    def test_m1c_config_de_teste_roda_suite_inteira(self):
+        for nome in ("pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini", "tests/conftest.py"):
+            with self.subTest(nome=nome):
+                (self.dir / nome).write_text("x = 1\n")
+                testes, sem = self.selecionar()
+                self.assertIn(nome, sem)
+                (self.dir / nome).unlink()
+
+    def test_m1d_caminhos_com_separador_e_base_com_hifen(self):
+        (self.dir / "pytest.ini").write_text("[pytest]\n")
+        cmd = afetados.comando_para(resumido, self.dir, ["tests/test_a.py"])
+        self.assertEqual(cmd[-2:], ["--", "tests/test_a.py"])
+        codigo, out = rodar(afetados, ["--base=--output=x"], self.dir)
+        self.assertEqual(codigo, 2)
+        self.assertIn("base", out)
 
 
 if __name__ == "__main__":
