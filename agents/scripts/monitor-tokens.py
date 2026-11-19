@@ -32,11 +32,57 @@ PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$", re.MUL
 DOC_EXT = {".md", ".mdx", ".rst", ".adoc", ".txt", ".puml"}
 CONFIG_EXT = {".json", ".toml", ".yml", ".yaml", ".ini", ".cfg", ".env"}
 CONFIG_NAMES = {".gitignore", ".gitattributes", ".editorconfig", ".env.example"}
+ROLE_ALIASES = {"ultron": "spock", "produto": "sherlock", "designer": "zima-blue", "main": "oraculo"}
+MAIN_SESSION_ROLE = "oraculo"
+MAIN_SESSION_METHOD = "inferido: sessão principal"
+# Tipo de papel define quais metas se aplicam (rules.md#economia-de-contexto).
+ROLE_TYPES = {"severino": "executa", "jarvis": "executa", "mr-robot": "executa", "tyrion": "executa", "spock": "executa",
+              "neo": "revisa", "patrick-jane": "revisa", "mcqueen": "revisa", "atlas": "revisa", "horus": "revisa",
+              "sherlock": "decide", "yoda": "decide", "zima-blue": "decide", "oraculo": "decide"}
+LIMITE_TURNOS_SEM_ESCRITA_POR_ARQUIVO = 6
 PHASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega")
 
 
 def number(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def canonical_name(value: Any) -> str | None:
+    """Nome único para papel ou skill: minúsculas, sem prefixo de plugin `fluxo:`/`fluxo-`, `_` vira `-` e aliases históricos."""
+    name = safe_name(value)
+    if not name:
+        return None
+    name = name.lower().replace("_", "-")
+    for prefix in ("fluxo:", "fluxo-"):
+        if name.startswith(prefix) and len(name) > len(prefix):
+            name = name[len(prefix):]
+    return ROLE_ALIASES.get(name, name)
+
+
+def canonical_skill(value: Any) -> str | None:
+    """Como canonical_name, mas sem aliases de papel (um alias de papel não renomeia skill)."""
+    name = safe_name(value)
+    if not name:
+        return None
+    name = name.lower().replace("_", "-")
+    for prefix in ("fluxo:", "fluxo-"):
+        if name.startswith(prefix) and len(name) > len(prefix):
+            name = name[len(prefix):]
+    return name
+
+
+def resolve_role(row: dict[str, Any]) -> tuple[str, bool]:
+    """(papel canônico, inferido). Sem papel nem pai, a resposta é da sessão principal: Oráculo, marcado como inferido."""
+    role = canonical_name(row.get("role"))
+    if role and role != "desconhecido":
+        return role, False
+    if not row.get("parent_id"):
+        return MAIN_SESSION_ROLE, True
+    return "desconhecido", False
+
+
+def role_type(role: str) -> str:
+    return ROLE_TYPES.get(role, "n/d")
 
 
 def safe_id(value: Any) -> str | None:
@@ -548,10 +594,20 @@ def ingest(db: sqlite3.Connection, client: str, root: Path, days: int | None = N
 
 def summarize(db: sqlite3.Connection, days: int) -> str:
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    groups = db.execute("""SELECT client, COALESCE(model,'desconhecido'), COALESCE(effort,'desconhecido'),
-      COALESCE(role,'desconhecido'), COUNT(*), SUM(input_tokens), SUM(cache_read_tokens),
+    raw = db.execute("""SELECT client, COALESCE(model,'desconhecido'), COALESCE(effort,'desconhecido'),
+      role, parent_id, COUNT(*), SUM(input_tokens), SUM(cache_read_tokens),
       SUM(cache_write_tokens), SUM(output_tokens), SUM(reasoning_tokens)
-      FROM usage WHERE timestamp IS NOT NULL AND timestamp>=? GROUP BY 1,2,3,4 ORDER BY 1,2,3,4""", (cutoff,)).fetchall()
+      FROM usage WHERE timestamp IS NOT NULL AND timestamp>=? GROUP BY 1,2,3,4,5 ORDER BY 1,2,3,4,5""", (cutoff,)).fetchall()
+    merged: dict[tuple[str, str, str, str], list[Any]] = {}
+    for client, model, effort, role, parent, count, *sums in raw:
+        name, inferred = resolve_role({"role": role, "parent_id": parent})
+        label = f"{name} ({MAIN_SESSION_METHOD})" if inferred else name
+        acc = merged.setdefault((client, model, effort, label), [0, *([None] * 5)])
+        acc[0] += count
+        for i, v in enumerate(sums, start=1):
+            if v is not None:
+                acc[i] = (acc[i] or 0) + v
+    groups = [(*k, *v) for k, v in sorted(merged.items())]
     lines = [f"Uso observado nos últimos {days} dias (metadados disponíveis; sem estimativa de custo)."]
     lines.append("Na primeira coleta, arquivos com mtime anterior à janela são ignorados; uso recente em arquivo antigo pode não aparecer.")
     if not groups:
@@ -675,16 +731,18 @@ def model_matches(client: str, expected: str, observed: str) -> bool:
     return expected.lower() in observed.lower() if client == "claude" else expected == observed
 
 
-def session_and_model_reports(usage_rows: list[dict[str, Any]], expected: dict[tuple[str, str], str]) -> tuple[list, list, list]:
+def session_and_model_reports(usage_rows: list[dict[str, Any]], expected: dict[tuple[str, str], str],
+                              reviews: dict[tuple[str, str], int] | None = None) -> tuple[list, list, list]:
     """por_sessao (respostas e contexto por sessão e papel), modelo configurado x observado e alertas.
 
     session_id identifica a sessão, não cada invocação de subagente: a métrica é proxy de duração e de contexto acumulado."""
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in usage_rows:
-        role = safe_name(row.get("role"))
-        if role:
+        role = canonical_name(row.get("role"))
+        if role and role != "desconhecido":
             groups.setdefault((row["client"], role), []).append(row)
     sessions_out, models_out, alerts = [], [], []
+    expected = {(c, canonical_name(r) or r): m for (c, r), m in expected.items()}
     for (client, role), rows in sorted(groups.items()):
         per_session: dict[str, list[dict[str, Any]]] = {}
         for row in rows:
@@ -694,6 +752,24 @@ def session_and_model_reports(usage_rows: list[dict[str, Any]], expected: dict[t
         entry = {"cliente": client, "papel": role, "sessoes": len(per_session), "respostas": len(rows),
                  "respostas_por_sessao": {"media": round(sum(counts) / len(counts), 1), "p90": percentile_90(counts), "max": max(counts)},
                  "sessoes_longas": sum(c > LIMITE_RESPOSTAS_SESSAO for c in counts), **ctx}
+        kind = role_type(role)
+        entry["tipo_papel"] = kind
+        entry["inferido"] = sum(bool(r.get("role_inferido")) for r in rows)
+        if kind == "executa":
+            ratio = activity_summary(rows)["turnos_sem_escrita_por_arquivo_escrito"]
+            entry["turnos_sem_escrita_por_arquivo_escrito"] = ratio
+            entry["metas"] = {"turnos_sem_escrita_por_arquivo_escrito_max": LIMITE_TURNOS_SEM_ESCRITA_POR_ARQUIVO,
+                              "contexto_medio_por_resposta_max": LIMITE_CONTEXTO_MEDIO}
+            if ratio is not None and ratio > LIMITE_TURNOS_SEM_ESCRITA_POR_ARQUIVO:
+                alerts.append({"tipo": "turnos_sem_escrita_acima_da_meta", "cliente": client, "papel": role,
+                               "valor": ratio, "meta": LIMITE_TURNOS_SEM_ESCRITA_POR_ARQUIVO})
+        else:
+            # Revisa/decide: escrever arquivo não é a entrega; vale contexto médio e respostas por revisão/sessão.
+            n_reviews = (reviews or {}).get((client, role), 0)
+            entry["respostas_por_revisao"] = round(len(rows) / n_reviews, 1) if kind == "revisa" and n_reviews else None
+            entry["metas"] = {"contexto_medio_por_resposta_max": LIMITE_CONTEXTO_MEDIO,
+                              "respostas_por_sessao_max": LIMITE_RESPOSTAS_SESSAO,
+                              "turnos_sem_escrita_por_arquivo_escrito": "não se aplica"}
         sessions_out.append(entry)
         if (ctx["contexto_medio_por_resposta"] or 0) > LIMITE_CONTEXTO_MEDIO:
             alerts.append({"tipo": "contexto_medio_acima_da_meta", "cliente": client, "papel": role,
@@ -747,9 +823,12 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
         columns = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
         task_field = "task_id" if "task_id" in columns else "NULL AS task_id"
         act_fields = [c if c in columns else f"NULL AS {c}" for c in ("activity", *FILE_FIELDS, SHELL_FIELD)]
-        query = f"SELECT client,session_id,role,model,effort,{task_field},timestamp,{','.join(TOKEN_KEYS)},{','.join(act_fields)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
-        usage_rows = [dict(zip(("client", "session_id", "role", "model", "effort", "task_id", "timestamp", *TOKEN_KEYS, "activity", *FILE_FIELDS, SHELL_FIELD), row))
+        parent_field = "parent_id" if "parent_id" in columns else "NULL AS parent_id"
+        query = f"SELECT client,session_id,role,model,effort,{task_field},{parent_field},timestamp,{','.join(TOKEN_KEYS)},{','.join(act_fields)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
+        usage_rows = [dict(zip(("client", "session_id", "role", "model", "effort", "task_id", "parent_id", "timestamp", *TOKEN_KEYS, "activity", *FILE_FIELDS, SHELL_FIELD), row))
                       for row in db.execute(query, (cutoff,))]
+        for row in usage_rows:
+            row["role"], row["role_inferido"] = resolve_role(row)
 
     client_usage: dict[str, list[dict[str, Any]]] = {}
     for row in usage_rows:
@@ -759,7 +838,7 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
     tasks: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in usage_rows:
         client = row["client"]
-        role = safe_name(row.get("role")) or "desconhecido"
+        role = row["role"]
         model = safe_name(row.get("model")) or "desconhecido"
         effort = safe_name(row.get("effort")) or "desconhecido"
         configs.setdefault((client, model, effort, role), []).append(row)
@@ -779,7 +858,7 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
     quality_by_agent: dict[tuple[str, str], list[dict[str, Any]]] = {}
     quality_by_task: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in quality_rows:
-        agent = safe_name(row.get("agent")) or "desconhecido"
+        agent = canonical_name(row.get("agent")) or "desconhecido"
         category = "identificada" if safe_id(row.get("task_id")) else "desconhecida"
         quality_by_agent.setdefault((row["client"], agent), []).append(row)
         quality_by_task.setdefault((row["client"], category), []).append(row)
@@ -789,7 +868,10 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
         qrows = quality_by_agent.get(key, [])
         report["por_agente"].append({"cliente": client, "agente": agent, "respostas": len(rows), "tokens": token_summary(rows),
             "qualidade": {"amostras": len(qrows), "aceitos": sum(row["result"] == "aceito" for row in qrows)},
-            "metodo": "papel nativo de sessão ou agente explicitamente registrado"})
+            "respostas_inferidas": sum(bool(r.get("role_inferido")) for r in rows),
+            "metodo": (MAIN_SESSION_METHOD if rows and all(r.get("role_inferido") for r in rows)
+                       else "papel nativo de sessão ou agente explicitamente registrado"
+                       + (f"; {sum(bool(r.get('role_inferido')) for r in rows)} respostas {MAIN_SESSION_METHOD}" if any(r.get("role_inferido") for r in rows) else ""))})
     for key, rows in configs.items():
         client, model, effort, role = key
         report["por_config"].append({"cliente": client, "modelo": model, "esforco": effort, "papel": role,
@@ -814,7 +896,7 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
                       for row in db.execute("SELECT client,session_id,skill,timestamp,provenance,confidence FROM skill_events WHERE timestamp IS NOT NULL AND timestamp>=?", (cutoff,))]
     skill_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in skill_rows:
-        name = safe_name(row.get("skill"))
+        name = canonical_skill(row.get("skill"))
         if name:
             skill_groups.setdefault((row["client"], name), []).append(row)
     for (client, skill), rows in skill_groups.items():
@@ -902,9 +984,13 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
             report["coleta"]["clientes"][client] = {"eventos": rows[0] or 0, "linhas_invalidas": rows[1] or 0}
     else:
         report["coleta"]["clientes"] = {client: {"eventos": None, "linhas_invalidas": None} for client in ("codex", "claude")}
-    report["por_sessao"], report["modelo_esperado_vs_observado"], report["alertas"] = session_and_model_reports(usage_rows, expected or {})
+    review_counts: dict[tuple[str, str], int] = {}
+    for key, qrows in quality_by_agent.items():
+        review_counts[key] = sum(r.get("review") not in (None, "nao-informada") for r in qrows)
+    report["por_sessao"], report["modelo_esperado_vs_observado"], report["alertas"] = session_and_model_reports(usage_rows, expected or {}, review_counts)
     report["limites"] = [
         "Sessão (session_id) não é invocação de subagente: respostas por sessão e sessão longa são proxies de duração e contexto acumulado. Divergência de modelo compara o adaptador atual com o histórico; confira ultima_divergencia.",
+        "Nomes de papel e skill são normalizados (prefixo fluxo:, fluxo-, _ e aliases históricos). Resposta sem papel e sem pai é atribuída ao oraculo e marcada como inferida (sessão principal). Metas por tipo: executa (Severino, Jarvis, Mr. Robot, Tyrion, Spock) mede turnos sem escrita por arquivo; revisa e decide medem contexto médio e respostas por revisão/sessão.",
         "Task_id ausente é agrupado como desconhecido; nenhum dado é inferido de prompt ou texto de comando.",
         "Tokens por tarefa e skill são associações contextuais e não aditivas; sessões podem conter várias tarefas ou skills.",
         "Taxa de aceite e revisão refletem apenas resultados explicitamente registrados; não representam assertividade geral nem sucesso inferido por exit code ou merge.",

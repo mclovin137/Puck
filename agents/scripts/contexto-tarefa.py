@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Quadro temporário de contexto da tarefa (.contexto/<id>.md, não versionado).
 
-Subcomandos: novo <id> | ler <id> | anotar <id> <secao> <texto> | encerrar <id> [--registrar]
+Subcomandos: novo <id> [--task-id T --fase F] | ler <id> | anotar <id> <secao> <texto> | encerrar <id> --resultado R [--registrar]
+`novo` grava `--task-id` e `--fase` no quadro (opcionais por compatibilidade com chamadas antigas, mas o Oráculo deve informá-los; sem eles há aviso e a medição usa o id do quadro e a fase "entrega"). `encerrar` exige `--resultado`.
 `encerrar --registrar` grava no coletor de tokens a entrega (início = criação do quadro, fim = agora) com o id da tarefa, para medir tokens por tarefa.
 A raiz é o repositório git do diretório atual (ou --raiz).
 """
@@ -41,6 +42,8 @@ SEGREDOS = [
 ]
 ID_VALIDO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 SESSAO_VALIDA = re.compile(r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|thread_[A-Za-z0-9_-]{1,121})\Z")
+FASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega")
+RESULTADOS = ("aceito", "retrabalho", "bloqueado")
 REVISAO_VALIDA = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -153,12 +156,18 @@ def registrar(args, texto):
         return
     cliente, sessao = atual
     achou = re.search(r"<!-- inicio: (\S+) -->", texto)
+    id_tarefa = args.id
+    id_gravado = re.search(r"<!-- task-id: (\S+) -->", texto)
+    if id_gravado and ID_VALIDO.fullmatch(id_gravado.group(1)):
+        id_tarefa = id_gravado.group(1)
+    fase_gravada = re.search(r"<!-- fase: (\S+) -->", texto)
+    fase = fase_gravada.group(1) if fase_gravada and fase_gravada.group(1) in FASES else "entrega"
     monitor = Path(args.monitor) if args.monitor else Path(__file__).with_name("monitor-tokens.py")
     base = [sys.executable, str(monitor), *(["--db", args.db] if args.db else []), "--cliente", cliente,
-            "--sessao", sessao, "--tarefa", args.id]
+            "--sessao", sessao, "--tarefa", id_tarefa]
     chamadas = []
     if achou:
-        fluxo = base + ["--registrar-fluxo", "--fase", "entrega", "--inicio", achou.group(1), "--fim", agora()]
+        fluxo = base + ["--registrar-fluxo", "--fase", fase, "--inicio", achou.group(1), "--fim", agora()]
         if args.rodadas_revisao is not None:
             fluxo += ["--rodadas-revisao", str(args.rodadas_revisao)]
         if args.retrabalhos is not None:
@@ -186,7 +195,16 @@ def novo(args):
     if arq.parent.is_symlink():
         sys.exit("recusado: .contexto não pode ser link simbólico")
     garantir_gitignore(raiz)
-    corpo = f"# Tarefa {args.id}\n\n<!-- inicio: {agora()} -->\n\n" + "".join(f"## {s}\n\n" for s in SECOES)
+    marcas = f"<!-- inicio: {agora()} -->\n"
+    if args.task_id:
+        marcas += f"<!-- task-id: {args.task_id} -->\n"
+    if args.fase:
+        marcas += f"<!-- fase: {args.fase} -->\n"
+    if not args.task_id or not args.fase:
+        faltam = " e ".join(n for n, v in (("--task-id", args.task_id), ("--fase", args.fase)) if not v)
+        print(f"aviso: faltam {faltam}; a medição por tarefa/fase usará o id do quadro e a fase 'entrega'. "
+              f"O Oráculo deve informar ambos: novo <id> --task-id <T-n> --fase <{'|'.join(FASES)}>", file=sys.stderr)
+    corpo = f"# Tarefa {args.id}\n\n{marcas}\n" + "".join(f"## {s}\n\n" for s in SECOES)
     fd = open_project_file(raiz, f".contexto/{args.id}.md", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         stream.write(corpo)
@@ -382,6 +400,8 @@ def main(argv=None):
         s = sub.add_parser(nome)
         s.add_argument("id")
         if nome == "novo":
+            s.add_argument("--task-id", help="id da tarefa para o coletor de tokens (ex.: T-12); recomendado")
+            s.add_argument("--fase", choices=FASES, help="fase do fluxo registrada ao encerrar; recomendada")
             s.add_argument("--principal", action="store_true", help="vincula a tarefa à sessão principal identificada explicitamente")
             s.add_argument("--cliente", choices=("claude", "codex"))
             s.add_argument("--sessao", help="ID explícito da sessão principal; não inferido do ambiente")
@@ -389,7 +409,7 @@ def main(argv=None):
             s.add_argument("--registrar", action="store_true", help="registrar a entrega no coletor de tokens")
             s.add_argument("--cliente", choices=("claude", "codex"))
             s.add_argument("--sessao", help="padrão: CLAUDE_CODE_SESSION_ID ou CODEX_THREAD_ID")
-            s.add_argument("--resultado", choices=("aceito", "retrabalho", "bloqueado"))
+            s.add_argument("--resultado", choices=RESULTADOS, help="obrigatório: como a tarefa terminou")
             s.add_argument("--rodadas-revisao", type=int)
             s.add_argument("--retrabalhos", type=int)
             s.add_argument("--monitor", help=argparse.SUPPRESS)
@@ -418,6 +438,11 @@ def main(argv=None):
     s.add_argument("--autor")
     s.set_defaults(fn=anotar)
     args = p.parse_args(argv)
+    if getattr(args, "task_id", None) and not ID_VALIDO.fullmatch(args.task_id):
+        p.error("--task-id inválido (use letras, números, . _ -)")
+    if args.cmd == "encerrar" and not args.resultado:
+        p.error("encerrar exige --resultado. Ex.: encerrar <id> --registrar --resultado aceito "
+                f"({'|'.join(RESULTADOS)}); o quadro não foi apagado")
     if getattr(args, "principal", False) and (not args.cliente or not args.sessao):
         p.error("--principal requer --cliente e --sessao explícitos")
     if getattr(args, "principal", False) and len(args.sessao) > 256:
