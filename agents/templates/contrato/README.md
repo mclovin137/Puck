@@ -10,7 +10,8 @@ Testes **públicos** de contrato: rodam contra a API ou CLI local, em arquivo de
 
 ## Regras
 
-- Somente biblioteca padrão; alvo só local por padrão (`--permitir-remoto` exige autorização).
+- Somente biblioteca padrão; `base_url` obrigatória e só local por padrão (host exato `localhost`, `127.0.0.1` ou `::1`, validado na URL final; `--permitir-remoto` exige autorização). `caminho` começa com `/`; redirects não são seguidos e o proxy do ambiente é ignorado.
+- Corpo/saída limitados (`--limite`, 2 MiB) e prazo total por caso (`--timeout`). Lista de casos vazia ou caso sem `espera` é erro (exit 2).
 - `utf8: true` falha em corpo não UTF-8, charset diferente de utf-8 declarado e dupla codificação (`Ã©`).
 - Não inclua casos, dados ou critérios do avaliador privado; o arquivo é público e versionado.
 - Casos CLI usam `comando` e `codigo`; evite comandos destrutivos.

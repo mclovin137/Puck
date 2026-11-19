@@ -80,7 +80,9 @@ def main():
         pasta = pasta_estado()
         if pasta is None:
             return 0
-        sessao = re.sub(r"[^A-Za-z0-9_-]", "", str(entrada.get("session_id") or "sem-id"))[:64]
+        sessao = re.sub(r"[^A-Za-z0-9_-]", "", str(entrada.get("session_id") or ""))[:64]
+        if not sessao:
+            return 0
         marca = os.path.join(pasta, sessao)
         try:
             with open(marca, encoding="utf-8") as arq:

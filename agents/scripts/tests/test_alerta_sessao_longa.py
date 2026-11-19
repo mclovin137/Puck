@@ -70,6 +70,13 @@ class AlertaSessaoLongaTests(unittest.TestCase):
             self.assertEqual((pasta / "s5").read_text(), "2")
             self.assertEqual((pasta / "s5").stat().st_mode & 0o077, 0)
 
+    def test_session_id_vazio_apos_limpeza_nao_grava_marca(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = transcript(d, 30, tokens=155000)
+            self.assertEqual(rodar(d, t, sessao="../.."), "")
+            pasta = Path(d) / f"puck-sessoes-{os.getuid()}"
+            self.assertEqual(list(pasta.glob("*")) if pasta.exists() else [], [])
+
     def test_subagente_sidechain_nao_conta(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(rodar(d, transcript(d, 10, sidechain=500)), "")
