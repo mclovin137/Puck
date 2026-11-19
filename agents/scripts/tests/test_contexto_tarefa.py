@@ -157,6 +157,40 @@ class ContextoTarefaTest(unittest.TestCase):
         linhas = sqlite3.connect(db).execute("SELECT task_id, phase FROM flow_events").fetchall()
         self.assertEqual(linhas, [("T-77", "revisao")])
 
+    def test_novo_grava_orcamento_e_inicio(self):
+        self.run_cli("novo", "o1", "--task-id", "T-1", "--fase", "implementacao",
+                     "--orcamento-respostas", "80", "--orcamento-contexto", "100000")
+        texto = (self.raiz / ".contexto" / "o1.md").read_text(encoding="utf-8")
+        self.assertIn("<!-- orcamento-respostas: 80 -->", texto)
+        self.assertIn("<!-- orcamento-contexto: 100000 -->", texto)
+        self.assertRegex(texto, r"<!-- inicio: \d{4}-\d\d-\d\dT")
+
+    def test_orcamento_invalido_recusado(self):
+        with self.assertRaises(SystemExit):
+            self.run_cli("novo", "o2", "--orcamento-respostas", "0")
+
+    def test_overhead_exige_categoria_e_categoria_exige_overhead(self):
+        with self.assertRaises(SystemExit):
+            self.run_cli("novo", "o3", "--fase", "overhead")
+        with self.assertRaises(SystemExit):
+            self.run_cli("novo", "o4", "--fase", "revisao", "--categoria", "gates")
+        with self.assertRaises(SystemExit):
+            self.run_cli("novo", "o5", "--fase", "overhead", "--categoria", "inventada")
+
+    def test_encerrar_imprime_fim_e_registra_overhead_com_duracao(self):
+        import contextlib, io, json, subprocess, sys, sqlite3
+        db = self.raiz / "uso.sqlite3"
+        monitor = Path(__file__).resolve().parents[1] / "monitor-tokens.py"
+        self.run_cli("novo", "ov", "--task-id", "v1.5.0", "--fase", "overhead", "--categoria", "gates")
+        saida = io.StringIO()
+        with contextlib.redirect_stdout(saida):
+            self.run_cli("encerrar", "ov", "--registrar", "--cliente", "claude", "--sessao", "s9",
+                         "--resultado", "aceito", "--db", str(db), "--monitor", str(monitor))
+        self.assertRegex(saida.getvalue(), r"<!-- fim: \d{4}-")
+        linha = sqlite3.connect(db).execute("SELECT task_id,phase,category,duration_seconds FROM flow_events").fetchall()
+        self.assertEqual(linha[0][:3], ("v1.5.0", "overhead", "gates"))
+        self.assertIsNotNone(linha[0][3])
+
 
 if __name__ == "__main__":
     unittest.main()
