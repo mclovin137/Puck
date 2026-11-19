@@ -8,7 +8,11 @@ Regras:
 - Hook do Puck = comando que aponta para ~/.agents/hooks|scripts ou chamada do ai-memory com o mesmo
   (--event, --agent) de um hook do template. Esses são removidos do local e substituídos pelos do
   template (sem duplicar). Qualquer outro hook (roadmap, acervo, ai-memory de outro agente...) é mantido.
-- Chaves de topo: as do template valem; chaves só locais (permissões etc.) são mantidas.
+- Chaves de topo: as do template valem; chaves só locais são mantidas e listadas no stdout para revisão
+  humana, junto com os hooks de terceiros mantidos. `disableAllHooks` e `allowManagedHooksOnly` são sempre
+  removidas; `permissions.defaultMode == "bypassPermissions"` aborta sem gravar. `permissions.deny/ask`
+  são a união de local e template.
+- Se o arquivo local for symlink, grava no alvo resolvido e mantém o link.
 - Arquivo local ausente: grava o template. JSON inválido ou formato inesperado: sai com 1 sem gravar.
 - Backup do arquivo local em <dir-backup> e escrita atômica (temporário + os.replace).
 """
@@ -19,7 +23,7 @@ import shutil
 import sys
 import tempfile
 
-MARCA_PUCK = re.compile(r"/\.agents/(hooks|scripts)/")
+CHAVES_PROIBIDAS = ("disableAllHooks", "allowManagedHooksOnly")
 AI_MEMORY = re.compile(r"ai-memory\b.*--event\s+(\S+).*--agent\s+(\S+)|ai-memory\b.*--agent\s+(\S+).*--event\s+(\S+)")
 
 
@@ -66,7 +70,8 @@ def validar_hooks(hooks, rotulo):
                 falhar(f"{rotulo}: evento {evento} com lista de hooks inesperada")
 
 
-def mesclar(local, template):
+def mesclar(local, template, home):
+    marca_puck = re.compile(re.escape(home.rstrip("/")) + r"/\.agents/(hooks|scripts)/")
     hooks_local = local.get("hooks", {})
     hooks_novo = template.get("hooks", {})
     validar_hooks(hooks_local, "arquivo local")
@@ -74,7 +79,7 @@ def mesclar(local, template):
     chaves_template = {k for ev in hooks_novo.values() for c in comandos(ev) if (k := chave_ai_memory(c))}
 
     def do_puck(comando):
-        if MARCA_PUCK.search(comando):
+        if marca_puck.search(comando):
             return True
         return chave_ai_memory(comando) in chaves_template
 
@@ -92,10 +97,41 @@ def mesclar(local, template):
         resultado[evento] = hooks_novo.get(evento, []) + mantidos
     saida = {**local, **template}
     saida["hooks"] = resultado
+    perm_local = local.get("permissions")
+    perm_novo = template.get("permissions")
+    if isinstance(perm_local, dict) and isinstance(perm_novo, dict):
+        perm = {**perm_local, **perm_novo}
+        for lista in ("deny", "ask"):
+            if lista in perm_local or lista in perm_novo:
+                uniao = []
+                for item in list(perm_local.get(lista, [])) + list(perm_novo.get(lista, [])):
+                    if item not in uniao:
+                        uniao.append(item)
+                perm[lista] = uniao
+        saida["permissions"] = perm
+    for chave in CHAVES_PROIBIDAS:
+        saida.pop(chave, None)
     return saida
 
 
+def relatorio(local, template, novo):
+    linhas = []
+    for chave in CHAVES_PROIBIDAS:
+        if chave in local:
+            linhas.append(f"mesclar-hooks: removida chave local '{chave}' (desliga ou contorna guardas)")
+    so_locais = sorted(k for k in local if k not in template and k not in CHAVES_PROIBIDAS)
+    if so_locais:
+        linhas.append("mesclar-hooks: chaves só locais preservadas (revise): " + ", ".join(so_locais))
+    puck = {c for ev in template.get("hooks", {}).values() for c in comandos(ev)}
+    for evento, grupos in novo.get("hooks", {}).items():
+        for c in comandos(grupos):
+            if c not in puck:
+                linhas.append(f"mesclar-hooks: hook de terceiro mantido em {evento}: {c}")
+    return linhas
+
+
 def gravar_atomico(caminho, dados):
+    caminho = os.path.realpath(caminho)  # symlink: grava no alvo e mantém o link
     pasta = os.path.dirname(os.path.abspath(caminho))
     os.makedirs(pasta, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".mesclar-", dir=pasta)
@@ -103,6 +139,8 @@ def gravar_atomico(caminho, dados):
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(dados, f, indent=2, ensure_ascii=False)
             f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
         if os.path.exists(caminho):
             shutil.copymode(caminho, tmp)
         os.replace(tmp, caminho)
@@ -127,7 +165,12 @@ def main(argv):
         falhar("template não é objeto JSON")
     if os.path.exists(local_path):
         local = carregar(local_path, "arquivo local")
-        novo = mesclar(local, template)
+        perm = local.get("permissions")
+        if isinstance(perm, dict) and perm.get("defaultMode") == "bypassPermissions":
+            falhar("permissions.defaultMode=bypassPermissions no arquivo local; remova antes de instalar")
+        novo = mesclar(local, template, home)
+        for linha in relatorio(local, template, novo):
+            print(linha)
         if backup:
             os.makedirs(backup, exist_ok=True)
             shutil.copy2(local_path, os.path.join(backup, os.path.basename(local_path)))

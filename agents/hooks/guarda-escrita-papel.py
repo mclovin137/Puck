@@ -15,6 +15,9 @@ instrução e revisão. (2) Fail-closed só cobre erro DENTRO do Python; timeout
 erro de sintaxe deixam passar (exit diferente de 2 não bloqueia no Claude Code). (3) A raiz vem de
 CLAUDE_PROJECT_DIR, senão do `cwd` do payload (que muda após `cd`). (4) Comparação de caminhos
 diferencia caixa; em /mnt/c (NTFS) caixas diferentes apontam o mesmo arquivo.
+(5) A checagem de segredo sob .contexto/ olha só o texto novo de cada chamada: edição fracionada pode
+montar um segredo; github_pat_ e base64 não são detectados; `content` não-string passa. A barreira final
+é o gitleaks no push (guarda-push-gitleaks.sh).
 Exit 2 bloqueia a chamada; a razão vai ao stderr.
 """
 import json

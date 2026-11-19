@@ -102,6 +102,69 @@ class MesclarHooksTests(unittest.TestCase):
         self.assertNotIn('> "$HOME/.claude/settings.json"', texto)
         self.assertNotIn('> "$HOME/.codex/hooks.json"', texto)
 
+    def test_chaves_que_desligam_guardas_sao_removidas(self):
+        self.local.write_text(json.dumps({"disableAllHooks": True, "allowManagedHooksOnly": True,
+                                          "hooks": {}}))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        dados = json.loads(self.local.read_text())
+        self.assertNotIn("disableAllHooks", dados)
+        self.assertNotIn("allowManagedHooksOnly", dados)
+
+    def test_bypass_permissions_aborta_sem_gravar(self):
+        texto = json.dumps({"permissions": {"defaultMode": "bypassPermissions"}})
+        self.local.write_text(texto)
+        r = self.rodar()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.local.read_text(), texto)
+        self.assertFalse(self.bkp.exists())
+
+    def test_aviso_lista_chaves_locais_e_hooks_de_terceiros(self):
+        self.local.write_text(json.dumps({"statusLine": {"type": "command", "command": "x"},
+                                          "apiKeyHelper": "y",
+                                          "hooks": {"Stop": [{"matcher": "", "hooks": [
+                                              {"type": "command", "command": TERCEIRO}]}]}}))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("statusLine", r.stdout)
+        self.assertIn("apiKeyHelper", r.stdout)
+        self.assertIn(TERCEIRO, r.stdout)
+
+    def test_permissions_do_template_nao_perde_deny_local(self):
+        modelo = Path(self._tmp.name) / "t.json"
+        modelo.write_text(json.dumps({"permissions": {"deny": ["Bash(rm:*)"], "ask": ["Bash(git push:*)"]},
+                                      "hooks": {}}))
+        self.local.write_text(json.dumps({"permissions": {"deny": ["Read(.env)"], "ask": ["Bash(x)"],
+                                                          "allow": ["Bash(ls)"]}, "hooks": {}}))
+        r = self.rodar(modelo)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        perm = json.loads(self.local.read_text())["permissions"]
+        self.assertEqual(sorted(perm["deny"]), ["Bash(rm:*)", "Read(.env)"])
+        self.assertEqual(sorted(perm["ask"]), ["Bash(git push:*)", "Bash(x)"])
+        self.assertEqual(perm["allow"], ["Bash(ls)"])
+
+    def test_hook_de_terceiro_em_outro_agents_nao_e_do_puck(self):
+        alheio = "python3 /opt/x/.agents/scripts/outro.py"
+        self.local.write_text(json.dumps({"hooks": {"Stop": [{"matcher": "", "hooks": [
+            {"type": "command", "command": alheio}]}]}}))
+        self.assertEqual(self.rodar().returncode, 0)
+        self.assertIn(alheio, self.cmds("Stop"))
+
+    def test_symlink_grava_no_alvo_e_mantem_o_link(self):
+        alvo = Path(self._tmp.name) / "dotfiles/settings.json"
+        alvo.parent.mkdir()
+        alvo.write_text(json.dumps({"hooks": {"Stop": [{"matcher": "", "hooks": [
+            {"type": "command", "command": TERCEIRO}]}]}}))
+        self.local.symlink_to(alvo)
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.local.is_symlink())
+        self.assertIn(TERCEIRO, self.cmds("Stop", alvo))
+        self.assertIn("documentar-projeto", " ".join(self.cmds("Stop", alvo)))
+
+    def test_fsync_antes_do_replace(self):
+        self.assertIn("os.fsync", MESCLAR.read_text())
+
 
 class AdaptadoresExtintosTests(unittest.TestCase):
     def test_apos_migracao_nao_resta_adaptador_atlas_horus(self):
