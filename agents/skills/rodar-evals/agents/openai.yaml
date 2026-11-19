@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rodar Evals"
+  short_description: "Measure a skill or knowledge base with and without it"
+  default_prompt: "Use $rodar-evals to compare results with and without the knowledge base."

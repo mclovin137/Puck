@@ -1,0 +1,4 @@
+interface:
+  display_name: "Curar Fonte"
+  short_description: "Turn a new source into an atomic, traceable note"
+  default_prompt: "Use $curar-fonte to ingest this source as an atomic note with license and provenance."
