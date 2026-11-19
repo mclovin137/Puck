@@ -153,10 +153,10 @@ def agentes(saida: Path):
 
 # ---------------------------------------------------------------- skills
 GRUPOS = [
-    ("Entender e decidir", AZUL, ["refinar-tarefa", "mapear-codebase", "iss-audit", "grilling", "deep-research", "explorar-ideia", "contexto-tarefa"]),
+    ("Entender e decidir", AZUL, ["refinar-tarefa", "mapear-codebase", "iss-audit", "consultar-base", "curar-fonte", "deep-research", "explorar-ideia", "contexto-tarefa"]),
     ("Documentar", ROXO, ["documentar-projeto", "gerar-prd", "gerar-hld", "gerar-adr", "humanizer"]),
-    ("Construir", VERDE, ["padroes-backend", "tdd-workflow", "criar-migration", "e2e-testing", "agent-browser", "padrao-visual", "planejar-implementacao", "depurar-sistematicamente"]),
-    ("Validar e entregar", LARANJA, ["planejar-testes", "entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
+    ("Construir", VERDE, ["padroes-backend", "tdd-workflow", "criar-migration", "e2e-testing", "agent-browser", "padrao-visual", "depurar-sistematicamente"]),
+    ("Validar e entregar", LARANJA, ["planejar-testes", "rodar-evals", "entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
     ("Segurança ofensiva", VERMELHO, ["pentest"]),
     ("Projeto e memória", TIT, ["adequar-projeto", "ai-memory-retrieval", "ai-memory-handoff", "ai-memory-durable-pages", "paralelizar-agentes", "escrever-skills"]),
 ]
