@@ -13,6 +13,8 @@ Seções (o script `novo` cria todas; mantenha cada uma curta):
 | Testes e CI | comando, resultado, SHA | último por comando |
 | Links | PR, issue, handoff | URLs |
 
+Marcas no topo (HTML, geradas pelo `novo`): `inicio`, `task-id`, `fase`, `categoria` (overhead), `orcamento-respostas`, `orcamento-contexto`.
+
 Anotação: `- [AAAA-MM-DD autor] texto`. Append-only por seção; só quem comprime reescreve.
 
 ## Exemplo de briefing
