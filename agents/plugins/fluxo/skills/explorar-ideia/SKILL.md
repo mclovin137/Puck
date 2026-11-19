@@ -25,5 +25,5 @@ Aplicar a política global em `~/.agents/rules.md` e regras locais explícitas.
 
 Pode avançar trabalho independente enquanto uma decisão bloqueante estiver pendente. Não presumir resposta nem implementar o que depende dela. Pedido claro e de baixo risco dispensa esta skill.
 
-Origem: [obra/superpowers 7.0.0](https://github.com/obra/superpowers), MIT ([licença](../../LICENSE-superpowers)); modo estressar decisão adaptado de [mattpocock/skills](https://github.com/mattpocock/skills), commit `4ae2317`, MIT. [Upstream](UPSTREAM.md) e [apoio visual](visual-companion.md) são referências opcionais.
+Origem: [obra/superpowers 7.0.0](https://github.com/obra/superpowers), MIT ([licença](../../LICENSE-superpowers)); modo estressar decisão adaptado de [mattpocock/skills](https://github.com/mattpocock/skills), commit `4ae2317`, MIT. [Upstream](UPSTREAM.md) é referência opcional.
 

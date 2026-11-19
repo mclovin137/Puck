@@ -10,7 +10,7 @@
 <line x1="55" y1="197" x2="1045" y2="197" stroke="#61a1ff" stroke-opacity="0.35"/>
 <rect x="55" y="213" width="480" height="112" rx="14" stroke="#468fff" fill="#0f1e36" stroke-width="2"/>
 <text x="71" y="243" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#f2f5fc" text-anchor="start">Roadmap = lista de versões</text>
-<text x="71" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Cada versão: tasks pequenas e coesas por tema</text>
+<text x="71" y="269" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Cada versão: tasks agrupadas por tema e risco</text>
 <text x="71" y="291" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Aceite, dependências, testes e decisões de arquitetura</text>
 <text x="71" y="313" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#aebddd" text-anchor="start">Planejamento por agentes especializados</text>
 <rect x="565" y="213" width="480" height="112" rx="14" stroke="#a27bff" fill="#0f1e36" stroke-width="2"/>
