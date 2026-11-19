@@ -4,8 +4,8 @@
 Papel = campo `agent_type` do payload (documentado: presente quando o hook dispara dentro de um
 subagente). Sem `agent_type` restrito (sessão principal, outros papéis) o hook não decide: permite.
 Para papel restrito, TODA ferramenta fora da allowlist é negada (Monitor, PowerShell, mcp__*, Agent...):
-  - leitura/consulta: Read, Grep, Glob, WebFetch, WebSearch, Skill, TodoWrite (o adaptador do papel
-    define quais ele realmente tem);
+  - leitura/consulta: Read, Grep, Glob, WebFetch, WebSearch, TodoWrite (o adaptador do papel
+    define quais ele realmente tem); Skill é negada (skill em fork poderia delegar a papel livre);
   - Write/Edit/MultiEdit/NotebookEdit: só sob a fronteira do papel; TODOS os campos de caminho
     presentes (file_path, notebook_path, path, edits[*].file_path) são validados;
   - Bash: só neo e spock.
