@@ -14,10 +14,10 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── agentes/               ← definições canônicas dos 12 papéis (neo/, jarvis/ e spock/ com material de apoio)
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
-├── skills/                ← 28 skills globais
+├── skills/                ← 36 skills globais
 │     ├── ~/.claude/skills/<nome>    (links)
 │     └── Codex lê ~/.agents/skills diretamente
-├── plugins/fluxo/         ← plugin com 7 skills, instalado nos dois como fluxo@pessoal
+├── plugins/fluxo/         ← plugin com 6 skills, instalado nos dois como fluxo@pessoal
 ├── hooks/                 ← guarda de push (gitleaks), guarda de acionamento do pentest, memória e coleta
 ├── templates/             ← modelos copiáveis: CI, pentest e docs/ padrão
 ├── scripts/               ← runtime instalado: classificador, coletor de tokens, auditoria semanal

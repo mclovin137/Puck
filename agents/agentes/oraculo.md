@@ -39,5 +39,5 @@ Neo investiga segurança sem alterar ambiente. Correção versionada cabe ao imp
 - Entrada: `Engenharia/Papeis/oraculo.md` (planejada; não existe no acervo hoje).
 - Buscar com `acervo.py buscar`: orquestração, classificação de risco, handoff.
 - Cartões: `Engenharia/Cartoes/orquestracao/` (planejados).
-- Skills: `refinar-tarefa`, `planejar-implementacao`, `contexto-tarefa`, `paralelizar-agentes`.
+- Skills: `refinar-tarefa`, `contexto-tarefa`, `paralelizar-agentes`.
 - Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.

@@ -57,7 +57,7 @@ Considerar consequência de falha, alcance, contratos e reversibilidade; número
 
 **Roadmap e tasks**
 
-- Cada **versão** é um bloco do roadmap (`docs/roadmap.md`) com **até 10 tasks**, entregue numa sprint sem data. O roadmap define escopo, dependências, critérios de aceite, estratégia de testes e decisões arquiteturais relevantes.
+- Cada **versão** é um bloco do roadmap (`docs/roadmap.md`) **sem teto rígido de tasks** (decisão do dono de 19/11/2026): agrupar por tema e risco, de modo que a promoção seja revisável como um bloco coeso, e dividir a versão quando temas ou riscos forem independentes. Entregue numa sprint sem data. O roadmap define escopo, dependências, critérios de aceite, estratégia de testes e decisões arquiteturais relevantes.
 - Cada task é pequena, objetiva e, sempre que possível, independente, com critério claro de conclusão e testes correspondentes.
 - **Cada PR altera no máximo 30 arquivos** (a CI rápida verifica). Várias tasks pequenas e relacionadas podem compartilhar um PR, desde que mantenham coesão e respeitem o limite.
 - Uma task está concluída após o merge em `dev` com a CI rápida aprovada; o roadmap é atualizado nesse momento.

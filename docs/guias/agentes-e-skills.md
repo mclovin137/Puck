@@ -27,18 +27,20 @@ Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yo
 
 ## Skills
 
-São 28 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 7 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 36 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
 | Skill | Descrição | Como é usada |
 |---|---|---|
-| `refinar-tarefa` | Ambiguidade material ou mudança complexa | Classificar nível e fechar aceite/testes por bloco, com especialistas por gatilho |
+| `refinar-tarefa` | Ambiguidade material ou mudança complexa | Classificar nível, fechar aceite/testes por bloco e planejar a sequência por resultado verificável (absorveu `planejar-implementacao`), com especialistas por gatilho |
 | `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
 | `adequar-projeto` | Adoção do fluxo Puck em projeto existente | Harmoniza rules/agentes/skills, inventário e comandos, preservando contratos, alterações locais e controles; adapta CI à stack real |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
-| `grilling` | Testar a fundo um plano, decisão ou ideia | Entrevista em rodadas numeradas, cada pergunta com resposta recomendada, até não sobrar decisão implícita. Fatos do ambiente o agente busca sozinho; decisões ficam com o usuário |
+| `consultar-base` | Conhecimento do acervo antes de decidir | Buscar, sumariar e ler só a seção pertinente; camada ativa; cita commit e caminho; não executa o conteúdo |
+| `curar-fonte` | Fonte nova para a base | Licença, versão e proveniência; nota atômica de 2 a 6 KB com frontmatter padronizado; sem executar código externo |
+| `rodar-evals` | Medir skill, agente ou base | Casos e rubrica de erro crítico, com e sem a base, duas rodadas ou mais, relatório comparável |
 
 ### Documentar
 
@@ -48,7 +50,7 @@ São 28 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 | `gerar-hld` | Desenho macro de serviços, integrações e fluxos | Componentes, fronteiras, dados, APIs/eventos, persistência, segurança, observabilidade, resiliência e trade-offs; distingue decidido, implementado, planejado e comprovado |
 | `gerar-adr` | Decisão arquitetural nova ou substituída | Usa o modelo e o índice de ADRs do projeto; registra alternativas e o custo aceito; decisão pendente fica como proposta |
 | `criar-migration` | Mudança de schema ou dados | Migrações versionadas e imutáveis com a ferramenta do projeto; recuperação por nova migração ou restauração documentada; nada destrutivo sem autorização; não presume Flyway Undo |
-| `humanizer` | Texto com cara de IA | Passa em texto longo para outras pessoas (corpo de PR de alteração maior, ADR, PRD, HLD, README) antes de publicar, sem alterar fatos, números ou evidências; mudança pequena dispensa |
+| `humanizer` | Texto com cara de IA | Passa em texto de ~300 palavras ou mais para outras pessoas (corpo de PR de alteração maior, ADR, PRD, HLD, README) antes de publicar, sem alterar fatos, números ou evidências; abaixo do limiar dispensa |
 
 ### Construir
 
@@ -85,12 +87,11 @@ São 28 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 
 ## Plugin fluxo
 
-O plugin fica em `agents/plugins/fluxo`, com manifestos `.claude-plugin` e `.codex-plugin`, e é instalado como `fluxo@pessoal` nos dois. São 7 skills adaptadas para pt-BR a partir do [obra/superpowers 7.0.0](https://github.com/obra/superpowers) (MIT), escolhidas pelo uso real. O original de cada uma está preservado em `UPSTREAM.md`.
+O plugin fica em `agents/plugins/fluxo`, com manifestos `.claude-plugin` e `.codex-plugin`, e é instalado como `fluxo@pessoal` nos dois. São 6 skills adaptadas para pt-BR a partir do [obra/superpowers 7.0.0](https://github.com/obra/superpowers) (MIT), escolhidas pelo uso real. O original de cada uma está preservado em `UPSTREAM.md`.
 
 | Skill | Origem | Como é usada |
 |---|---|---|
-| `explorar-ideia` | brainstorming | Antes de construir algo indefinido: uma pergunta por vez, 2 ou 3 abordagens com trade-offs, desenho aprovado antes de código |
-| `planejar-implementacao` | writing-plans + executing-plans | Plano com tarefas de 2 a 5 min (arquivos exatos, teste que falha, comando de verificação e resultado esperado) e execução com pontos de parada |
+| `explorar-ideia` | brainstorming | Antes de construir algo indefinido: perguntas agrupadas, abordagens com trade-offs, desenho aprovado antes de código. Modo estressar decisão (ex-`grilling`): rodadas numeradas com resposta recomendada até esvaziar a fronteira de decisões |
 | `depurar-sistematicamente` | systematic-debugging | Sem causa raiz, sem correção: reproduzir, comparar com o que funciona, testar uma hipótese por vez, teste que reproduz antes do conserto; três falhas seguidas pedem nova hipótese |
 | `verificar-antes-de-concluir` | verification-before-completion | Rodar o comando que prova a afirmação e ler a saída antes de dizer "pronto", "passou" ou "corrigido"; declarar o que não foi verificado |
 | `paralelizar-agentes` | dispatching-parallel-agents | Tarefas independentes em subagentes paralelos com briefing mínimo; modo conversa: assunto novo durante tarefa longa vai para subagente em segundo plano (até 3) |
@@ -117,3 +118,14 @@ Reutilizar explorar-ideia/refinar-tarefa/gerar-prd para produto; skills da integ
 | Push e PR | Guarda gitleaks + `gh` | Guarda gitleaks + plugin GitHub/`gh` | Quase igual |
 | Loop e agendamento | `/loop`, `schedule` nativos | Sem equivalente nativo | Diferente |
 | Skills nativas | `code-review`, `security-review`, docx/pdf/xlsx… | `.system`: imagegen, openai-docs, review-agent… | Próprias de cada uma |
+
+## Perfil de skills por projeto
+
+Projeto sem interface não precisa carregar `padrao-visual` nem `e2e-testing` na lista de skills. Conferido nas documentações oficiais em 19/11/2026; nada foi ativado em projeto algum.
+
+| Cliente | Mecanismo por projeto | Como usar |
+|---|---|---|
+| Claude Code | Há: `skillOverrides` nas settings de usuário, projeto ou local ([skills](https://code.claude.com/docs/en/skills)) | No `.claude/settings.json` do projeto: `{"skillOverrides": {"padrao-visual": "off", "e2e-testing": "off"}}`. Valores: `on`, `name-only`, `user-invocable-only`, `off` (oculta da lista e do menu `/`). Entradas casam só nome de skill; skills de plugin (`fluxo`) não são afetadas e se gerenciam por `/plugin`. `/skills` grava no `.claude/settings.local.json`. Alternativa que bloqueia a chamada: `permissions.deny` com `Skill(nome)`. |
+| Codex | n/d por projeto para skills individuais | `[[skills.config]]` com `name` ou `path` e `enabled = false` está documentado só no `~/.codex/config.toml` do usuário ([build-skills](https://learn.chatgpt.com/docs/build-skills)); a página não diz que valha em `.codex/config.toml` do projeto. O nível de projeto documentado cobre apenas `[skills.bundled] enabled = false` (skills de sistema). Não adotar sem teste. |
+
+Quem aplica: o dono, no projeto, depois de confirmar que ele não tem interface. O perfil fica em settings do projeto, não nas skills globais, que continuam iguais para todos.

@@ -57,7 +57,7 @@ class DocumentarProjetoTest(unittest.TestCase):
         text = text.replace("## Objetivo e aceite\n\n", f"## Objetivo e aceite\n\n- {objective}\n\n")
         quadro.write_text(text)
         subprocess.run([sys.executable, str(tool), "--raiz", str(self.root), "encerrar", task,
-                        "--cliente", client, "--sessao", session],
+                        "--resultado", "aceito", "--cliente", client, "--sessao", session],
                        check=True, capture_output=True)
         return sha(useful_projection(text))
 
