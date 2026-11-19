@@ -14,6 +14,7 @@ Aplicar [rules.md](../../rules.md); regras locais explícitas prevalecem.
 5. Corrigir bloqueios e revalidar escopo afetado; reutilizar evidência válida. Melhoria fora do escopo não reabre o ciclo.
 6. Abrir PR com resultado, nível/motivo, verificações/limites e imagem quando útil para mudança visual. Texto longo passa pelo humanizer sem alterar fatos.
 7. Conferir checks exigidos no candidato pertinente. CI que falhou exige diagnóstico, não repetição indiscriminada. Classificador não é teste nem aprovação.
+7b. Contrato público: rodar `verificar-contrato` (modelo em `~/.agents/templates/contrato/`) antes de entregar API ou CLI.
 8. Registrar o resultado do bloco para o Spock (metadados, sem conteúdo): `python3 ~/.agents/scripts/monitor-tokens.py --registrar-resultado --cliente <claude|codex> --sessao <id> --tarefa <id-da-tarefa/PR> --resultado <aceito|retrabalho|bloqueado> --revisao <aprovada|reprovada|nao-informada> [--testes-passaram N --testes-falharam N]`. Use o mesmo `--tarefa` em todos os agentes/LLMs do bloco; sem registro a métrica fica n/d.
 9. Merge exige autorização e validações exigidas. Ao concluir ou abandonar, `contexto-tarefa.py encerrar <id> --resultado aceito|retrabalho|bloqueado` e um handoff com decisões duráveis. Atualizar estado e handoff somente quando útil. Revisão indisponível fica pendente explicitamente; abrir PR não exige fingir conclusão.
 
