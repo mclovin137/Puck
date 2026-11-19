@@ -15,6 +15,7 @@ Objetivo, critérios verificáveis, escopo e contratos pertinentes. Consultar PR
 - Cobrir contratos e comportamento alterados; não duplicar teste de integração de endpoint quando a alteração não o afeta.
 - Migração exige estratégia de recuperação pertinente. Não prometer script de volta seguro para dado irreversível; considerar recuperação para frente e backup/restore quando aplicável.
 - Atualizar somente documentação afetada. Não criar FDD, nota externa ou relatório como pré-condição automática.
+- Testes: rodar `testar-afetados.py --rodar` ou `testar-resumido.py`; não trazer log inteiro ao contexto; a CI prova o resto.
 - Preparar PR com resultado, nível/motivo, verificações e limites; responder aos achados bloqueantes no escopo.
 
 ## Orçamento de sessão
