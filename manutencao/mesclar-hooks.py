@@ -166,7 +166,7 @@ def main(argv):
     if os.path.exists(local_path):
         local = carregar(local_path, "arquivo local")
         perm = local.get("permissions")
-        if isinstance(perm, dict) and perm.get("defaultMode") == "bypassPermissions":
+        if isinstance(perm, dict) and str(perm.get("defaultMode", "")).lower() == "bypasspermissions":
             falhar("permissions.defaultMode=bypassPermissions no arquivo local; remova antes de instalar")
         novo = mesclar(local, template, home)
         for linha in relatorio(local, template, novo):

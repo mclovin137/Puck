@@ -71,12 +71,12 @@ def contar(padrao: str) -> int:
 
 # ---------------------------------------------------------------- fluxo por versão
 def fluxo_versao(saida: Path):
-    s = Svg("Fluxo por versão", "Roadmap com versões de até 10 tasks; PRs de até 30 arquivos para dev com CI rápida; "
+    s = Svg("Fluxo por versão", "Roadmap com versões agrupadas por tema e risco; PRs de até 30 arquivos para dev com CI rápida; "
             "PR de promoção dev para main com CI completa, revisão humana e dos agentes; publicação autorizada.")
     y = s.cabecalho("Testes em todo PR · revisão pesada só na promoção dev → main")
     s.secao(y, "ROADMAP → VERSÃO (SPRINT SEM DATA)")
     s.caixa(55, y + 28, 480, 112, "Roadmap = lista de versões", [
-        "Cada versão: até 10 tasks pequenas e coesas", "Aceite, dependências, testes e decisões de arquitetura",
+        "Cada versão: tasks agrupadas por tema e risco", "Aceite, dependências, testes e decisões de arquitetura",
         "Planejamento por agentes especializados"], AZUL)
     s.caixa(565, y + 28, 480, 112, "Planejamento (uma vez por versão)", [
         "Sherlock: escopo e aceite  ·  Yoda: arquitetura", "Zima Blue: padrão visual  ·  Tyrion: comunicação e C4",

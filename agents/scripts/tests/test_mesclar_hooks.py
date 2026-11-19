@@ -119,6 +119,13 @@ class MesclarHooksTests(unittest.TestCase):
         self.assertEqual(self.local.read_text(), texto)
         self.assertFalse(self.bkp.exists())
 
+    def test_bypass_permissions_com_outra_caixa_aborta(self):
+        texto = json.dumps({"permissions": {"defaultMode": "BypassPermissions"}})
+        self.local.write_text(texto)
+        r = self.rodar()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.local.read_text(), texto)
+
     def test_aviso_lista_chaves_locais_e_hooks_de_terceiros(self):
         self.local.write_text(json.dumps({"statusLine": {"type": "command", "command": "x"},
                                           "apiKeyHelper": "y",
