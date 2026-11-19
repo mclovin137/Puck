@@ -30,7 +30,7 @@ python3 ~/.agents/scripts/contexto-tarefa.py novo T-123 --principal --cliente co
 No encerramento, passe os mesmos valores para preservar uma projeção breve das seções de objetivo, decisões, evidências e lacunas antes de apagar o quadro:
 
 ```sh
-python3 ~/.agents/scripts/contexto-tarefa.py encerrar T-123 --cliente codex --sessao <id-da-sessao>
+python3 ~/.agents/scripts/contexto-tarefa.py encerrar T-123 --resultado aceito --cliente codex --sessao <id-da-sessao>
 ```
 
 O estado fica em `.contexto/.docflow/`, ignorado pelo Git e com permissão `0700`; guarda IDs de tarefa, hashes (incluindo hash da sessão), projeção útil e estado do ciclo, sem transcript. A identidade é local à raiz, cliente, sessão, tarefa e hash útil da revisão. Ao parar, o hook valida o payload do cliente, o opt-in, a raiz e o vínculo explícito, e reserva atomicamente uma única solicitação (`solicitado`). O texto fixo pede a skill e aponta para o helper instalado. A sessão consulta o contexto fechado assim:
