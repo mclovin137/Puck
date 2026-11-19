@@ -1,6 +1,6 @@
 # Roadmap
 
-Cada bloco é uma **versão** com **até 10 tasks**, entregue numa sprint sem data definida e fechada com a skill `fechar-versao`. Cada task é pequena, com critério de conclusão e testes; cada PR altera no máximo 30 arquivos e pode agrupar tasks relacionadas. Uma task está concluída após o merge em `dev` com a CI rápida verde. A ordem das versões é a prioridade; reordenar é decisão do dono.
+Cada bloco é uma **versão** agrupando tasks por tema e risco, **sem teto rígido de quantidade**, entregue numa sprint sem data definida e fechada com a skill `fechar-versao`. Cada task é pequena, com critério de conclusão e testes; cada PR altera no máximo 30 arquivos e pode agrupar tasks relacionadas. Uma task está concluída após o merge em `dev` com a CI rápida verde. A ordem das versões é a prioridade; reordenar é decisão do dono.
 
 ## v0.1.0 — `<nome curto>` · status: planejado
 

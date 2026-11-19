@@ -67,7 +67,7 @@ O aplicador **nunca sobrescreve** arquivo existente e lista o que manteve para r
 | `docs/rules.md` | Contrato local: prioridades, governança, restrições e particularidades |
 | `docs/lib.md` | Bibliotecas conferidas nos manifests, com versão, finalidade e estado |
 | `docs/verificacao.md` | Comandos de build, teste, lint, segurança e arquitetura, com alcance |
-| `docs/roadmap.md` | Versões (até 10 tasks cada) e status |
+| `docs/roadmap.md` | Versões (tasks agrupadas por tema e risco) e status |
 | `.claude/settings.json`, `.codex/config.toml`, `.agents/skills/` | Base dos dois clientes: nega leitura de segredos, ajustes locais, skills do projeto |
 | `.github/workflows/*`, `scripts/ci/*` | CI rápida e completa, métricas, dependências (e pentest) |
 | `.gitleaks.toml`, `.gitignore` | Scanner de segredos e arquivos que não entram no Git |
@@ -84,7 +84,7 @@ Regras em [agents/rules.md](agents/rules.md#fluxo-por-versão-testes-em-todo-pr-
 | `dev` | PR de task: **CI rápida** (testes do projeto, segredos, até 30 arquivos). Sem agentes de revisão. Merge com tudo verde |
 | `main` | PR `dev → main`: **CI completa** (code, security, test, architecture, gate; pentest pela label) → **revisão humana → revisão por agentes**; merge com autorização explícita; CHANGELOG e roadmap entram no PR; depois de todo merge na `main` com a CI verde o workflow `tag-versao.yml` cria a tag `vX.Y.Z` (versão do `CHANGELOG.md`; sem entrada nova, PATCH seguinte), sem pedir autorização; release e deploy só com autorização |
 
-1. **Planejamento (agentes):** roadmap de até 10 tasks por versão, arquitetura, padrões, estratégia de testes.
+1. **Planejamento (agentes):** roadmap por versão (tasks agrupadas por tema e risco), arquitetura, padrões, estratégia de testes.
 2. **Implementação (Severino ou sessão principal):** tasks pequenas, testes das regras de negócio, PR para `dev`.
 3. **Task concluída:** merge em `dev` com testes verdes, roadmap atualizado.
 4. **Validação da versão:** skill `fechar-versao`: CI e scripts, revisão humana e então uma rodada combinada de revisão e QA (Neo, Mr. Robot e Jarvis pela superfície), no máximo 2 rodadas.
