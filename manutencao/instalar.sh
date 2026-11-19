@@ -26,6 +26,7 @@ rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
   "$HOME/.agents/referencias"
 copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"
+# >>> migracao-nomes
 # Migração de nomes: o backup acima preserva os arquivos gerenciados antigos.
 # Remover só os nomes substituídos; outros agentes locais são preservados.
 rm -f -- "$HOME/.agents/agentes/produto.md" "$HOME/.agents/agentes/c4-diagram-generator.md" \
@@ -38,8 +39,20 @@ rm -f -- "$HOME/.agents/agentes/produto.md" "$HOME/.agents/agentes/c4-diagram-ge
   "$HOME/.agents/agentes/horus.md" "$HOME/.claude/agents/horus.md" "$HOME/.codex/agents/horus.toml"
 rm -f -- "$HOME/.agents/agentes/neo/system-prompt.md" "$HOME/.agents/agentes/neo/metodo-investigacao.md" \
   "$HOME/.agents/agentes/neo/playbook-redes.md"
-sed "s|__HOME__|$HOME|g" "$repo/clientes/claude/settings.json" > "$HOME/.claude/settings.json"
-sed "s|__HOME__|$HOME|g" "$repo/clientes/codex/hooks.json" > "$HOME/.codex/hooks.json"
+# Atlas e Hórus deixaram de existir (v1.3.0), mas o hook de escrita ainda os trata como restritos:
+# nenhum adaptador antigo pode sobrar depois da instalação.
+for resto in "$HOME/.agents/agentes/atlas.md" "$HOME/.claude/agents/atlas.md" "$HOME/.codex/agents/atlas.toml" \
+             "$HOME/.agents/agentes/horus.md" "$HOME/.claude/agents/horus.md" "$HOME/.codex/agents/horus.toml"; do
+  if [ -e "$resto" ] || [ -L "$resto" ]; then
+    echo "Erro: adaptador extinto não removido: $resto" >&2
+    exit 1
+  fi
+done
+# <<< migracao-nomes
+# settings.json e hooks.json: merge por comando; hooks de terceiros são preservados (backup + escrita atômica;
+# JSON inválido aborta sem gravar).
+python3 "$repo/manutencao/mesclar-hooks.py" "$HOME/.claude/settings.json" "$repo/clientes/claude/settings.json" "$HOME" "$bkp/mesclagem"
+python3 "$repo/manutencao/mesclar-hooks.py" "$HOME/.codex/hooks.json" "$repo/clientes/codex/hooks.json" "$HOME" "$bkp/mesclagem"
 # config.toml: preserva [projects.*]/[hooks.state] locais e substitui o resto pelo do repositório.
 python3 - "$HOME/.codex/config.toml" "$repo/clientes/codex/config.toml" "$HOME" <<'PY'
 import re, sys, os

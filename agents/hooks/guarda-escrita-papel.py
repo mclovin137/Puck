@@ -29,7 +29,9 @@ FRONTEIRAS = {
     "sherlock": ("docs/prd",) + CONTEXTO,
     "mcqueen": (),
     # Compatibilidade (v1.3.0): atlas e horus deixaram de existir como agentes; os nomes seguem
-    # restritos para uma instalação antiga que ainda tenha os adaptadores. Remover na v1.4.0.
+    # restritos para uma instalação antiga que ainda tenha os adaptadores. O instalador remove esses
+    # adaptadores e falha se sobrar algum. A saída da lista aqui fica para quando o hook negar papel
+    # desconhecido (hoje papel fora de FRONTEIRAS é ignorado, então remover abriria escrita livre).
     "atlas": (),
     "horus": (),
     "spock": (),
@@ -39,6 +41,15 @@ FERRAMENTAS_ESCRITA = {"write", "edit", "multiedit", "notebookedit"}
 FERRAMENTAS_LIVRES = {"read", "grep", "glob", "webfetch", "websearch", "todowrite"}
 # Skill fica fora: skill com `context: fork` poderia delegar a um papel livre (parecer Neo, rodada 2).
 CAMPOS_CAMINHO = ("file_path", "notebook_path", "path")
+# Estado do Stop documental (agents/scripts/docflow.py): fora da fronteira de qualquer papel restrito.
+ESTADO_DOCFLOW = ".docflow"
+# Mesma checagem de segredo de agents/scripts/contexto-tarefa.py (SEGREDOS); paridade coberta por teste.
+SEGREDOS = [
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|-----BEGIN"),
+]
+CAMPOS_CONTEUDO = ("content", "new_string", "new_source")
 
 
 def negar(papel, motivo):
@@ -93,6 +104,7 @@ def verificar_escrita(papel, dados):
         nominal = os.path.normpath(os.path.join(raiz, prefixo))
         if os.path.realpath(nominal) == nominal:  # diretório permitido não pode ser symlink
             permitidos.append(nominal)
+    sob_contexto = False
     for alvo in caminhos_da_chamada(papel, entrada):
         if not isinstance(alvo, str) or not alvo.strip() or "\x00" in alvo:
             negar(papel, "caminho de escrita inválido")
@@ -102,6 +114,30 @@ def verificar_escrita(papel, dados):
             negar(papel, "caminho fora da raiz do projeto")
         if not any(dentro(real, d) and real != d for d in permitidos):
             negar(papel, f"{os.path.relpath(real, raiz)} fora de {list(FRONTEIRAS[papel]) or 'nenhum diretório'}")
+        partes = os.path.relpath(real, raiz).split(os.sep)
+        if partes[0] == CONTEXTO[0]:
+            if len(partes) > 1 and partes[1].lower() == ESTADO_DOCFLOW:
+                negar(papel, ".contexto/.docflow é estado do hook documental e fica fora da fronteira")
+            sob_contexto = True
+    if sob_contexto:
+        checar_segredo(papel, entrada)
+
+
+def textos_de_conteudo(entrada):
+    for campo in CAMPOS_CONTEUDO:
+        if isinstance(entrada.get(campo), str):
+            yield entrada[campo]
+    edits = entrada.get("edits")
+    if isinstance(edits, list):
+        for item in edits:
+            if isinstance(item, dict) and isinstance(item.get("new_string"), str):
+                yield item["new_string"]
+
+
+def checar_segredo(papel, entrada):
+    for texto in textos_de_conteudo(entrada):
+        if any(padrao.search(texto) for padrao in SEGREDOS):
+            negar(papel, "o conteúdo parece conter segredo; remova antes de gravar no quadro")
 
 
 def decidir(dados):
