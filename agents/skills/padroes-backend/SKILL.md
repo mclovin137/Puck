@@ -28,4 +28,5 @@ ADRs e regras do projeto prevalecem; isto é o padrão preferido quando o projet
 | Segurança de área sensível | `~/.agents/playbooks/playbook-security.md` |
 | Fronteira de módulo, acoplamento, extração, priorização de refatoração | `~/.agents/playbooks/playbook-coesao-acoplamento.md` |
 | Contrato de API (paginação, filtros, versionamento) | `references/api-design.md` |
+| Casos públicos de contrato (status, envelope de erro, UTF-8) executáveis por quem implementa | modelo `~/.agents/templates/contrato/` (`verificar-contrato.py`) |
 | Erros, timeouts, retries, fallback, compensação | `references/error-handling.md` |

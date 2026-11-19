@@ -126,7 +126,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 | `guarda-push-gitleaks.sh` | PreToolUse (Bash) | Bloqueia `git push` com segredo nos commits a enviar |
 | `guarda-acionamento-pentest.sh` | PreToolUse (Bash) | Impede agentes de autorizar o próprio pentest ou de mexer em `vars`/`secrets` (melhor esforço) |
 | `sincronizar-config.sh` | SessionEnd | Só coleta métricas locais de tokens |
-| `alerta-sessao-longa.py` | UserPromptSubmit (Claude) | Avisa a partir de 200 respostas ou 150k de contexto e pede handoff e compactação (sem parar o trabalho); nunca bloqueia |
+| `alerta-sessao-longa.py` | UserPromptSubmit (Claude) | Alerta escalonado: lembrete a partir de 120k de contexto e recomendação de handoff e sessão nova a partir de 150k, uma vez por faixa; nunca bloqueia |
 
 Detalhes e servidor de memória: [hooks e memória](docs/guias/hooks-e-memoria.md).
 

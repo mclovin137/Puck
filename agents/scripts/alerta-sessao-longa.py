@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Hook UserPromptSubmit (Claude Code): avisa quando a sessão ficou longa (respostas ou contexto acima da meta).
+"""Hook UserPromptSubmit (Claude Code): alerta escalonado de sessão longa.
 
 Lê o JSON do hook (transcript_path, session_id), conta respostas do assistente e o contexto da última resposta.
-Nunca bloqueia, nunca grava no repositório; o aviso entra como contexto adicional, no máximo uma vez a cada
-25 respostas acima do limite. Limites: PUCK_SESSAO_RESPOSTAS (200) e PUCK_SESSAO_CONTEXTO (150000).
+Faixa 1 (contexto >= 120k ou >= 200 respostas): lembrete curto de compactar/registrar handoff.
+Faixa 2 (contexto >= 150k): recomendação explícita de handoff e sessão nova por bloco, com o quadro .contexto como ponte.
+Cada faixa avisa uma vez por sessão (estado em diretório privado 0700, só o número da faixa; sem conteúdo do prompt).
+Nunca bloqueia (exit 0 sempre). Limites: PUCK_SESSAO_CONTEXTO (120000), PUCK_SESSAO_CONTEXTO_FORTE (150000), PUCK_SESSAO_RESPOSTAS (200).
 """
 import json
 import os
 import re
 import sys
 import tempfile
-
-PASSO = 25
 
 
 def medir(caminho):
@@ -34,33 +34,66 @@ def medir(caminho):
     return respostas, contexto
 
 
+def pasta_estado():
+    """Diretório privado (0700, do próprio usuário); None se não for seguro."""
+    pasta = os.path.join(tempfile.gettempdir(), f"puck-sessoes-{os.getuid()}")
+    os.makedirs(pasta, mode=0o700, exist_ok=True)
+    st = os.lstat(pasta)
+    if not os.path.isdir(pasta) or os.path.islink(pasta) or st.st_uid != os.getuid():
+        return None
+    if st.st_mode & 0o077:
+        os.chmod(pasta, 0o700)
+    return pasta
+
+
+def faixa_atual(contexto, respostas, lim_ctx, lim_forte, lim_resp):
+    if contexto >= lim_forte:
+        return 2
+    if contexto >= lim_ctx or respostas >= lim_resp:
+        return 1
+    return 0
+
+
+def mensagem(faixa, respostas, contexto):
+    base = f"Sessão longa: {respostas} respostas, contexto ~{contexto // 1000}k tokens."
+    if faixa == 1:
+        return (base + " Lembrete: compacte a conversa (compactação automática ou /compact do usuário) e registre o handoff "
+                "(skill ai-memory-handoff) se houver continuidade a preservar. Siga o trabalho em andamento.")
+    return (base + " Recomendação: registre o handoff (skill ai-memory-handoff) e abra sessão nova para o próximo bloco, "
+            "usando o quadro .contexto/<id>.md como ponte (skill contexto-tarefa); uma sessão por versão/bloco. "
+            "Termine a tarefa em curso antes de trocar; este aviso não interrompe o trabalho.")
+
+
 def main():
     try:
         entrada = json.load(sys.stdin)
         caminho = entrada.get("transcript_path") or ""
         if not caminho or not os.path.isfile(caminho):
             return 0
-        limite_resp = int(os.environ.get("PUCK_SESSAO_RESPOSTAS", "200"))
-        limite_ctx = int(os.environ.get("PUCK_SESSAO_CONTEXTO", "150000"))
+        lim_ctx = int(os.environ.get("PUCK_SESSAO_CONTEXTO", "120000"))
+        lim_forte = int(os.environ.get("PUCK_SESSAO_CONTEXTO_FORTE", "150000"))
+        lim_resp = int(os.environ.get("PUCK_SESSAO_RESPOSTAS", "200"))
         respostas, contexto = medir(caminho)
-        if respostas < limite_resp and contexto < limite_ctx:
+        faixa = faixa_atual(contexto, respostas, lim_ctx, lim_forte, lim_resp)
+        if faixa == 0:
             return 0
-        faixa = respostas // PASSO
+        pasta = pasta_estado()
+        if pasta is None:
+            return 0
         sessao = re.sub(r"[^A-Za-z0-9_-]", "", str(entrada.get("session_id") or "sem-id"))[:64]
-        marca = os.path.join(tempfile.gettempdir(), f"puck-sessao-{sessao}")
+        marca = os.path.join(pasta, sessao)
         try:
-            anterior = int(open(marca, encoding="utf-8").read().strip())
+            with open(marca, encoding="utf-8") as arq:
+                anterior = int(arq.read().strip())
         except (OSError, ValueError):
-            anterior = -1
+            anterior = 0
         if faixa <= anterior:
             return 0
-        with open(marca, "w", encoding="utf-8") as arq:
+        fd = os.open(marca, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as arq:
             arq.write(str(faixa))
-        aviso = (f"Sessão longa: {respostas} respostas, contexto ~{contexto // 1000}k tokens (meta: <= {limite_resp} respostas, <= 120k). "
-                 "Registre o handoff (skill ai-memory-handoff) quando houver continuidade a preservar e continue o trabalho em andamento sem parar de responder; "
-                 "o contexto é resumido pela compactação automática do Claude Code (ou /compact do usuário; hook não consegue compactar). "
-                 "Sessão nova com o quadro .contexto só se o assunto mudar.")
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": aviso}}, ensure_ascii=False))
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                                 "additionalContext": mensagem(faixa, respostas, contexto)}}, ensure_ascii=False))
     except Exception:
         return 0
     return 0

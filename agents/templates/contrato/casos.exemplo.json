@@ -1,0 +1,30 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "casos": [
+    {
+      "nome": "saude responde 200 com JSON",
+      "metodo": "GET",
+      "caminho": "/saude",
+      "espera": {"status": 200, "content_type_contem": "application/json", "campos_obrigatorios": ["status"]}
+    },
+    {
+      "nome": "entrada invalida devolve envelope de erro em UTF-8",
+      "metodo": "POST",
+      "caminho": "/itens",
+      "corpo": {"nome": ""},
+      "espera": {
+        "status": 422,
+        "content_type_contem": "application/json",
+        "utf8": true,
+        "campos_obrigatorios": ["erro.codigo", "erro.mensagem"],
+        "json_igual": {"erro.codigo": "validacao"},
+        "texto_contem": ["descrição"]
+      }
+    },
+    {
+      "nome": "CLI sem argumento sai com codigo 2",
+      "comando": ["meu-cli"],
+      "espera": {"codigo": 2}
+    }
+  ]
+}
