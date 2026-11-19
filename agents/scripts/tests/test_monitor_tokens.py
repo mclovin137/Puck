@@ -622,5 +622,153 @@ class NomesCanonicosETiposDePapelTests(unittest.TestCase):
         self.assertIn("papel oraculo (inferido: sessão principal)", texto)
 
 
+class OrcamentoMedicaoBackupTests(unittest.TestCase):
+    """E3 (overhead), E4 (fase conhecida, skill por resposta, duração) e E5 (backup verificável)."""
+
+    def _db(self, tmp):
+        db = sqlite3.connect(Path(tmp) / "usage.sqlite3")
+        monitor.init_db(db)
+        return db
+
+    def _usage(self, db, event_id, ts, inp, out, session="s1", task="v1.5.0"):
+        db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,role,model,input_tokens,output_tokens,task_id) VALUES ('claude',?,?,?,?,?,?,?,?)",
+                   (event_id, ts.isoformat(), session, "severino", "m", inp, out, task))
+
+    def _flow(self, db, phase, start, end, category=None, task="v1.5.0", session="s1"):
+        db.execute("INSERT INTO flow_events (client,session_id,task_id,phase,start_at,end_at,evidence_hash,created_at,category) VALUES ('claude',?,?,?,?,?,?,?,?)",
+                   (session, task, phase, start.isoformat(), end.isoformat(), f"{phase}{start}", datetime.now(timezone.utc).isoformat(), category))
+
+    def test_overhead_separado_da_implementacao_e_alerta_acima_de_40pct(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self._db(tmp)
+            t0 = datetime.now(timezone.utc) - timedelta(hours=3)
+            self._flow(db, "implementacao", t0, t0 + timedelta(hours=1))
+            self._flow(db, "overhead", t0 + timedelta(hours=1), t0 + timedelta(hours=2), "gates")
+            self._usage(db, "a", t0 + timedelta(minutes=10), 600, 0)
+            self._usage(db, "b", t0 + timedelta(hours=1, minutes=10), 300, 100)
+            db.commit()
+            rel = monitor.json_report(db, 7)
+            ver = rel["overhead"]["por_tarefa"][0]
+            self.assertEqual((ver["tokens_total"], ver["tokens_overhead"], ver["tokens_implementacao_e_demais"]), (1000, 400, 600))
+            self.assertEqual(ver["por_categoria"], {"gates": 400})
+            self.assertFalse(ver["acima_do_limite"])
+            self._usage(db, "c", t0 + timedelta(hours=1, minutes=20), 500, 0)
+            db.commit()
+            rel = monitor.json_report(db, 7)
+            self.assertTrue(rel["overhead"]["por_tarefa"][0]["acima_do_limite"])
+            self.assertIn("overhead_acima_de_40pct_da_tarefa", [a["tipo"] for a in rel["alertas"]])
+
+    def test_fase_conhecida_meta_90_com_alerta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self._db(tmp)
+            t0 = datetime.now(timezone.utc) - timedelta(hours=3)
+            self._flow(db, "implementacao", t0, t0 + timedelta(hours=1))
+            for i in range(9):
+                self._usage(db, f"k{i}", t0 + timedelta(minutes=i + 1), 10, 1)
+            self._usage(db, "fora", t0 + timedelta(hours=2), 10, 1)
+            db.commit()
+            rel = monitor.json_report(db, 7)
+            self.assertEqual(rel["fase_conhecida"]["fracao"], 0.9)
+            self.assertFalse(rel["fase_conhecida"]["abaixo_da_meta"])
+            self._usage(db, "fora2", t0 + timedelta(hours=2, minutes=1), 10, 1)
+            db.commit()
+            rel = monitor.json_report(db, 7)
+            self.assertTrue(rel["fase_conhecida"]["abaixo_da_meta"])
+            self.assertIn("fase_conhecida_abaixo_da_meta", [a["tipo"] for a in rel["alertas"]])
+
+    def test_entrega_padrao_nao_conta_como_fase_conhecida(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self._db(tmp)
+            t0 = datetime.now(timezone.utc) - timedelta(hours=3)
+            self._flow(db, "entrega", t0, t0 + timedelta(hours=1))
+            self._usage(db, "x", t0 + timedelta(minutes=5), 10, 1)
+            db.commit()
+            self.assertEqual(monitor.json_report(db, 7)["fase_conhecida"]["com_fase_conhecida"], 0)
+
+    def test_skill_por_resposta_normalizada_e_tokens_da_resposta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "claude"
+            root.mkdir()
+            db = self._db(tmp)
+            now = datetime.now(timezone.utc).isoformat()
+            rec = {"type": "assistant", "timestamp": now, "sessionId": "sess-a", "message": {"id": "msg_1", "model": "m", "content": [
+                {"type": "tool_use", "id": "tu1", "name": "Skill", "input": {"skill": "fluxo:Verificar_Antes"}}], "usage": {"input_tokens": 50, "output_tokens": 7}}}
+            (root / "s.jsonl").write_bytes(line(rec))
+            monitor.ingest(db, "claude", root)
+            monitor.ingest(db, "claude", root, reprocess=True)
+            item = monitor.json_report(db, 7)["por_skill"][0]
+            self.assertEqual(item["skill"], "verificar-antes")
+            self.assertEqual(item["invocacoes"], 1)
+            self.assertEqual(item["respostas_da_invocacao"], 1)
+            self.assertEqual(item["tokens_respostas_da_invocacao"]["saida"], 7)
+
+    def test_registrar_fluxo_overhead_valida_categoria_e_duracao(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dbp = Path(tmp) / "u.sqlite3"
+            base = ["--db", str(dbp), "--registrar-fluxo", "--cliente", "claude", "--sessao", "s1", "--tarefa", "T-1"]
+            ini, fim = "2026-01-01T00:00:00Z", "2026-01-01T00:10:00Z"
+            for extra in (["--fase", "overhead", "--inicio", ini, "--fim", fim],
+                          ["--fase", "revisao", "--categoria", "gates", "--inicio", ini, "--fim", fim],
+                          ["--fase", "implementacao", "--inicio", ini, "--fim", fim, "--duracao-segundos", "5"]):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    monitor.main(base + extra)
+            with contextlib.redirect_stdout(io.StringIO()):
+                monitor.main(base + ["--fase", "overhead", "--categoria", "coordenacao", "--inicio", ini, "--fim", fim, "--duracao-segundos", "600"])
+            self.assertEqual(sqlite3.connect(dbp).execute("SELECT phase,category,duration_seconds FROM flow_events").fetchall(), [("overhead", "coordenacao", 600)])
+
+    def test_backup_verificavel_e_restauracao(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self._db(tmp)
+            t0 = datetime.now(timezone.utc)
+            self._usage(db, "r1", t0, 10, 2)
+            db.commit()
+            src = Path(tmp) / "usage.sqlite3"
+            destino = Path(tmp) / "bk"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(monitor.main(["--db", str(src), "--backup", str(destino)]), 0)
+            arquivos = [f for f in destino.iterdir() if f.suffix == ".sqlite3"]
+            self.assertEqual(len(arquivos), 1)
+            copia = arquivos[0]
+            self.assertEqual(oct(copia.stat().st_mode & 0o777), "0o600")
+            self.assertEqual(oct(Path(str(copia) + ".sha256").stat().st_mode & 0o777), "0o600")
+            self.assertEqual(oct(destino.stat().st_mode & 0o777), "0o700")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(monitor.main(["--verificar-backup", str(copia)]), 0)
+            # restauração: a cópia, relida como banco, tem os mesmos dados
+            restaurado = Path(tmp) / "restaurado.sqlite3"
+            shutil.copy(copia, restaurado)
+            self.assertEqual(sqlite3.connect(restaurado).execute("SELECT event_id,input_tokens FROM usage").fetchall(), [("r1", 10)])
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(monitor.main(["--db", str(restaurado), "--somente-relatorio", "--json"]), 0)
+
+    def test_verificar_backup_detecta_adulteracao_e_falta_de_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._db(tmp).close()
+            with contextlib.redirect_stdout(io.StringIO()):
+                monitor.main(["--db", str(Path(tmp) / "usage.sqlite3"), "--backup", str(Path(tmp) / "bk")])
+            copia = next(f for f in (Path(tmp) / "bk").iterdir() if f.suffix == ".sqlite3")
+            with open(copia, "ab") as stream:
+                stream.write(b"x")
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(monitor.main(["--verificar-backup", str(copia)]), 1)
+                Path(str(copia) + ".sha256").unlink()
+                self.assertEqual(monitor.main(["--verificar-backup", str(copia)]), 1)
+
+    def test_verificar_backup_detecta_banco_corrompido_com_hash_valido(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            falso = Path(tmp) / "falso.sqlite3"
+            falso.write_bytes(b"isto nao e sqlite" * 100)
+            Path(str(falso) + ".sha256").write_text(f"{monitor.sha256_file(falso)}  falso.sqlite3\n")
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(monitor.main(["--verificar-backup", str(falso)]), 1)
+
+    def test_backup_sem_banco_falha_e_nao_combina_com_coleta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(monitor.main(["--db", str(Path(tmp) / "nao.sqlite3"), "--backup", str(Path(tmp) / "bk")]), 1)
+                with self.assertRaises(SystemExit):
+                    monitor.main(["--backup", str(Path(tmp) / "bk"), "--somente-relatorio"])
+
+
 if __name__ == "__main__":
     unittest.main()

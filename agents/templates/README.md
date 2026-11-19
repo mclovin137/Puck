@@ -6,6 +6,7 @@ Modelos copiáveis para projetos consumidores. São ponto de partida: adapte à 
 |---|---|---|
 | `ci/` | `ci.yml` (code/security/test/architecture review com gate fail-closed), `metricas-fluxo.yml` (eficiência do fluxo) e `pentest.yml` com scripts de escopo e plano ZAP; `extras/` traz guarda de migração destrutiva e validação local do pipeline | Ler `ci/README.md`; o aplicador copia para o projeto |
 | `docs/` | Modelos curtos de `docs/rules.md`, `docs/lib.md`, `docs/verificacao.md` e `docs/roadmap.md` | Substituir os campos entre `<...>` e remover o que não se aplica |
+| `contrato/` | `verificar-contrato.py` (runner de casos públicos de contrato contra API/CLI local, só biblioteca padrão) e `casos.exemplo.json` | Copiar para o projeto e reescrever os casos conforme o contrato; ver `contrato/README.md` |
 | `projeto/` | Arquivos base para Claude e Codex (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, `.agents/skills/`, `.gitleaks.toml`, `.gitignore`, `scripts/ci/*`) | `python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest]` aplica tudo sem sobrescrever |
 
 Playbooks de consulta ficam em [`../playbooks/`](../playbooks/README.md); extras opcionais de CI em [`ci/extras/`](ci/extras/README.md).

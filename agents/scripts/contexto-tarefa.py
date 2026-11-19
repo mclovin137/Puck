@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Quadro temporário de contexto da tarefa (.contexto/<id>.md, não versionado).
 
-Subcomandos: novo <id> [--task-id T --fase F] | ler <id> | anotar <id> <secao> <texto> | encerrar <id> --resultado R [--registrar]
+Subcomandos: novo <id> [--task-id T --fase F [--categoria C] --orcamento-respostas N --orcamento-contexto N] | ler <id> | anotar <id> <secao> <texto> | encerrar <id> --resultado R [--registrar]
 `novo` grava `--task-id` e `--fase` no quadro (opcionais por compatibilidade com chamadas antigas, mas o Oráculo deve informá-los; sem eles há aviso e a medição usa o id do quadro e a fase "entrega"). `encerrar` exige `--resultado`.
 `encerrar --registrar` grava no coletor de tokens a entrega (início = criação do quadro, fim = agora) com o id da tarefa, para medir tokens por tarefa.
+`--fase overhead` (infra, gates, avaliação ou coordenação, via `--categoria`) separa o custo que não entrega a mudança da implementação. O orçamento por tarefa (`--orcamento-respostas`, `--orcamento-contexto`) fica gravado no quadro como teto da ficha de delegação.
+`novo` grava o início e `encerrar` o fim (UTC); `--registrar` envia ao coletor id da tarefa, fase, início, fim e duração.
 A raiz é o repositório git do diretório atual (ou --raiz).
 """
 
@@ -42,7 +44,8 @@ SEGREDOS = [
 ]
 ID_VALIDO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 SESSAO_VALIDA = re.compile(r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|thread_[A-Za-z0-9_-]{1,121})\Z")
-FASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega")
+FASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega", "overhead")
+CATEGORIAS_OVERHEAD = ("infra", "gates", "avaliacao", "coordenacao")
 RESULTADOS = ("aceito", "retrabalho", "bloqueado")
 REVISAO_VALIDA = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -148,7 +151,16 @@ def sessao_atual(args):
     return None
 
 
-def registrar(args, texto):
+def segundos_entre(inicio, fim):
+    try:
+        t0 = datetime.datetime.strptime(inicio, "%Y-%m-%dT%H:%M:%SZ")
+        t1 = datetime.datetime.strptime(fim, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return None
+    return max(0, int((t1 - t0).total_seconds()))
+
+
+def registrar(args, texto, fim=None):
     """Melhor esforço: nunca impede o encerramento. Só metadados (ids, tempos e contagens), sem conteúdo do quadro."""
     atual = sessao_atual(args)
     if not atual:
@@ -162,12 +174,23 @@ def registrar(args, texto):
         id_tarefa = id_gravado.group(1)
     fase_gravada = re.search(r"<!-- fase: (\S+) -->", texto)
     fase = fase_gravada.group(1) if fase_gravada and fase_gravada.group(1) in FASES else "entrega"
+    categoria = re.search(r"<!-- categoria: (\S+) -->", texto)
+    categoria = categoria.group(1) if categoria and categoria.group(1) in CATEGORIAS_OVERHEAD else None
+    if fase == "overhead" and not categoria:
+        print("aviso: fase overhead sem categoria válida no quadro; fluxo não registrado", file=sys.stderr)
+        achou = None
+    fim = fim or agora()
     monitor = Path(args.monitor) if args.monitor else Path(__file__).with_name("monitor-tokens.py")
     base = [sys.executable, str(monitor), *(["--db", args.db] if args.db else []), "--cliente", cliente,
             "--sessao", sessao, "--tarefa", id_tarefa]
     chamadas = []
     if achou:
-        fluxo = base + ["--registrar-fluxo", "--fase", fase, "--inicio", achou.group(1), "--fim", agora()]
+        fluxo = base + ["--registrar-fluxo", "--fase", fase, "--inicio", achou.group(1), "--fim", fim]
+        duracao = segundos_entre(achou.group(1), fim)
+        if duracao is not None:
+            fluxo += ["--duracao-segundos", str(duracao)]
+        if fase == "overhead":
+            fluxo += ["--categoria", categoria]
         if args.rodadas_revisao is not None:
             fluxo += ["--rodadas-revisao", str(args.rodadas_revisao)]
         if args.retrabalhos is not None:
@@ -196,6 +219,17 @@ def novo(args):
         sys.exit("recusado: .contexto não pode ser link simbólico")
     garantir_gitignore(raiz)
     marcas = f"<!-- inicio: {agora()} -->\n"
+    if args.fase == "overhead" and not args.categoria:
+        sys.exit(f"--fase overhead exige --categoria ({'|'.join(CATEGORIAS_OVERHEAD)})")
+    if args.categoria and args.fase != "overhead":
+        sys.exit("--categoria só é aceita com --fase overhead")
+    for nome, valor in (("orcamento-respostas", args.orcamento_respostas), ("orcamento-contexto", args.orcamento_contexto)):
+        if valor is not None:
+            if valor < 1:
+                sys.exit(f"--{nome} deve ser positivo")
+            marcas += f"<!-- {nome}: {valor} -->\n"
+    if args.categoria:
+        marcas += f"<!-- categoria: {args.categoria} -->\n"
     if args.task_id:
         marcas += f"<!-- task-id: {args.task_id} -->\n"
     if args.fase:
@@ -279,7 +313,9 @@ def encerrar(args):
     if args.cliente and args.sessao and parse_config(raiz) and not sessao_documentacao_valida(args.cliente, args.sessao):
         sys.exit("sessão principal inválida ou divergente do cliente atual")
     texto = ler_quadro(raiz, args.id)
+    fim = agora()
     print(texto, end="")
+    print(f"<!-- fim: {fim} -->")
     if args.cliente and args.sessao and parse_config(arq.parent.parent):
         projection = useful_projection(texto)
         if projection:
@@ -299,7 +335,7 @@ def encerrar(args):
             aberto = key_path(arq.parent.parent, args.cliente, args.sessao, args.id)
             delete_record(aberto)
     if getattr(args, "registrar", False):
-        registrar(args, texto)
+        registrar(args, texto, fim)
     arq.unlink()
     print(
         "\n(quadro apagado; registre UM handoff/nota no ai-memory só com decisões duráveis)",
@@ -402,6 +438,9 @@ def main(argv=None):
         if nome == "novo":
             s.add_argument("--task-id", help="id da tarefa para o coletor de tokens (ex.: T-12); recomendado")
             s.add_argument("--fase", choices=FASES, help="fase do fluxo registrada ao encerrar; recomendada")
+            s.add_argument("--categoria", choices=CATEGORIAS_OVERHEAD, help="categoria do overhead; obrigatória com --fase overhead")
+            s.add_argument("--orcamento-respostas", type=int, help="teto de respostas da tarefa (ficha de delegação)")
+            s.add_argument("--orcamento-contexto", type=int, help="teto de contexto em tokens da tarefa (ficha de delegação)")
             s.add_argument("--principal", action="store_true", help="vincula a tarefa à sessão principal identificada explicitamente")
             s.add_argument("--cliente", choices=("claude", "codex"))
             s.add_argument("--sessao", help="ID explícito da sessão principal; não inferido do ambiente")

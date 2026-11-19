@@ -7,7 +7,7 @@ description: Use para regra de negócio ou bug reproduzível quando teste primei
 
 Aplicar [rules.md](../../rules.md) e regras locais explícitas. O [upstream](UPSTREAM.md) é referência; não amplia gatilhos.
 
-1. RED: escrever o menor teste do comportamento e executá-lo; conferir que falha pelo motivo esperado.
+1. RED: escrever o menor teste do comportamento e executá-lo (`testar-resumido.py -- <comando>`; não trazer o log inteiro ao contexto); conferir que falha pelo motivo esperado.
 2. GREEN: implementar o necessário e executar o teste e o conjunto afetado.
 3. REFACTOR: melhorar a estrutura preservando o comportamento e os testes verdes.
 

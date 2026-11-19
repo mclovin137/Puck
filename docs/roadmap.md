@@ -21,6 +21,11 @@ Cada bloco é uma **versão** com **até 10 tasks**, entregue numa sprint sem da
 - **Objetivo e aceite:** hook de escrita por papel com testes; Yoda com Write restrito e Tyrion com leitor do acervo; Atlas no McQueen, Hórus como skill `observabilidade`, redes do Neo para o Jarvis, rótulos coordena/decide/revisa/executa, Macintyre cancelado (decisão D4: refinamento colaborativo é modo de `explorar-ideia`); remover `ultron/`; seção "Base do domínio" em cada papel; critério para papel novo. Trilha A do Puck IA, decisões D1 e D4 de 18 nov.
 - **Superfícies de risco:** hooks e config de agentes (Neo, Patrick Jane).
 
+## v1.5.0 — economia de tokens (correções do PuckBenchmark) · status: lançado
+
+- **Objetivo e aceite:** testes fora do contexto, sessão curta, orçamento e overhead por tarefa, início/fim e rastreio de skill, backup da telemetria e testes públicos de contrato (#61–#63). Aceite: CI completa verde e promoção mesclada; efeito medido no próximo relatório do Spock contra 18/11 (overhead < 40%, contexto médio ≤ 120 mil por papel, ≥ 90% das respostas com fase).
+- **Superfícies de risco:** hook de sessão e scripts de medição (Neo).
+
 ## v1.4.0 — skills e medição · status: lançado
 
 - **Objetivo e aceite:** fundir `refinar-tarefa`+`planejar-implementacao` e `grilling`→`explorar-ideia`; novas `consultar-base`, `curar-fonte`, `rodar-evals` (`observabilidade` entrou na v1.3.0); remover os nomes `atlas` e `horus` do hook `guarda-escrita-papel` só se nenhum adaptador antigo estiver instalado ou se o hook negar por padrão papel desconhecido; limiar do `humanizer`; telemetria com nome único por skill e metas por tipo de papel.

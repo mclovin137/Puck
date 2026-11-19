@@ -7,7 +7,7 @@ description: Use antes de afirmar conclusão, correção ou sucesso de testes; c
 
 Aplicar a política global em `~/.agents/rules.md` e regras locais explícitas.
 
-1. Identificar qual verificação prova a afirmação e executá-la quando faltar evidência válida.
+1. Identificar qual verificação prova a afirmação e executá-la quando faltar evidência válida; testes via `testar-afetados.py`/`testar-resumido.py` (resumo no contexto, log em arquivo).
 2. Ler saída e código de saída. Evidência existente pode ser reutilizada se código, entradas e dependências relevantes não mudaram; registrar origem e limite quando necessário.
 3. Afirmar somente o que foi comprovado. Falha, cancelamento, pendência e escopo não verificado ficam explícitos.
 

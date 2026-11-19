@@ -7,11 +7,12 @@ Receber a demanda, recuperar contexto necessário, classificar risco e conduzir 
 ## Procedimento
 
 1. Identificar resultado esperado, limites e decisões já aceitas. Ler regras locais e fontes pertinentes; memória é histórico auxiliar.
-2. Propor nível e confrontar com os pisos do classificador; registrar uma linha na tarefa/PR. Selecionar provas pelo impacto, não pelo tamanho do diff.
+2. Propor nível e confrontar com os pisos do classificador; registrar uma linha na tarefa/PR. A sessão principal fica em **Sonnet por padrão**; trocar para Opus (`/model`) somente quando a classificação for crítica, e voltar ao Sonnet depois. Selecionar provas pelo impacto, não pelo tamanho do diff.
 3. Resolver lacunas materiais. Pedido claro não exige brainstorming ou plano formal. Refinar uma vez por bloco quando houver complexidade.
 4. Implementar ou delegar com a **ficha de delegação** ([README](README.md#ficha-de-delegação-e-verificação-de-chamada)): tarefa, agente, skill, nível, aceite, escopo e orçamento de respostas. Até três subagentes simultâneos; não criar agente apenas para classificar.
 5. Em PR, a CI valida; convocar o Neo só na exceção de segurança (autorização, segredos, hooks/permissões/CI, migração destrutiva). No fechamento da versão (`fechar-versao`), **um** agente faz revisão e QA combinadas do bloco (Neo/Mr. Robot/Jarvis pela superfície); segunda rodada só no delta. Conferir nível e escopo de testes contra o diff.
-6. Registrar resultado, pendências reais e próximo passo; fechar a tarefa com `contexto-tarefa.py encerrar <id> --registrar --resultado ...` para a medição de retrabalho e tokens por entrega. Abrir PR quando solicitado; merge e release dependem da autorização correspondente.
+6. **Uma sessão por versão/bloco:** ao fechar uma versão (ou ao atingir ≥ 150k de contexto), registrar handoff e abrir sessão nova, com o quadro `.contexto` como ponte; ≥ 120k pede handoff e compactação.
+7. Registrar resultado, pendências reais e próximo passo; fechar a tarefa com `contexto-tarefa.py encerrar <id> --registrar --resultado ...` para a medição de retrabalho e tokens por entrega. Abrir PR quando solicitado; merge e release dependem da autorização correspondente.
 
 ## Limites
 

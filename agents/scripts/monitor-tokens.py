@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Coletor local de metadados de uso, sem conteúdo de conversa ou rede."""
+"""Coletor local de metadados de uso, sem conteúdo de conversa ou rede.
+
+Backup verificável do banco: --backup DIR (cópia consistente, 0600, sha256) e --verificar-backup ARQUIVO."""
 from __future__ import annotations
 
 import argparse
@@ -40,7 +42,12 @@ ROLE_TYPES = {"severino": "executa", "jarvis": "executa", "mr-robot": "executa",
               "neo": "revisa", "patrick-jane": "revisa", "mcqueen": "revisa", "atlas": "revisa", "horus": "revisa",
               "sherlock": "decide", "yoda": "decide", "zima-blue": "decide", "oraculo": "decide"}
 LIMITE_TURNOS_SEM_ESCRITA_POR_ARQUIVO = 6
-PHASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega")
+PHASES = ("refinamento", "planejamento", "implementacao", "validacao", "revisao", "overhead", "entrega")
+# Overhead = trabalho que não entrega a mudança: infraestrutura, gates, avaliação e coordenação.
+OVERHEAD_CATEGORIES = ("infra", "gates", "avaliacao", "coordenacao")
+LIMITE_OVERHEAD = 0.40  # fração de tokens da versão; acima disso vira alerta
+META_FASE_CONHECIDA = 0.90  # fração mínima de respostas com fase conhecida
+MAX_DURATION_SKEW = 1  # segundos de tolerância entre --duracao-segundos e fim-inicio
 
 
 def number(value: Any) -> int | None:
@@ -321,6 +328,8 @@ def init_db(db: sqlite3.Connection) -> None:
       client TEXT NOT NULL, session_id TEXT NOT NULL, event_id TEXT NOT NULL, skill TEXT NOT NULL,
       timestamp TEXT, status TEXT NOT NULL DEFAULT 'desconhecido', provenance TEXT NOT NULL,
       confidence TEXT NOT NULL, UNIQUE(client,session_id,event_id,skill))""")
+    if "message_id" not in {row[1] for row in db.execute("PRAGMA table_info(skill_events)")}:
+        db.execute("ALTER TABLE skill_events ADD COLUMN message_id TEXT")
     db.execute("""CREATE TABLE IF NOT EXISTS quality_events (
       client TEXT NOT NULL, session_id TEXT NOT NULL, task_id TEXT NOT NULL, result TEXT NOT NULL,
       evidence_hash TEXT NOT NULL, agent TEXT, tests_passed INTEGER, tests_failed INTEGER,
@@ -333,6 +342,10 @@ def init_db(db: sqlite3.Connection) -> None:
       start_at TEXT, end_at TEXT, review_rounds INTEGER, rework_count INTEGER,
       evidence_hash TEXT NOT NULL, created_at TEXT NOT NULL,
       UNIQUE(client,session_id,task_id,phase,evidence_hash))""")
+    flow_columns = {row[1] for row in db.execute("PRAGMA table_info(flow_events)")}
+    for column, kind in (("category", "TEXT"), ("duration_seconds", "INTEGER")):
+        if column not in flow_columns:
+            db.execute(f"ALTER TABLE flow_events ADD COLUMN {column} {kind}")
 
 
 def event(client: str, record: dict[str, Any], codex_thread: str | None = None,
@@ -407,6 +420,7 @@ def skill_candidates(client: str, record: dict[str, Any], session_id: str) -> li
             if name:
                 ident = block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id','message')}:{index}"
                 candidates.append(dict(client=client, session_id=session_id, event_id=ident, skill=name,
+                                       message_id=safe_id(message.get("id")),
                                        timestamp=iso_timestamp(record.get("timestamp")), status="desconhecido",
                                        provenance="claude_tool_use_Skill", confidence="alta"))
         return candidates
@@ -443,10 +457,12 @@ def skill_candidates(client: str, record: dict[str, Any], session_id: str) -> li
 
 
 def save_skill(db: sqlite3.Connection, candidate: dict[str, Any]) -> None:
-    db.execute("""INSERT OR IGNORE INTO skill_events
-      (client,session_id,event_id,skill,timestamp,status,provenance,confidence)
-      VALUES (?,?,?,?,?,?,?,?)""", tuple(candidate.get(k) for k in
-      ("client", "session_id", "event_id", "skill", "timestamp", "status", "provenance", "confidence")))
+    db.execute("""INSERT INTO skill_events
+      (client,session_id,event_id,skill,timestamp,status,provenance,confidence,message_id)
+      VALUES (?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(client,session_id,event_id,skill) DO UPDATE SET message_id=COALESCE(skill_events.message_id, excluded.message_id)""",
+               tuple(candidate.get(k) for k in
+      ("client", "session_id", "event_id", "skill", "timestamp", "status", "provenance", "confidence", "message_id")))
 
 
 def put(db: sqlite3.Connection, row: dict[str, Any]) -> None:
@@ -802,7 +818,7 @@ def empty_json_report(days: int, available: bool) -> dict[str, Any]:
         "coleta": {"banco_disponivel": available, "clientes": {
             "codex": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0},
             "claude": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0}}},
-        "por_agente": [], "por_atividade": {"metodo": ATIVIDADE_METODO, "ressalvas": ATIVIDADE_RESSALVAS, "por_cliente": [], "por_agente": []}, "por_config": [], "por_tarefa": [], "por_skill": [], "por_sessao": [], "modelo_esperado_vs_observado": [], "alertas": [],
+        "por_agente": [], "por_atividade": {"metodo": ATIVIDADE_METODO, "ressalvas": ATIVIDADE_RESSALVAS, "por_cliente": [], "por_agente": []}, "por_config": [], "por_tarefa": [], "por_skill": [], "overhead": overhead_report([], {}), "fase_conhecida": phase_known_report([], []), "por_sessao": [], "modelo_esperado_vs_observado": [], "alertas": [],
         "qualidade": {"amostras": 0, "resultados": {"aceito": 0, "retrabalho": 0, "bloqueado": 0, "amostras": 0, "ausentes": 0},
                        "taxa_aceite": None, "testes": {"amostras": 0, "ausentes": 0, "passaram": None, "falharam": None, "taxa_passagem": None},
                        "revisao": {"amostras": 0, "informadas": 0, "ausentes": 0, "aprovada": 0, "reprovada": 0, "nao-informada": 0},
@@ -812,6 +828,81 @@ def empty_json_report(days: int, available: bool) -> dict[str, Any]:
                   "retrabalhos": {"soma": None, "media": None, "metodo": "valor_explicitamente_registrado"},
                   "tokens_por_entrega": {"amostras": 0, "respostas_associadas": 0, "tokens": token_summary([]), "metodo": "sem_registros_explicitos", "tokens_aditivos": False}},
         "limites": [] if available else ["Banco local ausente; sem dados observados para este período."]}
+
+
+def parse_dt(value: Any) -> datetime | None:
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def response_tokens(row: dict[str, Any]) -> int:
+    return (row.get("input_tokens") or 0) + (row.get("output_tokens") or 0)
+
+
+def windows_of(flow_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for row in flow_rows:
+        start, end = parse_dt(row.get("start_at")), parse_dt(row.get("end_at"))
+        if start and end:
+            out.append({**row, "_start": start, "_end": end})
+    return out
+
+
+def in_window(usage: dict[str, Any], window: dict[str, Any]) -> bool:
+    when = parse_dt(usage.get("timestamp"))
+    return (bool(when) and usage.get("client") == window["client"] and usage.get("session_id") == window["session_id"]
+            and window["_start"] <= when <= window["_end"])
+
+
+def overhead_report(flow_rows: list[dict[str, Any]], client_usage: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Overhead por tarefa/versão: tokens de respostas em janelas overhead / tokens de respostas em qualquer janela da tarefa."""
+    windows = windows_of(flow_rows)
+    by_task: dict[str, list[dict[str, Any]]] = {}
+    for window in windows:
+        by_task.setdefault(window["task_id"], []).append(window)
+    versions = []
+    totals_by_category: dict[str, int] = {}
+    for task, task_windows in sorted(by_task.items()):
+        total = overhead = responses = 0
+        categories: dict[str, int] = {}
+        seen: set[tuple[Any, ...]] = set()
+        for usage in (u for rows in client_usage.values() for u in rows):
+            hits = [w for w in task_windows if in_window(usage, w)]
+            key = (usage.get("client"), usage.get("event_id"))
+            if not hits or key in seen:
+                continue
+            seen.add(key)
+            tokens = response_tokens(usage)
+            total += tokens
+            responses += 1
+            over = [w for w in hits if w["phase"] == "overhead"]
+            if over:
+                overhead += tokens
+                category = over[0].get("category") or "sem_categoria"
+                categories[category] = categories.get(category, 0) + tokens
+        for category, tokens in categories.items():
+            totals_by_category[category] = totals_by_category.get(category, 0) + tokens
+        fraction = (overhead / total) if total else None
+        versions.append({"tarefa_hash": hashlib.sha256(task.encode()).hexdigest()[:10], "respostas": responses, "tokens_total": total, "tokens_overhead": overhead,
+                         "tokens_implementacao_e_demais": total - overhead, "fracao_tokens": fraction,
+                         "por_categoria": dict(sorted(categories.items())),
+                         "acima_do_limite": fraction is not None and fraction > LIMITE_OVERHEAD})
+    return {"limite_fracao": LIMITE_OVERHEAD, "categorias": list(OVERHEAD_CATEGORIES), "por_tarefa": versions,
+            "por_categoria": dict(sorted(totals_by_category.items())),
+            "metodo": "janelas explícitas de fase; overhead separado de implementação e demais fases"}
+
+
+def phase_known_report(flow_rows: list[dict[str, Any]], usage_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    windows = [w for w in windows_of(flow_rows) if w["phase"] != "entrega"]
+    known = sum(any(in_window(usage, w) for w in windows) for usage in usage_rows)
+    total = len(usage_rows)
+    fraction = (known / total) if total else None
+    return {"respostas": total, "com_fase_conhecida": known, "fracao": fraction, "meta": META_FASE_CONHECIDA,
+            "abaixo_da_meta": fraction is not None and fraction < META_FASE_CONHECIDA,
+            "metodo": "resposta dentro de janela registrada de fase diferente de entrega"}
 
 
 def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str], str] | None = None) -> dict[str, Any]:
@@ -824,8 +915,8 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
         task_field = "task_id" if "task_id" in columns else "NULL AS task_id"
         act_fields = [c if c in columns else f"NULL AS {c}" for c in ("activity", *FILE_FIELDS, SHELL_FIELD)]
         parent_field = "parent_id" if "parent_id" in columns else "NULL AS parent_id"
-        query = f"SELECT client,session_id,role,model,effort,{task_field},{parent_field},timestamp,{','.join(TOKEN_KEYS)},{','.join(act_fields)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
-        usage_rows = [dict(zip(("client", "session_id", "role", "model", "effort", "task_id", "parent_id", "timestamp", *TOKEN_KEYS, "activity", *FILE_FIELDS, SHELL_FIELD), row))
+        query = f"SELECT client,event_id,session_id,role,model,effort,{task_field},{parent_field},timestamp,{','.join(TOKEN_KEYS)},{','.join(act_fields)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
+        usage_rows = [dict(zip(("client", "event_id", "session_id", "role", "model", "effort", "task_id", "parent_id", "timestamp", *TOKEN_KEYS, "activity", *FILE_FIELDS, SHELL_FIELD), row))
                       for row in db.execute(query, (cutoff,))]
         for row in usage_rows:
             row["role"], row["role_inferido"] = resolve_role(row)
@@ -892,8 +983,10 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
 
     skill_rows: list[dict[str, Any]] = []
     if "skill_events" in tables:
-        skill_rows = [dict(zip(("client", "session_id", "skill", "timestamp", "provenance", "confidence"), row))
-                      for row in db.execute("SELECT client,session_id,skill,timestamp,provenance,confidence FROM skill_events WHERE timestamp IS NOT NULL AND timestamp>=?", (cutoff,))]
+        skill_columns = {row[1] for row in db.execute("PRAGMA table_info(skill_events)")}
+        message_field = "message_id" if "message_id" in skill_columns else "NULL AS message_id"
+        skill_rows = [dict(zip(("client", "session_id", "skill", "timestamp", "provenance", "confidence", "message_id"), row))
+                      for row in db.execute(f"SELECT client,session_id,skill,timestamp,provenance,confidence,{message_field} FROM skill_events WHERE timestamp IS NOT NULL AND timestamp>=?", (cutoff,))]
     skill_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in skill_rows:
         name = canonical_skill(row.get("skill"))
@@ -902,11 +995,14 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
     for (client, skill), rows in skill_groups.items():
         sessions = {row["session_id"] for row in rows if row.get("session_id")}
         associated = [row for row in client_usage.get(client, []) if row.get("session_id") in sessions]
+        message_ids = {row["message_id"] for row in rows if row.get("message_id")}
+        invoking = [row for row in client_usage.get(client, []) if row.get("event_id") in message_ids]
         report["por_skill"].append({"cliente": client, "skill": skill, "invocacoes": len(rows),
+            "respostas_da_invocacao": len(invoking), "tokens_respostas_da_invocacao": token_summary(invoking),
             "sessoes_associadas": len(sessions), "tokens_sessoes_associadas": token_summary(associated),
             "tokens_aditivos": False, "proveniencia": sorted({row["provenance"] for row in rows}),
             "confianca": sorted({row["confidence"] for row in rows}),
-            "metodo": "tokens agregados por sessão com invocação observada; atribuição à skill é contextual"})
+            "metodo": "tokens da resposta que invocou a skill (message.id da ferramenta Skill) e agregado da sessão; atribuição à skill é contextual"})
 
     results = {name: sum(row["result"] == name for row in quality_rows) for name in ("aceito", "retrabalho", "bloqueado")}
     n_quality = len(quality_rows)
@@ -928,8 +1024,10 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
 
     flow_rows: list[dict[str, Any]] = []
     if "flow_events" in tables:
-        flow_rows = [dict(zip(("client", "session_id", "task_id", "phase", "start_at", "end_at", "review_rounds", "rework_count"), row))
-                     for row in db.execute("SELECT client,session_id,task_id,phase,start_at,end_at,review_rounds,rework_count FROM flow_events WHERE created_at>=?", (cutoff,))]
+        flow_columns = {row[1] for row in db.execute("PRAGMA table_info(flow_events)")}
+        category_field = "category" if "category" in flow_columns else "NULL AS category"
+        flow_rows = [dict(zip(("client", "session_id", "task_id", "phase", "start_at", "end_at", "review_rounds", "rework_count", "category"), row))
+                     for row in db.execute(f"SELECT client,session_id,task_id,phase,start_at,end_at,review_rounds,rework_count,{category_field} FROM flow_events WHERE created_at>=?", (cutoff,))]
     phases = PHASES
     report["fluxo"]["amostras_fases"] = len(flow_rows)
     report["fluxo"]["por_fase"] = []
@@ -988,12 +1086,23 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
     for key, qrows in quality_by_agent.items():
         review_counts[key] = sum(r.get("review") not in (None, "nao-informada") for r in qrows)
     report["por_sessao"], report["modelo_esperado_vs_observado"], report["alertas"] = session_and_model_reports(usage_rows, expected or {}, review_counts)
+    report["overhead"] = overhead_report(flow_rows, client_usage)
+    report["fase_conhecida"] = phase_known_report(flow_rows, usage_rows)
+    for item in report["overhead"]["por_tarefa"]:
+        if item["acima_do_limite"]:
+            report["alertas"].append({"tipo": "overhead_acima_de_40pct_da_tarefa", "papel": "todos", "tarefa_hash": item["tarefa_hash"],
+                                      "valor": f'{round(100 * item["fracao_tokens"], 1)}% dos tokens', "meta": f"<= {round(100 * LIMITE_OVERHEAD)}%"})
+    if report["fase_conhecida"]["abaixo_da_meta"]:
+        report["alertas"].append({"tipo": "fase_conhecida_abaixo_da_meta", "papel": "todos", "valor": f'{round(100 * report["fase_conhecida"]["fracao"], 1)}% das respostas',
+                                  "meta": f">= {round(100 * META_FASE_CONHECIDA)}%"})
     report["limites"] = [
         "Sessão (session_id) não é invocação de subagente: respostas por sessão e sessão longa são proxies de duração e contexto acumulado. Divergência de modelo compara o adaptador atual com o histórico; confira ultima_divergencia.",
         "Nomes de papel e skill são normalizados (prefixo fluxo:, fluxo-, _ e aliases históricos). Resposta sem papel e sem pai é atribuída ao oraculo e marcada como inferida (sessão principal). Metas por tipo: executa (Severino, Jarvis, Mr. Robot, Tyrion, Spock) mede turnos sem escrita por arquivo; revisa e decide medem contexto médio e respostas por revisão/sessão.",
         "Task_id ausente é agrupado como desconhecido; nenhum dado é inferido de prompt ou texto de comando.",
         "Tokens por tarefa e skill são associações contextuais e não aditivas; sessões podem conter várias tarefas ou skills.",
         "Taxa de aceite e revisão refletem apenas resultados explicitamente registrados; não representam assertividade geral nem sucesso inferido por exit code ou merge.",
+        "Overhead (infra, gates, avaliação, coordenação; tarefa identificada por hash curto do id, nunca o id) vem de fases registradas com --fase overhead e --categoria; resposta dentro de janela overhead conta uma vez e a fração é de tokens (entrada+saída) das respostas dentro de janelas da mesma tarefa.",
+        "Fase conhecida = resposta dentro de janela registrada de fase diferente de entrega (entrega é o padrão de quadro sem --fase e cobre a tarefa inteira); resposta fora de qualquer janela é fase desconhecida.",
         "Duração de fase exige início e fim explícitos; não representa lead time nem inclui ociosidade inferida.",
         "Skills Codex são detectadas heurísticamente por caminhos SKILL.md; chamadas sem ID de turno/thread próprio são descartadas.",
         "A primeira coleta ignora arquivos com mtime anterior à janela; uso recente em arquivo antigo pode não aparecer.",
@@ -1033,16 +1142,90 @@ def register_flow(db: sqlite3.Connection, args: argparse.Namespace,
                   start_at: str | None, end_at: str | None) -> bool:
     canonical = {"client": args.cliente, "session": args.sessao, "task": args.tarefa,
                  "phase": args.fase, "start": start_at, "end": end_at,
-                 "review_rounds": args.rodadas_revisao, "reworks": args.retrabalhos}
+                 "review_rounds": args.rodadas_revisao, "reworks": args.retrabalhos,
+                 "category": args.categoria, "duration": args.duracao_segundos}
     evidence = args.evidencia_id or json.dumps(canonical, sort_keys=True, separators=(",", ":"))
     evidence_hash = hashlib.sha256(evidence.encode("utf-8")).hexdigest()
     before = db.total_changes
     db.execute("""INSERT OR IGNORE INTO flow_events
-      (client,session_id,task_id,phase,start_at,end_at,review_rounds,rework_count,evidence_hash,created_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?)""", (args.cliente, args.sessao, args.tarefa, args.fase, start_at, end_at,
-      args.rodadas_revisao, args.retrabalhos, evidence_hash, datetime.now(timezone.utc).isoformat()))
+      (client,session_id,task_id,phase,start_at,end_at,review_rounds,rework_count,evidence_hash,created_at,category,duration_seconds)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", (args.cliente, args.sessao, args.tarefa, args.fase, start_at, end_at,
+      args.rodadas_revisao, args.retrabalhos, evidence_hash, datetime.now(timezone.utc).isoformat(),
+      args.categoria, args.duracao_segundos))
     db.commit()
     return db.total_changes > before
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def backup_db(source: Path, directory: Path) -> int:
+    """Cópia consistente (sqlite3 backup API, segura com o banco em uso), 0600, com `<arquivo>.sha256`."""
+    if not source.is_file():
+        print(f"Banco de origem ausente: {source}", file=sys.stderr)
+        return 1
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    target = directory / f"usage-{stamp}.sqlite3"
+    fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+    src = dst = None
+    try:
+        src = sqlite3.connect(f"file:{source}?mode=ro", uri=True, timeout=30)
+        dst = sqlite3.connect(target)
+        src.backup(dst)
+        dst.commit()
+    except sqlite3.Error as exc:
+        for conexao in (dst, src):
+            if conexao is not None:
+                conexao.close()
+        target.unlink(missing_ok=True)
+        print(f"Falha no backup: {exc}", file=sys.stderr)
+        return 1
+    dst.close()
+    src.close()
+    os.chmod(target, 0o600)
+    digest = sha256_file(target)
+    sidecar = target.with_name(target.name + ".sha256")
+    fd = os.open(sidecar, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(f"{digest}  {target.name}\n")
+    print(f"Backup gravado: {target} (sha256 {digest})")
+    return 0
+
+
+def verify_backup(path: Path) -> int:
+    """Confere o hash gravado e o integrity_check; retorna 0 só se ambos passarem."""
+    sidecar = path.with_name(path.name + ".sha256")
+    if not path.is_file() or not sidecar.is_file():
+        print("Backup ou arquivo .sha256 ausente.", file=sys.stderr)
+        return 1
+    parts = sidecar.read_text(encoding="utf-8").split()
+    expected = parts[0] if parts else ""
+    actual = sha256_file(path)
+    if actual != expected:
+        print(f"Hash divergente: esperado {expected}, obtido {actual}.", file=sys.stderr)
+        return 1
+    try:
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+        try:
+            result = db.execute("PRAGMA integrity_check").fetchall()
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            db.close()
+    except sqlite3.Error as exc:
+        print(f"Backup não abre como SQLite: {exc}", file=sys.stderr)
+        return 1
+    if result != [("ok",)]:
+        print(f"integrity_check falhou: {result[:3]}", file=sys.stderr)
+        return 1
+    print(f"Backup verificado: hash confere e integrity_check ok ({len(tables)} tabelas).")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1068,7 +1251,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--revisao", choices=("aprovada", "reprovada", "nao-informada"), default="nao-informada")
     parser.add_argument("--agente", help="slug explícito do agente responsável")
     parser.add_argument("--evidencia-id", help="slug/hash identificador sem conteúdo; opcional")
-    parser.add_argument("--fase", choices=("refinamento", "planejamento", "implementacao", "validacao", "revisao", "entrega"))
+    parser.add_argument("--fase", choices=PHASES)
+    parser.add_argument("--categoria", choices=OVERHEAD_CATEGORIES, help="categoria do overhead; obrigatória (e só aceita) com --fase overhead")
+    parser.add_argument("--duracao-segundos", type=int, help="duração da fase; deve coincidir com --fim - --inicio")
+    parser.add_argument("--backup", type=Path, metavar="DIR", help="copia consistente do banco para DIR (0600) com sha256 gravado; não coleta")
+    parser.add_argument("--verificar-backup", type=Path, metavar="ARQUIVO", help="confere hash e integrity_check de um backup; não altera nada")
     parser.add_argument("--inicio", help="início explícito ISO 8601 UTC")
     parser.add_argument("--fim", help="fim explícito ISO 8601 UTC")
     parser.add_argument("--rodadas-revisao", type=int)
@@ -1076,6 +1263,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.dias < 1:
         parser.error("--dias deve ser positivo")
+    if args.backup or args.verificar_backup:
+        if args.backup and args.verificar_backup:
+            parser.error("escolha entre --backup e --verificar-backup")
+        if (args.somente_relatorio or args.reprocessar or args.json or args.registrar_resultado or args.registrar_fluxo):
+            parser.error("--backup/--verificar-backup não podem ser combinados com relatório, coleta ou registro")
+        return backup_db(args.db, args.backup) if args.backup else verify_backup(args.verificar_backup)
     if args.somente_relatorio and args.reprocessar:
         parser.error("--reprocessar não pode ser usado com --somente-relatorio")
     if args.json and not args.somente_relatorio:
@@ -1095,7 +1288,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--evidencia-id deve ser slug/hash sem conteúdo")
         if any(n is not None and n < 0 for n in (args.testes_passaram, args.testes_falharam)):
             parser.error("contagens de testes não podem ser negativas")
-        if any(value is not None for value in (args.fase, args.inicio, args.fim, args.rodadas_revisao, args.retrabalhos)):
+        if any(value is not None for value in (args.fase, args.inicio, args.fim, args.rodadas_revisao, args.retrabalhos, args.categoria, args.duracao_segundos)):
             parser.error("campos de fase exigem --registrar-fluxo")
     elif args.registrar_fluxo:
         if args.somente_relatorio or args.reprocessar or args.json:
@@ -1110,8 +1303,14 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("campos de qualidade/agente não são aceitos no registro de fluxo")
         if (args.inicio is None) != (args.fim is None):
             parser.error("--inicio e --fim devem ser informados juntos")
-        if any(n is not None and n < 0 for n in (args.rodadas_revisao, args.retrabalhos)):
-            parser.error("rodadas de revisão e retrabalhos não podem ser negativos")
+        if any(n is not None and n < 0 for n in (args.rodadas_revisao, args.retrabalhos, args.duracao_segundos)):
+            parser.error("rodadas de revisão, retrabalhos e duração não podem ser negativos")
+        if args.fase == "overhead" and not args.categoria:
+            parser.error(f"--fase overhead exige --categoria ({'|'.join(OVERHEAD_CATEGORIES)})")
+        if args.categoria and args.fase != "overhead":
+            parser.error("--categoria só é aceita com --fase overhead")
+        if args.duracao_segundos is not None and args.inicio is None:
+            parser.error("--duracao-segundos exige --inicio e --fim")
         try:
             start_at, end_at = parse_utc_time(args.inicio), parse_utc_time(args.fim)
         except ValueError as exc:
@@ -1120,9 +1319,12 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--fim deve ser igual ou posterior a --inicio")
         if end_at and datetime.fromisoformat(end_at) > datetime.now(timezone.utc):
             parser.error("--fim não pode estar no futuro")
+        if args.duracao_segundos is not None and start_at and end_at and abs(
+                args.duracao_segundos - (datetime.fromisoformat(end_at) - datetime.fromisoformat(start_at)).total_seconds()) > MAX_DURATION_SKEW:
+            parser.error("--duracao-segundos diverge de --fim - --inicio")
     elif any(value is not None for value in register_fields) or args.revisao != "nao-informada":
         parser.error("campos de resultado exigem --registrar-resultado")
-    elif any(value is not None for value in (args.fase, args.inicio, args.fim, args.rodadas_revisao, args.retrabalhos)):
+    elif any(value is not None for value in (args.fase, args.inicio, args.fim, args.rodadas_revisao, args.retrabalhos, args.categoria, args.duracao_segundos)):
         parser.error("campos de fase exigem --registrar-fluxo")
     if args.somente_relatorio:
         if not args.db.exists():

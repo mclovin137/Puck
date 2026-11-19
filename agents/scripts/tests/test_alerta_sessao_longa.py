@@ -30,24 +30,52 @@ class AlertaSessaoLongaTests(unittest.TestCase):
     def test_abaixo_do_limite_nao_avisa(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(rodar(d, transcript(d, 10)), "")
+            self.assertEqual(rodar(d, transcript(d, 10, tokens=119000), sessao="s0"), "")
 
-    def test_acima_de_200_respostas_avisa_uma_vez_por_faixa(self):
+    def texto(self, saida):
+        return json.loads(saida)["hookSpecificOutput"]["additionalContext"]
+
+    def test_faixa1_lembrete_a_partir_de_120k_uma_vez(self):
         with tempfile.TemporaryDirectory() as d:
-            t = transcript(d, 205)
-            saida = json.loads(rodar(d, t))
-            texto = saida["hookSpecificOutput"]["additionalContext"]
-            self.assertIn("Sessão longa: 205 respostas", texto)
+            t = transcript(d, 30, tokens=125000)
+            texto = self.texto(rodar(d, t))
+            self.assertIn("~125k tokens", texto)
+            self.assertIn("Lembrete", texto)
             self.assertIn("ai-memory-handoff", texto)
-            self.assertIn("compactação automática", texto)
-            self.assertNotIn("não prossiga", texto)
+            self.assertNotIn("sessão nova", texto)
             self.assertEqual(rodar(d, t), "")  # mesma faixa: sem repetir
-            t = transcript(d, 230)
-            self.assertIn("230 respostas", rodar(d, t))  # nova faixa de 25
 
-    def test_contexto_acima_da_meta_avisa_mesmo_com_poucas_respostas(self):
+    def test_faixa2_recomenda_sessao_nova_a_partir_de_150k_e_nao_repete(self):
         with tempfile.TemporaryDirectory() as d:
-            saida = rodar(d, transcript(d, 30, tokens=180000), sessao="s2")
-            self.assertIn("~180k tokens", saida)
+            texto = self.texto(rodar(d, transcript(d, 30, tokens=155000), sessao="s2"))
+            self.assertIn("sessão nova", texto)
+            self.assertIn(".contexto", texto)
+            self.assertIn("uma sessão por versão/bloco", texto)
+            self.assertEqual(rodar(d, transcript(d, 40, tokens=170000), sessao="s2"), "")
+
+    def test_escalona_de_faixa1_para_faixa2_na_mesma_sessao(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIn("Lembrete", self.texto(rodar(d, transcript(d, 30, tokens=121000), sessao="s3")))
+            self.assertIn("sessão nova", self.texto(rodar(d, transcript(d, 31, tokens=151000), sessao="s3")))
+
+    def test_muitas_respostas_com_contexto_baixo_dao_so_o_lembrete(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIn("Lembrete", self.texto(rodar(d, transcript(d, 205), sessao="s4")))
+
+    def test_estado_privado_0700_sem_conteudo_do_prompt(self):
+        with tempfile.TemporaryDirectory() as d:
+            rodar(d, transcript(d, 30, tokens=155000), sessao="s5")
+            pasta = Path(d) / f"puck-sessoes-{os.getuid()}"
+            self.assertEqual(pasta.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((pasta / "s5").read_text(), "2")
+            self.assertEqual((pasta / "s5").stat().st_mode & 0o077, 0)
+
+    def test_session_id_vazio_apos_limpeza_nao_grava_marca(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = transcript(d, 30, tokens=155000)
+            self.assertEqual(rodar(d, t, sessao="../.."), "")
+            pasta = Path(d) / f"puck-sessoes-{os.getuid()}"
+            self.assertEqual(list(pasta.glob("*")) if pasta.exists() else [], [])
 
     def test_subagente_sidechain_nao_conta(self):
         with tempfile.TemporaryDirectory() as d:
