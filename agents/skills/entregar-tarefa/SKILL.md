@@ -9,7 +9,7 @@ Aplicar [rules.md](../../rules.md); regras locais explícitas prevalecem.
 
 1. Preservar trabalho existente. Usar branch própria conforme projeto; worktree só por paralelismo/isolamento útil.
 2. Com subagentes ou várias sessões, criar o quadro `contexto-tarefa` (`.contexto/<id>.md`) no início. Confirmar nível/motivo e aceite; escolher provas pelo impacto. Refinar/planejar apenas quando necessário.
-3. Implementar com testes pertinentes e TDD quando aplicável; atualizar somente documentação afetada.
+3. Implementar com testes pertinentes e TDD quando aplicável; atualizar somente documentação afetada. Rodar testes por `python3 ~/.agents/scripts/testar-afetados.py --rodar` (ou `testar-resumido.py`): log completo em arquivo, só o resumo entra no contexto; a CI prova o resto.
 4. Validar pela CI em todo PR. Revisão por agente fica para o fechamento da versão (`fechar-versao`), exceto PR que toca autorização, segredos, hooks/permissões/CI ou migração destrutiva: uma rodada curta do Neo antes do merge. Não apresentar autoinspeção como aprovação independente.
 5. Corrigir bloqueios e revalidar escopo afetado; reutilizar evidência válida. Melhoria fora do escopo não reabre o ciclo.
 6. Abrir PR com resultado, nível/motivo, verificações/limites e imagem quando útil para mudança visual. Texto longo passa pelo humanizer sem alterar fatos.
