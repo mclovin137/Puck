@@ -18,8 +18,11 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 |---|---|
 | Adotar/migrar o fluxo num projeto | `adequar-projeto` |
 | Repositório desconhecido ou refatoração ampla | `mapear-codebase` |
-| Mudança crítica, ambígua ou com 3+ passos dependentes | `refinar-tarefa`, `planejar-implementacao` |
-| Intenção ou aceite ambíguo | `explorar-ideia` (`grilling` para estressar decisão) |
+| Mudança crítica, ambígua, com dependências ou 3+ passos | `refinar-tarefa` (inclui planejar) |
+| Intenção ou aceite ambíguo; estressar plano ou decisão ("grill") | `explorar-ideia` |
+| Consultar o acervo/base de conhecimento | `consultar-base` |
+| Incorporar fonte nova à base (licença, proveniência, nota atômica) | `curar-fonte` |
+| Medir skill/agente/base com e sem (casos, rubrica, rodadas) | `rodar-evals` |
 | Trabalho nascido de issue | `iss-audit` |
 | Regra de negócio ou bug reproduzível | `tdd-workflow` |
 | Bug, teste ou CI intermitente, antes de corrigir | `depurar-sistematicamente` |
@@ -40,7 +43,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Pesquisa aprofundada | `deep-research` |
 | Subagentes ou várias sessões | `contexto-tarefa`; `paralelizar-agentes` |
 | Antes de afirmar conclusão ou sucesso | `verificar-antes-de-concluir` |
-| Texto longo para outras pessoas | `humanizer` |
+| Texto de ~300 palavras ou mais para outras pessoas | `humanizer` |
 | Retomar, pausar ou consultar memória; salvar página | `ai-memory-handoff`, `ai-memory-retrieval`, `ai-memory-durable-pages` |
 | Criar ou editar skills | `escrever-skills` |
 | Explicar requisitos, implementação e motivos das decisões | `documentar-projeto` |

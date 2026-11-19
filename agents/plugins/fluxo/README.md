@@ -1,6 +1,6 @@
 # fluxo
 
-Plugin com as skills de método (depurar, planejar, explorar ideia, paralelizar agentes, receber revisão, verificar antes de concluir, escrever skills), adaptadas do projeto superpowers (MIT; licença em `LICENSE-superpowers`).
+Plugin com as skills de método (depurar, explorar ideia, paralelizar agentes, receber revisão, verificar antes de concluir, escrever skills), adaptadas do projeto superpowers (MIT; licença em `LICENSE-superpowers`).
 
 | Item | Conteúdo |
 |---|---|

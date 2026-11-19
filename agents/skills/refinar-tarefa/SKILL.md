@@ -1,9 +1,9 @@
 ---
 name: refinar-tarefa
-description: Use só em mudança crítica, com três ou mais passos dependentes ou com ambiguidade material; classificar risco e fechar aceite/testes por bloco, sem refinamento obrigatório para ajuste leve.
+description: Use em mudança crítica, com dependências, três ou mais passos relevantes ou ambiguidade material — classifica o risco, fecha aceite e testes por bloco e planeja a sequência por resultado verificável; ajuste leve e local dispensa.
 ---
 
-# Refinar tarefa
+# Refinar e planejar tarefa
 
 Aplicar [rules.md](../../rules.md), sobretudo classificação, especialistas e documentação. Skill local explícita prevalece.
 
@@ -15,3 +15,14 @@ Aplicar [rules.md](../../rules.md), sobretudo classificação, especialistas e d
 5. Resolver lacunas bloqueantes; decisão nova de negócio/arquitetura material vai ao usuário conforme autorização. Não repetir pergunta respondida.
 6. Refinar uma vez por bloco; complementar só com mudança material. Registrar decisões e próxima ação na tarefa/PR. Plano separado e documento novo só por necessidade.
 
+## Planejar a sequência
+
+Quando houver dependências ou vários passos relevantes (plano não aumenta o nível da mudança):
+
+- Reutilizar objetivo, aceite e decisões existentes. Listar resultados, dependências, arquivos/áreas e o comando que verifica cada resultado.
+- Dimensionar passos por resultado verificável; sem intervalos de 2–5 minutos, commit por passo ou teste novo para toda alteração.
+- Registrar na tarefa/PR ou no plano da sessão; documento separado só com utilidade durável.
+- Executar, ler os resultados e tratar bloqueios; reutilizar evidência válida e ampliar testes por impacto. Revisar o plano só no que mudar materialmente.
+- Concluir com `verificar-antes-de-concluir` e `entregar-tarefa`, conforme o nível e a autorização.
+
+Origem do trecho de planejamento: [obra/superpowers 7.0.0](https://github.com/obra/superpowers), MIT ([licença](../../plugins/fluxo/LICENSE-superpowers)). Detalhes preservados, como referência, em [writing plans](upstream-writing-plans/UPSTREAM.md) e [executing plans](upstream-executing-plans/UPSTREAM.md).

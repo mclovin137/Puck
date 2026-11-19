@@ -1,0 +1,4 @@
+interface:
+  display_name: "Consultar Base"
+  short_description: "Query the project knowledge base by section"
+  default_prompt: "Use $consultar-base to find and cite the relevant section before deciding."

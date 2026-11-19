@@ -15,5 +15,5 @@ Não decidir arquitetura, stack ou regras financeiras ausentes; decisões novas 
 - Entrada: `Engenharia/Papeis/sherlock.md` (planejada; não existe no acervo hoje).
 - Buscar com `acervo.py buscar`: produto, escopo, critério de aceite, valor.
 - Cartões: `Engenharia/Cartoes/produto/` (planejados).
-- Skills: `gerar-prd`, `explorar-ideia`, `grilling`.
+- Skills: `gerar-prd`, `explorar-ideia`.
 - Ler por seção (`ler <doc> --secao`); citar o commit do lock e o caminho.
