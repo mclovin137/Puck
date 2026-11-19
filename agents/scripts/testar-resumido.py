@@ -28,9 +28,19 @@ def abrir_log(raiz, caminho=None):
     """Cria o log com 0600 em diretório 0700; .contexto/testes/.gitignore ignora tudo."""
     if caminho:
         arq = Path(caminho)
-        arq.parent.mkdir(parents=True, exist_ok=True)
+        faltando = []
+        for p in (arq.parent, *arq.parent.parents):
+            if p.exists():
+                break
+            faltando.append(p)
+        for p in reversed(faltando):
+            p.mkdir(mode=0o700)
+            os.chmod(p, 0o700)
     else:
         pasta = raiz / ".contexto" / "testes"
+        for p in (raiz / ".contexto", pasta):
+            if p.is_symlink():
+                sys.exit(f"recusado: {p} é symlink")
         for p in (raiz / ".contexto", pasta):
             p.mkdir(mode=0o700, exist_ok=True)
         os.chmod(pasta, 0o700)

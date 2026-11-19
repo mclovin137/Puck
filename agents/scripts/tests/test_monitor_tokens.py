@@ -648,15 +648,15 @@ class OrcamentoMedicaoBackupTests(unittest.TestCase):
             self._usage(db, "b", t0 + timedelta(hours=1, minutes=10), 300, 100)
             db.commit()
             rel = monitor.json_report(db, 7)
-            ver = rel["overhead"]["por_versao"][0]
+            ver = rel["overhead"]["por_tarefa"][0]
             self.assertEqual((ver["tokens_total"], ver["tokens_overhead"], ver["tokens_implementacao_e_demais"]), (1000, 400, 600))
             self.assertEqual(ver["por_categoria"], {"gates": 400})
             self.assertFalse(ver["acima_do_limite"])
             self._usage(db, "c", t0 + timedelta(hours=1, minutes=20), 500, 0)
             db.commit()
             rel = monitor.json_report(db, 7)
-            self.assertTrue(rel["overhead"]["por_versao"][0]["acima_do_limite"])
-            self.assertIn("overhead_acima_de_40pct_da_versao", [a["tipo"] for a in rel["alertas"]])
+            self.assertTrue(rel["overhead"]["por_tarefa"][0]["acima_do_limite"])
+            self.assertIn("overhead_acima_de_40pct_da_tarefa", [a["tipo"] for a in rel["alertas"]])
 
     def test_fase_conhecida_meta_90_com_alerta(self):
         with tempfile.TemporaryDirectory() as tmp:
