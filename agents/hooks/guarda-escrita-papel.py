@@ -8,7 +8,8 @@ Para papel restrito, TODA ferramenta fora da allowlist é negada (Monitor, Power
     define quais ele realmente tem); Skill é negada (skill em fork poderia delegar a papel livre);
   - Write/Edit/MultiEdit/NotebookEdit: só sob a fronteira do papel; TODOS os campos de caminho
     presentes (file_path, notebook_path, path, edits[*].file_path) são validados;
-  - Bash: só neo e spock.
+  - Bash: neo e spock livres; yoda só para consulta ao acervo (`python3 scripts/acervo.py
+    buscar|ler|inicio ...`, sem metacaracteres de shell); demais papéis negados.
 Caminho: realpath (symlink e `..`) contra a raiz do projeto; o diretório permitido não pode ser symlink.
 LIMITES: (1) Bash de neo/spock pode escrever fora da fronteira (sem parsing de shell); vale por
 instrução e revisão. (2) Fail-closed só cobre erro DENTRO do Python; timeout do hook, python3 ausente ou
@@ -40,6 +41,10 @@ FRONTEIRAS = {
     "spock": (),
 }
 BASH_PERMITIDO = {"neo", "spock"}
+# Yoda só consulta o acervo: comando único, subcomandos de leitura, sem metacaracteres de shell
+# (encadeamento, pipe, redirecionamento, substituição, barra invertida, quebra de linha).
+BASH_ACERVO = {"yoda"}
+COMANDO_ACERVO = re.compile(r"python3 scripts/acervo\.py (?:buscar|ler|inicio)(?: [^;&|`$()<>\\\r\n\x00{}*?\[\]~\t]*)?")
 FERRAMENTAS_ESCRITA = {"write", "edit", "multiedit", "notebookedit"}
 FERRAMENTAS_LIVRES = {"read", "grep", "glob", "webfetch", "websearch", "todowrite"}
 # Skill fica fora: skill com `context: fork` poderia delegar a um papel livre (parecer Neo, rodada 2).
@@ -143,6 +148,22 @@ def checar_segredo(papel, entrada):
             negar(papel, "o conteúdo parece conter segredo; remova antes de gravar no quadro")
 
 
+def verificar_script_acervo(papel, dados):
+    """O comando é relativo: exige cwd = raiz do projeto e scripts/acervo.py regular, sem symlink, com .acervo.json."""
+    cwd = dados.get("cwd") if isinstance(dados.get("cwd"), str) else ""
+    raiz_bruta = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
+    if not raiz_bruta or not os.path.isabs(raiz_bruta) or not os.path.isabs(cwd):
+        negar(papel, "raiz do projeto ou cwd indeterminado para a consulta ao acervo")
+    raiz = os.path.realpath(raiz_bruta)
+    if os.path.realpath(cwd) != raiz:
+        negar(papel, "consulta ao acervo só com o diretório atual na raiz do projeto")
+    script = os.path.join(raiz, "scripts", "acervo.py")
+    if os.path.islink(script) or os.path.realpath(script) != script or not os.path.isfile(script):
+        negar(papel, "scripts/acervo.py ausente, não regular ou com symlink")
+    if not os.path.isfile(os.path.join(raiz, ".acervo.json")):
+        negar(papel, ".acervo.json ausente: projeto sem acervo")
+
+
 def decidir(dados):
     papel = papel_do_payload(dados)
     if papel is None:
@@ -156,8 +177,16 @@ def decidir(dados):
     if nome in FERRAMENTAS_ESCRITA:
         verificar_escrita(papel, dados)
     elif nome == "bash":
-        if papel not in BASH_PERMITIDO:
-            negar(papel, "Bash não faz parte das ferramentas deste papel")
+        if papel in BASH_PERMITIDO:
+            return
+        if papel in BASH_ACERVO:
+            entrada = dados.get("tool_input")
+            comando = entrada.get("command") if isinstance(entrada, dict) else None
+            if isinstance(comando, str) and COMANDO_ACERVO.fullmatch(comando.strip()):
+                verificar_script_acervo(papel, dados)
+                return
+            negar(papel, "Bash só para `python3 scripts/acervo.py buscar|ler|inicio` sem metacaracteres de shell")
+        negar(papel, "Bash não faz parte das ferramentas deste papel")
     else:
         negar(papel, f"ferramenta {ferramenta} fora da allowlist")
 

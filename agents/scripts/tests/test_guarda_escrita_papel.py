@@ -139,6 +139,65 @@ class GuardaEscritaPapelTests(unittest.TestCase):
                 rc, err = self.rodar(self.chamada(papel, "Bash", command="git log"))
                 self.assertEqual(rc, 0, err)
 
+    def bash(self, papel, comando):
+        p = self.chamada(papel, "Bash")
+        p["tool_input"] = {"command": comando}
+        return p
+
+    def preparar_acervo(self):
+        (self.proj / "scripts").mkdir(exist_ok=True)
+        (self.proj / "scripts/acervo.py").write_text("print('ok')\n")
+        (self.proj / ".acervo.json").write_text("{}")
+
+    def test_yoda_bash_acervo_exige_cwd_raiz_e_script_regular(self):
+        cmd = "python3 scripts/acervo.py inicio"
+        self.assertEqual(self.rodar(self.bash("yoda", cmd))[0], 2)  # sem scripts/acervo.py
+        self.preparar_acervo()
+        self.assertEqual(self.rodar(self.bash("yoda", cmd))[0], 0)
+        for cwd in (self.proj / "docs/adr", self.fora):
+            with self.subTest(cwd=str(cwd)):
+                p = self.bash("yoda", cmd)
+                p["cwd"] = str(cwd)
+                self.assertEqual(self.rodar(p)[0], 2)
+        (self.proj / ".acervo.json").unlink()
+        self.assertEqual(self.rodar(self.bash("yoda", cmd))[0], 2)  # projeto sem acervo
+        (self.proj / ".acervo.json").write_text("{}")
+        (self.proj / "scripts/acervo.py").unlink()
+        os.symlink(self.fora / "x.py", self.proj / "scripts/acervo.py")
+        (self.fora / "x.py").write_text("")
+        self.assertEqual(self.rodar(self.bash("yoda", cmd))[0], 2)  # script symlink
+
+    def test_yoda_bash_so_consulta_ao_acervo(self):
+        self.preparar_acervo()
+        ok = ["python3 scripts/acervo.py inicio", "python3 scripts/acervo.py buscar \"retentativa idempotência\"",
+              "python3 scripts/acervo.py ler \"Engenharia/Conceitos/Testes.md\" --secao \"Contrato\"",
+              "  python3 scripts/acervo.py ler ebook/076.md  "]
+        for cmd in ok:
+            with self.subTest(cmd=cmd):
+                rc, err = self.rodar(self.bash("yoda", cmd))
+                self.assertEqual(rc, 0, err)
+        ruim = ["ls", "python3 scripts/acervo.py verificar", "python3 scripts/acervo.py", "python3 scripts/acervo.pyx ler a",
+                "python3 scripts/acervo.py ler a; rm -rf /", "python3 scripts/acervo.py ler a && id",
+                "python3 scripts/acervo.py ler a | sh", "python3 scripts/acervo.py ler a > x", "python3 scripts/acervo.py ler $(id)",
+                "python3 scripts/acervo.py ler `id`", "python3 scripts/acervo.py ler a\nid", "python3 scripts/acervo.py ler a \\\nid",
+                "python3 scripts/acervo.py ler a &", "python3 scripts/acervo.py ler <x", "python3 ./scripts/acervo.py ler a",
+                "cd / && python3 scripts/acervo.py ler a", "python3 scripts/acervo.py ler {1..999999999}",
+                "python3 scripts/acervo.py ler *", "python3 scripts/acervo.py ler ~/x", "python3 scripts/acervo.py ler a?",
+                "python3 scripts/acervo.py ler [a]", "python3 scripts/acervo.py ler a\tb", "PYTHONPATH=x python3 scripts/acervo.py ler a"]
+        for cmd in ruim:
+            with self.subTest(cmd=cmd):
+                rc, err = self.rodar(self.bash("yoda", cmd))
+                self.assertEqual(rc, 2, err)
+                self.assertIn("acervo.py", err)
+        for entrada in (None, {}, {"command": 5}):
+            with self.subTest(entrada=entrada):
+                p = self.chamada("yoda", "Bash")
+                p["tool_input"] = entrada
+                self.assertEqual(self.rodar(p)[0], 2)
+        for papel in ("sherlock", "mcqueen"):
+            rc, _ = self.rodar(self.bash(papel, "python3 scripts/acervo.py inicio"))
+            self.assertEqual(rc, 2)
+
     def test_outros_papeis_e_sessao_principal_nao_sao_afetados(self):
         for papel in (None, "severino", "tyrion", "jarvis", "desconhecido", "general-purpose", 5):
             with self.subTest(papel=papel):
@@ -181,7 +240,7 @@ class GuardaEscritaPapelTests(unittest.TestCase):
             texto = (ROOT / f"clientes/claude/agents/{nome}.md").read_text()
             linha = next((x for x in texto.split("---")[1].splitlines() if x.startswith("tools:")), "")
             return {t.strip() for t in linha[len("tools:"):].split(",") if t.strip()}
-        self.assertEqual(tools("yoda"), {"Read", "Grep", "Glob", "Write", "Edit"})
+        self.assertEqual(tools("yoda"), {"Read", "Grep", "Glob", "Write", "Edit", "Bash"})  # Bash confinado ao acervo pelo hook
         self.assertEqual(tools("spock"), {"Read", "Grep", "Glob", "Bash"})
         self.assertNotIn("Bash", tools("tyrion"))
         self.assertEqual(tools("mcqueen"), {"Read", "Grep", "Glob"})
@@ -330,7 +389,7 @@ class GuardaEscritaPapelTests(unittest.TestCase):
                 self.assertFalse((ROOT / f"clientes/claude/agents/{papel}.md").exists())
                 continue
             t = tools(papel)
-            self.assertEqual("Bash" in t, papel in mod.BASH_PERMITIDO, papel)
+            self.assertEqual("Bash" in t, papel in mod.BASH_PERMITIDO | mod.BASH_ACERVO, papel)
             if not mod.FRONTEIRAS[papel]:
                 self.assertFalse(t & {"Write", "Edit", "NotebookEdit", "MultiEdit"}, papel)
 
