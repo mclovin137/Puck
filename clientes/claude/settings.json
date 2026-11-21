@@ -1,9 +1,8 @@
 {
-  "model": "sonnet",
-  "effortLevel": "medium",
   "env": {
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
   },
+  "model": "sonnet",
   "skillOverrides": {
     "anthropic-skills:internal-comms": "off",
     "anthropic-skills:deep-research": "off",
@@ -49,6 +48,26 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 __HOME__/.local/lib/puck-ia/roadmap-hooks/abd05cbcc05d1d93ee7bac6d8d58b621a163911c03b6e65098bb713470c662e8/roadmap_artefato.py verificar --hook --raiz '/mnt/c/Users/mclov/IdeaProjects/Puck IA'",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3.14 __HOME__/.local/lib/puck-ia/acervo-hooks/c163bf4405834f049c18b3b27f38d9e99a740610aeef91570e1e61f34ff58276/acervo.py inicio",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -69,6 +88,16 @@
             "type": "command",
             "command": "python3 __HOME__/.agents/scripts/alerta-sessao-longa.py",
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3 __HOME__/.local/lib/puck-ia/roadmap-hooks/abd05cbcc05d1d93ee7bac6d8d58b621a163911c03b6e65098bb713470c662e8/roadmap_artefato.py verificar --hook --raiz '/mnt/c/Users/mclov/IdeaProjects/Puck IA'",
+            "timeout": 10
           }
         ]
       }
@@ -227,5 +256,6 @@
         "path": "__HOME__/.agents/plugins/fluxo"
       }
     }
-  }
+  },
+  "effortLevel": "medium"
 }
