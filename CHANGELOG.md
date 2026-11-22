@@ -2,12 +2,10 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## v1.5.1 — AAAA-MM-DD · refino antes de implementar e padrão visual do Puck IA (RASCUNHO)
-
-> Rascunho em `dev`. Data e entrada final só no PR que vai à `main`.
+## v1.5.1 — 2026-11-21 · refino antes de implementar e padrão visual do Puck IA
 
 - **Mudou:** todo bloco de tarefas passa por refino antes de implementar (`rules.md`, `refinar-tarefa`); a skill `padrao-visual` e o Zima Blue apontam para o design system "Puck IA · Design visual" nos projetos do Puck IA e nos que ele desenvolve, e o site terá dashboard; o roadmap deixa de limitar a versão a 10 tasks (decisão de 19/11). Entram também as correções #66 (falso verde da v1.5.0) e #68 (Yoda consulta o acervo por Bash confinado pelo hook).
-- **Riscos e limites:** só documentação e prompts; sem hook, script ou template alterado. Os 5 temas de `templates/design/` seguem como base até o dono decidir se o design system os substitui. Pendências críticas do Neo seguem abertas (Tyrion e Spock com Bash, hook sem negar papel desconhecido).
+- **Riscos e limites:** só documentação e prompts; sem hook, script ou template alterado. Os 5 temas de `templates/design/` seguem como base até o dono decidir se o design system os substitui. Divergências críticas contra o plano de 18/11 seguem abertas e viraram o bloco v1.6.0, já refinado no roadmap (Tyrion e Spock com Bash confinado, hook com papel desconhecido somente leitura); a implementação não faz parte desta versão.
 - **Migrações e recuperação:** reinstalar com `manutencao/instalar.sh`; para voltar, reinstalar a partir da tag v1.5.0.
 - **Pendências:** decisão sobre 4 temas contra 5; Kanban global com os estados Refinando/Testado/Entregue; skill `scrum-master`; Bash do Tyrion e do Spock; remover `atlas`/`horus` do hook; reinstalar a instalação local.
 
