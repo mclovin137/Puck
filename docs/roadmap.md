@@ -1,6 +1,6 @@
 # Roadmap
 
-Cada bloco é uma **versão** com **até 10 tasks**, entregue numa sprint sem data e fechada com a skill `fechar-versao`. A ordem das versões é a prioridade; reordenar é decisão do dono.
+Cada bloco é uma **versão** com **tasks agrupadas por tema e risco, sem teto rígido** (decisão do dono de 19/11/2026), entregue numa sprint sem data e fechada com a skill `fechar-versao`. A ordem das versões é a prioridade; reordenar é decisão do dono.
 
 ## v1.0.0 — fluxo por versão e revisão estilo EGM · status: lançado
 
