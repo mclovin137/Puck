@@ -158,7 +158,7 @@ etapas:
 | `escrever-card` | promovida do Puck IA | Card com resumo, requisitos, fluxo, casos de teste, layout esperado, critérios de aceite e prova de validação |
 | `gerir-quadro` | nova | Cria o projeto no Plane pelo MCP oficial, os estados padrão e os épicos; move cards por evento do fluxo (plano aceito, PR aberto, merge, versão) |
 | `verificar-arquitetura` | nova | Fronteiras do HLD e dos ADRs viram testes de arquitetura por stack, que rodam na CI rápida |
-| `validar-estabilidade` | nova | Roteiro em ambiente efêmero: subida limpa, migração e restore conferidos por valor, rollback para a versão anterior, carga contínua de 30 minutos; relatório com hashes |
+| `validar-estabilidade` | nova | Roteiro em ambiente efêmero: subida limpa, migração e restore conferidos por valor, tempo de restauração e perda máxima de dados medidos (RTO e RPO), rollback para a versão anterior, carga contínua de 30 minutos; relatório com hashes |
 | `delegar-modelo` | nova | Quando e como pedir outro provedor pela ferramenta `delegar` da proxy, com a ficha; sem a proxy, cai para subagente nativo |
 | `gerar-prd` | extensão | Modo descoberta para projeto novo: atores, casos de uso, escopo e fora de escopo, RNF com meta numérica, glossário, perguntas curtas ao dono |
 | `gerar-hld` | extensão | C4 níveis 1 e 2, atributos de qualidade com meta e a lista de restrições que viram teste de arquitetura |
@@ -264,14 +264,39 @@ Cada versão segue a regra do Puck: refinamento do bloco antes de implementar, P
 | Versão | Objetivo | Entregas | Aceite |
 |---|---|---|---|
 | **v1.7.0** — fluxo com estado e gates | Etapas que não dependem de obediência | `agents/fluxos/` (desenvolvimento e correção rápida), `fluxo.py`, `registrar-gate.py`, `guarda-gate.py`, `injetar-classificacao.sh`, ficha e `guarda-ficha-delegacao.py`, reserva de arquivos, `conduzir-fluxo`, `refinar-tarefa` com plano, `validar-plano.py` | Um card do próprio Puck percorre o fluxo; `git push` sem gate é negado (prova negativa); terceira falha gera `needs_decision` |
-| **v1.8.0** — da ideia ao card | Especificação verificável | Fluxos `descoberta`, `arquitetura` e `planejamento`; `gerar-prd` e `gerar-hld` estendidos; `planejar-roadmap`, `escrever-card`, `gerir-quadro`, `verificar-arquitetura`; `validar-prd.py`, `validar-card.py`, `verificar-rastreabilidade.py` | Um projeto de exemplo sai com PRD, HLD, ADR, roadmap e cards no Plane, todos aprovados pelos validadores |
-| **v1.9.0** — projeto, CI e padrão visual | Criar e configurar o projeto | `criar-projeto`, perfil e versão fixada, `verificar-perfil.py`, núcleo protegido, `gate-obrigatorio`, esqueleto por stack, sandbox do orquestrador, tokens de design e `verificar-visual.py` | Repositório criado pelo fluxo com CI verde no primeiro PR; perfil que tenta desligar o núcleo é recusado |
-| **v1.10.0** — versão, orçamento e evals | Fechar versão com prova | `ambiente-efemero`, `carga`, `validar-estabilidade`, `fechar-versao` estendido, `rodar-evals` em modo regressão e `evals.yml`, `guarda-orcamento-sessao.py`, `registrar-turno.py` | Versão de exemplo com estabilidade, carga, pentest, visual e evals provados; sessão acima do teto é bloqueada |
+| **v1.8.0** — da ideia ao card | Especificação verificável | Fluxos `descoberta`, `arquitetura` e `planejamento`; `gerar-prd` e `gerar-hld` estendidos; `planejar-roadmap`, `escrever-card`, `gerir-quadro`, `verificar-arquitetura`; `validar-prd.py`, `validar-card.py`, `verificar-rastreabilidade.py` | O piloto **Rastro** sai com PRD, HLD, ADR, roadmap e cards no Plane, todos aprovados pelos validadores, mesmo que a criação do repositório ainda seja manual |
+| **v1.9.0** — projeto, CI e padrão visual | Criar e configurar o projeto | `criar-projeto`, perfil e versão fixada, `verificar-perfil.py`, núcleo protegido, `gate-obrigatorio`, métricas de qualidade no template de CI (complexidade, duplicação e cobertura, medidas e impressas por stack), esqueleto por stack, sandbox do orquestrador, tokens de design e `verificar-visual.py` | Repositório criado pelo fluxo com CI verde no primeiro PR; perfil que tenta desligar o núcleo é recusado |
+| **v1.10.0** — versão, orçamento e evals | Fechar versão com prova | `ambiente-efemero`, `carga`, `validar-estabilidade`, `fechar-versao` estendido, `rodar-evals` em modo regressão e `evals.yml`, `guarda-orcamento-sessao.py`, `registrar-turno.py` | Versão de exemplo com estabilidade, carga, pentest, visual e evals provados; sessão acima do teto é bloqueada; **nova rodada do PuckBenchmark com repetições** e controle de cache, comparando tokens por entrega aceita, retrabalho e defeitos com a rodada de 13/11 |
 | **v2.0.0** — integração com a proxy e piloto | Multimodelo pelo MCP | `delegar-modelo`, configuração do MCP da proxy nos clientes, hash da composição no `delegar`; piloto **Rastro** até a v0.1.0 | Rastro na v0.1.0 com relatório de tokens por etapa e papel, retrabalho e lições convertidas em casos de eval |
 
 Estimativa de ordem de grandeza, pelo ritmo observado no Puck IA: de 4 a 6 semanas até o piloto na v0.1.0, sem contar a v1.6.0. Não é prazo.
 
-## 8. Fora do escopo e riscos
+## 8. Achados do PuckBenchmark e o que este plano corrige
+
+Fonte: `reports/comparison.md` do puck-benchmark (rodada de 13/11/2026). Achado sem correção no plano fica marcado como lacuna aberta.
+
+| Achado | Correção no plano | Situação |
+|---|---|---|
+| Camadas REST→Actor→Service/DAO aprovadas só no C2 (reprovadas no C1 e no C3, parciais no C4), vistas apenas no parecer final | `verificar-arquitetura`: fronteiras viram teste na CI rápida, a violação aparece no PR | Corrigido (v1.8.0) |
+| Falhas de contrato do C4 (erro JSON não UTF-8, status de login) reveladas só no aceite externo | Testes públicos de contrato (v1.5.0) passam a ser gate da etapa `implementar` | Corrigido em parte (v1.7.0) |
+| Retrabalho sem série comparável: sem início e fim, aceite e tentativas por tarefa | `fluxo.py` grava `task_id`, tentativas e gates por card | Corrigido (v1.7.0) |
+| Custo por skill e efeito dos especialistas não disponíveis | `registrar-turno.py` com papel, skill, fase e `task_id`; o efeito causal ainda exige repetição | Medição corrigida (v1.10.0) |
+| Bootstrap dos gates protegidos e configuração do pentest só no fim | `criar-projeto` configura os gates; pentest com ambiente efêmero e allowlist | Corrigido (v1.9.0 e v1.10.0) |
+| Gate ausente não pode contar como aprovado | Job `gate-obrigatorio` | Corrigido (v1.9.0) |
+| Overhead de coordenação alto e sem rateio | Overhead medido por turno e por papel, com meta abaixo de 40% | Medido, sem garantia de redução: mais gates podem aumentar o overhead |
+| Complexidade, duplicação e cobertura desconhecidas | Métricas no template de CI, impressas sem decidir o gate | Corrigido (v1.9.0) |
+| Restore sem RPO e RTO | `validar-estabilidade` mede os dois | Corrigido (v1.10.0) |
+| Uma execução por cenário, sem repetição nem controle de cache | Nova rodada do benchmark com repetições como aceite da v1.10.0 | Corrigido (v1.10.0) |
+| Disponibilidade de modelos não validada antes do congelamento | Pré-checagem da proxy antes de abrir o fluxo; depende do Puck IA | Lacuna aberta (proxy) |
+
+## 9. Orientações de execução
+
+- **Piloto cedo:** o Rastro começa na v1.8.0, mesmo com partes manuais. O piloto decide quais peças fazem falta; peça que o piloto não usar não entra antes da v2.0.0.
+- **v1.7.0 enxuta:** só os fluxos `desenvolvimento` e `correcao-rapida`, o estado, os gates e a ficha. Descoberta, arquitetura e planejamento esperam a v1.8.0.
+- **Claude orquestra, Codex executa por delegação:** enquanto não houver paridade de hooks, o Codex entra só como alvo do `delegar`, e toda garantia de hook tem check equivalente na CI.
+- **Teto de planejamento:** manter a meta da política (no máximo 30–40% do esforço em planejamento e revisão), medida pelo `metricas-fluxo` a cada versão.
+
+## 10. Fora do escopo e riscos
 
 - **Paridade no Codex:** os hooks de gate e de orçamento valem no Claude Code. O Codex como orquestrador fica fora até um ADR de paridade; nesse período, ele entra como alvo do `delegar`, e a CI cobre as garantias.
 - **Hooks não são barreira absoluta:** Python ausente ou tempo esgotado deixam passar. Toda garantia de hook tem check equivalente na CI.
@@ -280,7 +305,7 @@ Estimativa de ordem de grandeza, pelo ritmo observado no Puck IA: de 4 a 6 seman
 - **Plano gratuito privado sem proteção de branch:** vale o controle detectivo e o risco aceito por escrito, como no ADR 014 do Puck IA.
 - **Fora deste plano:** novos provedores, paralelismo entre jobs da proxy, escrita pelo Codex, editor de fluxos, painel.
 
-## 9. Próximos passos
+## 11. Próximos passos
 
 1. Dono revisa este plano e responde às pendências da seção 1.
 2. ADR no Puck IA com a nova fronteira (proxy MCP) e revisão dos cards T-054 a T-062.
