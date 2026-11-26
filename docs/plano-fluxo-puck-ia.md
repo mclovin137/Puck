@@ -186,15 +186,32 @@ Para não inchar o catálogo, `iniciar-projeto` não volta: a criação é `cria
 
 | Hook | Evento | Garante | Cliente |
 |---|---|---|---|
-| `guarda-gate.py` (novo) | PreToolUse em Bash | Bloqueia `git push`, `gh pr create`, `gh pr merge`, `git tag` e `gh release` quando a etapa atual do `fluxo.py` não tem os gates exigidos registrados | Claude; Codex depende de ADR de paridade |
-| `guarda-orcamento-sessao.py` (evolui `alerta-sessao-longa.py`) | PreToolUse | Soma o uso da transcrição da sessão. Acima de 100 mil tokens de contexto, nega toda ferramenta exceto `contexto-tarefa`, `ai-memory-handoff` e leitura, com a mensagem "limite atingido, gere o handoff e encerre" | Claude |
+| `guarda-gate.py` (novo) | PreToolUse em Bash | Bloqueia `git push`, `gh pr create`, `gh pr merge`, `git tag` e `gh release` quando a etapa atual do `fluxo.py` não tem os gates exigidos registrados | Claude e Codex (os dois expõem PreToolUse com matcher `Bash`, como a guarda de push já faz) |
+| `guarda-orcamento-sessao.py` (evolui `alerta-sessao-longa.py`) | UserPromptSubmit e PreToolUse | Soma o uso da sessão. Acima de 100 mil tokens de contexto, nega toda ferramenta exceto `contexto-tarefa`, `ai-memory-handoff` e leitura, com a mensagem "limite atingido, gere o handoff e encerre". Detalhes em 4.7 | Claude e Codex |
 | `guarda-ficha-delegacao.py` (novo) | PreToolUse em Agent e `mcp__puck-ia__delegar` | Exige ficha com `task_id`, papel, skill, nível, aceite, arquivos permitidos e orçamento | Claude |
 | `injetar-classificacao.sh` (novo) | UserPromptSubmit | Roda `classificar-mudanca.py` e injeta tipo, nível e fluxo sugerido no contexto, sem gastar tokens de modelo | Claude e Codex |
-| `registrar-turno.py` (novo) | Stop e SubagentStop | Uso do turno, papel, skill, fase e `task_id` na telemetria local e, se a proxy estiver ativa, na ferramenta `uso` | Claude |
+| `registrar-turno.py` (novo) | Stop e SubagentStop | Uso do turno, papel, skill, fase e `task_id` na telemetria local e, se a proxy estiver ativa, na ferramenta `uso` | Claude e Codex (no Codex só `Stop`; o papel vem da ficha) |
 | `guarda-escrita-papel.py` (alteração) | PreToolUse | Além da fronteira por papel, respeita a reserva de arquivos do plano: um escritor por arquivo enquanto a subtarefa estiver aberta | Claude |
 | `guarda-acionamento-pentest.sh` (alteração) | PreToolUse | Pentest só contra alvos da allowlist do ambiente efêmero do projeto | Claude e Codex |
 
 Os hooks continuam deixando passar quando o Python não existe ou estoura o tempo (limite conhecido do Claude Code). Por isso cada garantia de hook tem um check equivalente na CI.
+
+**Paridade no Codex.** O Codex expõe `SessionStart`, `UserPromptSubmit`, `PreToolUse` (com matcher `Bash`) e `Stop`, e o `monitor-tokens.py` já lê o uso das sessões dele. Isso basta para gates de Git, orçamento, classificação, telemetria e briefing. Ficam sem paridade por hook: a fronteira de escrita por papel e a ficha de delegação, porque o Codex não informa o papel do subagente nem expõe a criação de subagente ao hook; edição feita pelo `apply_patch` também pode não passar pelo matcher `Bash`. Essas três garantias ficam com a CI, com a proxy (que valida a ficha no `delegar`) e com o `guarda-gate`, que bloqueia o push de qualquer forma. O refinamento da v1.7.0 confirma, com payload real do Codex, quais eventos aceitam bloqueio.
+
+### 4.7 Encerramento de sessão longa e continuação (Claude e Codex)
+
+O estado do trabalho vive em disco (`.puck/estado/`, `.contexto/`, Git), não na conversa; subagentes e testes devolvem só resumos. Por isso trocar de sessão perde pouco.
+
+| Passo | O que acontece | Claude | Codex |
+|---|---|---|---|
+| 1. Aviso | Faixas antes do teto pedem para fechar o patch atual e não começar outro | `UserPromptSubmit` | `UserPromptSubmit` |
+| 2. Bloqueio | Acima de 100 mil tokens de contexto, só leitura, `contexto-tarefa` e `ai-memory-handoff` | `PreToolUse` em todas as ferramentas | `PreToolUse` em `Bash` e recusa de novo pedido no `UserPromptSubmit`; o `Stop` devolve "gere o handoff" enquanto não houver handoff |
+| 3. Handoff | Modelo de campos fixos: tarefa, etapa, feito, falta, arquivos sem commit, dúvidas, próximo passo; varredura de segredo | skill `ai-memory-handoff` | a mesma skill, instalada em `~/.agents/skills` |
+| 4. Encerramento | Sessão aberta pela proxy: a proxy pede o handoff, espera o turno, encerra (ou cancela pelo ACP no prazo). No terminal: a sessão fica travada e o dono abre outra | igual | igual (a contagem da proxy vem do ACP, independe do cliente) |
+| 5. Briefing | `SessionStart` monta, sem modelo: resumo do `fluxo.py`, último handoff, branch, diff e arquivos reservados | igual | igual (o ai-memory já entrega o handoff no `SessionStart` dos dois) |
+| 6. Retomada | Confere o diff contra os arquivos reservados; escrita incerta não é refeita, vira `needs_decision`; as tentativas não zeram | igual | igual |
+
+A leitura do uso tem um só parser para os dois clientes, extraído do `monitor-tokens.py`: transcrição do Claude pelo `transcript_path`; rollout do Codex pelo `transcript_path` do payload ou, na falta dele, pelo `session_id`. Compactação automática da CLI não substitui o handoff: ela resume sem mostrar o que ficou de fora. Testes: fixtures dos dois clientes para cada faixa, bloqueio, liberação das três exceções, `Stop` sem handoff, briefing com e sem handoff, payload sem caminho e transcrição corrompida (nega por padrão no bloqueio, avisa no alerta).
 
 ### 4.4 Agentes
 
@@ -257,6 +274,23 @@ Todos em `agents/scripts/`, com teste em `agents/scripts/tests/` e sem chamar mo
 
 Cada fato mora num lugar só. O que aparece em outro lugar é cópia derivada, com origem.
 
+### 5.1 As três memórias: precisa de todas?
+
+O projeto usa três formas de memória além do Git. Cada uma responde a uma pergunta diferente, e nenhuma das outras responde no lugar dela:
+
+| Memória | Pergunta que responde | Vida útil | Por que não dá para trocar |
+|---|---|---|---|
+| **Acervo do Obsidian** (lock e hash) | "O que sabemos sobre o assunto?" Conceitos, cartões técnicos, referências curadas | Longa; muda uma vez por versão | Conteúdo curado e verificado por hash; a ai-memory guarda observações automáticas, não referência revisada |
+| **ai-memory** do projeto | "O que aconteceu antes e o que foi decidido?" Handoff, decisões curtas, lições | Média; atravessa sessões | Captura automática por hook nos dois clientes e busca entre sessões; o `.contexto` some ao fim da tarefa |
+| **Memória da tarefa** (`.contexto/` + `.puck/estado/`) | "Onde paramos nesta tarefa?" Etapa, gates, tentativas, decisões da etapa, anotações | Curta; apagada ao concluir, depois do handoff | Estado exato e estruturado; a ai-memory é busca aproximada e não serve para decidir se um gate passou |
+
+**Conclusão: as três continuam necessárias, com dois ajustes.**
+
+1. **Juntar `.contexto/` e `.puck/estado/` numa memória só da tarefa.** Hoje seriam quatro lugares. O `fluxo.py` fica dono da parte estruturada (etapa, gates, tentativas, decisões) e o `contexto-tarefa` da parte livre (anotações), no mesmo diretório e com o mesmo ciclo de vida, sem duplicar campos.
+2. **Fronteira escrita contra duplicação.** O acervo não guarda estado de tarefa; a ai-memory não guarda texto de referência (aponta para o cartão do acervo) nem estado de card (está no Plane); a memória da tarefa não guarda decisão durável (no fim, vira registro no PR, ADR ou nota na ai-memory).
+
+**O que medir antes de manter tudo para sempre.** O efeito do acervo já foi medido nos evals (o Yoda foi de 0 para 4 acertos em 4 casos ao consultar a base). O efeito da ai-memory não foi. Na v1.10.0, `rodar-evals` roda os casos de continuação de sessão com e sem a ai-memory; se ela não melhorar a retomada, o handoff passa para a memória da tarefa e a ai-memory sai do caminho obrigatório.
+
 ## 6. Contrato esperado da proxy MCP
 
 O Puck funciona sem a proxy (os subagentes nativos fazem a delegação) e usa a proxy quando ela estiver configurada. Ferramentas esperadas:
@@ -308,12 +342,12 @@ Fonte: `reports/comparison.md` do puck-benchmark (rodada de 13/11/2026). Achado 
 
 - **Piloto cedo:** o Rastro começa na v1.8.0, mesmo com partes manuais. O piloto decide quais peças fazem falta; peça que o piloto não usar não entra antes da v2.0.0.
 - **v1.7.0 enxuta:** só os fluxos `desenvolvimento` e `correcao-rapida`, o estado, os gates e a ficha. Descoberta, arquitetura e planejamento esperam a v1.8.0.
-- **Claude orquestra, Codex executa por delegação:** enquanto não houver paridade de hooks, o Codex entra só como alvo do `delegar`, e toda garantia de hook tem check equivalente na CI.
+- **Claude e Codex orquestram:** gates de Git, orçamento de sessão, handoff, briefing e telemetria valem nos dois (4.3 e 4.7). Fronteira de escrita por papel e ficha de delegação seguem sem hook no Codex, cobertas pela CI e pela proxy; toda garantia de hook tem check equivalente na CI.
 - **Teto de planejamento:** manter a meta da política (no máximo 30–40% do esforço em planejamento e revisão), medida pelo `metricas-fluxo` a cada versão.
 
 ## 10. Fora do escopo e riscos
 
-- **Paridade no Codex:** os hooks de gate e de orçamento valem no Claude Code. O Codex como orquestrador fica fora até um ADR de paridade; nesse período, ele entra como alvo do `delegar`, e a CI cobre as garantias.
+- **Paridade no Codex:** gates, orçamento e continuação de sessão valem nos dois clientes; fronteira de escrita por papel, ficha de delegação e edições pelo `apply_patch` dependem de CI e proxy no Codex. Se o refinamento mostrar que algum evento do Codex não aceita bloqueio, a sessão Codex de orquestração passa a ser aberta só pela proxy.
 - **Hooks não são barreira absoluta:** Python ausente ou tempo esgotado deixam passar. Toda garantia de hook tem check equivalente na CI.
 - **Orçamento conferido entre turnos:** um turno longo só é medido no fim. Por isso o teto tem margem.
 - **Criação de repositório e release são ações externas:** sempre com manifesto aprovado pelo dono antes de executar.
