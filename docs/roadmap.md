@@ -45,4 +45,10 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
 - **Recuperação:** sem migração. Reinstalar com `manutencao/instalar.sh`; voltar é reinstalar a partir da tag v1.5.1 (ou v1.5.0). Risco de regressão: um papel legítimo ainda não listado ficar só leitura; o teste de paridade e a lista única mitigam, e a mensagem de negação nomeia o papel e a regra.
 - **Superfícies de risco:** config de agentes e hooks (Neo, Patrick Jane). Gate: rodada do Neo no PR da implementação.
 
+## v1.7.0 a v2.0.0 — fluxo do Puck IA no Puck · status: proposto (26/11/2026)
+
+- **Objetivo:** trazer ao Puck o fluxo completo planejado para o Puck IA (criação do projeto, especificação até o card, quadro, implementação com gates, versão com estabilidade, carga, pentest, visual e evals), deixando ao Puck IA só a proxy acessada por MCP. Detalhamento, mapa dos requisitos RF01–RF26, RNF01–RNF18 e RP01–RP08 e aceite por versão em [plano-fluxo-puck-ia.md](plano-fluxo-puck-ia.md).
+- **Ordem:** depois da v1.6.0. Cada versão passa pelo refinamento do bloco antes de implementar; o plano não é o refinamento.
+- **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
+
 Status da versão: `planejado` → `em andamento` → `em revisão` (PR `dev` → `main`) → `lançado`. Pendências baixas viram task da próxima versão.
