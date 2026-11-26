@@ -40,7 +40,7 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 | RF11 | Decisões duráveis no ai-memory | Puck | skills `ai-memory-*` (existem); leitura pelo MCP para todos os papéis | v1.6.0 |
 | RF12 | Skills, papéis, templates e padrão visual | Puck | nativo (existe); verificador visual novo | v1.9.0 |
 | RF13 | Validar em containers efêmeros com relatório determinístico | CI | template `ambiente-efemero` + skill `validar-estabilidade` | v1.10.0 |
-| RF14 | Suíte de evals que bloqueia regressão crítica | Ambos | `rodar-evals` em modo regressão + template `evals.yml` | v1.10.0 |
+| RF14 | Suíte de evals que bloqueia regressão crítica | Ambos | `rodar-evals` em modo regressão com o executor e o validador trazidos do Puck IA; CI confere o dataset e a evidência | v1.10.0 |
 | RF15 | `task_id`, fase e resultado em toda execução | Ambos | fase já existe na telemetria (v1.5.0); `task_id` exigido pela ficha e pelo `delegar` | v1.7.0 |
 | RF16 | Template de agentes e skills fixado por versão | Puck | tag do Puck gravada no projeto (`.puck/versao`) e conferida pelo instalador | v1.9.0 |
 | RF17 | Perfil do projeto: desligar, adicionar, sobrescrever | Puck | `.puck/perfil.yaml` + `verificar-perfil.py` + instalador | v1.9.0 |
@@ -176,7 +176,7 @@ Regras: o Oráculo grava o registro a partir dos pareceres e das respostas dos p
 | `gerar-hld` | extensão | C4 níveis 1 e 2, atributos de qualidade com meta e a lista de restrições que viram teste de arquitetura |
 | `refinar-tarefa` | extensão | Gera o plano da sessão com subtarefas, papel, arquivos que cada uma pode escrever e critério de pronto, no formato que `validar-plano.py` confere |
 | `fechar-versao` | extensão | Passa a exigir os gates de `validar-estabilidade`, carga, `verificar-visual.py`, pentest no ambiente efêmero e `rodar-evals` em modo regressão |
-| `rodar-evals` | extensão | Modo regressão: casos fixos em `evals/casos/`, limiar por caso crítico, comparação com a última versão, resultado como gate |
+| `rodar-evals` | extensão | Modo regressão: casos fixos em `evals/casos/`, limiar por caso crítico, comparação com a última versão, resultado como gate. Passa a ter executor e validador próprios (4.5), hoje só existentes no Puck IA |
 | `padrao-visual` | extensão | Tokens de design gravados no projeto por `criar-projeto`; regra de uso só por tokens |
 | `documentar-projeto` | extensão | Etapa opcional da versão, desligável pelo perfil; passa a ler os registros de decisão por etapa como fonte do motivo, com Sherlock organizando, Tyrion comunicando e `humanizer` na prosa longa |
 
@@ -247,12 +247,14 @@ Todos em `agents/scripts/`, com teste em `agents/scripts/tests/` e sem chamar mo
 - `verificar-perfil.py`: valida `.puck/perfil.yaml`, mostra a composição efetiva, recusa desligar o núcleo protegido e imprime o hash.
 - `verificar-visual.py`: cor e fonte fora dos tokens, contraste pelo `contraste.py` e captura das páginas principais.
 - `classificar-mudanca.py` (alteração): passa a devolver também o fluxo sugerido.
+- `validar-evals.py` (trazido do `scripts/validar_evals.py` do Puck IA): estrutura do dataset (ID, domínio, risco, papel dono, skill, pergunta, esperado, proibido, fontes, falhas críticas, versão do esquema).
+- `rodar-evals.py` (generaliza o `scripts/rodar_linha_base.py` do Puck IA): roda cada caso com o papel dono pela CLI de assinatura (Claude ou Codex), com ferramentas só de leitura e do acervo, e um avaliador cego com a rubrica; condições com e sem a base ou a skill; no mínimo duas rodadas; sem repetição automática (chamada que falha fica "não executado"); grava evidência JSON com commit, versão do Puck, lock do acervo, SHA-256 dos casos, tokens e causa de cada erro. Com a proxy ativa, as chamadas passam pelo `delegar`, e o trace fica ligado ao caso.
 
 ### 4.6 Templates
 
 - `templates/ci/ambiente-efemero/`: sobe o projeto do zero em containers, migração, healthcheck e E2E, com relatório determinístico.
 - `templates/ci/carga/`: cenário reproduzível por stack, com as metas lidas do PRD; ferramenta registrada no `lib.md` antes de usar.
-- `templates/ci/evals.yml`: roda `rodar-evals` em modo regressão no PR de promoção.
+- `templates/ci/evals.yml`: **não roda modelo** (a CI não tem assinatura e API paga está fora da política). Valida o dataset com `validar-evals.py` e confere a evidência gerada localmente: commit do candidato, SHA-256 dos casos, rodadas mínimas e nenhum caso crítico reprovado. Evidência ausente, de outro commit ou com caso crítico reprovado reprova a promoção.
 - `templates/ci/gate-obrigatorio`: job que falha se um check exigido não rodou, foi cancelado ou foi pulado (RNF09).
 - `templates/projeto/.puck/`: `perfil.yaml`, `versao` (tag do Puck) e `.gitignore` para `estado/`.
 - `templates/projeto/sandbox/`: devcontainer da sessão orquestradora, com rede restrita e sem credenciais de produção (RNF03).
@@ -270,7 +272,7 @@ Todos em `agents/scripts/`, com teste em `agents/scripts/tests/` e sem chamar mo
 | Plane | Fases, épicos, cards e seus estados | `gerir-quadro` e o notificador da CI | Único lugar do estado dos cards |
 | Proxy (SQLite e Langfuse) | Jobs delegados, traces, uso e custo equivalente | Proxy | Lido pela ferramenta `uso` e pelo Spock |
 | Telemetria local do Puck | Uso por turno e por papel | `monitor-tokens.py`, `registrar-turno.py` | Sem conteúdo de conversa |
-| `evals/casos/` no projeto | Casos de regressão com entrada, esperado e rubrica | Spock propõe, dono aceita | Versionado; roda na promoção |
+| `evals/casos/` e `evals/evidencias/` no projeto | Casos com entrada, esperado e rubrica; resultados congelados por versão | Spock propõe casos, dono aceita; `rodar-evals.py` grava a evidência | Versionados; a CI confere a evidência na promoção, sem rodar modelo |
 
 Cada fato mora num lugar só. O que aparece em outro lugar é cópia derivada, com origem.
 
