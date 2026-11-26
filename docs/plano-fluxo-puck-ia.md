@@ -71,7 +71,7 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 | RNF11 | Contraste AA, foco visível, 44 px, movimento reduzido | Puck | `padrao-visual` e `contraste.py` (existem) + `verificar-visual.py` | v1.9.0 |
 | RNF12 | Sem API paga | Ambos | regra existente | — |
 | RNF13 | Tudo no WSL, versões fixadas | Ambos | existente | — |
-| RNF14 | Decisão, política e evidência persistidas | Ambos | `.puck/estado/` resumido no PR; ADR; trace da proxy | v1.7.0 |
+| RNF14 | Decisão, política e evidência persistidas | Ambos | registro de decisão por etapa em `.puck/estado/`, resumido no PR; ADR; trace da proxy | v1.7.0 |
 | RNF15 | Núcleo protegido não desligável pelo perfil | Puck | lista `nucleo-protegido` no `verificar-perfil.py`, com teste | v1.9.0 |
 | RNF16 | Requisito ↔ caso de teste ↔ task conferidos por script | Puck | `verificar-rastreabilidade.py` | v1.8.0 |
 | RNF17 | Classificação, rota, composição e gates sem tokens | Puck | todos os scripts acima; agentes só julgam | — |
@@ -146,6 +146,18 @@ etapas:
 
 **`agents/scripts/fluxo.py`** (novo) é a máquina de estados, sem modelo: `iniciar`, `etapa-atual`, `avancar` (só com os gates da etapa registrados com sucesso), `tentativa` (conta e, na terceira falha, grava `needs_decision`), `resumo` (texto curto para o PR). Estado em `.puck/estado/<task_id>.json`, ignorado pelo Git; o resumo vai no corpo do PR.
 
+**Registro de decisão por etapa** (novo, v1.7.0). Ao avançar uma etapa, `fluxo.py avancar` exige um registro curto da decisão tomada nela, gravado em `.puck/estado/<task_id>.json` e resumido no PR:
+
+```json
+{"etapa": "arquitetura", "decisao": "eventos de entrega só são acrescentados",
+ "alternativas": ["atualizar o status na própria entrega"],
+ "motivo": "histórico auditável e eventos fora de ordem", "custo_aceito": "consulta lê a última linha",
+ "papel": "yoda", "aprovado_por": "dono", "fontes": ["ADR 003", "PRD RNF02"],
+ "trace": "id do job na proxy, quando houver"}
+```
+
+Regras: o Oráculo grava o registro a partir dos pareceres e das respostas dos papéis, nunca da transcrição bruta nem do raciocínio interno do modelo; campos vazios ficam explícitos como lacuna ("motivo não registrado"); o texto passa pela mesma varredura de segredo do `contexto-tarefa`; decisão arquitetural durável continua virando ADR, e o registro aponta para ele. A `documentar-projeto` lê esses registros como fonte do "por quê", e o Tyrion, papel de comunicação, apresenta a síntese.
+
 **`agents/scripts/registrar-gate.py`** (novo) roda o comando do gate, grava comando, código de saída, hash da saída e horário. Nunca aceita "passou" informado pelo agente: o gate é o código de saída.
 
 ### 4.2 Skills
@@ -166,7 +178,7 @@ etapas:
 | `fechar-versao` | extensão | Passa a exigir os gates de `validar-estabilidade`, carga, `verificar-visual.py`, pentest no ambiente efêmero e `rodar-evals` em modo regressão |
 | `rodar-evals` | extensão | Modo regressão: casos fixos em `evals/casos/`, limiar por caso crítico, comparação com a última versão, resultado como gate |
 | `padrao-visual` | extensão | Tokens de design gravados no projeto por `criar-projeto`; regra de uso só por tokens |
-| `documentar-projeto` | extensão | Etapa opcional da versão, desligável pelo perfil |
+| `documentar-projeto` | extensão | Etapa opcional da versão, desligável pelo perfil; passa a ler os registros de decisão por etapa como fonte do motivo, com Sherlock organizando, Tyrion comunicando e `humanizer` na prosa longa |
 
 Para não inchar o catálogo, `iniciar-projeto` não volta: a criação é `criar-projeto`, e a adequação continua em `adequar-projeto`.
 
@@ -237,7 +249,7 @@ Todos em `agents/scripts/`, com teste em `agents/scripts/tests/` e sem chamar mo
 | Acervo Obsidian com lock | Referência e decisões longas, com hash e backup | `curar-fonte`, Tyrion | Lido por `consultar-base`; promovido uma vez por versão |
 | ai-memory do projeto | Decisões duráveis, handoff entre sessões | skills `ai-memory-*` | Memória derivada; nunca estado de card |
 | `.contexto/` | Memória da tarefa corrente | `contexto-tarefa` | Apagada ao concluir, depois do handoff |
-| `.puck/estado/` (novo) | Etapa do fluxo, tentativas e gates registrados | Somente `fluxo.py` e `registrar-gate.py` | Fora do Git; resumo no PR |
+| `.puck/estado/` (novo) | Etapa do fluxo, tentativas, gates e registros de decisão por etapa | Somente `fluxo.py` e `registrar-gate.py` | Fora do Git; resumo no PR |
 | Plane | Fases, épicos, cards e seus estados | `gerir-quadro` e o notificador da CI | Único lugar do estado dos cards |
 | Proxy (SQLite e Langfuse) | Jobs delegados, traces, uso e custo equivalente | Proxy | Lido pela ferramenta `uso` e pelo Spock |
 | Telemetria local do Puck | Uso por turno e por papel | `monitor-tokens.py`, `registrar-turno.py` | Sem conteúdo de conversa |
@@ -266,7 +278,7 @@ Cada versão segue a regra do Puck: refinamento do bloco antes de implementar, P
 
 | Versão | Objetivo | Entregas | Aceite |
 |---|---|---|---|
-| **v1.7.0** — fluxo com estado e gates | Etapas que não dependem de obediência | `agents/fluxos/` (desenvolvimento e correção rápida), `fluxo.py`, `registrar-gate.py`, `guarda-gate.py`, `injetar-classificacao.sh`, ficha e `guarda-ficha-delegacao.py`, reserva de arquivos, `conduzir-fluxo`, `refinar-tarefa` com plano, `validar-plano.py` | Um card do próprio Puck percorre o fluxo; `git push` sem gate é negado (prova negativa); terceira falha gera `needs_decision` |
+| **v1.7.0** — fluxo com estado e gates | Etapas que não dependem de obediência | `agents/fluxos/` (desenvolvimento e correção rápida), `fluxo.py` com o registro de decisão por etapa, `registrar-gate.py`, `guarda-gate.py`, `injetar-classificacao.sh`, ficha e `guarda-ficha-delegacao.py`, reserva de arquivos, `conduzir-fluxo`, `refinar-tarefa` com plano, `validar-plano.py` | Um card do próprio Puck percorre o fluxo; `git push` sem gate é negado (prova negativa); terceira falha gera `needs_decision`; avançar etapa sem registro de decisão é recusado, e a `documentar-projeto` explica o motivo a partir dos registros |
 | **v1.8.0** — da ideia ao card | Especificação verificável | Fluxos `descoberta`, `arquitetura` e `planejamento`; `gerar-prd` e `gerar-hld` estendidos; `planejar-roadmap`, `escrever-card`, `gerir-quadro`, `verificar-arquitetura`; `validar-prd.py`, `validar-card.py`, `verificar-rastreabilidade.py` | O piloto **Rastro** sai com PRD, HLD, ADR, roadmap e cards no Plane, todos aprovados pelos validadores, mesmo que a criação do repositório ainda seja manual |
 | **v1.9.0** — projeto, CI e padrão visual | Criar e configurar o projeto | `criar-projeto`, perfil e versão fixada, `verificar-perfil.py`, núcleo protegido, `gate-obrigatorio`, métricas de qualidade no template de CI (complexidade, duplicação e cobertura, medidas e impressas por stack), esqueleto por stack, sandbox do orquestrador, tokens de design e `verificar-visual.py` | Repositório criado pelo fluxo com CI verde no primeiro PR; perfil que tenta desligar o núcleo é recusado |
 | **v1.10.0** — versão, orçamento e evals | Fechar versão com prova | `ambiente-efemero`, `carga`, `validar-estabilidade`, `fechar-versao` estendido, `rodar-evals` em modo regressão e `evals.yml`, `guarda-orcamento-sessao.py`, `registrar-turno.py` | Versão de exemplo com estabilidade, carga, pentest, visual e evals provados; sessão acima do teto é bloqueada; **nova rodada do PuckBenchmark com repetições** e controle de cache, comparando tokens por entrega aceita, retrabalho e defeitos com a rodada de 13/11 |
