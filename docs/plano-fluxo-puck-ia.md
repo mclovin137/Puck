@@ -37,7 +37,7 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 | RF08 | Telemetria em fila local com reenvio | Proxy | existente | — |
 | RF09 | Planejar subtarefas, delegar e integrar | Puck | `refinar-tarefa` gera o plano; `paralelizar-agentes` e `delegar-modelo` executam | v1.7.0 |
 | RF10 | Memória de sessão isolada e retomada | Puck | `contexto-tarefa` e `ai-memory-handoff` (existem); estado do fluxo em `.puck/estado/` | v1.7.0 |
-| RF11 | Decisões duráveis no ai-memory | Puck | skills `ai-memory-*` (existem) | — |
+| RF11 | Decisões duráveis no ai-memory | Puck | skills `ai-memory-*` (existem); leitura pelo MCP para todos os papéis | v1.6.0 |
 | RF12 | Skills, papéis, templates e padrão visual | Puck | nativo (existe); verificador visual novo | v1.9.0 |
 | RF13 | Validar em containers efêmeros com relatório determinístico | CI | template `ambiente-efemero` + skill `validar-estabilidade` | v1.10.0 |
 | RF14 | Suíte de evals que bloqueia regressão crítica | Ambos | `rodar-evals` em modo regressão + template `evals.yml` | v1.10.0 |
@@ -186,7 +186,10 @@ Os hooks continuam deixando passar quando o Python não existe ou estoura o temp
 
 ### 4.4 Agentes
 
-Nenhum papel novo. Muda o que cada um conduz:
+Nenhum papel novo. Muda o que cada um conduz.
+
+**Acesso ao conhecimento para todos os papéis (decisão do dono, 26/11/2026; entra na v1.6.0 como T7):** todo papel lê o acervo do Obsidian e a memória do ai-memory. Papéis restritos usam Bash confinado a `python3 scripts/acervo.py verificar|buscar|ler|inicio` e uma allowlist nominal das ferramentas de leitura do MCP `ai-memory` (`memory_query`, `memory_recent`, `memory_read_page`, `memory_briefing`, `memory_explore`, `memory_status`, `memory_handoff_list`). Gravar na memória fica com a sessão principal e os papéis livres. Subagentes de outro provedor, que rodam no sandbox da proxy, leem o acervo pela ferramenta `consultar_acervo`.
+
 
 | Papel | Mudança |
 |---|---|
