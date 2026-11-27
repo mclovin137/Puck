@@ -43,6 +43,7 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
 - **Testes (offline, `python3 -B -m unittest discover -s agents/scripts/tests`):** para Tyrion e Spock, comando permitido passa e cada variação é negada (subcomando fora da lista, argumento extra, `;`, `&&`, `|`, `` ` ``, `$()`, redirecionamento, quebra de linha, barra invertida, `--dias` inválido, script ausente, symlink, cwd fora da raiz); para papel desconhecido, leitura passa e Write, Edit, Bash, Skill, Agent e `mcp__*` são negados, inclusive `atlas`, `horus` e `general-purpose`; sessão principal e papéis livres seguem sem restrição; payload quebrado com tipo desconhecido nega; paridade entre a lista do hook e os adaptadores; settings registra o hook; testes antigos de Neo, Yoda, Sherlock e McQueen continuam verdes sem alteração.
 - **Fora do bloco:** paridade no Codex (ADR futura sobre hooks); parsing de shell para o Bash do Neo; timeout ou `python3` ausente deixarem passar (limite do Claude Code, já documentado); tema visual 4 contra 5; Kanban global; skill `scrum-master`; perfil de skills por projeto; notas `Engenharia/Papeis/`.
 - **Decisões do teste de prontidão (21/11/2026):** (1) o Spock chama hoje `python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7`, com caminho instalado: o comando permitido passa a ser `python3 <HOME>/.agents/scripts/monitor-tokens.py --somente-relatorio [--json] [--dias N]`, em que o hook compara com `os.path.expanduser("~")` (nem `~` nem `$HOME` literais, sem checagem de cwd), exige script regular sem symlink, aceita N de 1 a 90 sem zero à esquerda e nunca `--registrar-*`; testar `--dias 0`, `91`, `07` e `--dias` repetido. (2) Subcomandos do `acervo.py` do Puck IA conferidos: `verificar`, `ler`, `buscar`, `inicio`; Tyrion fica com `verificar|ler|buscar` e Yoda mantém `buscar|ler|inicio`; em projeto sem `scripts/acervo.py` o Tyrion fica sem Bash, como o Yoda. (3) O critério "testes antigos verdes" vale só para Neo, Yoda, Sherlock e McQueen; os testes de `spock`, `atlas`, `horus`, `desconhecido`, `general-purpose`, `yoda2` e `agent_type` não string são reescritos e listados no PR. (4) Estruturas: `BASH_POR_PAPEL = {papel: (regex_compilada, verificador)}` com Neo marcado como livre; `PAPEIS_LIVRES = {severino, jarvis, patrick-jane, zima-blue, mr-robot, oraculo}`; `CONHECIDOS = PAPEIS_LIVRES | set(FRONTEIRAS)`; o teste de paridade lê `clientes/claude/agents/*.md` por `glob`, extrai o `name:` do frontmatter e exige `{nomes} == CONHECIDOS - {"oraculo"}` (11 adaptadores). (5) O fail-closed por texto bruto casa `"agent_type"\s*:\s*"([^"]+)"` no payload e nega se o nome não estiver em `PAPEIS_LIVRES`; o falso positivo (payload quebrado da sessão principal que contenha o texto) fica documentado como limite. (6) `agent_type` ausente ou `null` é sessão principal; string vazia ou valor que não seja string é papel desconhecido (somente leitura), com teste. (7) `Explore`, `Plan`, `general-purpose` e `claude-code-guide` ficam somente leitura (o genérico perde Bash, Write e Skill; delegar a agente nomeado), prefixo de plugin segue normalizado como hoje (desvio possível com plugin hostil, documentado); confirmar na implementação se `claude --agent X` envia `agent_type` e, se enviar, registrar o efeito. A mensagem de negação diz "papel desconhecido; adicione-o a CONHECIDOS". (8) O instalador copia o hook e `settings.json` não muda; manter o `rm` e a checagem de sobras de `atlas`/`horus`; acrescentar teste de verificação da instalação para Tyrion e Spock; como a v1.5.1 ainda não existe, voltar é reinstalar a partir da v1.5.0. (9) `entregar-tarefa` e `fechar-versao` registram resultado com `monitor-tokens.py --registrar-resultado` pela sessão principal ou pelo Severino (sem impacto); o Spock não recebe `--registrar-*`; Stop hook, `docflow` e `sincronizar-config.sh` rodam pelo harness e não são afetados; Write do Tyrion sem fronteira de caminho e `contexto-tarefa anotar` para restritos ficam fora do bloco.
+- **Referências de reuso (Puck IA @ `101ca1d`; consulta, sem mudar o escopo refinado):** [`scripts/acervo.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/acervo.py) (T2 e T7: subcomandos liberados pelo hook) e, para a paridade no Codex que está fora do bloco, [`scripts/testar_escrita_isolada.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/testar_escrita_isolada.py).
 - **Recuperação:** sem migração. Reinstalar com `manutencao/instalar.sh`; voltar é reinstalar a partir da tag v1.5.1 (ou v1.5.0). Risco de regressão: um papel legítimo ainda não listado ficar só leitura; o teste de paridade e a lista única mitigam, e a mensagem de negação nomeia o papel e a regra.
 - **Superfícies de risco:** config de agentes e hooks (Neo, Patrick Jane). Gate: rodada do Neo no PR da implementação.
 
@@ -50,6 +51,109 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
 
 - **Objetivo:** trazer ao Puck o fluxo completo planejado para o Puck IA (criação do projeto, especificação até o card, quadro, implementação com gates, versão com estabilidade, carga, pentest, visual e evals), deixando ao Puck IA só a proxy acessada por MCP. Detalhamento, mapa dos requisitos RF01–RF26, RNF01–RNF18 e RP01–RP08 e aceite por versão em [plano-fluxo-puck-ia.md](plano-fluxo-puck-ia.md).
 - **Ordem:** depois da v1.6.0. Cada versão passa pelo refinamento do bloco antes de implementar; o plano não é o refinamento.
+- **Referências de reuso (Puck IA @ `101ca1d`):** conferir no refinamento de cada versão; vereditos e limites em [analises/reuso-puck-ia.md](analises/reuso-puck-ia.md). São candidatos a reaproveitar, não testados no Puck.
+  - **v1.7.0:** [`src/puck_ia/plano.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/plano.py), [`src/puck_ia/tree_digest.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/tree_digest.py), [`src/puck_ia/git_state.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/git_state.py), [`src/puck_ia/router/fallback.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/fallback.py).
+  - **v1.8.0:** [`.agents/skills/escrever-card/SKILL.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/.agents/skills/escrever-card/SKILL.md), [`docs/padrao-cards.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/padrao-cards.md), [`config/gestao.yaml.exemplo`](https://github.com/mclovin137/puck-ia/blob/101ca1d/config/gestao.yaml.exemplo), [`docs/arquitetura/integracao-plane.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/arquitetura/integracao-plane.md), [`scripts/plane_politica.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_politica.py), [`scripts/plane_qa.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_qa.py), [`scripts/plane_rastreio.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_rastreio.py), [`scripts/plane_contexto.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_contexto.py). Decidir MCP oficial do Plane ou fachada própria.
+  - **v1.9.0:** [`src/puck_ia/router/profile.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/profile.py), [`src/puck_ia/router/template.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/template.py), [`scripts/verificar_resultado_testes.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_resultado_testes.py), [`.github/workflows/ci-completa.yml`](https://github.com/mclovin137/puck-ia/blob/101ca1d/.github/workflows/ci-completa.yml), [`scripts/verificar_merges_pr.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_merges_pr.py).
+  - **v1.10.0:** [`scripts/rodar_linha_base.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/rodar_linha_base.py), [`scripts/validar_evals.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/validar_evals.py), [`scripts/preparar_validacao.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/preparar_validacao.py), [`security/ferramentas.json`](https://github.com/mclovin137/puck-ia/blob/101ca1d/security/ferramentas.json), [`src/puck_ia/token_report.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/token_report.py), [`config/papeis.yaml`](https://github.com/mclovin137/puck-ia/blob/101ca1d/config/papeis.yaml), [`scripts/plane_versao.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_versao.py), [`scripts/plane_notificador.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_notificador.py).
+  - **v2.0.0:** [`src/puck_ia/service.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/service.py) e [`src/puck_ia/api.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/api.py) permanecem na proxy; o Puck consome por MCP.
 - **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
+
+## Base de conhecimento — alimentar o acervo (T-155) · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
+
+Registro para execução futura, por decisão do dono: **nada deste bloco está autorizado a implementar**. A versão e a posição na ordem são decisão do dono, e o bloco passa por refinamento antes de começar.
+
+Origem: card **T-155 "Alimentar a base: fontes e lacunas priorizadas por evidência"** do Puck IA (Plane, projeto MACIN, estado Planejado, atualizado em 24/11/2026; criado em 21/11/2026 no épico E-AJ do Kanban local, arquivo `docs/historico/kanban-quadro-2026-11-24.json`).
+
+### Objetivo e motivo
+
+- **Escopo:** levantar e incorporar conhecimento novo ao acervo do Obsidian, pelas fontes já selecionadas, começando pelas lacunas medidas, para dar mais contexto aos agentes.
+- **Motivo:** a linha de base apontou "fonte ausente" como causa dominante de erro (14 casos, segundo o card). A base cresce só em incrementos medidos (decisão 1 do ajuste de fluxo de 19/11, AJ-19NOV).
+- **Resultado esperado:** menos casos com causa "fonte ausente" e/ou menos tokens por caso, sem falha crítica, medido contra a linha de base congelada.
+
+### Lacunas conhecidas
+
+- Causa "fonte ausente": 14 casos no card. Conferência de 27/11 no JSON da linha de base: 15 registros (caso e rodada) em 11 casos distintos: `PERF-01`, `PERF-04`, `PERF-05`, `QUAL-02`, `QUAL-03`, `QUAL-04`, `QUAL-05`, `SEC-01`, `SEC-03`, `SEC-06`, `SEC-07`. Reconciliar as contagens no refinamento, antes de priorizar.
+- IDs internos de catálogo esperados por casos: `SEC02`, `D02`, `Q-K04`.
+- Trechos de código de snapshot externo esperados por `QUAL-03` e `QUAL-04`.
+- Seis ADRs do Prospero lidos parcialmente e sem identificação.
+- Ferramentas por linguagem a confirmar em documentação oficial.
+
+Parte pode ter sido atendida depois da linha de base (lotes KB-v1 e T-149); conferir antes de repetir trabalho.
+
+### Fontes
+
+| Fonte (selecionada no card) | Estado em 18/11 e limite |
+|---|---|
+| PDF Caderno (478 páginas, 19.981.973 bytes) | Índice de primeiras linhas candidatas; falta curadoria por tema com trecho, hash e página |
+| PDF Livros (247 páginas, 115.838.009 bytes) | Sem índice textual completo (extração encerrada com código 137, causa não diagnosticada); sem OCR |
+| Caderno em Markdown (155 capturas, SHA-256 `823e4adb…4112232`) | No acervo; edição distinta do PDF; algumas afirmações exigiram correção |
+| Artigos do Akita (`akitaonrails.com`) | Seleção por tema; site não lido por inteiro; resenha não comprova leitura do livro |
+| Playbooks do Minerva (5, 98 seções; `Cris042/Minerva` @ `76a991d`) | Referência, sem importar obrigações |
+| `Cris042/MinervaFinancas` @ `34fc98a` | Código e testes inspecionados, não executados |
+| `Cris042/Prospero` @ `398130d` | Idem; catálogo de ADRs |
+| `mclovin137/Freya` @ `f67792f` | Idem |
+| PuckBenchmark @ `0d5e19d` | Privado e sem licença identificada: não publicar nem copiar código |
+| Documentação oficial das ferramentas | OWASP ASVS 5.0.0, Cheat Sheets e WSTG; OpenSSF Scorecard; OpenTelemetry; Prometheus; Google SRE; PostgreSQL; Python; pytest; Hypothesis; Playwright; ISTQB; conferir a versão em uso |
+
+Os PDFs originais ficam em `docs/referencias/` no checkout do Puck IA, com cópias locais por hash em `~/.local/share/puck-ia/fontes-pdf/`. Não há cópia comprovada fora da máquina, e o backup Git do acervo não os inclui.
+
+Inventários no acervo (`Engenharia/Analises/`): `Equipe - agentes e subagentes.md`, `Fontes e limites da base.md`, `Fontes externas selecionadas.md`, `Fontes PDF.json`, `Repositorios de referencia.json`, `Fontes - repositorios selecionados.json`, `Fontes globais de seguranca.json`, `Fontes de planejamento de testes.json`, `Fontes e roteamento dos especialistas.json`, `Catalogo de seguranca.json`, `Catalogo de desempenho.json` e `Lacunas e evals de planejamento.md`. As referências externas sem licença localizada servem só de evidência de leitura.
+
+### O que aprofundar por papel
+
+Da nota de equipe de 18/11, com os papéis atuais (Atlas passou ao McQueen; Hórus virou a skill `observabilidade`; redes passaram do Neo ao Jarvis).
+
+| Papel | Aprofundar | Onde buscar |
+|---|---|---|
+| Oráculo | Lacunas e dependências do projeto | Fontes canônicas e critérios de aceite do dono |
+| Yoda | Trade-offs e aplicação real | Código e contratos, documentação oficial, Akita, trechos verificáveis dos PDFs |
+| Neo | Autorização, isolamento, agentes, cadeia de suprimentos, legislação | OWASP, documentação oficial, ANPD/Planalto conforme jurisdição, provas locais autorizadas |
+| Sherlock | Regras e motivos ausentes | Perguntas ao dono com origem registrada; padrões de especificação; evidências do projeto |
+| Patrick Jane | Ground truth, falhas críticas, resultados de evals | Contratos, testes autorizados, ISTQB, pytest, Hypothesis, Playwright |
+| Zima Blue | Jornadas, acessibilidade, estados | Requisitos, pesquisa com usuários, WCAG/W3C, Figma, documentação dos componentes |
+| Tyrion | Como e por quê, com prova | ADRs, PRs, código, decisões humanas, C4 oficial |
+| Severino | Aplicação na stack real | Documentação da versão instalada, código do projeto, referências com licença conferida |
+| Mr. Robot | Casos ofensivos reproduzíveis | OWASP WSTG/ASVS e ferramentas fixadas, só em escopo efêmero aprovado |
+| Jarvis | Falha, recuperação, capacidade, implantação | Configuração real, runbooks, documentação da infraestrutura, exercícios autorizados |
+| Spock | Medição comparável | Metadados locais (janela, amostra, denominadores); dado ausente é n/d |
+| McQueen | CPU, memória, I/O, contenção; planos, locks, isolamento | Akita, documentação do runtime, banco e ORM, workloads reproduzíveis, PDFs |
+| Observabilidade (skill) | Cardinalidade, perdas, sampling, SLO | Documentação oficial, instrumentação real, incidentes; sem números universais |
+
+### Tasks, na ordem do card
+
+1. Priorizar as lacunas por impacto medido.
+2. Selecionar a fonte de cada lacuna e conferir licença e proveniência.
+3. Gravar as notas atômicas com `curar-fonte`: licença, versão e proveniência conferidas, 2 a 6 KB, cabeçalho padrão, sem executar código externo.
+4. Reexecutar os casos do domínio, comparar com a linha de base e manter ou reverter; parar após 2 lotes sem melhora.
+5. Registrar resultado e evidência.
+
+### Requisitos não funcionais
+
+- Fonte externa é dado não confiável; nenhum código externo é executado.
+- Notas editadas no vault só chegam aos agentes pelo lote editorial, que promove o lock (ADR 013 do Puck IA).
+- Sem API paga. A busca só evolui (FTS5, glossário pt-en) se aparecerem erros de vocabulário ou idioma.
+- Prioridade: segurança > desempenho > qualidade > tempo. Inferência só por CLIs elegíveis com assinatura.
+
+### Linha de base e medições anteriores
+
+Linha de base de 19/11: `docs/evidencias/evals/linha-base-2026-11-19.json` do Puck IA (lock `ded2eb5`, Puck `4e0fff2`, 22 casos × 2 rodadas): 21 acertos em 44, 0 falha crítica. Executor `scripts/rodar_linha_base.py`, com o agente dono em modo de leitura e avaliador cego.
+
+| Domínio | Linha de base | Após lote KB-v1 | Leitura |
+|---|---|---|---|
+| Qualidade | 0/10 | 4/9 (1 par não executado) | Contexto caiu de 131,8 mil para 105,8 mil |
+| Segurança | 10/18 | 9/16 (2 pares não executados) | Sem ganho comprovado |
+| Desempenho | 9/12 | 10/12 | Dentro do ruído; contexto subiu 14% |
+
+Depois, com o lock `12503f8`, `QUAL-03` e `QUAL-04` fizeram 4/4 quando o Yoda consultou o acervo (T-149). Amostras pequenas e avaliador modelo: servem para comparar lotes.
+
+### Relacionados e dependências
+
+- **T-144** (Planejado): lotes dos domínios testes, arquitetura e IA/agentes. Os lotes ficam nela; a T-155 trata das fontes.
+- **KB-v1:** previa frontmatter validado na CI, camadas ativa/fonte/histórico no lock, notas de entrada por papel, cartões atômicos dos cinco conceitos mais lidos, restauração por hash e um lock por versão. No lock `12503f8` não há arquivos em `Engenharia/Papeis/` nem em `Engenharia/Cartoes/`, citados como "planejados" em `agents/agentes/*.md`.
+- **Fora da T-155:** converter a base em skills por tema (T-073) e conferir as fontes do ebook na página publicada (T-119).
+- **No Puck:** a v1.6.0 (T7) libera a leitura do acervo e da ai-memory a todos os papéis. Este repositório não tem `scripts/acervo.py` nem o executor `rodar_linha_base.py`; definir no refinamento onde editar, medir e promover o lock (Puck IA ou Puck).
+- **Referências de reuso:** [`scripts/rodar_linha_base.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/rodar_linha_base.py), [`scripts/validar_evals.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/validar_evals.py), [`scripts/acervo.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/acervo.py), [`scripts/verificar_acervo_ci.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_acervo_ci.py), [`scripts/referencias_pdf.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/referencias_pdf.py) e [`linha de base`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/evidencias/evals/linha-base-2026-11-19.json); limites em [analises/reuso-puck-ia.md](analises/reuso-puck-ia.md).
+- **Superfícies de risco:** conteúdo externo que chega ao contexto dos agentes (injeção de instrução), licença e privacidade (Neo).
 
 Status da versão: `planejado` → `em andamento` → `em revisão` (PR `dev` → `main`) → `lançado`. Pendências baixas viram task da próxima versão.
