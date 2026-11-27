@@ -39,7 +39,7 @@ rm -f -- "$HOME/.agents/agentes/produto.md" "$HOME/.agents/agentes/c4-diagram-ge
   "$HOME/.agents/agentes/horus.md" "$HOME/.claude/agents/horus.md" "$HOME/.codex/agents/horus.toml"
 rm -f -- "$HOME/.agents/agentes/neo/system-prompt.md" "$HOME/.agents/agentes/neo/metodo-investigacao.md" \
   "$HOME/.agents/agentes/neo/playbook-redes.md"
-# Atlas e Hórus deixaram de existir (v1.3.0), mas o hook de escrita ainda os trata como restritos:
+# Atlas e Hórus deixaram de existir (v1.3.0) e o hook os trata como papel desconhecido (somente leitura):
 # nenhum adaptador antigo pode sobrar depois da instalação.
 for resto in "$HOME/.agents/agentes/atlas.md" "$HOME/.claude/agents/atlas.md" "$HOME/.codex/agents/atlas.toml" \
              "$HOME/.agents/agentes/horus.md" "$HOME/.claude/agents/horus.md" "$HOME/.codex/agents/horus.toml"; do

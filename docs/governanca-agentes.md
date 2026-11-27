@@ -42,6 +42,8 @@ O Oráculo recebe a demanda, classifica o risco e pode implementar. O script cal
 | Revisa | Neo, Patrick Jane, McQueen | Avalia e aconselha; não implementa feature (Patrick Jane pode escrever testes, mas não aprova o que escreveu) |
 | Executa | Severino, Jarvis, Mr. Robot, Tyrion, Spock | Produz a mudança; **não aprova o próprio trabalho** |
 
+No Claude, o hook `guarda-escrita-papel.py` conhece a lista de papéis: nome fora dela fica somente leitura, e todo papel consulta o acervo e a memória (restritos só em leitura); fronteiras em [agentes/README.md](../agents/agentes/README.md#decisões-desta-configuração).
+
 Papel novo só entra com os quatro itens abaixo; sem eles, o caminho é uma skill ou um modo de papel existente (foi o que ocorreu com Atlas incorporado ao McQueen, Hórus virando a skill `observabilidade` e o Macintyre, cancelado; refinamento colaborativo é modo da skill `explorar-ideia`):
 
 1. problema observado, com evidência (PR, falha, retrabalho ou métrica), e não preferência;

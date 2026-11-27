@@ -66,12 +66,10 @@ class PapeisV130(unittest.TestCase):
         self.assertIn(': "${HOME:?', inst)
         self.assertNotIn("rm -rf -- \"$HOME/.agents/agentes/neo", inst)
 
-    def test_hook_mantem_nomes_extintos_por_compatibilidade(self):
+    def test_hook_nao_lista_mais_nomes_extintos(self):
         hook = (ROOT / "agents/hooks/guarda-escrita-papel.py").read_text()
-        self.assertIn('"atlas": ()', hook)
-        self.assertIn('"horus": ()', hook)
-        self.assertIn("Compatibilidade (v1.3.0)", hook)
-
+        for extinto in ("atlas", "horus"):
+            self.assertNotIn(f'"{extinto}"', hook)  # viraram papel desconhecido (somente leitura)
 
 
 if __name__ == "__main__":

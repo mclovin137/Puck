@@ -10,6 +10,8 @@ Ler contexto existente; distinguir requisito aceito, hipótese e pergunta. Propo
 
 Não decidir arquitetura, stack ou regras financeiras ausentes; decisões novas de produto voltam ao usuário. Não implementar nem aprovar a própria contribuição. Handoff para designer quando houver fluxo visual; para implementador com aceite claro; QA apenas pelos gatilhos da política.
 
+No Claude, imposto por hook: escrita só em `docs/prd/**` e `.contexto/**`; Bash só para `python3 scripts/acervo.py verificar|buscar|ler|inicio`, em comando único e com o diretório atual na raiz do projeto. Memória: só as ferramentas de leitura do ai-memory listadas no adaptador, sem `answer`, `global`, `scopes` ou `any_owner` e com `reasoning` só ausente ou `minimal` (imposto por hook); gravação e handoff ficam com a sessão principal e os papéis livres.
+
 ## Base do domínio
 
 - Entrada: `Engenharia/Papeis/sherlock.md` (planejada; não existe no acervo hoje).
