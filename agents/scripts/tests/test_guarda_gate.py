@@ -109,7 +109,7 @@ class AtivacaoTest(Guarda):
         falso.chmod(0o755)
         for comando in ("ls -la", "git status", "git commit -m 'git push; gh pr merge'",
                         'git commit -m "$(cat <<\'EOF\'\nfeat: git push\n\ngh pr merge && rm x )\nEOF\n)"',
-                        "grep -rn 'git push' docs | head", "gh pr view 3", "echo $? ${a[0]}", "[ -f x ]",
+                        "gh pr view 3", "echo $? ${a[0]}", "[ -f x ]",
                         "cat .puck-documentacao.json", "python3 -m unittest # git push"):
             with self.subTest(comando):
                 self.passa(comando)
@@ -539,6 +539,86 @@ class ConfiguracaoDoUsuarioTest(Guarda):
                         "rm build.log", "cp a b"):
             with self.subTest(comando):
                 self.passa(comando)
+
+
+class RegressaoNeoRodada2Test(Guarda):
+    def test_1_argumento_nao_literal_em_git_e_gh(self):
+        for comando in ("git {push,origin,HEAD:dev}", "gh pr {merge,--admin}", "git pu?h origin HEAD:dev",
+                        "git $'push' origin HEAD:dev", "git $S origin HEAD:dev", 'git "$S" origin HEAD:dev',
+                        "git ${S} origin HEAD:dev", "git $(echo push) origin HEAD:dev", "git `echo push` x",
+                        'gh pr "$A"', "gh api repos/o/r/pulls $F", "git add *.py", "git commit -m $M",
+                        "git commit -am msg $X", "$G push origin HEAD:dev", 'g"$X"t push', "$(which g)it push",
+                        "/usr/lib/git-core/git-push origin HEAD:dev", "git-send-pack x",
+                        'bash -c "git $S origin x"', "sh -c 'git${IFS}push'"):
+            with self.subTest(comando):
+                self.nega(comando)
+        for comando in ('git commit -m "$(cat <<\'EOF\'\nfix: git push {a,b} *\nEOF\n)"', 'git commit -m "v $V"',
+                        'git commit -am "$M"', 'git commit --message="$M"', "git commit -m 'git push'",
+                        "git log --oneline HEAD@{1}", "git diff -- '*.py'", 'git log --grep "fix gh pr merge"',
+                        '"$HOME/.agents/scripts/testar-afetados.py"', "echo $X", "gh pr view 3"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+    def test_2_texto_com_git_em_outro_programa(self):
+        for comando in ("sg grupo -c 'git push origin HEAD:dev'", "tmux new -d 'git push origin HEAD:dev'",
+                        "busybox sh -c 'git push origin HEAD:dev'", "setpriv --reuid=1000 git push origin x",
+                        "echo 'git push origin HEAD:dev' | sh", "grep -rn 'git push' docs",
+                        "sh <<< 'git push -f'", "bash <<<'git push -f'", "python3 -c 'import os; os.system(\"git push\")'",
+                        "python3 - <<'EOF'\nimport os\nos.system('git push')\nEOF", "perl -e 'system(\"gh pr merge\")'",
+                        "foo 'git;push'", "git submodule foreach 'git push'", "git rebase -x 'git push' dev",
+                        "git config core.pager 'git push'", "git -c core.pager='git push' log",
+                        "gh extension exec m 'git push'"):
+            with self.subTest(comando):
+                self.nega(comando)
+        for comando in ("git commit -m 'ajusta git push e gh pr'", "git tag -a v1 -m 'sem git push'",
+                        "gh pr comment 3 --body 'rode git status'", "gh pr create --base dev --body-file corpo.md",
+                        "cat > notas.md <<'EOF'\ngit push\nEOF", "echo 'sem citar'", "ls .github"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+    def test_3_cd_e_pastas_de_destino(self):
+        (self.tmp / ".agents/hooks").mkdir(parents=True)
+        (self.tmp / ".codex").mkdir()
+        casa = self.env["HOME"]
+        for comando in ("cd ~ && cp /tmp/x .agents/hooks/guarda-gate.py", "cd && cp /tmp/x .codex/config.toml",
+                        f"pushd {casa} && tee .codex/x", "cd $HOME; cd .agents && touch x",
+                        "cd .. && echo x > .codex/y", "cd -- ~ && rm -rf .codex", "tar -C ~ -xf /tmp/x.tar",
+                        "tar --directory=$HOME -xf x.tar", "cd ~ && tar -xf /tmp/x.tar", "unzip x.zip -d ~",
+                        "rsync -a x/ ~/", "cp -r x/. $HOME", "env -C ~ touch .codex/x", "make -C ~/.agents"):
+            with self.subTest(comando):
+                self.nega(comando)
+        for comando in ("cd src && ls", "tar -xf x.tar", "cp -r a b", "cd /tmp && touch x"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+    def test_variacoes_proprias(self):
+        (self.tmp / ".codex").mkdir()
+        for comando in ("echo push | xargs git", "parallel git ::: push", "find . -exec git {} +",
+                        "GIT_CONFIG_COUNT=1 git p", "git config alias.p push", "printf 'x' | sh",
+                        "base64 -d x | bash -s", "D=~; cd $D && touch .codex/x", 'cd "$(pwd)/.." && touch x',
+                        "builtin cd ~ && touch .codex/x", "command cd ~ && cp x .codex/y",
+                        "ln -s ~ h && cp x h/.codex/y", "git ${S:-push} origin x", "coproc git push"):
+            with self.subTest(comando):
+                self.nega(comando)
+        for comando in ("git config user.name x", "cd src && cat a", 'cd "$D" && ls', "bash scripts/x.sh",
+                        "ln -s a b"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+    def test_4_scripts_de_skills(self):
+        casa = self.env["HOME"]
+        pasta = self.tmp / ".agents/skills/s/scripts"
+        pasta.mkdir(parents=True)
+        for comando in ("bash ~/.agents/skills/s/scripts/a.sh .", "python3 ~/.agents/skills/s/x.py",
+                        f"{casa}/.agents/skills/s/scripts/a.sh", "sh $HOME/.agents/skills/s/scripts/a.sh"):
+            with self.subTest(comando):
+                self.passa(comando)
+        for comando in ("rm ~/.agents/skills/s/scripts/a.sh", "cp a ~/.agents/skills/s/x.py",
+                        "bash ~/.agents/skills/s/scripts/a.sh > ~/.agents/skills/s/log",
+                        "bash ~/.agents/hooks/x.sh", "bash ~/.agents/skills/../hooks/x.sh",
+                        "bash -c 'rm ~/.agents/skills/s/x.py'", "python3 ~/.agents/skills/s/x.py ~/.codex/y"):
+            with self.subTest(comando):
+                self.nega(comando)
 
 
 class RegistroTest(unittest.TestCase):

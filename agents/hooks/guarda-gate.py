@@ -36,6 +36,12 @@ ESCRITA_API_LONGAS = ("--field", "--raw-field", "--input")
 # Configuração instalada na pasta do usuário: em repositório ativado, o agente só lê e executa os scripts.
 LEITORES = {"cat", "head", "tail", "grep", "egrep", "fgrep", "rg", "ls", "stat", "wc", "file", "diff", "cmp",
             "readlink", "realpath", "sha256sum", "md5sum", "echo", "printf", "test", "[", "jq", "du", "find"}
+# Ferramentas que gravam dentro da pasta indicada: apontar para a pasta do usuário alcança a configuração.
+EXTRATORES = {"tar", "bsdtar", "unzip", "rsync", "cpio", "7z", "patch"}
+INTERPRETADORES_GIT = {"submodule", "rebase", "bisect", "filter-branch", "for-each-repo", "config", "difftool"}
+CITA_GIT = re.compile(r"\b(git|gh)\b")
+SEPARADORES = re.compile(r"[\s;&|`$()<>]")
+EXPANSAO = re.compile(r"[A-Za-z0-9_{(@*#?!$-]")  # o que, depois de `$`, o shell expande
 FIND_MUTANTE = ("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls")
 OPCOES_GIT_COM_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
                         "--super-prefix", "--exec-path"}
@@ -55,14 +61,14 @@ class Ilegivel(ValueError):
 class Palavra(str):
     """Palavra do shell com o que ele ainda expandiria: glob, chaves e $'...'."""
 
-    glob = chaves = ansi = False
+    glob = chaves = ansi = variavel = solta = False
 
 
-def palavra_shell(valor, cru, ansi):
+def palavra_shell(valor, cru, ansi, variavel=False, solta=False):
     """`cru` tem só os caracteres fora de aspas (os demais viram `q`)."""
     p = Palavra(valor)
     cru = re.sub(r"\$\{[^}]*\}|\$[*?]", "", cru)
-    p.ansi = ansi
+    p.ansi, p.variavel, p.solta = ansi, variavel or solta, solta
     p.glob = cru not in ("[", "[[") and re.search(r"[*?]|\[[^\]]*\]", cru) is not None
     p.chaves = re.search(r"\{[^{}]*(,|\.\.)[^{}]*\}", cru) is not None
     return p
@@ -80,6 +86,7 @@ class Analise:
         self.composto = set()
         self.opaco = set()   # formas que escondem o comando: candidato e negado
         self.saidas = []     # alvos de redirecionamento de saída
+        self.originais = []  # comandos antes de remover prefixos e envoltórios
 
 
 def ler_comandos(texto, analise, i=0, fecha=None):
@@ -87,16 +94,19 @@ def ler_comandos(texto, analise, i=0, fecha=None):
     comando, palavra, pendentes = [], None, []
     citada = False  # a palavra atual teve aspas ou escape (decide se o heredoc expande)
     cru, ansi = "", False
+    variavel = solta = False  # expansão com `$` ou crase: dentro de aspas duplas ou fora delas
     redireciona = None
     profundidade = 0
 
     def fim_palavra():
-        nonlocal palavra, redireciona, citada, cru, ansi
+        nonlocal palavra, redireciona, citada, cru, ansi, variavel, solta
         if palavra is None:
             return
-        palavra = palavra_shell(palavra, cru, ansi)
-        cru, ansi = "", False
+        palavra = palavra_shell(palavra, cru, ansi, variavel, solta)
+        cru, ansi, variavel, solta = "", False, False, False
         analise.palavras.append(palavra)
+        if redireciona == "texto":
+            analise.heredocs.append((palavra, comando))
         if redireciona == "saida":
             analise.saidas.append(palavra)
         if redireciona == "<<":
@@ -128,6 +138,8 @@ def ler_comandos(texto, analise, i=0, fecha=None):
             palavra = palavra or ""
             i += 1
             continue
+        if c == "`" or c == "$" and EXPANSAO.match(texto, i + 1):
+            solta = True
         if c in "'\"\\":
             citada = True
             cru += "q"
@@ -141,6 +153,8 @@ def ler_comandos(texto, analise, i=0, fecha=None):
             palavra = palavra or ""
             i += 1
             while i < n and texto[i] != '"':
+                if texto[i] == "`" or texto[i] == "$" and EXPANSAO.match(texto, i + 1):
+                    variavel = True
                 if texto[i] == "\\" and i + 1 < n and texto[i + 1] in '"\\$`\n':
                     palavra += texto[i + 1]
                     i += 2
@@ -199,7 +213,7 @@ def ler_comandos(texto, analise, i=0, fecha=None):
             fim_palavra()
             analise.composto.add("redirecionamento")
             if texto.startswith("<<<", i):
-                redireciona, i = ">", i + 3
+                redireciona, i = "texto", i + 3
             elif texto.startswith("<<", i):
                 redireciona, i = "<<", i + 2
                 if texto[i:i + 1] == "-":
@@ -270,13 +284,62 @@ def analisar(entrada):
     return analise
 
 
+def mensagem(argv, posicao):
+    """argv[posicao] é o valor, entre aspas, de -m/--message em um comando git que grava mensagem."""
+    palavra = argv[posicao]
+    if palavra.solta or palavra.glob or palavra.chaves or palavra.ansi:
+        return False
+    if nome(argv[0]) != "git" or partes_git(argv)[1] not in ("commit", "tag", "merge", "notes"):
+        return False
+    return bool(re.fullmatch(r"-[A-Za-z]*m|--message", argv[posicao - 1])
+                or re.match(r"-[A-Za-z]*m.|--message=", palavra))
+
+
+def formas_opacas(argv):
+    """Motivos para não confiar no que o comando executa."""
+    programa, base = argv[0], nome(argv[0])
+    achados = set()
+    if (getattr(programa, "glob", False) or getattr(programa, "chaves", False) or getattr(programa, "ansi", False)
+            or getattr(programa, "variavel", False) and not re.match(r"\$\{?HOME\}?/[^$`]*\Z", programa)):
+        achados.add("programa não literal")
+    if re.match(r"git-(push|send-pack|clean)", base):
+        achados.add("subcomando do git chamado como programa")
+    citam = any(SEPARADORES.search(a) and CITA_GIT.search(a) for a in argv[1:])
+    if base in ("git", "gh"):
+        for posicao, a in enumerate(argv[1:], 1):
+            if isinstance(a, Palavra) and (a.glob or a.chaves or a.ansi or a.variavel) and not mensagem(argv, posicao):
+                achados.add("argumento não literal em git/gh")
+        if base == "git":
+            globais, sub, resto = partes_git(argv)
+            if sub == "config" and any(a.casefold().startswith("alias.") for a in resto):
+                achados.add("alias do git")
+            executa = sub in INTERPRETADORES_GIT or any(g[0] == "-c" for g in globais)
+        else:
+            executa = argv[1:2] in (["alias"], ["extension"])
+        if executa and citam:
+            achados.add("texto executável citando git ou gh")
+        return achados
+    if any(nome(a) in ("git", "gh") for a in argv[1:]):
+        achados.add("git ou gh fora da primeira posição")
+    if citam:
+        achados.add("argumento com texto citando git ou gh")
+    return achados
+
+
 def expandir(analise, nivel):
     """Prefixos, envoltórios, shells aninhados e eval: tudo isso torna o comando composto."""
     fila, analise.comandos = analise.comandos, []
+    analise.originais.extend(fila)
     for argv in fila:
+        configura_git = False
         while argv and (ATRIBUICAO.match(argv[0]) or argv[0] in RESERVADAS):
             analise.composto.add("prefixo VAR= ou palavra reservada")
+            configura_git = configura_git or argv[0].startswith("GIT_")
             argv = argv[1:]
+        if argv and configura_git and any(nome(a) in ("git", "gh") for a in argv):
+            analise.opaco.add("variável GIT_ antes de git")
+        if argv and nome(argv[0]) in ("xargs", "parallel", "find") and any(nome(a) in ("git", "gh") for a in argv[1:]):
+            analise.opaco.add("git ou gh com argumentos vindos de outro programa")
         if argv and nome(argv[0]) in EXECUTORES:
             for argumento in argv[1:]:
                 if re.search(r"\s", argumento):
@@ -296,10 +359,11 @@ def expandir(analise, nivel):
             analise.composto.add("cd")
         analise.comandos.append(argv)
         programa = argv[0]
-        if getattr(programa, "glob", False) or getattr(programa, "chaves", False) or getattr(programa, "ansi", False):
-            analise.opaco.add("programa com glob, chaves ou $'")
-        if nome(programa) not in ("git", "gh") and any(nome(a) in ("git", "gh") for a in argv[1:]):
-            analise.opaco.add("git ou gh fora da primeira posição")
+        # A forma exata `shell -c x` é desembrulhada antes; aqui x é só o conteúdo de um shell aninhado.
+        envelope = nivel == 0 and len(fila) == 1 and not analise.composto and nome(programa) in SHELLS \
+            and argv[1:2] and re.fullmatch(r"-[leiux]*c", argv[1])
+        if not envelope:
+            analise.opaco |= formas_opacas(argv)
         try:
             interno = script_de_shell(argv)
         except Ilegivel as erro:
@@ -312,6 +376,9 @@ def expandir(analise, nivel):
             interno = interno[0]
         elif nome(programa) == "eval":
             interno = " ".join(argv[1:])
+        if (interno is None and nome(programa) in SHELLS and "operador |" in analise.composto
+                and all(a.startswith("-") for a in argv[1:])):
+            analise.opaco.add("shell lendo comandos da entrada")
         if interno is not None:
             analise.composto.add("shell aninhado")
             aninhar(analise, interno, nivel)
@@ -327,7 +394,7 @@ def aninhar(analise, texto, nivel):
     interna = Analise()
     ler_comandos(texto, interna)
     expandir(interna, nivel + 1)
-    for campo in ("comandos", "palavras", "heredocs", "saidas"):
+    for campo in ("comandos", "palavras", "heredocs", "saidas", "originais"):
         getattr(analise, campo).extend(getattr(interna, campo))
     analise.composto |= interna.composto
     analise.opaco |= interna.opaco
@@ -463,22 +530,45 @@ def cita_protegido(texto):
 
 
 def script_instalado(argv, cwd):
-    """A palavra que executa um script de ~/.agents/scripts, ou None."""
-    i = 0
-    if re.fullmatch(r"python3?(\.\d+)?", nome(argv[0])):
+    """A palavra que executa um script de ~/.agents/scripts ou ~/.agents/skills/**, ou None."""
+    programa, i = nome(argv[0]), 0
+    if re.fullmatch(r"python3?(\.\d+)?", programa):
         i = 1
         while argv[i:i + 1] and argv[i] in ("-I", "-B"):
             i += 1
-    if not argv[i:]:
+    elif programa in SHELLS:
+        i = 1
+    if not argv[i:] or argv[i].startswith("-"):
         return None
-    pasta = os.path.realpath(os.path.join(os.path.expanduser("~"), ".agents", "scripts"))
+    agentes = os.path.realpath(os.path.join(os.path.expanduser("~"), ".agents"))
     alvo = os.path.realpath(os.path.join(cwd, expandir_casa(argv[i])))
-    return argv[i] if os.path.dirname(alvo) == pasta and alvo.endswith(".py") else None
+    instalado = (os.path.dirname(alvo) == os.path.join(agentes, "scripts") and alvo.endswith(".py")
+                 or alvo.startswith(os.path.join(agentes, "skills") + os.sep) and alvo.endswith((".py", ".sh")))
+    return argv[i] if instalado else None
+
+
+def pastas_de_trabalho(analise, cwd):
+    """cwd, destinos acumulados de cd/pushd e pastas de -C/-d/--directory/--chdir."""
+    pastas = [cwd]
+    for argv in [*analise.originais, *analise.comandos]:
+        destinos = []
+        troca = next((p for p, a in enumerate(argv) if a in ("cd", "pushd")), None)
+        if troca is not None:  # também depois de builtin/command
+            destinos = [a for a in argv[troca + 1:] if not a.startswith("-")][-1:] or ["~"]
+        for posicao, a in enumerate(argv[1:], 1):
+            if a in ("-C", "--directory", "--chdir", "-d") and argv[posicao + 1:]:
+                destinos.append(argv[posicao + 1])
+            elif a.startswith(("--directory=", "--chdir=")):
+                destinos.append(a.partition("=")[2])
+        novas = [os.path.normpath(os.path.join(p, expandir_casa(d))) for p in pastas for d in destinos]
+        pastas = list(dict.fromkeys(pastas + novas))[:32]
+    return pastas
 
 
 def altera_configuracao_do_usuario(analise, cwd):
     """Redirecionar para lá, ou citar o caminho em comando que não seja só leitura ou execução de script."""
-    if any(caminho_protegido(s, cwd) for s in analise.saidas):
+    pastas = pastas_de_trabalho(analise, cwd)
+    if any(caminho_protegido(s, p) for s in analise.saidas for p in pastas):
         return True
     mutantes, isentas = [], []
     for argv in analise.comandos:
@@ -491,21 +581,42 @@ def altera_configuracao_do_usuario(analise, cwd):
     # Só scripts instalados: os demais argumentos continuam conferidos.
     if not mutantes:
         return False
+    # Destino de cd que o hook não resolve, seguido de comando que altera: falha fechado.
+    destino_incerto = any(
+        nome(argv[0]) in ("cd", "pushd") and any(getattr(a, "variavel", False) or getattr(a, "glob", False)
+                                                 for a in argv[1:] if not re.match(r"\$\{?HOME\}?(/[^$`]*)?\Z", a))
+        for argv in analise.comandos)
+    if destino_incerto and any(nome(argv[0]) not in ("cd", "pushd") for argv, _ in mutantes):
+        return True
     palavras = list(analise.palavras)
     for isenta in isentas:
         if isenta in palavras:
             palavras.remove(isenta)
-    apaga = any(nome(argv[0]) in ("rm", "mv", "chmod", "chown") for argv, _ in mutantes)
+    extrai = any(nome(argv[0]) in EXTRATORES for argv, _ in mutantes)
+    copia = any(nome(argv[0]) == "cp" and any(re.match(r"-(?!-)[A-Za-z]*[rRa]|--(recursive|archive)", a) for a in argv)
+                for argv, _ in mutantes)
+    apaga = extrai or copia or any(nome(argv[0]) in ("rm", "mv", "chmod", "chown", "ln") for argv, _ in mutantes)
+    casa = os.path.realpath(os.path.expanduser("~"))
+    if extrai and any(os.path.realpath(p) == casa for p in pastas):
+        return True
     for palavra in palavras:
         valor = re.sub(r"^(-[A-Za-z]|[\w-]*=|--[\w-]+=)", "", palavra)
         formas = expandir_chaves(valor) if getattr(palavra, "chaves", False) else [valor]
-        if cita_protegido(palavra) or any(f and caminho_protegido(f, cwd, apaga) for f in formas):
+        if cita_protegido(palavra) or any(f and caminho_protegido(f, p, apaga) for f in formas for p in pastas):
             return True
     return any(cita_protegido(corpo) and any(nome(dono[0]) not in LEITORES for dono in [d] if dono)
                for corpo, d in analise.heredocs)
 
 
+def heredoc_opaco(analise):
+    """Texto citando git/gh entregue (heredoc ou <<<) a um programa que pode executá-lo."""
+    return any(dono and nome(dono[0]) not in ("cat", "tee", "git", "gh") and CITA_GIT.search(corpo)
+               for corpo, dono in analise.heredocs)
+
+
 def candidato(analise, cwd):
+    if heredoc_opaco(analise):
+        analise.opaco.add("heredoc citando git ou gh para um interpretador")
     if analise.opaco or any(getattr(p, "ansi", False) and re.search(r"\\[xuU0-7]", p) for p in analise.palavras):
         return True
     for argv in analise.comandos:
