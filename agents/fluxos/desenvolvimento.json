@@ -1,0 +1,12 @@
+{
+  "versao_esquema": 1,
+  "nome": "desenvolvimento",
+  "etapas": [
+    {"id": "refinar", "papel": "oraculo", "skill": "refinar-tarefa", "gates": ["plano-valido"]},
+    {"id": "testes", "papel": "severino", "skill": "tdd-workflow", "gates": ["testes-falham-antes"]},
+    {"id": "implementar", "papel": "severino", "skill": "tdd-workflow", "gates": ["testes-passam", "escopo-do-plano"], "tentativas": 3, "autor": true},
+    {"id": "entregar", "papel": "oraculo", "skill": "entregar-tarefa", "gates": ["ci-rapida"], "permite": ["push", "pr-create"]},
+    {"id": "revisar", "papeis": ["neo", "patrick-jane", "mcqueen", "yoda"], "gates": ["parecer-sem-bloqueante"], "permite": ["push", "pr-create"]},
+    {"id": "integrar", "papel": "oraculo", "gates": [], "permite": ["push", "pr-create", "pr-merge"]}
+  ]
+}
