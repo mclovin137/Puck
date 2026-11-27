@@ -1,0 +1,45 @@
+---
+name: conduzir-fluxo
+description: Use em repositório ativado (.puck/gates.json) ao iniciar, retomar ou avançar uma tarefa de desenvolvimento ou correção rápida, ou quando um gate ou hook do fluxo negar push, PR ou merge.
+---
+
+# Conduzir o fluxo
+
+Só em repositório ativado (`.puck/gates.json`); fora dele, usar `entregar-tarefa`. Regras: [rules.md](../../rules.md). Quem conduz é a sessão principal: subagente não roda `iniciar`, `avancar`, `concluir`, `decidir` nem o parecer.
+
+## Comandos
+
+Cada um é um comando único (sem `;`, `&`, `|`, `cd`, `$(...)` ou `VAR=`). Os textos dos argumentos não citam os programas `git` e `gh` nem o diretório de estado.
+
+```text
+python3 ~/.agents/scripts/fluxo.py iniciar --task <T> --fluxo desenvolvimento|correcao-rapida [--base dev]
+python3 ~/.agents/scripts/fluxo.py etapa-atual
+python3 ~/.agents/scripts/registrar-gate.py --task <T> <gate> [--relatorio <arquivo>]
+python3 ~/.agents/scripts/fluxo.py avancar --decisao "..." --papel <papel|dono> [--motivo "..."] [--alternativa "..."] [--custo "..."] [--aprovado-por "..."] [--fonte "..."]
+python3 ~/.agents/scripts/fluxo.py resumo
+python3 ~/.agents/scripts/fluxo.py concluir
+```
+
+## Procedimento
+
+1. Na branch própria (nunca `dev`, `main`, `master` ou HEAD destacado), rodar `iniciar`; ao retomar, `etapa-atual`, que informa papéis, skill, gates, tentativas e o permitido.
+2. Em cada etapa: delegar ao papel com a [ficha](../../templates/docs/ficha-delegacao.md) (`tarefa=<T>`), commitar, registrar os gates com a árvore limpa (`.contexto/` ignorada pelo Git) e rodar `avancar` com a decisão e o motivo reais. Motivo desconhecido fica omitido, não inventado.
+
+| Etapa | Gates | Nota |
+|---|---|---|
+| `refinar` | `plano-valido` | plano da `refinar-tarefa` |
+| `reproduzir` / `testes` | `testes-falham-antes` | commitar o teste que falha |
+| `implementar` / `corrigir` | `testes-passam`; `escopo-do-plano` só em `desenvolvimento` | mais os `extras` do `gates.json` |
+| `entregar` | `ci-rapida` | push e PR (`entregar-tarefa`) antes do gate |
+| `revisar` | `parecer-sem-bloqueante` | um relatório por revisor |
+| `integrar` | nenhum | merge e `concluir` |
+
+3. Saída do gate: 0 ok; 1 reprovado (conta tentativa: corrigir a causa); 3 pendente (CI ou revisor obrigatório: aguardar e repetir); 2 erro sem registro (corrigir o pedido ou o ambiente).
+4. Parecer: relatório em `<raiz principal>/.contexto/`, escrito pelo revisor (sem escrita, a sessão principal salva o texto sem alterar), com as linhas `Ficha: tarefa=<T> agente=<papel>`, `Commit: <sha completo do HEAD>` e `Bloqueantes: <n>`. O autor não revisa; nível crítica exige os `revisores_criticos`. Nunca editar contagem ou commit.
+5. Commit novo depois de um gate: refazer os gates de árvore, push, `ci-rapida` e o parecer do novo commit.
+6. Merge só em `integrar` com base `dev`, dentro da autorização: `gh pr merge --squash --match-head-commit <sha literal>`. Base `main`/`master`: o dono mescla pela interface. Depois do merge, `concluir`.
+7. Entregar a saída de `resumo` no PR.
+
+## Bloqueio
+
+Mensagem `BLOQUEADO` traz o próximo passo: cumpri-lo, sem contornar o hook nem editar o estado. Em `needs_decision`, parar e pedir ao dono que rode `fluxo.py decidir` no terminal dele. Desligar as guardas é decisão só do dono.

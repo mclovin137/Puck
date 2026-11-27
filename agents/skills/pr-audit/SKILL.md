@@ -7,7 +7,7 @@ description: Use na revisão do bloco ao fechar uma versão (diff acumulado desd
 
 Se o projeto tiver skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta. Consulte antes `AGENTS.md`/`CLAUDE.md` e as regras que indicarem; instruções do usuário e do projeto prevalecem. Níveis e provas seguem [rules.md](../../rules.md). `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal.
 
-Audite evidência, não a narrativa do autor. Esta skill entrega achados e recomendação; **não faz merge, aprovação de workflow, fechamento nem ação externa** (só com autorização do usuário/projeto). Revisão em agente distinto do implementador. Sem PR remoto, audite arquivos e diff locais e declare o limite.
+Audite evidência, não a narrativa do autor. Esta skill entrega achados e recomendação; **não faz merge, aprovação de workflow, fechamento nem ação externa** (só com autorização do usuário/projeto). Revisão em agente distinto do implementador. Em repositório ativado, o briefing leva a [ficha](../../templates/docs/ficha-delegacao.md) no formato exato. Sem PR remoto, audite arquivos e diff locais e declare o limite.
 
 ## Fronteira de confiança
 
@@ -43,6 +43,8 @@ Gates locais: <comando e resultado, ou não executado>  |  Gates hospedados: <re
 ### Prós / Contras e incerteza residual
 Recomendação: aprovar como está | ajustar antes | bloquear (evidência)
 ```
+
+Com tarefa do fluxo na branch, o relatório vai para `<raiz principal>/.contexto/` com três linhas exatas e únicas: `Ficha: tarefa=<T> agente=<papel>`, `Commit: <sha completo>` e `Bloqueantes: <n>` (conta `[CRITICAL]`, `[BLOCKING]` e `[UNCERTAIN]` sem evidência). Quem registra o gate é a sessão principal (`conduzir-fluxo`).
 
 ## Proveniência
 
