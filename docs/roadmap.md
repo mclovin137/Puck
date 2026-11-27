@@ -59,6 +59,15 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
   - **v2.0.0:** [`src/puck_ia/service.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/service.py) e [`src/puck_ia/api.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/api.py) permanecem na proxy; o Puck consome por MCP.
 - **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
 
+## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
+
+Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `gerir-quadro`, não cria repositório e não aceita o plano. O Rastro (rastreio de entregas) é o piloto do [plano](plano-fluxo-puck-ia.md); requisitos, escopo e stack ainda não estão definidos. Este roadmap continua sendo a fonte de verdade do Puck; o estado dos cards do Rastro fica no Plane.
+
+- **Feito (27/11, MCP do Plane):** projeto `Rastro` (`RASTRO`); estados Planejado, Refinando, Pronto para iniciar, Implementado, Testado, Entregue, Bloqueado e Cancelado; épico `RASTRO-1` (Descoberta) com os cards PRD (`RASTRO-2`), HLD (`RASTRO-3`), ADR (`RASTRO-4`) e roadmap (`RASTRO-5`), todos em Planejado, com `external_id`; link do plano no card do PRD.
+- **Observado no MCP:** criou projeto, estados, tipo Epic, cards filhos e link. A criação de estado ignorou a ordem (`sequence`) pedida e exigiu atualização depois. O projeto nasceu com cinco estados padrão em inglês, que foram renomeados, e com visibilidade para o workspace (`network` 2).
+- **Não testado:** mudança de estado de card, repetição com o mesmo `external_id`, restrição de quem conclui, dependências entre cards (só estão no texto), rastreio Git e notificação da CI.
+- **Próximos passos:** decisões de produto do dono para o PRD; mover o `RASTRO-2` pelos estados que o trabalho alcançar; anotar o que falta em relação aos controles da fachada do Puck IA e levar o resultado ao refinamento da v1.8.0, com revisão do Neo antes de liberar escrita por agente.
+
 ## Base de conhecimento — alimentar o acervo (T-155) · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
 
 Registro para execução futura, por decisão do dono: **nada deste bloco está autorizado a implementar**. A versão e a posição na ordem são decisão do dono, e o bloco passa por refinamento antes de começar.
