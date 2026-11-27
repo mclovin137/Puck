@@ -6,9 +6,10 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 
 - **Mudou (PR 1, núcleo sem efeito):** fluxos `desenvolvimento` e `correcao-rapida` em `agents/fluxos/`; scripts `fluxo.py`, `registrar-gate.py` e `validar-plano.py`; [ADR 001](docs/adr/001-fluxo-com-estado-e-gates.md). No PR 1 nada era bloqueado.
 - **Mudou (PR 2):** hook `guarda-gate.py` registrado nos dois clientes (age só em repositório com `.puck/gates.json`; o Puck não foi ativado); a `ci-rapida` passa a usar uma única consulta `gh pr view` com `statusCheckRollup`, compatível com o `gh` 2.46; scripts e fluxos do gate são críticos na política. Após a revisão do Neo: base do PR conferida na `ci-rapida`, no merge e no `concluir`; `checks` obrigatório no `gates.json`; falha fechada para formas de shell não interpretáveis, `gh api` de escrita e configuração de push. Em repositório ativado, a configuração instalada do usuário é só leitura para o agente; argumentos não literais em `git`/`gh` falham fechado; scripts de skills instaladas podem ser executados.
+- **Mudou (PR 3):** hook `guarda-ficha-delegacao.py` (só Claude) e modelo `templates/docs/ficha-delegacao.md`: em repositório ativado, delegação a um papel sem a ficha completa é negada. A ficha passa a usar `nivel` e `orcamento=<respostas>/<tokens>`. Agentes genéricos, `SendMessage` e Codex não são cobertos; sem smoke em cliente real.
 - **Riscos e limites:** o hook é melhor esforço (ver `agents/hooks/README.md`) e não teve smoke em cliente real; permissões 0700/0600 não valem em disco sem permissões POSIX; estado não assinado.
 - **Migrações e recuperação:** sem migração; voltar é reinstalar a tag anterior.
-- **Pendências:** smoke no Claude e no Codex, `apply_patch`, ficha de delegação, skills e ativação no Puck (PRs 3 a 5).
+- **Pendências:** smoke no Claude e no Codex, `apply_patch`, skills e ativação no Puck (PRs 4 e 5).
 
 ## v1.5.1 — 2026-11-21 · refino antes de implementar e padrão visual do Puck IA
 

@@ -66,6 +66,13 @@ class FiltrarHooksTests(unittest.TestCase):
         self.assertEqual(novo["model"], "sonnet")
         self.assertIn("fora do template", r.stdout)
 
+    def test_mantem_guarda_da_ficha(self):
+        comando = f"python3 -I {HOME}/.agents/hooks/guarda-ficha-delegacao.py"
+        dados = {"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": comando}]}]}}
+        r, saida = filtrar(json.dumps(dados))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(comandos(json.loads(saida)), [comando])
+
     def test_formato_inesperado_nao_grava(self):
         for texto in ("{", '{"hooks": []}', '{"hooks": {"Stop": [{}]}}'):
             with self.subTest(texto):
