@@ -11,9 +11,24 @@ Aplicar [rules.md](../../rules.md), sobretudo classificação, especialistas e d
 2. Bloco de tarefas: refinar antes de implementar, mesmo sem ambiguidade aparente (regra do Puck); a tarefa só fica pronta para iniciar com escopo, aceite, testes, dependências e exclusões registrados. Registrar nível e motivo; confrontar com pisos do classificador. Pedido leve e definido segue direto à implementação/verificação.
 3. Fechar resultado observável, limites e provas. Normal pode usar brief curto na tarefa/PR; crítica explicita invariantes e recuperação aplicáveis.
 3b. **Teste de prontidão** (normal com mais de um arquivo, ou crítica): releia o aceite como quem vai codar sem contexto. Sei exatamente quais arquivos mudar, quais estruturas e contratos criar, quais testes provam e como migrar ou reverter? Toda decisão de desenho que sobraria ao implementador vira decisão registrada (ou pergunta ao usuário) antes de implementar. Em crítica, um Severino novo, só leitura e sem o histórico da conversa, aplica o teste ao brief e devolve só as lacunas.
-4. Consultar somente especialistas com gatilho. Não exigir trio, ausência de gatilho registrada, parecer formal ou consenso para toda tarefa.
+4. Consultar somente especialistas com gatilho. Em repositório ativado (`.puck/gates.json`), todo briefing a um papel leva a ficha no formato exato de [ficha-delegacao.md](../../templates/docs/ficha-delegacao.md). Não exigir trio, ausência de gatilho registrada, parecer formal ou consenso para toda tarefa.
 5. Resolver lacunas bloqueantes; decisão nova de negócio/arquitetura material vai ao usuário conforme autorização. Não repetir pergunta respondida.
 6. Refinar uma vez por bloco; complementar só com mudança material. Registrar decisões e próxima ação na tarefa/PR. Plano separado e documento novo só por necessidade.
+
+## Plano do fluxo (repositório ativado)
+
+No fluxo `desenvolvimento`, gravar `.contexto/<T>-plano.json` antes do gate `plano-valido` (`conduzir-fluxo`):
+
+```json
+{"versao_esquema":1,"task_id":"<T>","objetivo":"...","subtarefas":[{"id":"S1","papel":"severino","skill":"tdd-workflow","depende_de":[],"arquivos":["src/x.py","tests/**"],"pronto":"critério verificável"}]}
+```
+
+- Chaves exatas. Id `S1` a `S999`, único; dependências existentes e sem ciclo; até 30 subtarefas e 30 entradas de arquivos no total.
+- Caminho POSIX relativo; glob só `dir/**`; sem sobreposição; `.git` e `.puck/estado` são proibidos; papel restrito só recebe a própria fronteira.
+- Caminho sensível (`.github/`, `.puck/`, `clientes/`, `agents/hooks/`, `.claude`, `.codex`, `AGENTS.md`, `CLAUDE.md`) é listado um a um e torna a tarefa crítica.
+- Listar todos os arquivos que o diff vai tocar, inclusive testes e documentação: `escopo-do-plano` reprova o resto. O plano não muda depois de `refinar`.
+
+Conferir com `python3 ~/.agents/scripts/validar-plano.py .contexto/<T>-plano.json --task <T>`.
 
 ## Planejar a sequência
 

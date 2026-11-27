@@ -27,7 +27,7 @@ Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
 │   ├── agentes/              12 papéis; neo/, jarvis/ e spock/ com material de apoio sob demanda
-│   ├── skills/               36 skills globais (SKILL.md autossuficiente)
+│   ├── skills/               37 skills globais (SKILL.md autossuficiente)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (6 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime: classificador, coletor de tokens, auditoria semanal,
@@ -115,7 +115,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 
 ![Skills](docs/assets/skills.svg)
 
-36 skills globais e 6 do plugin `fluxo`. `refinar-tarefa` também planeja a sequência, `explorar-ideia` cobre o modo estressar decisão, `consultar-base` e `curar-fonte` são a porta de leitura e de entrada do acervo e `rodar-evals` mede com e sem a base. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
+37 skills globais e 6 do plugin `fluxo`. `refinar-tarefa` também planeja a sequência, `explorar-ideia` cobre o modo estressar decisão, `consultar-base` e `curar-fonte` são a porta de leitura e de entrada do acervo e `rodar-evals` mede com e sem a base. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
 
 ## Hooks
 

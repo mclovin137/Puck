@@ -11,7 +11,7 @@ Aplicar a política global em `~/.agents/rules.md` e regras locais explícitas.
 2. Perguntar somente sobre lacunas materiais; agrupar perguntas relacionadas quando reduzir idas e voltas.
 3. Comparar alternativas quando houver escolha real. Recomendar a menor solução correta, sem fabricar três opções.
 4. Validar decisões novas de negócio/arquitetura material com o usuário; não pedir aceite separado de cada seção nem reconfirmar autorização vigente.
-5. Ideia ampla: perguntas abertas em texto simples, resumo da hipótese em 2–3 frases e gate de prontidão com uma única pergunta antes de acionar lentes em subagentes; proposta extensa vai para arquivo, não para o chat (`rules.md#interação-artefato-e-revisão`).
+5. Ideia ampla: perguntas abertas em texto simples, resumo da hipótese em 2–3 frases e gate de prontidão com uma única pergunta antes de acionar lentes em subagentes (em repositório ativado, com a ficha de `~/.agents/templates/docs/ficha-delegacao.md`); proposta extensa vai para arquivo, não para o chat (`rules.md#interação-artefato-e-revisão`).
 6. Registrar o suficiente na tarefa/PR. Criar PRD/HLD/ADR somente pelos gatilhos documentais; planejar se houver sequência relevante.
 
 **Modo colaborativo:** quando o refinamento exigir várias rodadas com o dono, use a mesma sequência acima como conversa de refinamento (perguntas agrupadas, resumo da hipótese, gate único). Nenhum agente novo.

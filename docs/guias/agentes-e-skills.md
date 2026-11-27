@@ -27,7 +27,7 @@ Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yo
 
 ## Skills
 
-São 36 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 37 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
@@ -65,6 +65,7 @@ São 36 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 
 | Skill | Descrição | Como é usada |
 |---|---|---|
+| `conduzir-fluxo` | Tarefa em repositório ativado | Etapas, gates por código de saída, registro de decisão e merge preso ao commit; o dono decide bloqueios e mescla a promoção |
 | `entregar-tarefa` | Implementar e entregar | Testes/revisão conforme risco, evidências pertinentes e merge/release autorizados |
 | `pr-audit` | Revisão de PR/diff (usada pelo Yoda) | Auditoria híbrida: o CI decide os itens mecânicos e não é reexecutado. Diff em dois tempos: `--stat` primeiro, depois só os arquivos de risco. Contexto mínimo; revalida só o item reprovado |
 | `performance-audit` | Desempenho e resiliência: consultas, N+1, varredura completa, concorrência, timeouts, recursos, regressão de latência (usada por Patrick Jane ou Jarvis) | Percorre categorias com os playbooks de banco, backend e SRE; mede (EXPLAIN, contagem de consultas, benchmark base × head) em ambiente efêmero; sem medida o achado é hipótese |
