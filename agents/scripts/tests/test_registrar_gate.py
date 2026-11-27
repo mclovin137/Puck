@@ -197,7 +197,8 @@ class CiRapidaTest(base.Repo):
 
     def test_resultados(self):
         self.ate_entregar()
-        for esperado, args in ((1, {"checks": ()}), (1, {"head": "0" * 40}), (1, {"state": "CLOSED"}),
+        for esperado, args in ((3, {"checks": ()}), (1, {"head": "0" * 40}), (1, {"state": "CLOSED"}),
+                               (3, {"head": self.git("rev-parse", "HEAD~1")}), (1, {"ramo": "main"}),
                                (3, {"checks": ("pass", "pending")}), (3, {"checks": ("fail", "pending")}),
                                (1, {"checks": ("pass", "fail")}), (1, {"checks": ("skipping",)})):
             with self.subTest(args=args):
@@ -212,8 +213,29 @@ class CiRapidaTest(base.Repo):
                 self.avancar(codigo=1)
         self.gh(checks=("pass", "pass"))
         self.gate("ci-rapida")
-        self.assertEqual(self.estado()["pr"], 7)
+        self.assertEqual((self.estado()["pr"], self.estado()["gates"][-1]["pr_base"]), (7, "dev"))
         self.avancar()
+
+    def test_status_context_e_formato_desconhecido(self):
+        self.ate_entregar()
+        contexto = lambda estado: {"__typename": "StatusContext", "context": "s", "state": estado}
+        run = lambda status, fim, nome="c0": {"__typename": "CheckRun", "name": nome, "status": status,
+                                             "conclusion": fim}
+        for esperado, rollup in ((3, [contexto("PENDING")]), (3, [contexto("EXPECTED")]),
+                                 (3, [run("QUEUED", "")]), (1, [contexto("FAILURE")]), (1, [contexto("ERROR")]),
+                                 (1, [run("COMPLETED", "NEUTRAL")]), (1, [run("COMPLETED", "CANCELLED")]),
+                                 (2, [{"__typename": "Outro"}]), (2, ["x"]), (2, {}),
+                                 (3, [run("COMPLETED", "SUCCESS", "outro")]),
+                                 (3, [{**contexto("SUCCESS"), "context": "c0"}]),
+                                 (1, [run("COMPLETED", "SUCCESS"), run("COMPLETED", "FAILURE", "outro")]),
+                                 (1, [run("COMPLETED", "SUCCESS"), run("COMPLETED", "FAILURE")]),
+                                 (0, [contexto("SUCCESS"), run("COMPLETED", "SUCCESS")])):
+            with self.subTest(rollup=rollup):
+                estado = self.estado()
+                estado["tentativas"] = {}
+                self.arquivo_estado().write_text(json.dumps(estado))
+                self.gh(rollup=rollup)
+                self.gate("ci-rapida", codigo=esperado)
 
     def test_gh_com_erro_ou_ausente(self):
         self.ate_entregar()
