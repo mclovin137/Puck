@@ -1,5 +1,9 @@
+import contextlib
+import importlib.util
+import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -8,6 +12,35 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / "agents/hooks/guarda-escrita-papel.py"
+RESTRITOS = ("yoda", "neo", "sherlock", "mcqueen", "tyrion", "spock")
+LEITURA = tuple(f"mcp__ai-memory__memory_{n}" for n in
+                ("query", "recent", "read_page", "briefing", "explore", "status", "handoff_list"))
+
+
+def carregar(nome, caminho):
+    spec = importlib.util.spec_from_file_location(nome, caminho)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+GUARDA = carregar("guarda", HOOK)
+
+
+def decidir_no_processo(payload):
+    """Mesma decisão do hook sem subprocesso, para matrizes grandes; devolve o exit code."""
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            GUARDA.decidir(payload)
+        except SystemExit as e:
+            return e.code
+    return 0
+
+
+def tools(nome):
+    texto = (ROOT / f"clientes/claude/agents/{nome}.md").read_text()
+    linha = next((x for x in texto.split("---")[1].splitlines() if x.startswith("tools:")), "")
+    return {t.strip() for t in linha[len("tools:"):].split(",") if t.strip()}
 
 
 class GuardaEscritaPapelTests(unittest.TestCase):
@@ -129,15 +162,14 @@ class GuardaEscritaPapelTests(unittest.TestCase):
         rc, err = self.rodar(self.chamada("yoda", "Write", "docs/adr/a.md"), env_projeto=False)
         self.assertEqual(rc, 0, err)
 
-    def test_bash_negado_exceto_neo_e_spock(self):
-        for papel in ("yoda", "sherlock", "mcqueen", "atlas", "horus"):
+    def test_bash_livre_so_para_neo(self):
+        for papel in ("yoda", "sherlock", "mcqueen", "tyrion", "spock", "atlas", "horus"):
             with self.subTest(papel=papel):
-                rc, _ = self.rodar(self.chamada(papel, "Bash", command="ls"))
+                rc, _ = self.rodar(self.bash(papel, "ls"))
                 self.assertEqual(rc, 2)
-        for papel in ("neo", "spock"):
-            with self.subTest(papel=papel):
-                rc, err = self.rodar(self.chamada(papel, "Bash", command="git log"))
-                self.assertEqual(rc, 0, err)
+        for cmd in ("git log", "ls"):
+            rc, err = self.rodar(self.bash("neo", cmd))
+            self.assertEqual(rc, 0, err)
 
     def bash(self, papel, comando):
         p = self.chamada(papel, "Bash")
@@ -194,20 +226,294 @@ class GuardaEscritaPapelTests(unittest.TestCase):
                 p = self.chamada("yoda", "Bash")
                 p["tool_input"] = entrada
                 self.assertEqual(self.rodar(p)[0], 2)
-        for papel in ("sherlock", "mcqueen"):
-            rc, _ = self.rodar(self.bash(papel, "python3 scripts/acervo.py inicio"))
-            self.assertEqual(rc, 2)
 
-    def test_outros_papeis_e_sessao_principal_nao_sao_afetados(self):
-        for papel in (None, "severino", "tyrion", "jarvis", "desconhecido", "general-purpose", 5):
-            with self.subTest(papel=papel):
-                p = self.chamada(None, "Write", "src/a.py")
-                if papel is not None:
+    def test_papeis_livres_e_sessao_principal_nao_sao_afetados(self):
+        for papel in (None, "severino", "jarvis", "patrick-jane", "zima-blue", "mr-robot", "oraculo",
+                      "pessoal:severino", " Severino "):
+            for f, entrada in (("Write", {"file_path": "src/a.py"}), ("Edit", {"file_path": "src/a.py"}),
+                               ("Bash", {"command": "ls; rm x"}), ("Skill", {}), ("Agent", {}),
+                               ("mcp__x__y", {}), ("mcp__ai-memory__memory_write_page", {"scope": "global"}),
+                               ("mcp__ai-memory__memory_query", {"global": True})):
+                with self.subTest(papel=papel, ferramenta=f):
+                    p = self.chamada(papel, f)
+                    p["tool_input"] = entrada
+                    r = self.rodar_completo(p)
+                    self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        p = self.chamada(None, "Write", "src/a.py")
+        p["agent_type"] = None  # null é sessão principal
+        self.assertEqual(self.rodar(p)[0], 0)
+
+    # --- papel desconhecido: somente leitura (T4) ---
+    DESCONHECIDOS = ("atlas", "horus", "general-purpose", "Explore", "Plan", "claude-code-guide",
+                     "desconhecido", "yoda2", "yoda:", "severino:x", "", "   ", 5, 0, False, True,
+                     [], ["severino"], {}, {"a": "severino"}, "x y\nz")
+
+    def test_desconhecido_le(self):
+        for papel in self.DESCONHECIDOS:
+            for f in ("Read", "Grep", "Glob", "WebFetch", "WebSearch", "TodoWrite"):
+                with self.subTest(papel=papel, ferramenta=f):
+                    p = self.chamada(None, f, "/qualquer/lugar")
                     p["agent_type"] = papel
-                rc, err = self.rodar(p)
+                    r = self.rodar_completo(p)
+                    self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_desconhecido_nega_o_resto(self):
+        self.preparar_acervo()
+        casos = [("Write", {"file_path": ".contexto/t.md"}), ("Edit", {"file_path": "docs/a.md"}),
+                 ("MultiEdit", {"file_path": "docs/a.md"}), ("NotebookEdit", {"notebook_path": "docs/a.ipynb"}),
+                 ("Bash", {"command": "python3 scripts/acervo.py inicio"}), ("Bash", {"command": "ls"}),
+                 ("Skill", {}), ("Agent", {}), ("Task", {}), ("Monitor", {}), ("ToolSearch", {}),
+                 ("mcp__x__y", {})] + [(m, {}) for m in LEITURA]
+        for papel in self.DESCONHECIDOS:
+            for f, entrada in casos:
+                with self.subTest(papel=papel, ferramenta=f):
+                    p = self.chamada(None, f)
+                    p["agent_type"] = papel
+                    p["tool_input"] = entrada
+                    r = self.rodar_completo(p)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertRegex(r.stderr, r"^BLOQUEADO \(guarda-escrita-papel\): \S+: .+")
+                    self.assertIn("papel desconhecido; adicione-o a CONHECIDOS", r.stderr)
+                    self.assertEqual(len(r.stderr.strip().splitlines()), 1)
+
+    def test_fail_closed_com_papel_desconhecido_e_payload_quebrado(self):
+        for bruto in ('{"agent_type": "general-purpose", ', '{"agent_type":"atlas" lixo',
+                      '{"agent_type": "plugin:spock", ', '{"agent_type": "tyrion"',
+                      '{"agent_type": "severino", "x": {"agent_type": "yoda"', '["agent_type": "Explore"]',
+                      '[{"agent_type": "yoda"}]'):
+            with self.subTest(bruto=bruto):
+                self.assertEqual(self.rodar(None, bruto=bruto)[0], 2)
+        for bruto in ('{"agent_type": "plugin:Severino", ', '{"agent_type": "oraculo" lixo'):
+            with self.subTest(bruto=bruto):
+                self.assertEqual(self.rodar(None, bruto=bruto)[0], 0)
+
+    def test_erro_interno_com_papel_desconhecido_nega(self):
+        p = self.chamada("general-purpose", "Write", "docs/adr/a.md")
+        bruto = json.dumps(p)[:-1] + ', "x": ' + "[" * 100000 + "]" * 100000 + "}"
+        self.assertEqual(self.rodar(None, bruto=bruto)[0], 2)
+
+    # --- Bash de acervo por papel (T1, T2, T7) ---
+    def test_bash_acervo_por_papel(self):
+        self.preparar_acervo()
+        permitidos = {"yoda": {"buscar", "ler", "inicio"}, "tyrion": {"verificar", "ler", "buscar"},
+                      "sherlock": {"verificar", "buscar", "ler", "inicio"},
+                      "mcqueen": {"verificar", "buscar", "ler", "inicio"},
+                      "spock": {"verificar", "buscar", "ler", "inicio"}}
+        for papel, subs in permitidos.items():
+            for sub in ("verificar", "buscar", "ler", "inicio", "gravar", "sincronizar"):
+                for cmd in (f"python3 scripts/acervo.py {sub}", f'python3 scripts/acervo.py {sub} "a b"'):
+                    with self.subTest(papel=papel, cmd=cmd):
+                        rc, err = self.rodar(self.bash(papel, cmd))
+                        self.assertEqual(rc, 0 if sub in subs else 2, err)
+
+    def test_bash_acervo_variacoes_negadas(self):
+        self.preparar_acervo()
+        c = "python3 scripts/acervo.py ler a"
+        ruim = [c + s for s in ("; id", " && id", " | sh", " > x", " < x", " $(id)", " `id`", "\nid",
+                                " \\\nid", " &", " {1..9}", " *", " ~/x", " a?", " [a]", "\tb", " $HOME",
+                                " \x00", " (a)", "\rid")]
+        ruim += ["ls", "python3 scripts/acervo.py", "python3 scripts/acervo.pyx ler a",
+                 "python3 scripts/acervo.py lerx a", "python3 ./scripts/acervo.py ler a", "cd / && " + c,
+                 "PYTHONPATH=x " + c, "python3 -c 1 scripts/acervo.py ler a", "python scripts/acervo.py ler a",
+                 "python3 /x/scripts/acervo.py ler a"]
+        for papel in ("tyrion", "sherlock", "mcqueen", "spock"):
+            for cmd in ruim:
+                with self.subTest(papel=papel, cmd=cmd):
+                    rc, err = self.rodar(self.bash(papel, cmd))
+                    self.assertEqual(rc, 2, err)
+                    self.assertIn("acervo.py", err)
+            for entrada in (None, {}, {"command": 5}, {"command": [c]}, "x"):
+                with self.subTest(papel=papel, entrada=entrada):
+                    p = self.chamada(papel, "Bash")
+                    p["tool_input"] = entrada
+                    self.assertEqual(self.rodar(p)[0], 2)
+
+    def test_bash_acervo_exige_cwd_script_e_marcador_por_papel(self):
+        cmd = "python3 scripts/acervo.py ler a"
+        for papel in ("tyrion", "sherlock", "mcqueen", "spock"):
+            with self.subTest(papel=papel):
+                for nome in ("scripts/acervo.py", ".acervo.json"):
+                    if (self.proj / nome).is_symlink() or (self.proj / nome).exists():
+                        (self.proj / nome).unlink()
+                self.assertEqual(self.rodar(self.bash(papel, cmd))[0], 2)  # script ausente
+                self.preparar_acervo()
+                self.assertEqual(self.rodar(self.bash(papel, cmd))[0], 0)
+                for cwd in (self.proj / "docs", self.fora, "", 5):
+                    p = self.bash(papel, cmd)
+                    p["cwd"] = str(cwd) if isinstance(cwd, Path) else cwd
+                    self.assertEqual(self.rodar(p)[0], 2, cwd)
+                (self.proj / ".acervo.json").unlink()
+                self.assertEqual(self.rodar(self.bash(papel, cmd))[0], 2)
+                (self.proj / ".acervo.json").write_text("{}")
+                (self.proj / "scripts/acervo.py").unlink()
+                (self.fora / "x.py").write_text("")
+                os.symlink(self.fora / "x.py", self.proj / "scripts/acervo.py")
+                self.assertEqual(self.rodar(self.bash(papel, cmd))[0], 2)
+
+    # --- Bash do Spock: coletor instalado (T3) ---
+    def preparar_monitor(self, criar=True):
+        self.home = Path(self._tmp.name).resolve() / "home"
+        self.monitor = self.home / ".agents/scripts/monitor-tokens.py"
+        self.monitor.parent.mkdir(parents=True, exist_ok=True)
+        if criar:
+            self.monitor.write_text("")
+        return f"python3 {self.monitor} --somente-relatorio"
+
+    def com_home(self, papel, comando, home=None, cwd=None):
+        p = self.bash(papel, comando)
+        if cwd is not None:
+            p["cwd"] = cwd
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.proj), "HOME": str(home or self.home)}
+        r = subprocess.run([sys.executable, "-I", str(HOOK)], input=json.dumps(p), text=True,
+                           capture_output=True, env=env, timeout=20)
+        return r.returncode, r.stderr
+
+    def test_spock_monitor_permitido(self):
+        base = self.preparar_monitor()
+        for sufixo in ("", " --json", " --dias 1", " --dias 7", " --dias 10", " --dias 89", " --dias 90",
+                       " --json --dias 7"):
+            with self.subTest(sufixo=sufixo):
+                rc, err = self.com_home("spock", base + sufixo, cwd=str(self.fora))  # sem checagem de cwd
                 self.assertEqual(rc, 0, err)
-        rc, _ = self.rodar(self.chamada("severino", "Bash", command="ls"))
-        self.assertEqual(rc, 0)
+
+    def test_spock_monitor_variacoes_negadas(self):
+        base = self.preparar_monitor()
+        ruim = [base + s for s in (
+            " --dias 0", " --dias 91", " --dias 07", " --dias 100", " --dias -1", " --dias", " --dias=7",
+            " --dias 7 --dias 7", " --dias 7 --json", " --json --json", " --registrar-resultado",
+            " --registrar-fluxo", " --json --registrar-resultado x", " --backup x", " extra", "; id",
+            " && id", " | sh", " > x", " $(id)", " `id`", "\nid", " \\\nid", " &", " --dias $N",
+            " --dias \u0667", " --dias 7\u0667")]
+        m = self.monitor
+        ruim += [f"python3 {m}", f"python3 {m} --json", f"python3 {m} --json --somente-relatorio",
+                 f"python3 -I {m} --somente-relatorio", f"python {m} --somente-relatorio", f"{m} --somente-relatorio",
+                 "python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio",
+                 "python3 $HOME/.agents/scripts/monitor-tokens.py --somente-relatorio",
+                 "python3 __HOME__/.agents/scripts/monitor-tokens.py --somente-relatorio",
+                 "python3 agents/scripts/monitor-tokens.py --somente-relatorio",
+                 f"python3 {self.fora}/.agents/scripts/monitor-tokens.py --somente-relatorio",
+                 f"python3 {m}x --somente-relatorio", "ls", "git log"]
+        for cmd in ruim:
+            with self.subTest(cmd=cmd):
+                rc, err = self.com_home("spock", cmd)
+                self.assertEqual(rc, 2, err)
+
+    def test_spock_monitor_exige_script_regular_sem_symlink(self):
+        base = self.preparar_monitor(criar=False)
+        self.assertEqual(self.com_home("spock", base)[0], 2)  # ausente
+        self.monitor.mkdir()
+        self.assertEqual(self.com_home("spock", base)[0], 2)  # diretório
+        self.monitor.rmdir()
+        (self.fora / "m.py").write_text("")
+        self.monitor.symlink_to(self.fora / "m.py")
+        self.assertEqual(self.com_home("spock", base)[0], 2)  # script symlink
+        self.monitor.unlink()
+        self.monitor.parent.rmdir()
+        (self.fora / "monitor-tokens.py").write_text("")
+        self.monitor.parent.symlink_to(self.fora)
+        self.assertEqual(self.com_home("spock", base)[0], 2)  # pai symlink
+
+    def test_spock_monitor_home_symlink_aceito_e_home_inseguro_negado(self):
+        self.preparar_monitor()
+        elo = self.home.parent / "elo"
+        elo.symlink_to(self.home)
+        cmd = f"python3 {elo}/.agents/scripts/monitor-tokens.py --somente-relatorio"
+        self.assertEqual(self.com_home("spock", cmd, home=elo)[0], 0)
+        for nome in ("a b", "a;b", "a$b"):
+            home = self.home.parent / nome
+            (home / ".agents/scripts").mkdir(parents=True)
+            (home / ".agents/scripts/monitor-tokens.py").write_text("")
+            cmd = f"python3 {home}/.agents/scripts/monitor-tokens.py --somente-relatorio"
+            with self.subTest(home=nome):
+                self.assertEqual(self.com_home("spock", cmd, home=home)[0], 2)
+
+    def test_monitor_so_para_spock(self):
+        base = self.preparar_monitor()
+        for papel in ("yoda", "tyrion", "sherlock", "mcqueen", "atlas", "general-purpose"):
+            with self.subTest(papel=papel):
+                self.assertEqual(self.com_home(papel, base)[0], 2)
+
+    # --- escrita do Tyrion (T2) ---
+    def test_tyrion_escreve_na_fronteira(self):
+        for caminho in ("docs/a.md", "docs/c4/x.puml", "docs/adr/a.md", ".contexto/t.md", "README.md",
+                        "CHANGELOG.md", str(self.proj / "README.md"), "docs/../CHANGELOG.md"):
+            for f in ("Write", "Edit", "MultiEdit"):
+                with self.subTest(caminho=caminho, ferramenta=f):
+                    self.permitido("tyrion", f, caminho)
+
+    def test_tyrion_fora_da_fronteira(self):
+        for caminho in ("scripts/acervo.py", ".acervo.json", "src/a.py", "AGENTS.md", "CLAUDE.md",
+                        "readme.md", "src/README.md", "README.md/x", "CHANGELOG.md.bak", "docs", ".contexto",
+                        "../fora/README.md", str(self.fora / "README.md"), "docs/../scripts/acervo.py",
+                        ".contexto/.docflow/x.json", ".claude/settings.json"):
+            with self.subTest(caminho=caminho):
+                self.negado("tyrion", "Write", caminho)
+
+    def test_tyrion_arquivo_da_raiz_ou_docs_symlink_negado(self):
+        (self.proj / "scripts").mkdir()
+        (self.proj / "scripts/acervo.py").write_text("")
+        (self.proj / "README.md").symlink_to("scripts/acervo.py")
+        (self.proj / "CHANGELOG.md").symlink_to(self.fora / "c.md")
+        for caminho in ("README.md", "CHANGELOG.md", "scripts/acervo.py"):
+            self.negado("tyrion", "Write", caminho)
+        (self.proj / "docs/s").symlink_to(self.proj / "scripts")
+        self.negado("tyrion", "Write", "docs/s/acervo.py")
+
+    def test_tyrion_segredo_no_contexto_negado(self):
+        p = self.com_entrada("tyrion", "Write", ".contexto/q.md", content="ghp_" + "a" * 24)
+        self.assertEqual(self.rodar(p)[0], 2)
+
+    def test_arquivos_da_raiz_so_para_tyrion(self):
+        for papel in ("yoda", "neo", "sherlock", "mcqueen", "spock"):
+            for caminho in ("README.md", "CHANGELOG.md"):
+                self.negado(papel, "Write", caminho)
+
+    # --- ai-memory (T7) ---
+    def test_memoria_leitura_para_restritos(self):
+        for papel in RESTRITOS + ("plugin:Yoda",):
+            for f in LEITURA:
+                for entrada in ({}, {"query": "x", "answer": False, "global": None, "scopes": [],
+                                     "any_owner": False}):
+                    with self.subTest(papel=papel, ferramenta=f, entrada=entrada):
+                        p = self.chamada(papel, f)
+                        p["tool_input"] = entrada
+                        r = self.rodar_completo(p)
+                        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_memoria_argumentos_amplos_negados(self):
+        for papel in RESTRITOS:
+            for f in LEITURA:
+                for campo in ("answer", "global", "scopes", "any_owner"):
+                    for valor in (True, 1, 0, "", "false", {}, [{}], ["x"]):
+                        with self.subTest(papel=papel, ferramenta=f, campo=campo, valor=valor):
+                            p = self.chamada(papel, f)
+                            p["tool_input"] = {campo: valor}
+                            self.assertEqual(decidir_no_processo(p), 2)
+                for entrada in (None, "x", [], 5):
+                    with self.subTest(papel=papel, ferramenta=f, entrada=entrada):
+                        p = self.chamada(papel, f)
+                        p["tool_input"] = entrada
+                        self.assertEqual(decidir_no_processo(p), 2)
+        p = self.chamada("neo", LEITURA[0])
+        p["tool_input"] = {"global": True}
+        self.assertEqual(self.rodar(p)[0], 2)
+        del p["tool_input"]
+        self.assertEqual(self.rodar(p)[0], 2)
+
+    def test_memoria_escrita_outro_servidor_e_nome_parecido_negados(self):
+        q = "mcp__ai-memory__memory_query"
+        nomes = ["mcp__ai-memory__memory_write_page", "mcp__ai-memory__memory_delete_page",
+                 "mcp__ai-memory__memory_handoff_begin", "mcp__ai-memory__memory_handoff_accept",
+                 "mcp__ai-memory__memory_feedback", "mcp__ai-memory__memory_consolidate",
+                 "mcp__ai-memory__memory_message_pop", "mcp__ai-memory__memory_read_session_observations",
+                 "mcp__ai-memory-x__memory_query", "mcp__x__memory_query", q.upper(), "Mcp__ai-memory__memory_query",
+                 "mcp__ai-memory__Memory_query", " " + q, q + " ", q + "\n", q + "x", "memory_query",
+                 "mcp__plugin_x_ai-memory__memory_query", "mcp__ai-memory__*"]
+        for papel in RESTRITOS:
+            for f in nomes:
+                with self.subTest(papel=papel, ferramenta=f):
+                    p = self.chamada(papel, f)
+                    self.assertEqual(decidir_no_processo(p), 2)
 
     def test_nome_com_caixa_e_prefixo_de_plugin(self):
         self.negado("Yoda", "Write", "src/a.py")
@@ -236,14 +542,17 @@ class GuardaEscritaPapelTests(unittest.TestCase):
         self.assertEqual(rc, 2)
 
     def test_adaptadores_claude_refletem_fronteiras(self):
-        def tools(nome):
-            texto = (ROOT / f"clientes/claude/agents/{nome}.md").read_text()
-            linha = next((x for x in texto.split("---")[1].splitlines() if x.startswith("tools:")), "")
-            return {t.strip() for t in linha[len("tools:"):].split(",") if t.strip()}
-        self.assertEqual(tools("yoda"), {"Read", "Grep", "Glob", "Write", "Edit", "Bash"})  # Bash confinado ao acervo pelo hook
-        self.assertEqual(tools("spock"), {"Read", "Grep", "Glob", "Bash"})
-        self.assertNotIn("Bash", tools("tyrion"))
-        self.assertEqual(tools("mcqueen"), {"Read", "Grep", "Glob"})
+        base = {"yoda": {"Read", "Grep", "Glob", "Write", "Edit", "Bash"},
+                "neo": {"Read", "Grep", "Glob", "Bash"}, "spock": {"Read", "Grep", "Glob", "Bash"},
+                "sherlock": {"Read", "Grep", "Glob", "Write", "Edit", "Bash"},
+                "mcqueen": {"Read", "Grep", "Glob", "Bash"},
+                "tyrion": {"Read", "Grep", "Glob", "Write", "Bash"},
+                "mr-robot": {"Read", "Grep", "Glob", "Edit", "Write", "Bash"}}
+        for nome, ferramentas in base.items():
+            with self.subTest(nome=nome):
+                t = tools(nome)
+                self.assertEqual({x for x in t if not x.startswith("mcp__")}, ferramentas)
+                self.assertEqual({x for x in t if x.startswith("mcp__")}, set(LEITURA))
         self.assertFalse((ROOT / "agents/agentes/ultron").exists())
 
     def test_registrado_no_settings_do_claude(self):
@@ -255,7 +564,7 @@ class GuardaEscritaPapelTests(unittest.TestCase):
 
     # --- modelo allowlist (parecer Neo M1) ---
     def test_ferramentas_fora_da_allowlist_negadas_para_restritos(self):
-        for papel in ("yoda", "neo", "sherlock", "mcqueen", "atlas", "horus", "spock"):
+        for papel in RESTRITOS + ("atlas", "horus"):
             for f in ("Monitor", "PowerShell", "mcp__x__y", "Agent", "Task", "Skill", "ToolSearch_inexistente", "WebFetchX"):
                 with self.subTest(papel=papel, ferramenta=f):
                     r = self.rodar_completo(self.chamada(papel, f))
@@ -263,14 +572,14 @@ class GuardaEscritaPapelTests(unittest.TestCase):
                     self.assertIn("BLOQUEADO (guarda-escrita-papel)", r.stderr)
 
     def test_leitura_permitida_para_restritos(self):
-        for papel in ("yoda", "neo", "sherlock", "mcqueen", "atlas", "horus", "spock"):
+        for papel in RESTRITOS + ("atlas", "horus"):
             for f in ("Read", "Grep", "Glob", "WebFetch", "WebSearch", "TodoWrite"):
                 with self.subTest(papel=papel, ferramenta=f):
                     r = self.rodar_completo(self.chamada(papel, f, "/qualquer/lugar"))
                     self.assertEqual((r.returncode, r.stderr), (0, ""))
 
-    def test_nao_restritos_e_sessao_principal_com_qualquer_ferramenta(self):
-        for papel in (None, "severino", "tyrion"):
+    def test_livres_e_sessao_principal_com_qualquer_ferramenta(self):
+        for papel in (None, "severino", "mr-robot"):
             for f in ("Monitor", "PowerShell", "mcp__x__y", "Agent"):
                 with self.subTest(papel=papel, ferramenta=f):
                     r = self.rodar_completo(self.chamada(papel, f))
@@ -342,20 +651,19 @@ class GuardaEscritaPapelTests(unittest.TestCase):
         self.negado("sherlock", "Write", "docs/prd/a.md")
 
     # --- caracterização (parecer Patrick) ---
-    def test_bash_de_neo_e_spock_com_escrita_passa_limite_documentado(self):
-        for papel in ("neo", "spock"):
-            for cmd in ("echo x > src/a.py", "tee src/a.py", "sed -i s/a/b/ src/a.py"):
-                with self.subTest(papel=papel, cmd=cmd):
-                    r = self.rodar_completo(self.chamada(papel, "Bash", command=cmd))
-                    self.assertEqual(r.returncode, 0, r.stderr)
+    def test_bash_de_neo_com_escrita_passa_limite_documentado(self):
+        for cmd in ("echo x > src/a.py", "tee src/a.py", "sed -i s/a/b/ src/a.py"):
+            with self.subTest(cmd=cmd):
+                r = self.rodar_completo(self.bash("neo", cmd))
+                self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_normalizacao_do_agent_type(self):
-        for valor, restrito in ((" yoda ", True), ("a:b:yoda", True), ("yoda:", False),
-                                ("", False), (None, False), ("YODA", True), ("yoda2", False)):
+        for valor, bloqueia in ((" yoda ", True), ("a:b:yoda", True), ("yoda:", True), ("", True),
+                                (None, False), ("YODA", True), ("yoda2", True), ("a:SEVERINO", False)):
             with self.subTest(agent_type=valor):
                 p = self.chamada(None, "Write", "src/a.py")
                 p["agent_type"] = valor
-                self.assertEqual(self.rodar(p)[0], 2 if restrito else 0)
+                self.assertEqual(self.rodar(p)[0], 2 if bloqueia else 0)
 
     def test_claude_project_dir_relativo_nega(self):
         env = {k: v for k, v in os.environ.items()}
@@ -370,28 +678,48 @@ class GuardaEscritaPapelTests(unittest.TestCase):
             with self.subTest(caminho=caminho):
                 self.negado("yoda", "Write", caminho)
 
-    def test_adaptadores_alinhados_ao_hook(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("guarda", HOOK)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+    def test_listas_do_hook_em_paridade_com_adaptadores(self):
+        nomes = []
+        for arq in (ROOT / "clientes/claude/agents").glob("*.md"):
+            nomes.append(re.search(r"^name:\s*(\S+)\s*$", arq.read_text().split("---")[1], re.M).group(1))
+        self.assertEqual(len(nomes), 11)
+        self.assertEqual(set(nomes), GUARDA.CONHECIDOS - {"oraculo"})
+        self.assertEqual(GUARDA.CONHECIDOS, GUARDA.PAPEIS_LIVRES | set(GUARDA.FRONTEIRAS))
+        self.assertEqual(GUARDA.PAPEIS_LIVRES,
+                         {"severino", "jarvis", "patrick-jane", "zima-blue", "mr-robot", "oraculo"})
+        self.assertEqual(set(GUARDA.FRONTEIRAS), set(RESTRITOS))
+        self.assertFalse(GUARDA.PAPEIS_LIVRES & set(GUARDA.FRONTEIRAS))
+        self.assertEqual(GUARDA.BASH_LIVRE, {"neo"})
+        self.assertEqual(set(GUARDA.BASH_POR_PAPEL), set(RESTRITOS) - {"neo"})
+        self.assertEqual(GUARDA.MEMORIA_LEITURA, set(LEITURA))
+        for papel in RESTRITOS:
+            self.assertIn("Bash", tools(papel), papel)
+            if not GUARDA.FRONTEIRAS[papel]:
+                self.assertFalse(tools(papel) & {"Write", "Edit", "NotebookEdit", "MultiEdit"}, papel)
 
-        def tools(nome):
-            texto = (ROOT / f"clientes/claude/agents/{nome}.md").read_text()
-            linha = next((x for x in texto.split("---")[1].splitlines() if x.startswith("tools:")), None)
-            self.assertIsNotNone(linha, f"{nome} sem tools: explícito")
-            return {t.strip() for t in linha[len("tools:"):].split(",") if t.strip()}
-        esperado = {"neo": {"Read", "Grep", "Glob", "Bash"}, "sherlock": {"Read", "Grep", "Glob", "Write", "Edit"}}
-        for nome, ferramentas in esperado.items():
-            self.assertEqual(tools(nome), ferramentas)
-        for papel in mod.FRONTEIRAS:
-            if papel in {"atlas", "horus"}:  # extintos na v1.3.0; só restrição por compatibilidade
-                self.assertFalse((ROOT / f"clientes/claude/agents/{papel}.md").exists())
-                continue
-            t = tools(papel)
-            self.assertEqual("Bash" in t, papel in mod.BASH_PERMITIDO | mod.BASH_ACERVO, papel)
-            if not mod.FRONTEIRAS[papel]:
-                self.assertFalse(t & {"Write", "Edit", "NotebookEdit", "MultiEdit"}, papel)
+    def test_instalacao_do_spock_e_tyrion_casa_com_o_hook(self):
+        """Simula a cópia do instalador (__HOME__ -> HOME) e executa o comando que o adaptador instalado cita."""
+        base = self.preparar_monitor()
+        inst = (ROOT / "manutencao/instalar.sh").read_text()
+        copiar = next(x for x in inst.splitlines() if x.startswith("copiar() {"))
+        for origem, destino in (("clientes/claude/agents", ".claude/agents"), ("agents/agentes", ".agents/agentes"),
+                                ("agents/hooks", ".agents/hooks")):
+            (self.home / destino).mkdir(parents=True)
+            subprocess.run(["bash", "-c", f'set -euo pipefail\n{copiar}\ncopiar "$1/" "$2/"', "x",
+                            str(ROOT / origem), str(self.home / destino)],
+                           env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"}, check=True, capture_output=True)
+        for rel in (".claude/agents/spock.md", ".agents/agentes/spock.md"):
+            citado = re.search(r"`(python3 [^`]*monitor-tokens\.py --somente-relatorio[^`]*)`",
+                               (self.home / rel).read_text())
+            self.assertIsNotNone(citado, rel)
+            self.assertNotIn("__HOME__", citado.group(1))
+            rc, err = self.com_home("spock", citado.group(1))
+            self.assertEqual(rc, 0, f"{rel}: {err}")
+        instalado = self.home / ".agents/hooks/guarda-escrita-papel.py"
+        self.assertEqual(instalado.read_bytes(), HOOK.read_bytes())
+        for nome in ("spock", "tyrion"):
+            self.assertIn("Bash", (self.home / f".claude/agents/{nome}.md").read_text().split("---")[1])
+        self.assertIn(base.split()[1], (self.home / ".claude/agents/spock.md").read_text())
 
     def test_estado_docflow_fora_da_fronteira(self):
         (self.proj / ".contexto/.docflow").mkdir()
