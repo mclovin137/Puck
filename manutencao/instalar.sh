@@ -23,7 +23,7 @@ mkdir -p "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.codex/agents"
 copiar "$repo/agents/" "$HOME/.agents/"
 # Reorganização de pastas: remover caminhos antigos para o export (rsync --delete) não os trazer de volta.
 rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
-  "$HOME/.agents/referencias"
+  "$HOME/.agents/referencias" "$HOME/.agents/agentes/ultron"
 copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"
 # >>> migracao-nomes
@@ -174,7 +174,8 @@ else
 fi
 # Rotina diária roda de cópia instalada (revisada ao instalar), nunca direto do repositório.
 mkdir -p "$HOME/.local/lib/puck"
-install -m 0755 "$repo/manutencao/sincronizar-diario.sh" "$repo/manutencao/exportar.sh" "$HOME/.local/lib/puck/"
+install -m 0755 "$repo/manutencao/sincronizar-diario.sh" "$repo/manutencao/exportar.sh" \
+  "$repo/manutencao/filtrar-hooks.py" "$HOME/.local/lib/puck/"
 mkdir -p "$HOME/.local/state/puck"
 git -C "$repo" rev-parse HEAD > "$HOME/.local/state/puck/instalado.sha" 2>/dev/null || true
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."
