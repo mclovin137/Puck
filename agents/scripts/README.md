@@ -12,3 +12,6 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `auditar-tokens-semanal.py` | Rotina semanal de análise e PR de achados |
 | `testar-resumido.py` | Roda testes com log completo em arquivo e imprime só o resumo e as falhas |
 | `testar-afetados.py` | Escolhe testes pelo diff (`--rodar` chama o resumido) |
+| `fluxo.py` | Estado das etapas de um fluxo (`agents/fluxos/*.json`) e registro de decisão |
+| `registrar-gate.py` | Roda o gate da etapa e registra o resultado pelo código de saída |
+| `validar-plano.py` | Confere o plano da sessão (`.contexto/<T>-plano.json`) |

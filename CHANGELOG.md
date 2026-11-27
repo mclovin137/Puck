@@ -2,6 +2,13 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Não lançado — v1.7.0 em andamento: fluxo com estado e gates
+
+- **Mudou (PR 1, núcleo sem efeito):** fluxos `desenvolvimento` e `correcao-rapida` em `agents/fluxos/`; scripts `fluxo.py`, `registrar-gate.py` e `validar-plano.py`; [ADR 001](docs/adr/001-fluxo-com-estado-e-gates.md). Nenhum hook ou skill chama os scripts ainda e nada é bloqueado.
+- **Riscos e limites:** a `ci-rapida` exige `gh` com `pr checks --json` (o 2.46.0 não tem); permissões 0700/0600 não valem em disco sem permissões POSIX; estado não assinado.
+- **Migrações e recuperação:** sem migração; voltar é reinstalar a tag anterior.
+- **Pendências:** `guarda-gate`, ficha de delegação, skills e ativação no Puck (PRs 2 a 5).
+
 ## v1.5.1 — 2026-11-21 · refino antes de implementar e padrão visual do Puck IA
 
 - **Mudou:** todo bloco de tarefas passa por refino antes de implementar (`rules.md`, `refinar-tarefa`); a skill `padrao-visual` e o Zima Blue apontam para o design system "Puck IA · Design visual" nos projetos do Puck IA e nos que ele desenvolve, e o site terá dashboard; o roadmap deixa de limitar a versão a 10 tasks (decisão de 19/11). Entram também as correções #66 (falso verde da v1.5.0) e #68 (Yoda consulta o acervo por Bash confinado pelo hook).
