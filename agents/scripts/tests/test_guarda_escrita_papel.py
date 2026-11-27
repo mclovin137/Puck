@@ -468,6 +468,41 @@ class GuardaEscritaPapelTests(unittest.TestCase):
             for caminho in ("README.md", "CHANGELOG.md"):
                 self.negado(papel, "Write", caminho)
 
+    def test_tyrion_nao_escreve_definicoes_nem_regras(self):
+        for caminho in ("docs/agentes/yoda.md", "docs/agentes/a/b/c.md", "docs/agentes", "docs/Agentes/x.md",
+                        "docs/AGENTES/x.md", "docs/rules.md", "docs/RULES.md", "docs/Rules.MD",
+                        "docs/guias/../agentes/x.md", str(self.proj / "docs/agentes/x.md")):
+            for f in ("Write", "Edit", "MultiEdit"):
+                with self.subTest(caminho=caminho, ferramenta=f):
+                    self.negado("tyrion", f, caminho)
+        for caminho in ("docs/guias/x.md", "docs/guias/rules.md", "docs/guias/agentes/x.md",
+                        "docs/agentes-x.md", "docs/rules.md.bak"):
+            with self.subTest(caminho=caminho):
+                self.permitido("tyrion", "Write", caminho)
+
+    def test_tyrion_protegidos_por_symlink_negados(self):
+        (self.proj / "docs/guias").mkdir()
+        (self.proj / "docs/agentes").symlink_to("guias")
+        self.negado("tyrion", "Write", "docs/agentes/x.md")  # nome protegido apontando para fora dele
+        (self.proj / "docs/agentes").unlink()
+        (self.proj / "docs/agentes").mkdir()
+        (self.proj / "docs/guias/atalho").symlink_to("../agentes")
+        self.negado("tyrion", "Write", "docs/guias/atalho/x.md")
+
+    def test_memoria_reasoning_so_minimal(self):
+        for papel in RESTRITOS:
+            for f in LEITURA:
+                for valor, esperado in ((None, 0), ("minimal", 0), ("low", 2), ("medium", 2), ("high", 2),
+                                        ("max", 2), ("MINIMAL", 2), (" minimal", 2), ("", 2), (False, 2),
+                                        (0, 2), ([], 2), ({}, 2)):
+                    with self.subTest(papel=papel, ferramenta=f, valor=valor):
+                        p = self.chamada(papel, f)
+                        p["tool_input"] = {"reasoning": valor}
+                        self.assertEqual(decidir_no_processo(p), esperado)
+        p = self.chamada("severino", LEITURA[0])
+        p["tool_input"] = {"reasoning": "max"}
+        self.assertEqual(self.rodar(p)[0], 0)
+
     # --- ai-memory (T7) ---
     def test_memoria_leitura_para_restritos(self):
         for papel in RESTRITOS + ("plugin:Yoda",):

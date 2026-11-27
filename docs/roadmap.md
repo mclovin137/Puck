@@ -33,7 +33,7 @@ Cada bloco é uma **versão** com **tasks agrupadas por tema e risco, sem teto r
 
 ## v1.6.0 — fronteiras de agentes fechadas · status: em andamento (refinado em 21/11/2026)
 
-- **Decisões de 27/11/2026 (prevalecem sobre o texto abaixo):** Tyrion escreve só em `docs/`, `.contexto/`, `README.md` e `CHANGELOG.md`; acervo por papel; restritos sem `answer`/`global`/`scopes`/`any_owner` na memória; `ToolSearch` não liberado; teste com papel restrito instalado pendente.
+- **Decisões de 27/11/2026 (prevalecem sobre o texto abaixo):** Tyrion escreve só em `docs/` (exceto `docs/agentes/` e `docs/rules.md`), `.contexto/`, `README.md` e `CHANGELOG.md`; acervo por papel; restritos sem `answer`/`global`/`scopes`/`any_owner` e com `reasoning` só `minimal` na memória; `ToolSearch` não liberado; teste com papel restrito instalado pendente.
 
 Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra o repositório, em 21/11/2026, e pendência da v1.4.0 sobre `atlas`/`horus`. Nível: **crítica** (hook e configuração de agentes). Dono da implementação: Severino; revisão independente: Neo; teste de prontidão do brief com um Severino novo, só leitura, antes de codar.
 

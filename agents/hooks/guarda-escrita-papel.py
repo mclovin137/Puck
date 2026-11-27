@@ -11,13 +11,14 @@ Para papel restrito, TODA ferramenta fora da allowlist é negada (Monitor, Power
   - leitura/consulta: Read, Grep, Glob, WebFetch, WebSearch, TodoWrite (o adaptador do papel
     define quais ele realmente tem); Skill é negada (skill em fork poderia delegar a papel livre);
   - Write/Edit/MultiEdit/NotebookEdit: só sob a fronteira do papel (diretórios em FRONTEIRAS e arquivos
-    em ARQUIVOS_RAIZ); TODOS os campos de caminho presentes (file_path, notebook_path, path,
+    em ARQUIVOS_RAIZ, menos os VETADOS); TODOS os campos de caminho presentes (file_path, notebook_path, path,
     edits[*].file_path) são validados;
   - Bash: neo livre; os demais só os comandos de BASH_POR_PAPEL (consulta ao acervo por
     `python3 scripts/acervo.py <subcomando>`; spock também o coletor instalado em modo relatório),
     em comando único, sem metacaracteres de shell;
   - ai-memory: só os nomes literais de MEMORIA_LEITURA, sem os argumentos que ampliam o alcance
-    (ARGUMENTOS_AMPLOS). Qualquer outro `mcp__*` é negado.
+    (ARGUMENTOS_AMPLOS) e com `reasoning` só ausente, null
+    ou "minimal". Qualquer outro `mcp__*` é negado.
 Caminho: realpath (symlink e `..`) contra a raiz do projeto; o diretório ou arquivo permitido não pode
 ser symlink.
 LIMITES: (1) Bash do neo pode escrever fora da fronteira (sem parsing de shell); vale por instrução e
@@ -49,6 +50,8 @@ FRONTEIRAS = {
     "spock": (),
 }
 ARQUIVOS_RAIZ = {"tyrion": ("README.md", "CHANGELOG.md")}  # arquivos exatos da raiz, além dos diretórios
+# Negados mesmo dentro da fronteira (comparação em minúsculas): definições de agente e regras do projeto.
+VETADOS = {"tyrion": (("docs", "agentes"), ("docs", "rules.md"))}
 PAPEIS_LIVRES = {"severino", "jarvis", "patrick-jane", "zima-blue", "mr-robot", "oraculo"}
 # Lista única de papéis: fora dela é desconhecido. Paridade com clientes/claude/agents/ coberta por teste.
 CONHECIDOS = PAPEIS_LIVRES | set(FRONTEIRAS)
@@ -152,6 +155,10 @@ def verificar_escrita(papel, dados):
         if real not in arquivos and not any(dentro(real, d) and real != d for d in permitidos):
             fronteira = list(FRONTEIRAS[papel] + ARQUIVOS_RAIZ.get(papel, ()))
             negar(papel, f"{os.path.relpath(real, raiz)} fora de {fronteira or 'nenhum diretório'}")
+        for caminho in (os.path.normpath(absoluto), real):  # nome pedido e destino real
+            minusculas = tuple(os.path.relpath(caminho, raiz).lower().split(os.sep))
+            if any(minusculas[:len(v)] == v for v in VETADOS.get(papel, ())):
+                negar(papel, "docs/agentes/ e docs/rules.md ficam fora da fronteira do papel")
         partes = os.path.relpath(real, raiz).split(os.sep)
         if partes[0] == CONTEXTO[0]:
             if len(partes) > 1 and partes[1].lower() == ESTADO_DOCFLOW:
@@ -256,6 +263,8 @@ def verificar_memoria(papel, dados):
         valor = entrada.get(campo)
         if not (valor is None or valor is False or valor == []):
             negar(papel, f"argumento {campo} da memória não é permitido a papel restrito")
+    if entrada.get("reasoning") not in (None, "minimal"):
+        negar(papel, "argumento reasoning da memória só ausente ou minimal para papel restrito")
 
 
 def decidir(dados):
