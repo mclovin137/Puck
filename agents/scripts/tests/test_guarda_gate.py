@@ -480,6 +480,67 @@ class RegressaoNeoTest(Guarda):
         self.assertEqual(self.hook("Bash", {**entrada, "workdir": str(fora)}, cwd=fora).returncode, 0)
 
 
+class ConfiguracaoDoUsuarioTest(Guarda):
+    """Decisão do dono: em repositório ativado, o agente não escreve na configuração instalada."""
+
+    def setUp(self):
+        super().setUp()
+        for pasta in (".claude", ".codex", ".agents/scripts", ".agents/hooks"):
+            (self.tmp / pasta).mkdir(parents=True, exist_ok=True)
+        (self.tmp / ".claude/settings.json").write_text("{}")
+        (self.repo / "atalho").symlink_to(self.tmp / ".codex")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "atalho")
+
+    def protegidos(self):
+        c = self.env["HOME"]
+        return (f"{c}/.claude/settings.json", "~/.claude/settings.local.json", "$HOME/.codex/config.toml",
+                "${HOME}/.agents/hooks/guarda-gate.py", "../.codex/x", "atalho/x")
+
+    def test_escrita_negada_so_em_repositorio_ativado(self):
+        for caminho in self.protegidos():
+            real = caminho.replace("${HOME}", self.env["HOME"]).replace("$HOME", self.env["HOME"])
+            for ferramenta in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+                with self.subTest(caminho=caminho, ferramenta=ferramenta):
+                    self.assertEqual(self.escrita(real, "x", ferramenta), 2)
+        self.assertEqual(self.escrita(self.tmp / ".claude/projects/m.md"), 0)
+        self.assertEqual(self.escrita(self.tmp / "notas.md"), 0)
+        fora = self.tmp / "fora"
+        fora.mkdir()
+        self.assertEqual(self.escrita(self.tmp / ".codex/config.toml", cwd=fora), 0)
+        self.passa("rm -rf ~/.codex", cwd=fora)
+
+    def test_bash_mutante_negado(self):
+        for caminho in self.protegidos():
+            for comando in (f"rm -f {caminho}", f"echo x > {caminho}", f"echo x >> {caminho}",
+                            f"cp a {caminho}", f"mv {caminho} b", f"sed -i s/a/b/ {caminho}", f"tee {caminho}",
+                            f"truncate -s0 {caminho}", f"chmod -x {caminho}"):
+                with self.subTest(comando):
+                    self.nega(comando)
+        for comando in ("rm -rf ~/.cod*", "rm ~/.claude/sett*.json", "cp a ~/.{codex,x}/c", "rm -rf ~/.claude",
+                        "rm -rf ~", "mv $HOME /tmp/x", "dd if=a of=$HOME/.codex/x", "cp a --target-directory=~/.agents",
+                        "cd ~/.agents && rm -rf hooks", "D=~/.codex; rm -rf $D", "cat a | tee ~/.codex/x",
+                        "python3 -c \"open('~/.codex/x','w')\"", "python3 - <<'EOF'\nopen('$HOME/.agents/x','w')\nEOF",
+                        "find ~/.agents -delete", "find ~/.codex -exec rm {} +",
+                        "python3 ~/.agents/scripts/monitor-tokens.py --backup ~/.codex/b",
+                        "bash -c 'rm ~/.codex/x'", "git -C ~/.agents checkout ."):
+            with self.subTest(comando):
+                self.nega(comando)
+        self.assertEqual(self.hook("Bash", {"command": "rm config.toml",
+                                            "workdir": str(self.tmp / ".codex")}).returncode, 2)
+
+    def test_leitura_e_execucao_de_scripts(self):
+        c = self.env["HOME"]
+        for comando in ("cat ~/.codex/config.toml", "ls -la $HOME/.agents/hooks", "grep -n x ~/.claude/settings.json",
+                        "cat ~/.agents/AGENTS.md | head -5", "cat ~/.codex/config.toml > copia.txt",
+                        f"python3 {c}/.agents/scripts/fluxo.py resumo", "python3 ~/.agents/scripts/testar-resumido.py",
+                        f"python3 -I -B {c}/.agents/scripts/registrar-gate.py --task T testes-passam",
+                        "~/.agents/scripts/monitor-tokens.py --somente-relatorio", "find ~/.agents -name x",
+                        "rm build.log", "cp a b"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+
 class RegistroTest(unittest.TestCase):
     def grupos(self, arquivo):
         dados = json.loads((ROOT / arquivo).read_text(encoding="utf-8"))

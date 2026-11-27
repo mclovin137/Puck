@@ -54,6 +54,7 @@ Onde o brief não fechava a regra, vale a opção mais restritiva:
   - Falha fechada: glob, chaves ou `$'` fora de aspas em comando verificado; `git`/`gh` fora da primeira posição; `shell -c` com opção desconhecida; `gh api` de escrita; `remote.origin.push`, `remote.origin.mirror` ou `remote.pushDefault` definidos.
   - Glob que alcance `.puck` é negado; `tool_input.workdir` (Codex) conta; `2>&1` é aceito.
 - Atrito aceito em repositório ativado: negados `rm *.log`, `which git`, `echo git`, `find . -name gh`, `bash -o pipefail -c ...`, `gh api -f` (inclusive consulta), `ls .*` e `git add .puck/gates.json`.
+- **Configuração do usuário (decisão do dono, 27/11/2026):** em repositório ativado, o agente não escreve, apaga nem move `~/.claude/settings*.json`, `~/.codex/**` e `~/.agents/**`. A detecção em Bash é por lista de leitores: comando que cite esses caminhos só passa se for inteiramente leitura (`cat`, `grep`, `ls`, `find` sem ação e semelhantes) sem redirecionar para lá, ou execução de `~/.agents/scripts/*.py`. Ficam negados `git` sobre esses caminhos, mensagem `-m` que os cite e scripts em outras pastas de `~/.agents`. Variáveis além de `$HOME` e scripts intermediários não são vistos.
 - Caminho do PR 5: criar `.puck/gates.json` (com `checks`) pela ferramenta de escrita e versioná-lo com `git add -A`.
 - `apply_patch` não entra no matcher do Codex enquanto o payload real não for confirmado.
 

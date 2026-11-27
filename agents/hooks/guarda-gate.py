@@ -33,6 +33,10 @@ ALVOS = {"git", "gh", "rm", "eval"} | SHELLS
 # Programas que recebem um comando em um argumento: texto com espaços é analisado como script.
 EXECUTORES = ENVOLTORIOS | {"script", "su", "watch", "ssh", "ionice", "chroot", "unshare", "runuser", "strace"}
 ESCRITA_API_LONGAS = ("--field", "--raw-field", "--input")
+# Configuração instalada na pasta do usuário: em repositório ativado, o agente só lê e executa os scripts.
+LEITORES = {"cat", "head", "tail", "grep", "egrep", "fgrep", "rg", "ls", "stat", "wc", "file", "diff", "cmp",
+            "readlink", "realpath", "sha256sum", "md5sum", "echo", "printf", "test", "[", "jq", "du", "find"}
+FIND_MUTANTE = ("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls")
 OPCOES_GIT_COM_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
                         "--super-prefix", "--exec-path"}
 FERRAMENTAS_ESCRITA = {"write", "edit", "multiedit", "notebookedit"}
@@ -75,6 +79,7 @@ class Analise:
         self.heredocs = []   # corpos de heredoc (dados, salvo quando alimentam um shell)
         self.composto = set()
         self.opaco = set()   # formas que escondem o comando: candidato e negado
+        self.saidas = []     # alvos de redirecionamento de saída
 
 
 def ler_comandos(texto, analise, i=0, fecha=None):
@@ -92,6 +97,8 @@ def ler_comandos(texto, analise, i=0, fecha=None):
         palavra = palavra_shell(palavra, cru, ansi)
         cru, ansi = "", False
         analise.palavras.append(palavra)
+        if redireciona == "saida":
+            analise.saidas.append(palavra)
         if redireciona == "<<":
             pendentes.append((palavra, comando, citada))
         elif redireciona is None:
@@ -198,9 +205,10 @@ def ler_comandos(texto, analise, i=0, fecha=None):
                 if texto[i:i + 1] == "-":
                     i += 1
             else:
-                redireciona, i = ">", i + 1
+                inicio, i = i, i + 1
                 while texto[i:i + 1] in (">", "&", "|"):
                     i += 1
+                redireciona = "saida" if ">" in texto[inicio:i] else "entrada"
         elif c in ";&|()":
             fim_comando()
             analise.composto.add(f"operador {c}")
@@ -319,7 +327,7 @@ def aninhar(analise, texto, nivel):
     interna = Analise()
     ler_comandos(texto, interna)
     expandir(interna, nivel + 1)
-    for campo in ("comandos", "palavras", "heredocs"):
+    for campo in ("comandos", "palavras", "heredocs", "saidas"):
         getattr(analise, campo).extend(getattr(interna, campo))
     analise.composto |= interna.composto
     analise.opaco |= interna.opaco
@@ -405,6 +413,98 @@ def glob_alcanca_puck(analise, cwd):
     return False
 
 
+def expandir_casa(texto):
+    casa = os.path.expanduser("~")
+    return os.path.expanduser(texto.replace("${HOME}", casa).replace("$HOME", casa))
+
+
+def caminho_protegido(texto, cwd, ancestrais=False):
+    """O texto aponta para ~/.claude/settings*.json, ~/.codex ou ~/.agents (literal, symlink ou glob)?
+    Com `ancestrais`, vale também a pasta que os contém (apagar ou mover)."""
+    casa = os.path.expanduser("~")
+    casas = {os.path.normpath(casa), os.path.realpath(casa)}
+    try:
+        literal = os.path.normpath(os.path.join(cwd, expandir_casa(texto)))
+        alvos = {literal, os.path.realpath(literal)}
+        if re.search(r"[*?[]", literal):
+            alvos |= {os.path.realpath(a) for a in itertools.islice(glob.iglob(literal), 2000)}
+        pastas = [os.path.realpath(os.path.join(c, p)) for c in casas for p in (".codex", ".agents")]
+        pastas += [os.path.join(c, p) for c in casas for p in (".codex", ".agents")]
+        ajustes = {os.path.realpath(a) for c in casas
+                   for a in glob.glob(os.path.join(glob.escape(c), ".claude", "settings*.json"))}
+    except (OSError, ValueError):
+        return False
+    for alvo in alvos:
+        if ancestrais and any(alvo == c or alvo == os.path.join(c, ".claude") for c in casas):
+            return True
+        if alvo in ajustes or any(alvo == p or alvo.startswith(p + os.sep) for p in pastas):
+            return True
+        partes = alvo.split(os.sep)
+        for c in casas:
+            base = c.split(os.sep)
+            resto = partes[len(base):]
+            if not resto or not all(fnmatch.fnmatchcase(b, p) for b, p in zip(base, partes)):
+                continue
+            if any(resto[0].startswith(".") and fnmatch.fnmatchcase(n, resto[0]) for n in (".codex", ".agents")):
+                return True
+            if (len(resto) > 1 and resto[0].startswith(".") and fnmatch.fnmatchcase(".claude", resto[0])
+                    and (re.fullmatch(r"settings.*\.json", resto[1])
+                         or any(fnmatch.fnmatchcase(n, resto[1])
+                                for n in ("settings.json", "settings.local.json")))):
+                return True
+    return False
+
+
+def cita_protegido(texto):
+    """Caminho protegido dentro de um texto maior (código passado a um interpretador, opção colada)."""
+    casa = re.escape(os.path.expanduser("~"))
+    return re.search(rf"(?:~|\$HOME|\$\{{HOME\}}|{casa})/\.(?:codex|agents|claude/settings[^/\s'\"]*\.json)(?![\w-])",
+                     texto) is not None
+
+
+def script_instalado(argv, cwd):
+    """A palavra que executa um script de ~/.agents/scripts, ou None."""
+    i = 0
+    if re.fullmatch(r"python3?(\.\d+)?", nome(argv[0])):
+        i = 1
+        while argv[i:i + 1] and argv[i] in ("-I", "-B"):
+            i += 1
+    if not argv[i:]:
+        return None
+    pasta = os.path.realpath(os.path.join(os.path.expanduser("~"), ".agents", "scripts"))
+    alvo = os.path.realpath(os.path.join(cwd, expandir_casa(argv[i])))
+    return argv[i] if os.path.dirname(alvo) == pasta and alvo.endswith(".py") else None
+
+
+def altera_configuracao_do_usuario(analise, cwd):
+    """Redirecionar para lá, ou citar o caminho em comando que não seja só leitura ou execução de script."""
+    if any(caminho_protegido(s, cwd) for s in analise.saidas):
+        return True
+    mutantes, isentas = [], []
+    for argv in analise.comandos:
+        script = script_instalado(argv, cwd)
+        if script is not None:
+            isentas.append(script)
+        leitor = nome(argv[0]) in LEITORES and not (nome(argv[0]) == "find" and set(argv) & set(FIND_MUTANTE))
+        if not leitor:
+            mutantes.append((argv, script))
+    # Só scripts instalados: os demais argumentos continuam conferidos.
+    if not mutantes:
+        return False
+    palavras = list(analise.palavras)
+    for isenta in isentas:
+        if isenta in palavras:
+            palavras.remove(isenta)
+    apaga = any(nome(argv[0]) in ("rm", "mv", "chmod", "chown") for argv, _ in mutantes)
+    for palavra in palavras:
+        valor = re.sub(r"^(-[A-Za-z]|[\w-]*=|--[\w-]+=)", "", palavra)
+        formas = expandir_chaves(valor) if getattr(palavra, "chaves", False) else [valor]
+        if cita_protegido(palavra) or any(f and caminho_protegido(f, cwd, apaga) for f in formas):
+            return True
+    return any(cita_protegido(corpo) and any(nome(dono[0]) not in LEITORES for dono in [d] if dono)
+               for corpo, d in analise.heredocs)
+
+
 def candidato(analise, cwd):
     if analise.opaco or any(getattr(p, "ansi", False) and re.search(r"\\[xuU0-7]", p) for p in analise.palavras):
         return True
@@ -426,7 +526,7 @@ def candidato(analise, cwd):
             return True
     return (any(nome(p) in SCRIPTS_FLUXO or CITA_PUCK.search(p) for p in analise.palavras)
             or cita_desligamento(analise.palavras) or cita_desligamento(c for c, _ in analise.heredocs)
-            or glob_alcanca_puck(analise, cwd))
+            or glob_alcanca_puck(analise, cwd) or altera_configuracao_do_usuario(analise, cwd))
 
 
 def cita_desligamento(textos):
@@ -778,6 +878,9 @@ def verificar_escrita(ferramenta, entrada, cwd):
                                             if isinstance(e, dict)]
     desliga = cita_desligamento(textos_novos(entrada))
     for caminho, real in zip(caminhos, reais):
+        if caminho_protegido(caminho, cwd) and primeira_ativada([cwd, os.environ.get("CLAUDE_PROJECT_DIR")]):
+            raise Negar("o agente não escreve em ~/.claude/settings*.json, ~/.codex nem ~/.agents",
+                        "mudança nessa configuração é do dono")
         literal = os.path.normpath(os.path.join(cwd, os.path.expanduser(caminho)))
         estado = "/.puck/estado/" in real.casefold() + "/"
         config = config_de_cliente(literal) or config_de_cliente(real)
@@ -829,6 +932,11 @@ def decidir(dados):
         return
     if not candidato(analise, cwd):
         return  # caminho rápido: nenhum git é chamado
+    # A configuração do usuário conta o projeto da sessão, mesmo que o comando aponte para fora (git -C).
+    if altera_configuracao_do_usuario(analise, cwd) and primeira_ativada(
+            [cwd, sessao, os.environ.get("CLAUDE_PROJECT_DIR"), *diretorios(analise, cwd)]):
+        raise Negar("o agente não altera ~/.claude/settings*.json, ~/.codex nem ~/.agents",
+                    "só leitura e execução dos scripts; mudança nessa configuração é do dono")
     raiz = primeira_ativada(diretorios(analise, cwd) + ([sessao] if sessao != cwd else []))
     if raiz is None:
         return
