@@ -21,6 +21,7 @@ SCRIPTS = {
     "hooks/guarda-acionamento-pentest.sh": "",
     "hooks/guarda-escrita-papel.py": "",
     "hooks/guarda-gate.py": "",
+    "hooks/guarda-ficha-delegacao.py": "",
     "scripts/alerta-sessao-longa.py": "",
     "scripts/documentar-projeto.py": r" --cliente (?:claude|codex)",
 }

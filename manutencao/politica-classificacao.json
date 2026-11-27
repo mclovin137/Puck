@@ -71,6 +71,15 @@
       ]
     },
     {
+      "padrao": "agents/hooks/guarda-ficha-delegacao.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
       "padrao": "agents/fluxos/*",
       "nivel": "critica",
       "area": "controles-fluxo",
