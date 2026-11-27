@@ -128,26 +128,49 @@ def situacao_check(item):
     raise ErroFluxo("gh pr view: check em formato desconhecido")
 
 
+def atrasado(raiz, head_pr, head):
+    """O head do PR é ancestral do HEAD local: o push ainda não chegou ao PR."""
+    if not isinstance(head_pr, str) or not fluxo.SHA_GIT.match(head_pr):
+        return False
+    try:
+        fluxo.git(raiz, "merge-base", "--is-ancestor", head_pr, head)
+    except ErroFluxo:
+        return False
+    return True
+
+
 def gate_ci(ctx):
-    raiz, head = ctx["raiz"], ctx["registro"]["head"]
-    # Uma única consulta: head, estado e checks saem da mesma resposta (funciona no gh 2.46).
-    argv = ["gh", "pr", "view", "--json", "number,headRefOid,state,statusCheckRollup"]
+    raiz, head, base = ctx["raiz"], ctx["registro"]["head"], ctx["estado"]["base"]
+    # Uma única consulta: head, base, estado e checks saem da mesma resposta (funciona no gh 2.46).
+    argv = ["gh", "pr", "view", "--json", "number,headRefOid,baseRefName,state,statusCheckRollup"]
     codigo, saida, erro = fluxo.consultar_gh(raiz, *argv[1:])
     exigir(codigo == 0, f"gh pr view falhou: {erro[:300]}")
     pr = fluxo.ler_json(saida, "gh pr view")
-    exigir(isinstance(pr, dict) and type(pr.get("number")) is int
+    exigir(isinstance(pr, dict) and type(pr.get("number")) is int and isinstance(pr.get("baseRefName"), str)
            and isinstance(pr.get("statusCheckRollup"), list), "gh pr view: resposta inesperada")
-    ctx["registro"].update(argv=argv, espera="interno", codigo_saida=codigo,
+    ctx["registro"].update(argv=argv, espera="interno", codigo_saida=codigo, pr_base=pr["baseRefName"],
                            saida_sha256=hashlib.sha256(saida).hexdigest())
-    if pr.get("headRefOid") != head or pr.get("state") != "OPEN":
-        print(f"PR {pr['number']}: precisa estar OPEN com head {head[:12]}")
+    if pr["baseRefName"] != base or pr.get("state") != "OPEN":
+        print(f"PR {pr['number']}: precisa estar OPEN com base {base}")
         return False
-    situacoes = [situacao_check(c) for c in pr["statusCheckRollup"]]
+    if pr.get("headRefOid") != head:
+        espera = atrasado(raiz, pr.get("headRefOid"), head)
+        print(f"PR {pr['number']}: head diferente de {head[:12]}" + (" (atrasado)" if espera else ""))
+        return None if espera else False
+    checks = pr["statusCheckRollup"]
+    situacoes = [situacao_check(c) for c in checks]
     ctx["mudancas"]["pr"] = pr["number"]
+    exigidos = set(ctx["config"]["checks"])
+    presentes = {c.get("name") for c in checks if c["__typename"] == "CheckRun"}
     print(f"PR {pr['number']}: {len(situacoes)} check(s) " + ", ".join(sorted(set(situacoes))))
     if "pending" in situacoes:
         return None
-    return bool(situacoes) and all(s == "pass" for s in situacoes)
+    if "fail" in situacoes:
+        return False
+    if exigidos - presentes:
+        print("check exigido ausente: " + ", ".join(sorted(exigidos - presentes)))
+        return None
+    return True
 
 
 def linha_unica(linhas, chave):
@@ -212,7 +235,8 @@ def registrar(args):
     registro = dict.fromkeys(fluxo.CAMPOS_GATE)
     registro.update(gate=gate, etapa=dona, head=head, arvore=arvore, inicio=fluxo.agora())
     ctx = {"raiz": raiz, "principal": principal, "pasta": pasta, "estado": estado, "gate": gate,
-           "registro": registro, "mudancas": {}, "politica": politica, "relatorio": args.relatorio}
+           "registro": registro, "mudancas": {}, "politica": politica, "config": config,
+           "relatorio": args.relatorio}
     if gate in INTERNOS:
         ok = INTERNOS[gate](ctx)
     else:

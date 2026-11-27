@@ -7,6 +7,9 @@ Camada contra erro e desobediência, não contra adulteração deliberada: vari�
 gh, scripts intermediários e linguagens que chamam o git não são interpretados.
 """
 
+import fnmatch
+import glob
+import itertools
 import json
 import os
 import re
@@ -27,6 +30,9 @@ ENVOLTORIOS = {"env", "command", "builtin", "exec", "nohup", "time", "timeout", 
                "sudo", "doas", "xargs", "flock", "find", "parallel"}
 RESERVADAS = {"!", "{", "}", "if", "then", "else", "elif", "fi", "do", "done", "while", "until"}
 ALVOS = {"git", "gh", "rm", "eval"} | SHELLS
+# Programas que recebem um comando em um argumento: texto com espaços é analisado como script.
+EXECUTORES = ENVOLTORIOS | {"script", "su", "watch", "ssh", "ionice", "chroot", "unshare", "runuser", "strace"}
+ESCRITA_API_LONGAS = ("--field", "--raw-field", "--input")
 OPCOES_GIT_COM_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
                         "--super-prefix", "--exec-path"}
 FERRAMENTAS_ESCRITA = {"write", "edit", "multiedit", "notebookedit"}
@@ -42,6 +48,22 @@ class Ilegivel(ValueError):
     pass
 
 
+class Palavra(str):
+    """Palavra do shell com o que ele ainda expandiria: glob, chaves e $'...'."""
+
+    glob = chaves = ansi = False
+
+
+def palavra_shell(valor, cru, ansi):
+    """`cru` tem só os caracteres fora de aspas (os demais viram `q`)."""
+    p = Palavra(valor)
+    cru = re.sub(r"\$\{[^}]*\}|\$[*?]", "", cru)
+    p.ansi = ansi
+    p.glob = cru not in ("[", "[[") and re.search(r"[*?]|\[[^\]]*\]", cru) is not None
+    p.chaves = re.search(r"\{[^{}]*(,|\.\.)[^{}]*\}", cru) is not None
+    return p
+
+
 # --- Tokens do shell ---------------------------------------------------------------------------------
 
 class Analise:
@@ -52,19 +74,23 @@ class Analise:
         self.palavras = []   # toda palavra, inclusive alvo de redirecionamento
         self.heredocs = []   # corpos de heredoc (dados, salvo quando alimentam um shell)
         self.composto = set()
+        self.opaco = set()   # formas que escondem o comando: candidato e negado
 
 
 def ler_comandos(texto, analise, i=0, fecha=None):
     """Lexer mínimo: aspas, escapes, comentários, operadores, $(...), crases e heredocs."""
     comando, palavra, pendentes = [], None, []
     citada = False  # a palavra atual teve aspas ou escape (decide se o heredoc expande)
+    cru, ansi = "", False
     redireciona = None
     profundidade = 0
 
     def fim_palavra():
-        nonlocal palavra, redireciona, citada
+        nonlocal palavra, redireciona, citada, cru, ansi
         if palavra is None:
             return
+        palavra = palavra_shell(palavra, cru, ansi)
+        cru, ansi = "", False
         analise.palavras.append(palavra)
         if redireciona == "<<":
             pendentes.append((palavra, comando, citada))
@@ -90,8 +116,14 @@ def ler_comandos(texto, analise, i=0, fecha=None):
         if fecha == ")" and c == ")" and profundidade == 0 or fecha == "`" and c == "`":
             fim_comando()
             return i + 1
+        if c == "$" and texto[i + 1:i + 2] in ("'", '"'):
+            ansi = True
+            palavra = palavra or ""
+            i += 1
+            continue
         if c in "'\"\\":
             citada = True
+            cru += "q"
         if c == "'":
             j = texto.find("'", i + 1)
             if j < 0:
@@ -151,9 +183,12 @@ def ler_comandos(texto, analise, i=0, fecha=None):
             pendentes = []
             if texto[i:].strip():
                 analise.composto.add("quebra de linha")
+        elif c == ">" and palavra == "2" and cru == "2" and re.match(r">&1(?![^\s;&|()<>])", texto[i:]):
+            palavra, cru = None, ""  # `2>&1` só junta as saídas: aceito
+            i += 3
         elif c in "<>":
             if palavra is not None and palavra.isdigit():
-                palavra = None  # descritor, como em 2>
+                palavra, cru = None, ""  # descritor, como em 2>
             fim_palavra()
             analise.composto.add("redirecionamento")
             if texto.startswith("<<<", i):
@@ -173,6 +208,7 @@ def ler_comandos(texto, analise, i=0, fecha=None):
             i += 1
         else:
             palavra = (palavra or "") + c
+            cru += c
             i += 1
     if fecha:
         raise Ilegivel("substituição sem fim")
@@ -192,13 +228,16 @@ def nome(palavra):
 
 
 def script_de_shell(argv):
-    """O texto de `bash|sh -c|-lc '<x>'`, ou None."""
-    if argv and nome(argv[0]) in SHELLS:
-        for posicao, opcao in enumerate(argv[1:-1], 1):
-            if re.fullmatch(r"-[A-Za-z]*c", opcao):
-                return argv[posicao + 1], argv[posicao + 2:]
-            if not opcao.startswith("-"):
-                break
+    """(texto, resto) de `bash|sh -c|-lc '<x>'`; None sem -c. Opção desconhecida junto de -c levanta Ilegivel."""
+    if not argv or nome(argv[0]) not in SHELLS:
+        return None
+    for posicao, opcao in enumerate(argv[1:-1], 1):
+        if re.fullmatch(r"-[leiux]*c", opcao):
+            return argv[posicao + 1], argv[posicao + 2:]
+        if not (re.fullmatch(r"-[leiux]+", opcao) or opcao in ("--login", "--noprofile", "--norc")):
+            break
+    if any(re.fullmatch(r"[-+][A-Za-z]*c[A-Za-z]*", opcao) for opcao in argv[1:]):
+        raise Ilegivel("shell -c com opção desconhecida")
     return None
 
 
@@ -213,7 +252,10 @@ def analisar(entrada):
         ler_comandos(entrada.strip(), analise)
     # Forma exata `shell -c x`: o comando analisado é x.
     if len(analise.comandos) == 1 and not analise.composto:
-        achado = script_de_shell(analise.comandos[0])
+        try:
+            achado = script_de_shell(analise.comandos[0])
+        except Ilegivel:
+            achado = None  # marcado como opaco em expandir
         if achado and not achado[1]:
             return analisar(achado[0])
     expandir(analise, 0)
@@ -227,6 +269,14 @@ def expandir(analise, nivel):
         while argv and (ATRIBUICAO.match(argv[0]) or argv[0] in RESERVADAS):
             analise.composto.add("prefixo VAR= ou palavra reservada")
             argv = argv[1:]
+        if argv and nome(argv[0]) in EXECUTORES:
+            for argumento in argv[1:]:
+                if re.search(r"\s", argumento):
+                    try:
+                        aninhar(analise, re.sub(r"^(-[A-Za-z]|--[\w-]+=)", "", argumento), nivel)
+                    except Ilegivel:
+                        if re.search(r"\b(git|gh)\b", argumento):
+                            analise.opaco.add("argumento ilegível com git ou gh")
         if argv and nome(argv[0]) in ENVOLTORIOS:
             analise.composto.add(f"prefixo {nome(argv[0])}")
             posicao = next((p for p, x in enumerate(argv[1:], 1) if nome(x) in ALVOS), None)
@@ -237,10 +287,22 @@ def expandir(analise, nivel):
         if nome(argv[0]) in ("cd", "pushd"):
             analise.composto.add("cd")
         analise.comandos.append(argv)
-        interno = script_de_shell(argv)
+        programa = argv[0]
+        if getattr(programa, "glob", False) or getattr(programa, "chaves", False) or getattr(programa, "ansi", False):
+            analise.opaco.add("programa com glob, chaves ou $'")
+        if nome(programa) not in ("git", "gh") and any(nome(a) in ("git", "gh") for a in argv[1:]):
+            analise.opaco.add("git ou gh fora da primeira posição")
+        try:
+            interno = script_de_shell(argv)
+        except Ilegivel as erro:
+            analise.opaco.add(str(erro))
+            interno = None
+            for argumento in argv[1:]:
+                if re.search(r"\s", argumento):
+                    aninhar(analise, argumento, nivel)
         if interno:
             interno = interno[0]
-        elif nome(argv[0]) == "eval":
+        elif nome(programa) == "eval":
             interno = " ".join(argv[1:])
         if interno is not None:
             analise.composto.add("shell aninhado")
@@ -260,6 +322,7 @@ def aninhar(analise, texto, nivel):
     for campo in ("comandos", "palavras", "heredocs"):
         getattr(analise, campo).extend(getattr(interna, campo))
     analise.composto |= interna.composto
+    analise.opaco |= interna.opaco
 
 
 def partes_git(argv):
@@ -285,7 +348,66 @@ def partes_gh(argv):
     return repo, posicionais, argv[i:]
 
 
-def candidato(analise):
+def escrita_api(argumentos):
+    """`gh api` com método diferente de GET ou com corpo/campos."""
+    for posicao, a in enumerate(argumentos):
+        metodo = None
+        if a.startswith("--"):
+            opcao, igual, valor = a.partition("=")
+            if opcao in ESCRITA_API_LONGAS:
+                return True
+            if opcao == "--method":
+                metodo = valor if igual else (argumentos[posicao + 1:] + [""])[0]
+        elif a.startswith("-"):
+            if "f" in a or "F" in a:
+                return True
+            if "X" in a:
+                metodo = a.partition("X")[2].lstrip("=") or (argumentos[posicao + 1:] + [""])[0]
+        if metodo is not None and metodo.upper() != "GET":
+            return True
+    return False
+
+
+def troca_de_base(argv):
+    return "pr" in argv and "edit" in argv and any(
+        a == "--base" or a.startswith("--base=") or re.match(r"-(?!-)[A-Za-z]*B", a) for a in argv[1:])
+
+
+def expandir_chaves(texto, limite=64):
+    achado = re.search(r"\{([^{}]*,[^{}]*)\}", texto)
+    if not achado:
+        return [texto]
+    saida = []
+    for opcao in achado[1].split(","):
+        saida += expandir_chaves(texto[:achado.start()] + opcao + texto[achado.end():], limite)
+        if len(saida) > limite:
+            break
+    return saida
+
+
+def glob_alcanca_puck(analise, cwd):
+    """Resultado da expansão em .puck, ou padrão com segmento oculto que possa casar .puck."""
+    for palavra in analise.palavras:
+        if not (getattr(palavra, "glob", False) or getattr(palavra, "chaves", False)):
+            continue
+        for padrao in expandir_chaves(palavra):
+            segmentos = padrao.casefold().split("/")
+            if any(s.startswith(".") and s not in (".", "..") and fnmatch.fnmatchcase(".puck", s)
+                   for s in segmentos):
+                return True
+            if CITA_PUCK.search(padrao):
+                return True
+            if re.search(r"[*?[]", padrao):
+                alvo = os.path.join(cwd, os.path.expanduser(padrao))
+                for achado in itertools.islice(glob.iglob(alvo), 2000):
+                    if "/.puck/" in os.path.realpath(achado).casefold() + "/":
+                        return True
+    return False
+
+
+def candidato(analise, cwd):
+    if analise.opaco or any(getattr(p, "ansi", False) and re.search(r"\\[xuU0-7]", p) for p in analise.palavras):
+        return True
     for argv in analise.comandos:
         programa = nome(argv[0])
         if programa == "git":
@@ -296,12 +418,15 @@ def candidato(analise):
             _, posicionais, _ = partes_gh(argv)
             if posicionais[:1] == ["pr"] and posicionais[1:] and posicionais[1] in ("create", "new", "merge"):
                 return True
-            if posicionais[:1] == ["api"] and any("merge" in a.lower() for a in argv[1:]):
+            if posicionais[:1] == ["api"] and (escrita_api(argv[1:]) or any("merge" in a.lower() for a in argv[1:])):
+                return True
+            if troca_de_base(argv):
                 return True
         elif programa == "rm":
             return True
     return (any(nome(p) in SCRIPTS_FLUXO or CITA_PUCK.search(p) for p in analise.palavras)
-            or cita_desligamento(analise.palavras) or cita_desligamento(c for c, _ in analise.heredocs))
+            or cita_desligamento(analise.palavras) or cita_desligamento(c for c, _ in analise.heredocs)
+            or glob_alcanca_puck(analise, cwd))
 
 
 def cita_desligamento(textos):
@@ -448,6 +573,17 @@ def exigir_leve(f, raiz):
                     "fluxo.py iniciar --task <id> --fluxo <nome>")
 
 
+def exigir_push_sem_configuracao(f, raiz):
+    """Configuração efetiva do usuário (inclusive global) que desvia o destino do push."""
+    import subprocess
+    r = subprocess.run([f.git_executavel(), "config", "--name-only", "--get-regexp",
+                        r"^remote\.(origin\.(push|mirror)|pushdefault)$"], cwd=raiz, env=f.ambiente_usuario(),
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
+    if r.returncode != 1:
+        raise Negar("configuração do git desvia o push: " + (" ".join(r.stdout.split()) or "ilegível"),
+                    "o dono remove remote.origin.push, remote.origin.mirror e remote.pushDefault")
+
+
 def verificar_push(argumentos, raiz):
     f = modulo_fluxo()
     forma = "git push [-u] origin <branch atual|HEAD>"
@@ -455,6 +591,7 @@ def verificar_push(argumentos, raiz):
     if len(resto) != 2 or resto[0] != "origin" or resto[1].startswith(("-", "+")) or ":" in resto[1]:
         raise Negar("forma de push não aceita", forma)
     ref = resto[1]
+    exigir_push_sem_configuracao(f, raiz)
     branch, estado = estado_da_branch(f, raiz)
     if branch is None:
         raise Negar("HEAD destacado", "git switch <branch>")
@@ -511,6 +648,17 @@ def verificar_pr_create(argumentos, raiz):
         exigir_leve(f, raiz)
 
 
+def conferir_pr(f, raiz, estado, head):
+    """Consulta o PR no momento do merge: a base pode ter mudado depois da ci-rapida."""
+    codigo, saida, _ = f.consultar_gh(raiz, "pr", "view", "--json", "number,headRefOid,baseRefName,state",
+                                      prazo=4)  # abaixo do timeout do hook, que deixaria passar
+    pr = f.ler_json(saida, "gh pr view") if codigo == 0 else None
+    esperado = {"number": estado["pr"], "headRefOid": head, "baseRefName": estado["base"], "state": "OPEN"}
+    if pr != esperado:
+        raise Negar(f"o PR atual não confere (esperado #{estado['pr']} aberto em {estado['base']}, head "
+                    f"{head[:12]})", "confira o PR e refaça a ci-rapida")
+
+
 def verificar_pr_merge(argumentos, raiz):
     f = modulo_fluxo()
     flags = ler_flags(argumentos, {"--body-file", "--match-head-commit"},
@@ -532,6 +680,10 @@ def verificar_pr_merge(argumentos, raiz):
     falta = f.pendencia_gate(estado, config, "ci-rapida", "head", head, "")
     if falta:
         raise Negar(f"ci-rapida: {falta}", f"registrar-gate.py --task {estado['task_id']} ci-rapida")
+    registrada = [g for g in estado["gates"] if g["gate"] == "ci-rapida"][-1]["pr_base"]
+    if registrada != estado["base"]:
+        raise Negar(f"ci-rapida registrada com base {registrada}", "ajuste a base do PR e refaça a ci-rapida")
+    conferir_pr(f, raiz, estado, head)
     estado["nivel"] = f.nivel_de(f.arquivos_do_diff(raiz, estado["base_sha"]), estado["nivel"], politica)
     falta = f.pendencia_parecer(estado, config, head)
     if falta:
@@ -541,6 +693,11 @@ def verificar_pr_merge(argumentos, raiz):
 def verificar_comando(analise, raiz, subagente):
     """Regras 4 a 9, com a ativação já confirmada."""
     unico = "rode um único comando, sem encadeamento"
+    if analise.opaco:
+        raise Negar("forma não interpretável: " + ", ".join(sorted(analise.opaco)),
+                    "chame git/gh diretamente, sem envoltórios")
+    if any(p.glob or p.chaves or p.ansi for p in analise.palavras if isinstance(p, Palavra)):
+        raise Negar("glob, chaves ou $' fora de aspas em comando verificado", "escreva os nomes literais")
     if analise.composto:
         raise Negar("comando composto: " + ", ".join(sorted(analise.composto)), unico)
     for argv in analise.comandos:
@@ -549,7 +706,7 @@ def verificar_comando(analise, raiz, subagente):
             if sub in ("push", "clean", "send-pack") or any("alias." in " ".join(g) for g in globais):
                 if any(g[0] != "-C" for g in globais):
                     raise Negar("opção global do git além de -C", "use git [-C <dir>] push origin <branch>")
-        elif nome(argv[0]) == "gh" and partes_gh(argv)[0] and partes_gh(argv)[1][:1] in (["pr"], ["api"]):
+        elif nome(argv[0]) == "gh" and partes_gh(argv)[0] and ("pr" in argv or "api" in argv):
             raise Negar("gh -R/--repo não é aceito", "rode no diretório do repositório, sem -R")
     if cita_desligamento(analise.palavras) or cita_desligamento(c for c, _ in analise.heredocs):
         raise Negar("o agente não desliga as guardas nem cita o desligamento em comando",
@@ -580,6 +737,10 @@ def verificar_comando(analise, raiz, subagente):
                 if argv[1:3] != posicionais:
                     raise Negar("flags antes de `pr <ação>` não são aceitas", "gh pr <ação> [flags]")
                 acao(argumentos, raiz)
+            if posicionais[:1] == ["api"] and escrita_api(argv[1:]):
+                raise Negar("escrita pela API não é aceita (gh api)", "use um comando gh específico ou peça ao dono")
+            if troca_de_base(argv):
+                raise Negar("o agente não troca a base de um PR", "peça ao dono")
 
 
 def textos_novos(entrada):
@@ -589,24 +750,50 @@ def textos_novos(entrada):
     return [t for t in textos if isinstance(t, str)]
 
 
-def verificar_escrita(entrada, cwd):
+def config_de_cliente(caminho):
+    """.claude/settings*.json, .codex/** e .envrc, em qualquer pasta e caixa."""
+    partes = caminho.casefold().split(os.sep)
+    ultimo = partes[-1]
+    return (ultimo == ".envrc" or ".codex" in partes[:-1]
+            or (".claude" in partes[:-1] and ultimo.startswith("settings") and ultimo.endswith(".json")))
+
+
+def arquivo_cita(caminho):
+    try:
+        if not os.path.isfile(caminho):
+            return False
+        with open(caminho, "rb") as arquivo:
+            return cita_desligamento([arquivo.read(1024 * 1024).decode("utf-8", errors="replace")])
+    except OSError:
+        return True  # não dá para conferir: trata como citado
+
+
+def verificar_escrita(ferramenta, entrada, cwd):
     caminhos = [entrada[c] for c in ("file_path", "notebook_path", "path") if isinstance(entrada.get(c), str)]
     if isinstance(entrada.get("edits"), list):
         caminhos += [e["file_path"] for e in entrada["edits"]
                      if isinstance(e, dict) and isinstance(e.get("file_path"), str)]
     reais = [os.path.realpath(os.path.join(cwd, os.path.expanduser(c))) for c in caminhos]
+    antigos = [entrada.get("old_string")] + [e.get("old_string") for e in entrada.get("edits") or []
+                                            if isinstance(e, dict)]
     desliga = cita_desligamento(textos_novos(entrada))
-    for real in reais:
+    for caminho, real in zip(caminhos, reais):
+        literal = os.path.normpath(os.path.join(cwd, os.path.expanduser(caminho)))
         estado = "/.puck/estado/" in real.casefold() + "/"
-        if not (estado or desliga):
+        config = config_de_cliente(literal) or config_de_cliente(real)
+        mexe = config and (desliga or cita_desligamento(t for t in antigos if isinstance(t, str))
+                           or ferramenta != "write" and arquivo_cita(real))
+        if not (estado or desliga or mexe):
             continue
         sessao = [cwd, os.environ.get("CLAUDE_PROJECT_DIR")]
-        raiz = primeira_ativada(sessao + ([os.path.dirname(real)] if estado else []))
+        raiz = primeira_ativada(sessao + ([os.path.dirname(real)] if estado or config else []))
         if raiz is None:
             continue
+        if mexe:
+            raise Negar("configuração de cliente citando o desligamento das guardas", "essa configuração é do dono")
         if estado:
             raise Negar(".puck/estado só é escrito por fluxo.py e registrar-gate.py", "fluxo.py resumo")
-        if os.path.commonpath([raiz, real]) != raiz:
+        if desliga and os.path.commonpath([raiz, real]) != raiz:
             raise Negar("escrita fora do repositório citando o desligamento das guardas",
                         "essa configuração é do dono")
 
@@ -617,9 +804,12 @@ def decidir(dados):
     cwd = dados.get("cwd") if isinstance(dados.get("cwd"), str) else os.getcwd()
     if not isinstance(entrada, dict):
         return
+    sessao = cwd
+    if isinstance(entrada.get("workdir"), str) and entrada["workdir"]:  # Codex
+        cwd = os.path.join(cwd, os.path.expanduser(entrada["workdir"]))
     if ferramenta in FERRAMENTAS_ESCRITA:
         try:
-            verificar_escrita(entrada, cwd)
+            verificar_escrita(ferramenta, entrada, cwd)
         except Negar:
             raise
         except Exception as erro:
@@ -633,13 +823,13 @@ def decidir(dados):
         analise = analisar(comando)
     except Ilegivel as erro:
         texto = comando if isinstance(comando, str) else " ".join(map(str, comando))
-        suspeito = re.search(r"\bpush\b|\bgh\b[\s\S]*\bpr\b|\.puck(?![\w-])|" + "|".join(NOMES_DESLIGAMENTO), texto)
-        if suspeito and primeira_ativada([cwd]):
+        suspeito = re.search(r"\bpush\b|\bgh\b[\s\S]*\b(pr|api)\b|\.puck(?![\w-])|" + "|".join(NOMES_DESLIGAMENTO), texto)
+        if suspeito and primeira_ativada([cwd, sessao]):
             raise Negar(f"comando ilegível ({erro})", "reescreva em um único comando simples") from erro
         return
-    if not candidato(analise):
+    if not candidato(analise, cwd):
         return  # caminho rápido: nenhum git é chamado
-    raiz = primeira_ativada(diretorios(analise, cwd))
+    raiz = primeira_ativada(diretorios(analise, cwd) + ([sessao] if sessao != cwd else []))
     if raiz is None:
         return
     try:

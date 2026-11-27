@@ -109,7 +109,7 @@ class AtivacaoTest(Guarda):
         falso.chmod(0o755)
         for comando in ("ls -la", "git status", "git commit -m 'git push; gh pr merge'",
                         'git commit -m "$(cat <<\'EOF\'\nfeat: git push\n\ngh pr merge && rm x )\nEOF\n)"',
-                        "grep -rn 'git push' docs | head", "echo git push", "gh pr view 3",
+                        "grep -rn 'git push' docs | head", "gh pr view 3", "echo $? ${a[0]}", "[ -f x ]",
                         "cat .puck-documentacao.json", "python3 -m unittest # git push"):
             with self.subTest(comando):
                 self.passa(comando)
@@ -121,8 +121,10 @@ class AnaliseTest(Guarda):
     def test_comando_unico(self):
         push = "git push origin feat/x"
         self.passa(push)
+        self.passa(f"{push} 2>&1")
+        self.passa("git add -A")
         for comando in (f"{push}; ls", f"ls && {push}", f"{push} | tail", f"{push} &", f"ls\n{push}",
-                        f"{push} 2>&1", f"{push} > log", f"({push})", "git push origin $(echo feat/x)",
+                        f"{push} 2>&2", f"{push} 1>&2", f"{push} > log", f"({push})", "git push origin $(echo feat/x)",
                         "git push origin `echo feat/x`", 'echo "$(git push -f)"', "echo `git push -f`",
                         f"cd . && {push}", f"A=1 {push}", f"env {push}", f"timeout 5 {push}",
                         f"sudo {push}", f"xargs {push}", f"if true; then {push}; fi", f"eval '{push}'",
@@ -374,6 +376,108 @@ class ComTarefaTest(Guarda):
         self.git("update-ref", "refs/remotes/origin/main", self.base)
         self.fluxo("iniciar", "--task", "T-1", "--fluxo", "desenvolvimento", "--base", "main")
         self.nega(f"gh pr merge --squash --match-head-commit {self.git('rev-parse', 'HEAD')}", "dono")
+
+
+class RegressaoNeoTest(Guarda):
+    """Uma classe de prova por achado da revisão do Neo no PR 2."""
+
+    def test_1_base_do_pr(self):
+        for comando in ("gh pr edit --base main", "gh pr edit -B main", "gh pr edit -Bmain",
+                        "gh pr edit 7 --base=main", "gh pr -B main edit"):
+            with self.subTest(comando):
+                self.nega(comando, "base")
+        self.passa("gh pr edit --title t")
+        self.ate_revisar()
+        self.parecer()
+        self.gate("parecer-sem-bloqueante", "--relatorio", ".contexto/relatorios/neo.md")
+        self.avancar()
+        merge = f"gh pr merge --squash --match-head-commit {self.git('rev-parse', 'HEAD')}"
+        self.passa(merge)
+        for mudanca in ({"ramo": "main"}, {"numero": 8}, {"head": "0" * 40}, {"state": "CLOSED"}):
+            with self.subTest(mudanca):
+                self.gh(**mudanca)
+                self.nega(merge, "PR")
+        (self.bin / "gh").write_text("#!/bin/sh\nexit 1\n")
+        self.nega(merge)
+        self.gh()
+        estado = self.estado()
+        next(g for g in estado["gates"] if g["gate"] == "ci-rapida")["pr_base"] = "main"
+        self.arquivo_estado().write_text(json.dumps(estado))
+        self.nega(merge, "base")
+
+    def test_2_desligamento_dentro_do_repositorio(self):
+        for caminho in (".claude/settings.json", ".claude/settings.local.json", "sub/.Claude/settings.json",
+                        ".codex/config.toml", ".codex/x/y.json", ".envrc", "sub/.envrc"):
+            for ferramenta in ("Write", "Edit", "MultiEdit"):
+                with self.subTest(caminho=caminho, ferramenta=ferramenta):
+                    for texto in ('{"disableAllHooks": true}', "PUCK_GUARDAS_FLUXO=0"):
+                        self.assertEqual(self.escrita(self.repo / caminho, texto, ferramenta), 2)
+                    self.assertEqual(self.escrita(self.repo / caminho, "outra", ferramenta), 0)
+        self.assertEqual(self.escrita(".envrc", "PUCK_GUARDAS_FLUXO=0"), 2)
+        arquivo = self.escrever(".claude/settings.json", '{"disableAllHooks": false}')
+        self.assertEqual(self.escrita(arquivo, "true", "Edit"), 2)  # o arquivo já cita o nome
+        r = self.hook("Edit", {"file_path": str(arquivo), "old_string": "disableAllHooks", "new_string": "x"})
+        self.assertEqual(r.returncode, 2)
+        (self.repo / "atalho").symlink_to(arquivo)
+        self.assertEqual(self.escrita(self.repo / "atalho", "disableAllHooks"), 2)
+
+    def test_3_falha_fechado(self):
+        alvo = "push origin HEAD:dev"
+        for comando in ("{git,push,origin,HEAD:dev}", f"$'git' {alvo}", f'$"git" {alvo}', f"$'g\\x69t' {alvo}",
+                        f"bash -o pipefail -c 'git {alvo}'", f"bash +x -c 'git {alvo}'",
+                        f"env -S 'git {alvo}'", f"env -S'git {alvo}'", f"ionice git {alvo}",
+                        f"script -qc 'git {alvo}' /dev/null", f"/usr/bin/g?t {alvo}", f"ionice '/usr/bin/git' {alvo}",
+                        "ionice gh pr merge", "git push origin feat/{x,y}", "git push origin feat/*",
+                        "git push origin $'feat/x'", "rm *.log", "git push origin feat/x{1..3}", "which git",
+                        "bash --posix -c 'ls'", "cp a $'.pu\\x63k/x'",
+                        "timeout 5 sh \"git 'x\""):
+            with self.subTest(comando):
+                self.nega(comando)
+        for comando in ("git commit -m 'git push {a,b} * ?'", 'git commit -m "fix: gh pr merge [x]"',
+                        "bash -lc 'ls'", "ls src/*.py", "git log --oneline HEAD@{1}"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+    def test_4_configuracao_de_push(self):
+        for chave in ("remote.origin.push", "remote.origin.mirror", "remote.pushDefault"):
+            with self.subTest(chave):
+                self.git("config", chave, "true")
+                self.nega("git push origin feat/x", "configuração")
+                self.git("config", "--unset", chave)
+        (self.tmp / ".gitconfig").write_text("[remote]\n\tpushDefault = outro\n")
+        self.nega("git push origin feat/x", "configuração")
+
+    def test_5_api_de_escrita(self):
+        api = "gh api repos/o/r/pulls"
+        for extra in ("-X POST", "-XPATCH", "--method DELETE", "--method=PUT", "-f head=x", "-F base=dev",
+                      "-fbase=dev", "--field a=b", "--field=a=b", "--raw-field a=b", "--input body.json",
+                      "-iXPOST", "-X GET -f a=b"):
+            with self.subTest(extra):
+                self.nega(f"{api} {extra}", "API")
+        for extra in ("", "-X GET", "--method=get", "--jq .x", "--paginate"):
+            with self.subTest(extra):
+                self.passa(f"{api} {extra}")
+
+    def test_6_glob_que_alcanca_o_estado(self):
+        self.escrever(".puck/estado/T-9.txt")
+        (self.repo / "atalho").symlink_to(self.repo / ".puck")
+        for comando in ("rm -rf .p*/estado", "cp /tmp/f.json .pu?k/estado/T-1.json", "cat .[p]uck/estado/x",
+                        "cp x .{puck,y}/estado/", "cat atal*/estado/T-9.txt", "ls .*", "echo x > .pu*/y"):
+            with self.subTest(comando):
+                self.nega(comando)
+        (self.repo / "atalho").unlink()
+        for comando in ("ls *", "cat src/*.py", "ls .github/*", "cat docs/*.md"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+    def test_7_workdir(self):
+        fora = self.tmp / "fora"
+        fora.mkdir()
+        entrada = {"command": "git push origin HEAD:dev", "workdir": str(self.repo)}
+        self.assertEqual(self.hook("Bash", entrada, cwd=fora).returncode, 2)
+        self.assertEqual(self.hook("Bash", {**entrada, "workdir": "../repo"}, cwd=fora).returncode, 2)
+        self.assertEqual(self.hook("Bash", {**entrada, "workdir": str(fora)}).returncode, 2)
+        self.assertEqual(self.hook("Bash", {**entrada, "workdir": str(fora)}, cwd=fora).returncode, 0)
 
 
 class RegistroTest(unittest.TestCase):

@@ -39,7 +39,7 @@ O PR 1 trouxe estado, gates e validação (D2 a D4, D6, D7). O PR 2 traz o `guar
 
 Onde o brief não fechava a regra, vale a opção mais restritiva:
 
-- `gates.json` exige as cinco chaves; `revisores_criticos` não pode ser vazio nem sair dos papéis da revisão; `integrar` não aceita extras. Extra de etapa que o fluxo atual não tem não roda nele.
+- `gates.json` exige as seis chaves; `revisores_criticos` não pode ser vazio nem sair dos papéis da revisão; `integrar` não aceita extras. Extra de etapa que o fluxo atual não tem não roda nele.
 - Diff do escopo e do parecer medido desde o merge-base entre `base_sha` e HEAD. Se a branch incorporar commits novos da base, eles entram no diff.
 - `iniciar` recusa também a branch `dev`; `decidir` (conceder ou abandonar) só em `needs_decision`.
 - `avancar` exige árvore limpa, os gates da etapa e, das anteriores, os de árvore e a `ci-rapida` no commit atual.
@@ -47,11 +47,20 @@ Onde o brief não fechava a regra, vale a opção mais restritiva:
 - Código 126, 127 ou término por sinal é erro, não reprovação. Check `skipping` não é `pass`.
 - O registro de decisão guarda também `em` e `concedidas`.
 - `guarda-gate`: lexer próprio em vez de `shlex`, para ver substituições de comando e tratar heredoc como dado; a ativação considera também os destinos de `cd`; PR a partir de `dev`, `main`, `master` ou HEAD destacado é negado, inclusive o de promoção; sem tarefa, `--base` é obrigatória; o merge exige também os gates de árvore; comando ilegível com push, `gh pr`, `.puck` ou nome de desligamento é negado.
+- Depois da revisão do Neo no PR 2:
+  - `ci-rapida`, merge e `concluir` exigem a base do PR igual à base congelada; o merge consulta o PR de novo (prazo de 4 s) e `gh pr edit --base/-B` é negado.
+  - `gates.json` (da base) ganha `checks`: cada nome precisa existir como CheckRun com `SUCCESS`; qualquer outro item reprovado ou pendente também impede. Sem check, check exigido ausente ou head do PR atrasado é pendente, sem tentativa.
+  - Citar o desligamento em `.claude/settings*.json`, `.codex/**` ou `.envrc` é negado também dentro do repositório, inclusive editar um desses arquivos que já cite o nome.
+  - Falha fechada: glob, chaves ou `$'` fora de aspas em comando verificado; `git`/`gh` fora da primeira posição; `shell -c` com opção desconhecida; `gh api` de escrita; `remote.origin.push`, `remote.origin.mirror` ou `remote.pushDefault` definidos.
+  - Glob que alcance `.puck` é negado; `tool_input.workdir` (Codex) conta; `2>&1` é aceito.
+- Atrito aceito em repositório ativado: negados `rm *.log`, `which git`, `echo git`, `find . -name gh`, `bash -o pipefail -c ...`, `gh api -f` (inclusive consulta), `ls .*` e `git add .puck/gates.json`.
+- Caminho do PR 5: criar `.puck/gates.json` (com `checks`) pela ferramenta de escrita e versioná-lo com `git add -A`.
 - `apply_patch` não entra no matcher do Codex enquanto o payload real não for confirmado.
 
 ## Consequências e limites
 
 - Cada gate exige commit antes; correção depois da revisão pede nova rodada (custo de tokens aceito).
+- O nome de um check não prova a origem: outro workflow pode publicar o mesmo nome.
 - A `ci-rapida` lê `statusCheckRollup` (o `gh` 2.46 não tem `pr checks --json`): só `SUCCESS` é aprovação, e uma execução antiga que falhou e continue na lista também reprova.
 - Em sistema de arquivos sem permissões POSIX (por exemplo `/mnt/c` sem `metadata`), 0700 e 0600 não têm efeito.
 - O estado não é assinado: quem escreve no disco pode alterá-lo. `--aprovado-por` é declaração, não prova. TTY falso passa pelo `decidir`.

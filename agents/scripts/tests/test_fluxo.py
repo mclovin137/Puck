@@ -30,7 +30,7 @@ def carregar(nome, arquivo):
 
 class Repo(unittest.TestCase):
     gates = {"versao_esquema": 1, "testes": {"argv": TESTES, "timeout_s": 30}, "extras": {},
-             "revisores_criticos": ["neo"], "politica_classificacao": "politica.json"}
+             "revisores_criticos": ["neo"], "politica_classificacao": "politica.json", "checks": ["c0"]}
     bootstrap = False
 
     def setUp(self):
@@ -122,7 +122,7 @@ class Repo(unittest.TestCase):
         self.escrever("src/a.py")
         return self.commit()
 
-    def gh(self, head=None, state="OPEN", checks=("pass",), numero=7, rollup=None):
+    def gh(self, head=None, state="OPEN", checks=("pass",), numero=7, rollup=None, ramo="dev"):
         """gh falso com a resposta de `pr view --json ...,statusCheckRollup` (formato do gh 2.46)."""
         formas = {"pass": ("COMPLETED", "SUCCESS"), "fail": ("COMPLETED", "FAILURE"),
                   "skipping": ("COMPLETED", "SKIPPED"), "pending": ("IN_PROGRESS", "")}
@@ -130,7 +130,7 @@ class Repo(unittest.TestCase):
             rollup = [{"__typename": "CheckRun", "name": f"c{n}", "status": formas[b][0],
                        "conclusion": formas[b][1]} for n, b in enumerate(checks)]
         dados = {"number": numero, "headRefOid": head or self.git("rev-parse", "HEAD"), "state": state,
-                 "statusCheckRollup": rollup}
+                 "baseRefName": ramo, "statusCheckRollup": rollup}
         (self.bin / "gh.json").write_text(json.dumps(dados), encoding="utf-8")
         falso = self.bin / "gh"
         falso.write_text(
@@ -225,7 +225,8 @@ class IniciarTest(Repo):
     def test_gates_json_invalido(self):
         for ruim in ({**self.gates, "extra": 1}, {**self.gates, "testes": {"argv": "make", "timeout_s": 1}},
                      {**self.gates, "testes": {"argv": ["x"], "timeout_s": 3601}},
-                     {**self.gates, "revisores_criticos": []}, {**self.gates, "revisores_criticos": ["severino"]},
+                     {**self.gates, "revisores_criticos": []}, {**self.gates, "checks": []},
+                     {**self.gates, "checks": "c0"}, {k: v for k, v in self.gates.items() if k != "checks"}, {**self.gates, "revisores_criticos": ["severino"]},
                      {**self.gates, "extras": {"integrar": [{"id": "a", "argv": ["x"], "timeout_s": 1}]}},
                      {**self.gates, "extras": {"implementar": [{"id": "testes-passam", "argv": ["x"],
                                                                 "timeout_s": 1}]}}):
@@ -426,6 +427,8 @@ class ConcluirTest(Repo):
         self.fluxo("concluir", codigo=1)  # OPEN
         self.gh(head="0" * 40, state="MERGED")
         self.fluxo("concluir", codigo=1)  # outro head
+        self.gh(state="MERGED", ramo="main")
+        self.fluxo("concluir", codigo=1)  # outra base
         self.gh(state="MERGED")
         self.git("switch", "-q", "dev")
         self.fluxo("concluir", "--task", "T-1")

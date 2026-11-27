@@ -61,7 +61,7 @@ CAMPOS_ESTADO = ("versao_esquema", "task_id", "fluxo", "fluxo_def", "fluxo_sha25
                  "gates_origem", "branch", "criado_em", "atualizado_em", "nivel", "status", "etapa_atual",
                  "tentativas", "gates", "decisoes", "plano_sha256", "pr")
 CAMPOS_GATE = ("gate", "etapa", "argv", "espera", "codigo_saida", "ok", "pendente", "saida_sha256", "log",
-               "inicio", "fim", "head", "arvore", "relatorio_sha256", "revisor")
+               "inicio", "fim", "head", "arvore", "relatorio_sha256", "revisor", "pr_base")
 CAMPOS_DECISAO = ("etapa", "decisao", "alternativas", "motivo", "custo_aceito", "papel", "aprovado_por",
                   "fontes", "trace", "em", "concedidas")
 TENTATIVAS_PADRAO = 3
@@ -202,13 +202,16 @@ def validar_comando(item, rotulo, campos):
 def config_gates(raiz, base_sha, bootstrap, conhecidos):
     dados = ler_json(ler_versionado(raiz, base_sha, ".puck/gates.json", bootstrap), ".puck/gates.json")
     exigir(isinstance(dados, dict) and set(dados) == {"versao_esquema", "testes", "extras",
-           "revisores_criticos", "politica_classificacao"}, "gates.json: chaves inválidas")
+           "revisores_criticos", "politica_classificacao", "checks"}, "gates.json: chaves inválidas")
     exigir(type(dados["versao_esquema"]) is int and dados["versao_esquema"] == 1, "gates.json: versão")
     validar_comando(dados["testes"], "testes", {"argv", "timeout_s"})
     revisores = dados["revisores_criticos"]
     exigir(isinstance(revisores, list) and revisores
            and all(isinstance(r, str) and r in conhecidos for r in revisores),
            "gates.json: revisores_criticos inválido")
+    checks = dados["checks"]
+    exigir(isinstance(checks, list) and checks and all(isinstance(c, str) and c.strip() for c in checks),
+           "gates.json: checks deve listar os nomes dos checks exigidos")
     politica = dados["politica_classificacao"]
     exigir(isinstance(politica, str) and politica and not politica.startswith(("/", "-"))
            and ".." not in politica.split("/"), "gates.json: politica_classificacao inválida")
@@ -404,7 +407,8 @@ def validar_estado(estado, task):
         exigir(isinstance(g, dict) and set(g) == set(CAMPOS_GATE) and g["etapa"] in ids
                and isinstance(g["gate"], str) and type(g["ok"]) is bool and type(g["pendente"]) is bool
                and isinstance(g["head"], str) and isinstance(g["arvore"], str)
-               and texto_ou_nulo(g["revisor"]), "estado: registro de gate inválido")
+               and texto_ou_nulo(g["revisor"]) and texto_ou_nulo(g["pr_base"]),
+               "estado: registro de gate inválido")
     exigir(isinstance(estado["decisoes"], list), "estado: decisões inválidas")
     for d in estado["decisoes"]:
         exigir(isinstance(d, dict) and set(d) == set(CAMPOS_DECISAO) and d["etapa"] in ids
@@ -540,14 +544,14 @@ def ler_plano(raiz, task):
         raise ErroFluxo(f"plano ausente ou ilegível: .contexto/{task}-plano.json") from erro
 
 
-def consultar_gh(raiz, *args):
+def consultar_gh(raiz, *args, prazo=60):
     """(código, stdout, stderr) do gh encontrado em PATH absoluto."""
     caminho = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(p))
     gh = shutil.which("gh", path=caminho)
     exigir(gh, "gh não encontrado")
     try:
         r = subprocess.run([gh, *args], cwd=raiz, env=ambiente_usuario(), stdin=subprocess.DEVNULL,
-                           capture_output=True, timeout=60)
+                           capture_output=True, timeout=prazo)
     except (OSError, subprocess.SubprocessError) as erro:
         raise ErroFluxo(f"gh falhou: {erro}") from erro
     return r.returncode, r.stdout, r.stderr.decode("utf-8", errors="replace")
@@ -739,11 +743,13 @@ def concluir(args):
         falta = pendencia_parecer(estado, config, head)
         if falta:
             raise Recusa(falta)
-        codigo, saida, erro = consultar_gh(raiz, "pr", "view", str(estado["pr"]), "--json", "state,headRefOid")
+        codigo, saida, erro = consultar_gh(raiz, "pr", "view", str(estado["pr"]), "--json",
+                                           "state,headRefOid,baseRefName")
         exigir(codigo == 0, f"gh pr view falhou: {erro[:300]}")
         pr = ler_json(saida, "gh pr view")
-        if not isinstance(pr, dict) or pr.get("state") != "MERGED" or pr.get("headRefOid") != head:
-            raise Recusa(f"o PR {estado['pr']} não está MERGED no commit {head[:12]}")
+        if (not isinstance(pr, dict) or pr.get("state") != "MERGED" or pr.get("headRefOid") != head
+                or pr.get("baseRefName") != estado["base"]):
+            raise Recusa(f"o PR {estado['pr']} não está MERGED em {estado['base']} no commit {head[:12]}")
         estado["status"] = "concluida"
         gravar(pasta, estado)
     print(f"tarefa {estado['task_id']} concluída")
