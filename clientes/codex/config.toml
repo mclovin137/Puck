@@ -100,4 +100,3 @@ config_file = "agents/mr_robot.toml"
 [agents.mcqueen]
 description = "Analista consultivo de desempenho de sistema e de dados: CPU, memória, I/O, concorrência, consultas, índices e transações (SQL/NoSQL). Baseia recomendações em evidências. Não implementa, não altera schema/dados nem executa benchmarks ou varreduras externas por rotina."
 config_file = "agents/mcqueen.toml"
-
