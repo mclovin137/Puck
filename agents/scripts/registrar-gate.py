@@ -114,34 +114,40 @@ def gate_escopo(ctx):
     return not fora
 
 
+def situacao_check(item):
+    """pass, pending ou fail de um item do statusCheckRollup; só SUCCESS é pass."""
+    tipo = item.get("__typename") if isinstance(item, dict) else None
+    if tipo == "CheckRun" and isinstance(item.get("status"), str):
+        if item["status"] != "COMPLETED":
+            return "pending"
+        return "pass" if item.get("conclusion") == "SUCCESS" else "fail"
+    if tipo == "StatusContext" and isinstance(item.get("state"), str):
+        if item["state"] in ("PENDING", "EXPECTED"):
+            return "pending"
+        return "pass" if item["state"] == "SUCCESS" else "fail"
+    raise ErroFluxo("gh pr view: check em formato desconhecido")
+
+
 def gate_ci(ctx):
     raiz, head = ctx["raiz"], ctx["registro"]["head"]
-    argv = ["gh", "pr", "view", "--json", "number,headRefOid,state"]
+    # Uma única consulta: head, estado e checks saem da mesma resposta (funciona no gh 2.46).
+    argv = ["gh", "pr", "view", "--json", "number,headRefOid,state,statusCheckRollup"]
     codigo, saida, erro = fluxo.consultar_gh(raiz, *argv[1:])
     exigir(codigo == 0, f"gh pr view falhou: {erro[:300]}")
     pr = fluxo.ler_json(saida, "gh pr view")
-    exigir(isinstance(pr, dict) and type(pr.get("number")) is int, "gh pr view: resposta inesperada")
-    ctx["registro"].update(argv=argv, espera="interno", codigo_saida=codigo)
+    exigir(isinstance(pr, dict) and type(pr.get("number")) is int
+           and isinstance(pr.get("statusCheckRollup"), list), "gh pr view: resposta inesperada")
+    ctx["registro"].update(argv=argv, espera="interno", codigo_saida=codigo,
+                           saida_sha256=hashlib.sha256(saida).hexdigest())
     if pr.get("headRefOid") != head or pr.get("state") != "OPEN":
         print(f"PR {pr['number']}: precisa estar OPEN com head {head[:12]}")
         return False
-    codigo, saida, erro = fluxo.consultar_gh(raiz, "pr", "checks", "--json", "name,bucket")
-    if codigo == 1 and not saida.strip() and "no checks reported" in erro:
-        checks = []
-    else:
-        exigir(codigo in (0, 1, 8) and saida.strip(),
-               f"gh pr checks falhou (exige gh com `pr checks --json`): {erro[:300]}")
-        checks = fluxo.ler_json(saida, "gh pr checks")
-        exigir(isinstance(checks, list) and all(isinstance(c, dict) and isinstance(c.get("bucket"), str)
-               for c in checks), "gh pr checks: resposta inesperada")
-        exigir(codigo == 0 or any(c["bucket"] != "pass" for c in checks), "gh pr checks: código contraditório")
-    ctx["registro"].update(codigo_saida=codigo, saida_sha256=hashlib.sha256(saida).hexdigest())
+    situacoes = [situacao_check(c) for c in pr["statusCheckRollup"]]
     ctx["mudancas"]["pr"] = pr["number"]
-    buckets = [c["bucket"] for c in checks]
-    print(f"PR {pr['number']}: {len(buckets)} check(s) " + ", ".join(sorted(set(buckets))))
-    if "pending" in buckets:
+    print(f"PR {pr['number']}: {len(situacoes)} check(s) " + ", ".join(sorted(set(situacoes))))
+    if "pending" in situacoes:
         return None
-    return bool(buckets) and all(b == "pass" for b in buckets)
+    return bool(situacoes) and all(s == "pass" for s in situacoes)
 
 
 def linha_unica(linhas, chave):

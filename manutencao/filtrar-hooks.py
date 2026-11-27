@@ -20,6 +20,7 @@ SCRIPTS = {
     "hooks/guarda-push-gitleaks.sh": "",
     "hooks/guarda-acionamento-pentest.sh": "",
     "hooks/guarda-escrita-papel.py": "",
+    "hooks/guarda-gate.py": "",
     "scripts/alerta-sessao-longa.py": "",
     "scripts/documentar-projeto.py": r" --cliente (?:claude|codex)",
 }

@@ -18,7 +18,7 @@ As skills descrevem as etapas em texto, e cumprir depende de o modelo obedecer. 
 - **D7 Parecer preso ao commit.** Vale o último parecer de cada revisor no HEAD; todos ok e obrigatórios presentes.
 - **D8 Merge.** O agente só mescla tarefa com base `dev`, na etapa `integrar`. Base `main`/`master` e promoção são mescladas pelo dono na interface do GitHub; a `fechar-versao` muda no PR 4.
 
-No PR 1 existem estado, gates e validação (D2 a D4, D6, D7). Nenhum hook bloqueia nada: D1, D5 e D8 só passam a valer a partir dos PRs 2 e 4.
+O PR 1 trouxe estado, gates e validação (D2 a D4, D6, D7). O PR 2 traz o `guarda-gate` (D1, D5 e a parte de bloqueio de D8); a `fechar-versao` muda no PR 4.
 
 ## Cortes aceitos
 
@@ -46,11 +46,13 @@ Onde o brief não fechava a regra, vale a opção mais restritiva:
 - Caminho sensível no diff força nível crítico e precisa estar literal no plano. `agents.md`, `claude.md`, `.claude/` e `.codex/` são sensíveis em qualquer pasta; os demais prefixos, a partir da raiz.
 - Código 126, 127 ou término por sinal é erro, não reprovação. Check `skipping` não é `pass`.
 - O registro de decisão guarda também `em` e `concedidas`.
+- `guarda-gate`: lexer próprio em vez de `shlex`, para ver substituições de comando e tratar heredoc como dado; a ativação considera também os destinos de `cd`; PR a partir de `dev`, `main`, `master` ou HEAD destacado é negado, inclusive o de promoção; sem tarefa, `--base` é obrigatória; o merge exige também os gates de árvore; comando ilegível com push, `gh pr`, `.puck` ou nome de desligamento é negado.
+- `apply_patch` não entra no matcher do Codex enquanto o payload real não for confirmado.
 
 ## Consequências e limites
 
 - Cada gate exige commit antes; correção depois da revisão pede nova rodada (custo de tokens aceito).
-- A `ci-rapida` exige um `gh` com `pr checks --json`; o 2.46.0 não tem, e o gate sai com erro.
+- A `ci-rapida` lê `statusCheckRollup` (o `gh` 2.46 não tem `pr checks --json`): só `SUCCESS` é aprovação, e uma execução antiga que falhou e continue na lista também reprova.
 - Em sistema de arquivos sem permissões POSIX (por exemplo `/mnt/c` sem `metadata`), 0700 e 0600 não têm efeito.
 - O estado não é assinado: quem escreve no disco pode alterá-lo. `--aprovado-por` é declaração, não prova. TTY falso passa pelo `decidir`.
 - Sem migração de dados. Voltar é reinstalar a tag anterior; o estado em `.puck/estado/` pode ser apagado pelo dono.

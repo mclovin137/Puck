@@ -215,6 +215,22 @@ class CiRapidaTest(base.Repo):
         self.assertEqual(self.estado()["pr"], 7)
         self.avancar()
 
+    def test_status_context_e_formato_desconhecido(self):
+        self.ate_entregar()
+        contexto = lambda estado: {"__typename": "StatusContext", "context": "s", "state": estado}
+        run = lambda status, fim: {"__typename": "CheckRun", "name": "r", "status": status, "conclusion": fim}
+        for esperado, rollup in ((3, [contexto("PENDING")]), (3, [contexto("EXPECTED")]),
+                                 (3, [run("QUEUED", "")]), (1, [contexto("FAILURE")]), (1, [contexto("ERROR")]),
+                                 (1, [run("COMPLETED", "NEUTRAL")]), (1, [run("COMPLETED", "CANCELLED")]),
+                                 (2, [{"__typename": "Outro"}]), (2, ["x"]), (2, {}),
+                                 (0, [contexto("SUCCESS"), run("COMPLETED", "SUCCESS")])):
+            with self.subTest(rollup=rollup):
+                estado = self.estado()
+                estado["tentativas"] = {}
+                self.arquivo_estado().write_text(json.dumps(estado))
+                self.gh(rollup=rollup)
+                self.gate("ci-rapida", codigo=esperado)
+
     def test_gh_com_erro_ou_ausente(self):
         self.ate_entregar()
         self.gh()
