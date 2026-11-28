@@ -48,6 +48,9 @@ PLACEHOLDERS = {"tbd", "todo", "lacuna", "nome", "definir", "a definir", "penden
                 "nenhum", "n a", "na", "x", "xx", "xxx"}
 SEPARADORES = {"e", "and"}
 MARCAS = re.compile(r"`+|<!--")
+# Ponto de abreviação num nome: Mr., Dr., Dra., Sr., Sra. ou inicial maiúscula, antes de espaço.
+ABREVIACAO = re.compile(r"(?<![^\W\d_])(Mr|Dr|Dra|Sr|Sra|[^\W\d_])\.(?=\s)")
+MENCAO = re.compile(r"(?<![\w-])RN?F-[0-9]{3}(?![\w-])")
 CABECALHO = re.compile(r" {0,3}(#{1,6})(?:\s+(.*))?\Z")
 CANDIDATO = re.compile(r"rn?f(?![^\W\d_])", re.I)
 REQUISITO = re.compile(r"(RN?F-[0-9]{3})\s+\S")
@@ -316,6 +319,20 @@ def _parece_requisito(titulo):
     return CANDIDATO.match(inicio) or PARECE_REQUISITO.search(inicio) or PARECE_REQUISITO.search(limpo(titulo))
 
 
+def _mencoes(titulo):
+    """IDs de um título que só menciona requisitos; None se não houver menção ou se parecer definição."""
+    achados = list(MENCAO.finditer(titulo))
+    if not achados:
+        return None
+    inicio = limpo(unicodedata.normalize("NFKC", titulo[:LIMITE_NOME]))
+    posicao = DECORACAO.match(inicio).end()
+    if (CANDIDATO.match(inicio, posicao) or DEFINICAO.match(inicio, posicao)
+            or not re.search(r"[^\W\d_]{2}", titulo[:achados[0].start()])
+            or _parece_requisito(MENCAO.sub(" ", titulo))):
+        return None
+    return {a[0] for a in achados}
+
+
 def _definicoes_disfarcadas(doc, requisitos, donas):
     """Reprova item ou parágrafo que pareça definir RF/RNF sem o '### RF-001 nome'.
 
@@ -379,11 +396,14 @@ def _campo_do_requisito(doc, ident, cabecalho, bloco):
 def _requisitos_do_prd(doc, obrigatorias):
     """Devolve {ID: linha do ###} dos requisitos bem formados e na seção certa."""
     donas = {l.numero: nome for nome, (_, corpo) in obrigatorias.items() for l in corpo}
-    requisitos, vistos, atual, blocos = {}, set(), None, []
+    requisitos, vistos, atual, blocos, mencoes = {}, set(), None, [], []
     for linha in doc.linhas:
         if 0 < linha.nivel <= 3:
             atual = None
-        if linha.nivel and _parece_requisito(linha.titulo):
+        citados = _mencoes(linha.titulo) if linha.nivel else None
+        if citados:
+            mencoes.append((linha, citados))
+        if linha.nivel and not citados and _parece_requisito(linha.titulo):
             achado = REQUISITO.match(linha.titulo)
             if linha.nivel != 3 or not achado:
                 doc.falha(linha.numero, "requisito-malformado",
@@ -404,6 +424,10 @@ def _requisitos_do_prd(doc, obrigatorias):
             atual.append(linha)
     for ident, numero, bloco in blocos:
         _campo_do_requisito(doc, ident, numero, bloco)
+    for linha, citados in mencoes:  # só aqui: o ID pode ser definido depois do título
+        if not citados <= requisitos.keys():
+            doc.falha(linha.numero, "requisito-malformado",
+                      f"título cita requisito não definido: {trecho(linha.titulo)}")
     _definicoes_disfarcadas(doc, requisitos, donas)
     return requisitos
 
@@ -448,6 +472,18 @@ def caminho_do_prd(raiz, doc):
     except (OSError, ValueError, RuntimeError):
         doc.falha(numero, "prd",
                   f"PRD deve ser arquivo legível, relativo à raiz e sem symlink: {trecho(valor)}")
+        return None
+    return str(PurePosixPath(valor))
+
+
+def prd_declarado(arquivo, conteudo):
+    """Caminho da única linha `PRD:` do preâmbulo, sem tocar no disco; None se ausente ou recusado."""
+    doc = Documento(arquivo, conteudo)
+    valores = [v for l in preambulo(doc.linhas) if (v := l.valor("PRD")) is not None]
+    if len(valores) != 1:
+        return None
+    valor = valores[0]
+    if not valor or valor.startswith("/") or "\\" in valor or "\0" in valor or ".." in valor.split("/"):
         return None
     return str(PurePosixPath(valor))
 
@@ -569,6 +605,7 @@ def _nome(parte):
         return None
     nome = limpo(unicodedata.normalize("NFKC", parte))
     nome = "".join(c for c in nome if c not in "*_`~@").strip(" .:!?\"'()[]")
+    nome = ABREVIACAO.sub(lambda a: a[1] if len(a[1]) > 1 or a[1].isupper() else a[0], nome)
     if not nome or not all(c in " -'’" or c.isalpha() and unicodedata.name(c, "").startswith("LATIN")
                            for c in nome):
         return None

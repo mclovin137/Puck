@@ -1,0 +1,10 @@
+{
+  "versao_esquema": 1,
+  "nome": "planejamento",
+  "etapas": [
+    {"id": "planejar", "papel": "sherlock", "skill": "gerar-prd", "gates": ["cards-validos", "rastreabilidade"], "autor": true},
+    {"id": "entregar", "papel": "oraculo", "skill": "entregar-tarefa", "gates": ["ci-rapida"], "permite": ["push", "pr-create"]},
+    {"id": "revisar", "papeis": ["neo", "patrick-jane", "yoda"], "gates": ["parecer-sem-bloqueante"], "permite": ["push", "pr-create"]},
+    {"id": "integrar", "papel": "oraculo", "gates": [], "permite": ["push", "pr-create", "pr-merge"]}
+  ]
+}

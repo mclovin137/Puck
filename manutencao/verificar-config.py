@@ -19,6 +19,8 @@ REGRAS_CRITICAS = (
     "clientes/**", "manutencao/*.sh", "manutencao/*.py", "infra/**", "agents/scripts/gateway-*.py",
     "agents/scripts/fluxo.py", "agents/scripts/registrar-gate.py", "agents/scripts/validar-plano.py",
     "agents/scripts/docflow.py", "agents/hooks/guarda-ficha-delegacao.py", "agents/fluxos/*",
+    "agents/scripts/especificacao.py", "agents/scripts/validar-prd.py", "agents/scripts/validar-card.py",
+    "agents/scripts/verificar-rastreabilidade.py",
 )
 # Exceção de segurança (rules.md#esforço-modelos-e-custo): somente Neo e Mr. Robot (pentest) podem usar high.
 HIGH_EFFORT_ALLOWED = {"clientes/codex/agents/neo.toml", "clientes/claude/agents/neo.md",
