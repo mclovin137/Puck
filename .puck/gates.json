@@ -1,0 +1,15 @@
+{
+  "versao_esquema": 1,
+  "testes": {
+    "argv": ["python3", "-B", "-m", "unittest", "discover", "-s", "agents/scripts/tests"],
+    "timeout_s": 900
+  },
+  "extras": {
+    "implementar": [
+      {"id": "config", "argv": ["python3", "-B", "manutencao/verificar-config.py"], "timeout_s": 300}
+    ]
+  },
+  "revisores_criticos": ["neo"],
+  "politica_classificacao": "manutencao/politica-classificacao.json",
+  "checks": ["testes-e-segredos"]
+}
