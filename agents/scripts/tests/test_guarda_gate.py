@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import unittest
@@ -621,6 +622,114 @@ class RegressaoNeoRodada2Test(Guarda):
                 self.nega(comando)
 
 
+class OutrasFerramentasDeShellTest(Guarda):
+    """v1.7.1 M1: Monitor e PowerShell executam comandos e passam pelas mesmas regras do Bash."""
+
+    bootstrap = True  # permite voltar a dev, sem gates.json, para o caso não ativado
+
+    def entradas(self, comando):
+        return (("Monitor", {"command": comando, "description": "x", "timeout_ms": 1000, "persistent": False}),
+                ("PowerShell", {"command": comando}))
+
+    def test_push_nao_permitido_negado(self):
+        for comando in ("git push -f origin feat/x", "git push origin HEAD:dev", "gh pr merge --admin"):
+            for ferramenta, entrada in self.entradas(comando):
+                with self.subTest(ferramenta=ferramenta, comando=comando):
+                    r = self.hook(ferramenta, entrada)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertIn("BLOQUEADO (guarda-gate)", r.stderr)
+
+    def test_comando_comum_e_push_permitido_passam(self):
+        for comando in ("git status", "git push origin feat/x"):
+            for ferramenta, entrada in self.entradas(comando):
+                with self.subTest(ferramenta=ferramenta, comando=comando):
+                    r = self.hook(ferramenta, entrada)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_monitor_sem_comando_passa(self):
+        entrada = {"ws": {"url": "wss://example.invalid/eventos"}, "description": "x", "timeout_ms": 1000,
+                   "persistent": False}
+        r = self.hook("Monitor", entrada)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_repositorio_nao_ativado_passa(self):
+        self.git("switch", "-q", "dev")
+        for ferramenta, entrada in self.entradas("git push -f origin dev"):
+            with self.subTest(ferramenta):
+                r = self.hook(ferramenta, entrada)
+                self.assertEqual(r.returncode, 0, r.stderr)
+
+
+MANUTENCAO = ("instalar.sh", "exportar.sh", "sincronizar-diario.sh")
+
+
+class ScriptsDeManutencaoTest(Guarda):
+    """v1.7.1 M2: o agente não executa os scripts que trocam a configuração instalada."""
+
+    bootstrap = True  # permite voltar a dev, sem gates.json, para o caso não ativado
+
+    def setUp(self):
+        super().setUp()
+        for script in (*(f"manutencao/{n}" for n in MANUTENCAO), "manutencao/outro.sh", "scripts/instalar.sh"):
+            self.escrever(script, "#!/bin/sh\nexit 0\n")
+            (self.repo / script).chmod(0o755)
+
+    def execucoes(self, script):
+        x = f"manutencao/{script}"
+        absoluto = self.repo / x
+        return (x, f"./{x}", str(absoluto), f"bash {x}", f"sh -x {x}", f"bash ./{x}", f"bash {absoluto}",
+                f"source {x}", f". {x}", f". ./{x}", f"env {x}", f"env ./{x}", f"env bash {x}",
+                f"cd manutencao && ./{script}", f"cd manutencao && bash {script}", f"bash < {x}",
+                f"cat {x} | bash")
+
+    def test_execucao_negada(self):
+        for script in MANUTENCAO:
+            for comando in self.execucoes(script):
+                with self.subTest(comando):
+                    self.nega(comando)
+
+    def test_caminho_real_por_symlink_e_pasta_atual(self):
+        for script in MANUTENCAO:
+            dentro, fora = self.repo / f"atalho-{script}", self.tmp / f"fora-{script}"
+            dentro.symlink_to(self.repo / "manutencao" / script)
+            fora.symlink_to(self.repo / "manutencao" / script)
+            for comando in (f"./{dentro.name}", f"bash {dentro.name}", f"bash {fora}", str(fora)):
+                with self.subTest(comando):
+                    self.nega(comando)
+            for comando in (f"./{script}", f"bash {script}"):
+                with self.subTest(comando=comando, cwd="manutencao"):
+                    self.nega(comando, cwd=self.repo / "manutencao")
+        (self.repo / "pasta").symlink_to(self.repo / "manutencao")
+        self.nega("bash pasta/instalar.sh")
+
+    def test_demais_ferramentas_de_shell(self):
+        for ferramenta in ("Monitor", "PowerShell"):
+            with self.subTest(ferramenta):
+                r = self.hook(ferramenta, {"command": "bash manutencao/instalar.sh"})
+                self.assertEqual(r.returncode, 2, r.stderr)
+
+    def test_leitura_edicao_e_outros_scripts_passam(self):
+        for script in MANUTENCAO:
+            x = f"manutencao/{script}"
+            for comando in (f"cat {x}", f"grep -n exit {x}", f"git diff -- {x}", f"git add {x}"):
+                with self.subTest(comando):
+                    self.passa(comando)
+            for ferramenta in ("Write", "Edit", "MultiEdit"):
+                with self.subTest(script=script, ferramenta=ferramenta):
+                    self.assertEqual(self.escrita(self.repo / x, ferramenta=ferramenta), 0)
+        for comando in ("ls manutencao", "bash manutencao/outro.sh", "bash scripts/instalar.sh",
+                        "python3 manutencao/verificar-config.py"):
+            with self.subTest(comando):
+                self.passa(comando)
+
+    def test_repositorio_nao_ativado_passa(self):
+        self.git("switch", "-q", "dev")
+        for script in MANUTENCAO:
+            for comando in self.execucoes(script):
+                with self.subTest(comando):
+                    self.passa(comando)
+
+
 class RegistroTest(unittest.TestCase):
     def grupos(self, arquivo):
         dados = json.loads((ROOT / arquivo).read_text(encoding="utf-8"))
@@ -628,9 +737,24 @@ class RegistroTest(unittest.TestCase):
                 if h["command"] == COMANDO]
 
     def test_registrado_nos_dois_clientes(self):
-        self.assertEqual(self.grupos("clientes/claude/settings.json"),
-                         [("Bash|Write|Edit|MultiEdit|NotebookEdit", 10)])
+        claude = [(sorted(m.split("|")), t) for m, t in self.grupos("clientes/claude/settings.json")]
+        self.assertEqual(claude, [(sorted(["Bash", "Monitor", "PowerShell", "Write", "Edit", "MultiEdit",
+                                           "NotebookEdit"]), 10)])
         self.assertEqual(self.grupos("clientes/codex/hooks.json"), [("^Bash$", 10)])
+
+    def test_paridade_dos_matchers_de_shell_no_claude(self):  # v1.7.1 M1
+        dados = json.loads((ROOT / "clientes/claude/settings.json").read_text(encoding="utf-8"))
+        for guarda in ("guarda-gate.py", "guarda-push-gitleaks.sh", "guarda-acionamento-pentest.sh"):
+            matchers = [g["matcher"] for g in dados["hooks"]["PreToolUse"] for h in g["hooks"]
+                        if h["command"].endswith(f"/.agents/hooks/{guarda}")]
+
+            def cobre(ferramenta):
+                return any(m in ("", "*") or re.fullmatch(m, ferramenta) for m in matchers)
+
+            self.assertTrue(cobre("Bash"), guarda)
+            for ferramenta in ("Monitor", "PowerShell"):
+                with self.subTest(guarda=guarda, ferramenta=ferramenta):
+                    self.assertTrue(cobre(ferramenta), matchers)
 
     def test_scripts_e_fluxos_do_gate_sao_criticos(self):
         politica = json.loads((ROOT / "manutencao/politica-classificacao.json").read_text())["regras"]
