@@ -109,6 +109,7 @@ class Base(unittest.TestCase):
         if na_linha is not None:
             self.assertIn(na_linha, [e["linha"] for e in dados["erros"]], dados)
             self.assertIn(str(na_linha), achados, texto.stdout)
+        return dados["erros"]
 
     def erro_de_entrada(self, alvo=ALVO):
         texto = self.cli(alvo=alvo)
@@ -360,6 +361,25 @@ class EndurecimentoTest(Base):
 
     def test_nomes_marcados_e_diferentes_sao_aceitos(self):
         self.aceita(self.responsaveis("**Severino**, @Jarvis", "Patrick Jane, João d'Ávila, Zima-Blue."))
+
+    def test_ponto_de_abreviacao_e_aceito(self):
+        for revisa in ("Mr. Robot", "Dr. Silva", "Dra. Ana", "Sr. Souza", "Sra. Lima", "J. Silva",
+                       "Ana B. Costa", "Neo, **Mr. Robot**."):
+            with self.subTest(revisa=revisa):
+                self.aceita(self.responsaveis("Severino", revisa))
+
+    def test_ponto_de_abreviacao_nao_disfarca_o_mesmo_nome(self):
+        for implementa, revisa in (("Mr. Robot", "Mr Robot"), ("Mr. Robot", "mr-robot"),
+                                   ("mr-robot", "Mr. Robot")):
+            with self.subTest(implementa=implementa, revisa=revisa):
+                erros = self.reprova(self.responsaveis(implementa, revisa))
+                self.assertEqual(["quem implementa não pode revisar"], [e["mensagem"] for e in erros])
+
+    def test_ponto_fora_de_abreviacao_continua_invalido(self):
+        for revisa in ("Ana. Bia", "Mr.Robot", "j. Silva", "Ana B.Costa", "Robot Mr.. Bia",
+                       "Senhor. Silva"):
+            with self.subTest(revisa=revisa):
+                self.reprova(self.responsaveis("Severino", revisa))
 
     def test_outra_linha_em_responsaveis(self):
         self.reprova(secao("Responsáveis", "Implementa: Severino\nRevisa: Neo\n- Severino"))

@@ -1,3 +1,4 @@
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -302,6 +303,33 @@ class CoberturaTest(Base):
         self.gravar(f"{CARDS}/T-001.md", card(1, [(1, "RF-001"), (2, "RF-002"), (5, "RNF-001")]))
         self.gravar(f"{CARDS}/T-002.md", sem)
         self.reprova(f"{CARDS}/T-002.md")
+
+
+class PrdDeclaradoTest(unittest.TestCase):
+    """especificacao.prd_declarado: leitura da linha `PRD:` sem tocar no disco."""
+
+    def declarado(self, preambulo, resto="## Resumo\nx\n"):
+        spec = importlib.util.spec_from_file_location("especificacao_t", SCRIPT.parent / "especificacao.py")
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.prd_declarado("docs/cards/T-001.md", f"# T-001 [x] y\n{preambulo}\n\n{resto}")
+
+    def test_linha_unica_normalizada(self):
+        for linha_prd, esperado in (("PRD: docs/prd/a.md", "docs/prd/a.md"),
+                                    ("- PRD: docs/prd/a.md", "docs/prd/a.md"),
+                                    ("PRD: ./docs//prd/./a.md", "docs/prd/a.md"),
+                                    ("PRD: docs/outro.md", "docs/outro.md")):
+            with self.subTest(linha_prd):
+                self.assertEqual(self.declarado(linha_prd), esperado)
+
+    def test_recusas_devolvem_none(self):
+        for preambulo in ("", "PRD:", "PRD: /docs/prd/a.md", "PRD: ../a.md", "PRD: docs/prd/../a.md",
+                          "PRD: docs\\prd\\a.md", "PRD: docs/prd/a.md\nPRD: docs/prd/b.md",
+                          "    PRD: docs/prd/a.md", "```\nPRD: docs/prd/a.md\n```",
+                          "<!-- PRD: docs/prd/a.md -->"):
+            with self.subTest(preambulo):
+                self.assertIsNone(self.declarado(preambulo))
+        self.assertIsNone(self.declarado("", "## Resumo\nPRD: docs/prd/a.md\n"))
 
 
 if __name__ == "__main__":
