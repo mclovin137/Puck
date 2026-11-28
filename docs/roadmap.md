@@ -78,11 +78,11 @@ Decisão do dono de 28/11/2026: ativar sem esperar o Codex. **Até estes passos 
 3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher.
 4. [ ] Registrar o resultado aqui e fechar o item do aceite.
 
-## v1.7.1 — correções das guardas · status: em implementação, não lançado
+## v1.7.1 — correções das guardas · status: lançado (v1.7.1)
 
 - **Origem:** três achados médios do Neo sobre a v1.7.0 (M1 `Monitor`/`PowerShell` fora das guardas; M2 scripts de manutenção executáveis pelo agente; M3 gates e política sem piso crítico).
 - **Nível:** crítica; rodada curta do Neo no delta. Merge em `main` pelo dono, depois da CI e das revisões.
-- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer.
+- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também o PR 1 da v1.8.0.
 
 ## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
 
