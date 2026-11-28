@@ -33,6 +33,60 @@
       "checks": [
         "seguranca"
       ]
+    },
+    {
+      "padrao": "agents/scripts/fluxo.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/scripts/registrar-gate.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/scripts/validar-plano.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/scripts/docflow.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/hooks/guarda-ficha-delegacao.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/fluxos/*",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
     }
   ]
 }

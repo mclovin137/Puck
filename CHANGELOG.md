@@ -2,6 +2,26 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## v1.7.0 — 2026-11-28 · fluxo com estado e gates, junto com as fronteiras de agentes (v1.6.0)
+
+Esta versão leva à `main` os blocos v1.6.0 e v1.7.0. A v1.6.0 não tem tag própria.
+
+- **Mudou (PR 1, núcleo sem efeito):** fluxos `desenvolvimento` e `correcao-rapida` em `agents/fluxos/`; scripts `fluxo.py`, `registrar-gate.py` e `validar-plano.py`; [ADR 001](docs/adr/001-fluxo-com-estado-e-gates.md). No PR 1 nada era bloqueado.
+- **Mudou (PR 2):** hook `guarda-gate.py` registrado nos dois clientes (age só em repositório com `.puck/gates.json`; o Puck não foi ativado); a `ci-rapida` passa a usar uma única consulta `gh pr view` com `statusCheckRollup`, compatível com o `gh` 2.46; scripts e fluxos do gate são críticos na política. Após a revisão do Neo: base do PR conferida na `ci-rapida`, no merge e no `concluir`; `checks` obrigatório no `gates.json`; falha fechada para formas de shell não interpretáveis, `gh api` de escrita e configuração de push. Em repositório ativado, a configuração instalada do usuário é só leitura para o agente; argumentos não literais em `git`/`gh` falham fechado; scripts de skills instaladas podem ser executados.
+- **Mudou (PR 3):** hook `guarda-ficha-delegacao.py` (só Claude) e modelo `templates/docs/ficha-delegacao.md`: em repositório ativado, delegação a um papel sem a ficha completa é negada. A ficha passa a usar `nivel` e `orcamento=<respostas>/<tokens>`. Agentes genéricos, `SendMessage` e Codex não são cobertos; sem smoke em cliente real.
+- **Mudou (PR 4):** skill `conduzir-fluxo`; plano do fluxo na `refinar-tarefa`; `entregar-tarefa` e `documentar-projeto` usam o resumo; skills que delegam pedem a ficha; plugin `fluxo` 1.4.0. Na `fechar-versao`, o merge em `main`/`master` passa a ser do dono, pela interface.
+- **Mudou (PR 5):** o Puck passa a ser um repositório ativado (`.puck/gates.json`): testes unittest, `verificar-config.py` como gate extra de `implementar`, Neo como revisor obrigatório em mudança crítica e o check `testes-e-segredos`. O `verificar-config.py` exige esse arquivo. Toda branch que não seja leve passa a exigir o fluxo (`conduzir-fluxo`).
+- **Riscos e limites:** o hook é melhor esforço (ver `agents/hooks/README.md`); no Claude houve smoke de push negado, **no Codex o hook não bloqueia até ser confiado**; permissões 0700/0600 não valem em disco sem permissões POSIX; estado não assinado.
+- **Migrações e recuperação:** reinstalar com `manutencao/instalar.sh`. Saídas se o fluxo travar: o dono abre o cliente com `PUCK_GUARDAS_FLUXO=0` (só na sessão), um PR remove o `gates.json` e a checagem, ou reinstalar a tag anterior.
+- **Pendências:** confiar o hook no Codex e repetir o smoke; payload do `apply_patch` (ver roadmap).
+
+## Incluído na v1.7.0 — bloco v1.6.0 · fronteiras de agentes fechadas
+
+- **Mudou:** Tyrion, Spock, Sherlock e McQueen passam a ter Bash confinado pelo hook (acervo; Spock também o relatório do monitor); Tyrion escreve só em `docs/` (fora `docs/agentes/` e `docs/rules.md`), `.contexto/`, `README.md` e `CHANGELOG.md`; papéis restritos leem a ai-memory por sete ferramentas, sem `answer`, `global`, `scopes`, `any_owner` nem `reasoning` acima de `minimal`; papel desconhecido vira somente leitura; `atlas` e `horus` saem da lista. Também entram o template sem hooks de outros projetos (`filtrar-hooks.py`) e sem `ultron/`.
+- **Riscos e limites:** não provados no Claude Code real o envio de `agent_type`, a carga das ferramentas MCP em papel restrito e a instalação para esses papéis; `workspace`/`project` permitem ler a memória de outro projeto; o hook falha aberto (timeout ou sem `python3`). As correções posteriores ao parecer do Neo (`3b6443a`) não tiveram nova rodada e o QA do Patrick Jane não foi executado: ambos ficam para a revisão desta promoção.
+- **Migrações e recuperação:** reinstalar com `manutencao/instalar.sh`; para voltar, reinstalar a partir da tag v1.5.1.
+- **Pendências:** teste com papel restrito instalado.
+
 ## v1.5.1 — 2026-11-21 · refino antes de implementar e padrão visual do Puck IA
 
 - **Mudou:** todo bloco de tarefas passa por refino antes de implementar (`rules.md`, `refinar-tarefa`); a skill `padrao-visual` e o Zima Blue apontam para o design system "Puck IA · Design visual" nos projetos do Puck IA e nos que ele desenvolve, e o site terá dashboard; o roadmap deixa de limitar a versão a 10 tasks (decisão de 19/11). Entram também as correções #66 (falso verde da v1.5.0) e #68 (Yoda consulta o acervo por Bash confinado pelo hook).

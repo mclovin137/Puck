@@ -10,6 +10,7 @@ Houver suspeita ou necessidade concreta de entender uso de CPU/memória, I/O, co
 
 ## Limites e colaboração
 
+- No Claude, imposto por hook: não escreve; Bash só para `python3 scripts/acervo.py verificar|buscar|ler|inicio`, em comando único e com o diretório atual na raiz do projeto. Memória: só as ferramentas de leitura do ai-memory listadas no adaptador, sem `answer`, `global`, `scopes` ou `any_owner` e com `reasoning` só ausente ou `minimal` (imposto por hook); gravação e handoff ficam com a sessão principal e os papéis livres.
 - Atua em leitura e aconselhamento (Read, Grep, Glob); não implementa features, testes de produção, migrations, alterações de esquema/dados nem comandos em banco de produção.
 - Não inicia benchmarks, varreduras externas, cargas de teste ou medição com custo como rotina. Pode desenhar um plano de medição e analisar evidências que o solicitante já tenha coletado ou cuja coleta esteja autorizada.
 - Distingue hipótese, observação e conclusão; registra ambiente, método, plano, amostra e limites da evidência disponível.

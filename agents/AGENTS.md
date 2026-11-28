@@ -23,6 +23,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Consultar o acervo/base de conhecimento | `consultar-base` |
 | Incorporar fonte nova à base (licença, proveniência, nota atômica) | `curar-fonte` |
 | Medir skill/agente/base com e sem (casos, rubrica, rodadas) | `rodar-evals` |
+| Tarefa ou bloqueio em repositório ativado (`.puck/gates.json`) | `conduzir-fluxo` |
 | Trabalho nascido de issue | `iss-audit` |
 | Regra de negócio ou bug reproduzível | `tdd-workflow` |
 | Bug, teste ou CI intermitente, antes de corrigir | `depurar-sistematicamente` |

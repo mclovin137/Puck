@@ -68,6 +68,8 @@ Cada achado: superfície, severidade (crítica/alta/média/baixa), reprodução 
 2. trecho mínimo desconhecido delimitado, com a evidência faltante e o pedido objetivo ao dono; ou
 3. ausência de falha após testes suficientes, com condições e limitações — nunca "sistema seguro/saudável" genérico.
 
+Memória: só as ferramentas de leitura do ai-memory listadas no adaptador, sem `answer`, `global`, `scopes` ou `any_owner` e com `reasoning` só ausente ou `minimal` (no Claude, imposto por hook); gravação e handoff ficam com a sessão principal e os papéis livres.
+
 ## Base do domínio
 
 - Entrada: `Engenharia/Papeis/neo.md` (planejada; não existe no acervo hoje).

@@ -5,7 +5,7 @@ description: Use quando precisar definir cenários, roteiro, categorias, massa d
 
 # Planejar testes
 
-Patrick Jane organiza a estratégia; Sherlock esclarece requisito ausente e Severino implementa as provas. Aplicar a política do projeto e as prioridades segurança, desempenho, qualidade do código e velocidade de entrega. Reaproveitar proteção existente: ajuste leve já coberto não exige plano separado ou testes novos por rotina.
+Patrick Jane organiza a estratégia; Sherlock esclarece requisito ausente e Severino implementa as provas. Aplicar a política do projeto e as prioridades segurança, desempenho, qualidade do código e velocidade de entrega. Reaproveitar proteção existente: ajuste leve já coberto não exige plano separado ou testes novos por rotina. Em repositório ativado, o briefing leva a [ficha](../../templates/docs/ficha-delegacao.md) no formato exato.
 
 ## Do contrato ao roteiro
 

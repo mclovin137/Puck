@@ -59,7 +59,7 @@ Sem achados: "nenhum achado substanciado no escopo medido", nunca "rápido" ou "
 
 ## Quem executa
 
-Revisor independente do implementador, escolhido pela superfície: **Patrick Jane** para evidência de teste e orçamento de latência; **Jarvis** para capacidade, observabilidade e operação; **Yoda** se a correção pedir mudança estrutural (cache, fila, particionamento). Sem agentes, o mesmo critério vale para a sessão principal, declarando o limite.
+Revisor independente do implementador, escolhido pela superfície: **Patrick Jane** para evidência de teste e orçamento de latência; **Jarvis** para capacidade, observabilidade e operação; **Yoda** se a correção pedir mudança estrutural (cache, fila, particionamento). Sem agentes, o mesmo critério vale para a sessão principal, declarando o limite. Em repositório ativado, o briefing leva a [ficha](../../templates/docs/ficha-delegacao.md) no formato exato.
 
 ## Proveniência
 

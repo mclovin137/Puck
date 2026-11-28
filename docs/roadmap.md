@@ -31,18 +31,173 @@ Cada bloco é uma **versão** com **tasks agrupadas por tema e risco, sem teto r
 - **Objetivo e aceite:** fundir `refinar-tarefa`+`planejar-implementacao` e `grilling`→`explorar-ideia`; novas `consultar-base`, `curar-fonte`, `rodar-evals` (`observabilidade` entrou na v1.3.0); remover os nomes `atlas` e `horus` do hook `guarda-escrita-papel` só se nenhum adaptador antigo estiver instalado ou se o hook negar por padrão papel desconhecido; limiar do `humanizer`; telemetria com nome único por skill e metas por tipo de papel.
 - **Baixos da revisão da v1.3.0 (Neo):** excluir `.contexto/.docflow` da fronteira de escrita de Yoda/Sherlock; dar a subagentes restritos um caminho para `contexto-tarefa anotar` (ou validar segredo no hook); vetos explícitos do Jarvis em redes (alvo de terceiros, produção sem autorização, carga/DoS).
 
-## v1.6.0 — fronteiras de agentes fechadas · status: planejado (refinado em 21/11/2026)
+## v1.6.0 — fronteiras de agentes fechadas · status: lançado na v1.7.0, sem tag própria (refinado em 21/11/2026)
+
+- **Decisões de 27/11/2026 (prevalecem sobre o texto abaixo):** Tyrion escreve só em `docs/` (exceto `docs/agentes/` e `docs/rules.md`), `.contexto/`, `README.md` e `CHANGELOG.md`; acervo por papel; restritos sem `answer`/`global`/`scopes`/`any_owner` e com `reasoning` só `minimal` na memória; `ToolSearch` não liberado; teste com papel restrito instalado pendente.
 
 Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra o repositório, em 21/11/2026, e pendência da v1.4.0 sobre `atlas`/`horus`. Nível: **crítica** (hook e configuração de agentes). Dono da implementação: Severino; revisão independente: Neo; teste de prontidão do brief com um Severino novo, só leitura, antes de codar.
 
 - **Objetivo e aceite:** fechar as três divergências de segurança entre o plano e o Puck. (1) **Tyrion** ganha Bash confinado: só `python3 scripts/acervo.py verificar|ler|buscar` (comando único, sem metacaracteres de shell, mesma checagem de cwd e de `scripts/acervo.py` regular do Yoda; detalhes nas decisões abaixo) e o adaptador passa a listar `Bash`. (2) **Spock** deixa de ter Bash livre: só `python3 <HOME>/.agents/scripts/monitor-tokens.py --somente-relatorio` com `--json` e `--dias N` opcionais (N de 1 a 90), sem metacaracteres; o hook deixa de tratá-lo como Bash livre. (3) **Papel desconhecido**: `agent_type` presente e fora da lista de papéis conhecidos passa a ser tratado como somente leitura (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `TodoWrite`); Write, Edit, Bash, Skill, Agent, MCP e o resto são negados, o que mantém o uso de agente genérico para busca e fecha o desvio por agente livre; `atlas` e `horus` saem da lista (viram desconhecidos) e o fail-closed de payload quebrado passa a valer também para tipo desconhecido. Sessão principal (sem `agent_type`) continua sem decisão do hook.
 - **Papéis conhecidos e livres (sem restrição nova):** `severino`, `jarvis`, `patrick-jane`, `zima-blue`, `mr-robot` e `oraculo`; restritos por fronteira: `yoda`, `neo`, `sherlock`, `mcqueen`, `tyrion`, `spock`. Lista única no hook, usada também pelo teste de paridade com `clientes/claude/agents/*.md`. Nome com prefixo de plugin e caixa diferente seguem normalizados como hoje.
-- **Ordem e dependências:** T1 refatorar Bash por papel (dicionário papel→regex e subcomandos; Yoda mantém `buscar|ler|inicio`); T2 Tyrion; T3 Spock; T4 papel desconhecido e remoção de `atlas`/`horus`; T5 adaptadores, settings e instalador; T6 documentação e CHANGELOG. T4 só depois de T2 e T3, para a lista de conhecidos estar completa.
+- **Acréscimo de 26/11/2026 (decisão do dono, depois do refino): acervo e ai-memory para todos os papéis.** Todo papel consulta o acervo do Obsidian e a memória do ai-memory. (a) **Acervo:** papéis livres já conseguem; os restritos sem Bash de acervo (Sherlock, McQueen e Spock, além do Tyrion de T2) ganham o mesmo Bash confinado do Yoda, `python3 scripts/acervo.py verificar|buscar|ler|inicio`, pela mesma regex e checagem de cwd e de script; o Neo, com Bash livre, não muda. (b) **ai-memory por MCP:** as ferramentas de leitura `mcp__ai-memory__memory_query`, `memory_recent`, `memory_read_page`, `memory_briefing`, `memory_explore`, `memory_status` e `memory_handoff_list` entram numa allowlist nominal do hook para todos os papéis restritos e no campo `tools` dos adaptadores; `mcp__*` fora dessa lista continua negado. Escrita na memória (handoff, feedback, gravação) fica com a sessão principal e os papéis livres, para que um papel restrito não grave instrução persistente. Nova task **T7**, depois de T1 e antes de T4; o teste de prontidão do brief precisa ser refeito para T7. Testes: cada ferramenta de leitura do ai-memory passa para os seis restritos; ferramenta de escrita do ai-memory, outro servidor `mcp__*` e nome parecido (`mcp__ai-memory-x__memory_query`, caixa diferente) são negados; Bash de acervo para Sherlock, McQueen e Spock com as mesmas variações negadas do Yoda; paridade entre a allowlist do hook e o `tools` dos adaptadores. Arquivos a mais: `clientes/claude/agents/sherlock.md`, `mcqueen.md`, `neo.md` e `yoda.md` (campo `tools`) e o texto dos papéis em `agents/agentes/`. No Codex, a paridade segue fora do bloco: lá o ai-memory já é configurado por ferramenta em `clientes/codex/config.toml`.
+- **Ordem e dependências:** T1 refatorar Bash por papel (dicionário papel→regex e subcomandos; Yoda mantém `buscar|ler|inicio`); T2 Tyrion; T3 Spock; T4 papel desconhecido e remoção de `atlas`/`horus`; T5 adaptadores, settings e instalador; T6 documentação e CHANGELOG; T7 acervo e ai-memory para todos os papéis (acréscimo de 26/11). T4 só depois de T2, T3 e T7, para a lista de conhecidos e a allowlist estarem completas.
 - **Arquivos:** `agents/hooks/guarda-escrita-papel.py`, `agents/scripts/tests/test_guarda_escrita_papel.py`, `clientes/claude/agents/tyrion.md` e `spock.md` (campo `tools`), `agents/agentes/tyrion.md` e `spock.md` (texto), `agents/hooks/README.md`, `docs/verificacao.md`, `docs/governanca-agentes.md`, `CHANGELOG.md`, e `manutencao/instalar.sh` só se o teste de instalação mostrar necessidade.
 - **Testes (offline, `python3 -B -m unittest discover -s agents/scripts/tests`):** para Tyrion e Spock, comando permitido passa e cada variação é negada (subcomando fora da lista, argumento extra, `;`, `&&`, `|`, `` ` ``, `$()`, redirecionamento, quebra de linha, barra invertida, `--dias` inválido, script ausente, symlink, cwd fora da raiz); para papel desconhecido, leitura passa e Write, Edit, Bash, Skill, Agent e `mcp__*` são negados, inclusive `atlas`, `horus` e `general-purpose`; sessão principal e papéis livres seguem sem restrição; payload quebrado com tipo desconhecido nega; paridade entre a lista do hook e os adaptadores; settings registra o hook; testes antigos de Neo, Yoda, Sherlock e McQueen continuam verdes sem alteração.
 - **Fora do bloco:** paridade no Codex (ADR futura sobre hooks); parsing de shell para o Bash do Neo; timeout ou `python3` ausente deixarem passar (limite do Claude Code, já documentado); tema visual 4 contra 5; Kanban global; skill `scrum-master`; perfil de skills por projeto; notas `Engenharia/Papeis/`.
 - **Decisões do teste de prontidão (21/11/2026):** (1) o Spock chama hoje `python3 ~/.agents/scripts/monitor-tokens.py --somente-relatorio --json --dias 7`, com caminho instalado: o comando permitido passa a ser `python3 <HOME>/.agents/scripts/monitor-tokens.py --somente-relatorio [--json] [--dias N]`, em que o hook compara com `os.path.expanduser("~")` (nem `~` nem `$HOME` literais, sem checagem de cwd), exige script regular sem symlink, aceita N de 1 a 90 sem zero à esquerda e nunca `--registrar-*`; testar `--dias 0`, `91`, `07` e `--dias` repetido. (2) Subcomandos do `acervo.py` do Puck IA conferidos: `verificar`, `ler`, `buscar`, `inicio`; Tyrion fica com `verificar|ler|buscar` e Yoda mantém `buscar|ler|inicio`; em projeto sem `scripts/acervo.py` o Tyrion fica sem Bash, como o Yoda. (3) O critério "testes antigos verdes" vale só para Neo, Yoda, Sherlock e McQueen; os testes de `spock`, `atlas`, `horus`, `desconhecido`, `general-purpose`, `yoda2` e `agent_type` não string são reescritos e listados no PR. (4) Estruturas: `BASH_POR_PAPEL = {papel: (regex_compilada, verificador)}` com Neo marcado como livre; `PAPEIS_LIVRES = {severino, jarvis, patrick-jane, zima-blue, mr-robot, oraculo}`; `CONHECIDOS = PAPEIS_LIVRES | set(FRONTEIRAS)`; o teste de paridade lê `clientes/claude/agents/*.md` por `glob`, extrai o `name:` do frontmatter e exige `{nomes} == CONHECIDOS - {"oraculo"}` (11 adaptadores). (5) O fail-closed por texto bruto casa `"agent_type"\s*:\s*"([^"]+)"` no payload e nega se o nome não estiver em `PAPEIS_LIVRES`; o falso positivo (payload quebrado da sessão principal que contenha o texto) fica documentado como limite. (6) `agent_type` ausente ou `null` é sessão principal; string vazia ou valor que não seja string é papel desconhecido (somente leitura), com teste. (7) `Explore`, `Plan`, `general-purpose` e `claude-code-guide` ficam somente leitura (o genérico perde Bash, Write e Skill; delegar a agente nomeado), prefixo de plugin segue normalizado como hoje (desvio possível com plugin hostil, documentado); confirmar na implementação se `claude --agent X` envia `agent_type` e, se enviar, registrar o efeito. A mensagem de negação diz "papel desconhecido; adicione-o a CONHECIDOS". (8) O instalador copia o hook e `settings.json` não muda; manter o `rm` e a checagem de sobras de `atlas`/`horus`; acrescentar teste de verificação da instalação para Tyrion e Spock; como a v1.5.1 ainda não existe, voltar é reinstalar a partir da v1.5.0. (9) `entregar-tarefa` e `fechar-versao` registram resultado com `monitor-tokens.py --registrar-resultado` pela sessão principal ou pelo Severino (sem impacto); o Spock não recebe `--registrar-*`; Stop hook, `docflow` e `sincronizar-config.sh` rodam pelo harness e não são afetados; Write do Tyrion sem fronteira de caminho e `contexto-tarefa anotar` para restritos ficam fora do bloco.
+- **Referências de reuso (Puck IA @ `101ca1d`; consulta, sem mudar o escopo refinado):** [`scripts/acervo.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/acervo.py) (T2 e T7: subcomandos liberados pelo hook) e, para a paridade no Codex que está fora do bloco, [`scripts/testar_escrita_isolada.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/testar_escrita_isolada.py).
 - **Recuperação:** sem migração. Reinstalar com `manutencao/instalar.sh`; voltar é reinstalar a partir da tag v1.5.1 (ou v1.5.0). Risco de regressão: um papel legítimo ainda não listado ficar só leitura; o teste de paridade e a lista única mitigam, e a mensagem de negação nomeia o papel e a regra.
 - **Superfícies de risco:** config de agentes e hooks (Neo, Patrick Jane). Gate: rodada do Neo no PR da implementação.
+
+## v1.7.0 a v2.0.0 — fluxo do Puck IA no Puck · status: proposto (26/11/2026)
+
+- **Objetivo:** trazer ao Puck o fluxo completo planejado para o Puck IA (criação do projeto, especificação até o card, quadro, implementação com gates, versão com estabilidade, carga, pentest, visual e evals), deixando ao Puck IA só a proxy acessada por MCP. Detalhamento, mapa dos requisitos RF01–RF26, RNF01–RNF18 e RP01–RP08 e aceite por versão em [plano-fluxo-puck-ia.md](plano-fluxo-puck-ia.md).
+- **Ordem:** depois da v1.6.0. Cada versão passa pelo refinamento do bloco antes de implementar; o plano não é o refinamento.
+- **Referências de reuso (Puck IA @ `101ca1d`):** conferir no refinamento de cada versão; vereditos e limites em [analises/reuso-puck-ia.md](analises/reuso-puck-ia.md). São candidatos a reaproveitar, não testados no Puck.
+  - **v1.7.0:** [`src/puck_ia/plano.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/plano.py), [`src/puck_ia/tree_digest.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/tree_digest.py), [`src/puck_ia/git_state.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/git_state.py), [`src/puck_ia/router/fallback.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/fallback.py).
+  - **v1.8.0:** [`.agents/skills/escrever-card/SKILL.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/.agents/skills/escrever-card/SKILL.md), [`docs/padrao-cards.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/padrao-cards.md), [`config/gestao.yaml.exemplo`](https://github.com/mclovin137/puck-ia/blob/101ca1d/config/gestao.yaml.exemplo), [`docs/arquitetura/integracao-plane.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/arquitetura/integracao-plane.md), [`scripts/plane_politica.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_politica.py), [`scripts/plane_qa.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_qa.py), [`scripts/plane_rastreio.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_rastreio.py), [`scripts/plane_contexto.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_contexto.py). Decidir MCP oficial do Plane ou fachada própria.
+  - **v1.9.0:** [`src/puck_ia/router/profile.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/profile.py), [`src/puck_ia/router/template.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/template.py), [`scripts/verificar_resultado_testes.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_resultado_testes.py), [`.github/workflows/ci-completa.yml`](https://github.com/mclovin137/puck-ia/blob/101ca1d/.github/workflows/ci-completa.yml), [`scripts/verificar_merges_pr.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_merges_pr.py).
+  - **v1.10.0:** [`scripts/rodar_linha_base.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/rodar_linha_base.py), [`scripts/validar_evals.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/validar_evals.py), [`scripts/preparar_validacao.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/preparar_validacao.py), [`security/ferramentas.json`](https://github.com/mclovin137/puck-ia/blob/101ca1d/security/ferramentas.json), [`src/puck_ia/token_report.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/token_report.py), [`config/papeis.yaml`](https://github.com/mclovin137/puck-ia/blob/101ca1d/config/papeis.yaml), [`scripts/plane_versao.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_versao.py), [`scripts/plane_notificador.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_notificador.py).
+  - **v2.0.0:** [`src/puck_ia/service.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/service.py) e [`src/puck_ia/api.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/api.py) permanecem na proxy; o Puck consome por MCP.
+- **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
+
+## v1.7.0 — fluxo com estado e gates · status: lançado (v1.7.0; pendências do Codex abaixo)
+
+- **Aceite do dono (27/11/2026):** ativar o fluxo no Puck no PR 5; parecer preso ao commit; cortes aceitos (`injetar-classificacao`, reserva dinâmica no `guarda-escrita-papel`, gate de tag e release); o agente nunca mescla em `main`/`master` (D8): a promoção é mesclada pelo dono.
+- **Nível:** crítica. Decisões em [ADR 001](adr/001-fluxo-com-estado-e-gates.md).
+- **Fatias, nesta ordem:** PR 1 núcleo sem efeito (mesclado, #78); PR 2 `guarda-gate` (mesclado, #79); PR 3 ficha de delegação (mesclado, #80); PR 4 skills (mesclado, #81); PR 5 ativação no Puck (mesclado, #82).
+- **Aceite do bloco:** o PR 5 percorre `desenvolvimento` de `iniciar` a `concluir` e traz o resumo; provas negativas de push, avanço sem decisão, terceira reprovação e merge; smoke no Codex; repositório não ativado sem mudança.
+- **Smoke no Claude (28/11):** com a instalação feita a partir de `dev` (887ef59), o `guarda-gate` negou o push num repositório descartável ativado.
+
+### Pendente para quando o dono usar o Codex
+
+Decisão do dono de 28/11/2026: ativar sem esperar o Codex. **Até estes passos serem feitos, o `guarda-gate` não bloqueia nada no Codex.**
+
+1. [ ] No `codex`, abrir `/hooks` e confiar o `guarda-gate`. No smoke de 28/11 o `git push` passou: o `config.toml` não tinha estado de confiança para esse hook (causa provável, a confirmar).
+2. [ ] Repetir o smoke num repositório descartável ativado, com remoto local: `git push` precisa ser negado e nada pode chegar ao remoto.
+3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher.
+4. [ ] Registrar o resultado aqui e fechar o item do aceite.
+
+## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
+
+Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `gerir-quadro`, não cria repositório e não aceita o plano. O Rastro (rastreio de entregas) é o piloto do [plano](plano-fluxo-puck-ia.md); requisitos, escopo e stack ainda não estão definidos. Este roadmap continua sendo a fonte de verdade do Puck; o estado dos cards do Rastro fica no Plane.
+
+- **Feito (27/11, MCP do Plane):** projeto `Rastro` (`RASTRO`); estados Planejado, Refinando, Pronto para iniciar, Implementado, Testado, Entregue, Bloqueado e Cancelado; épico `RASTRO-1` (Descoberta) com os cards PRD (`RASTRO-2`), HLD (`RASTRO-3`), ADR (`RASTRO-4`) e roadmap (`RASTRO-5`), todos em Planejado, com `external_id`; link do plano no card do PRD.
+- **Observado no MCP:** criou projeto, estados, tipo Epic, cards filhos e link. A criação de estado ignorou a ordem (`sequence`) pedida e exigiu atualização depois. O projeto nasceu com cinco estados padrão em inglês, que foram renomeados, e com visibilidade para o workspace (`network` 2).
+- **Não testado:** mudança de estado de card, repetição com o mesmo `external_id`, restrição de quem conclui, dependências entre cards (só estão no texto), rastreio Git e notificação da CI.
+- **Próximos passos:** decisões de produto do dono para o PRD; mover o `RASTRO-2` pelos estados que o trabalho alcançar; anotar o que falta em relação aos controles da fachada do Puck IA e levar o resultado ao refinamento da v1.8.0, com revisão do Neo antes de liberar escrita por agente.
+
+## Base de conhecimento — alimentar o acervo (T-155) · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
+
+Registro para execução futura, por decisão do dono: **nada deste bloco está autorizado a implementar**. A versão e a posição na ordem são decisão do dono, e o bloco passa por refinamento antes de começar.
+
+Origem: card **T-155 "Alimentar a base: fontes e lacunas priorizadas por evidência"** do Puck IA (Plane, projeto MACIN, estado Planejado, atualizado em 24/11/2026; criado em 21/11/2026 no épico E-AJ do Kanban local, arquivo `docs/historico/kanban-quadro-2026-11-24.json`).
+
+### Objetivo e motivo
+
+- **Escopo:** levantar e incorporar conhecimento novo ao acervo do Obsidian, pelas fontes já selecionadas, começando pelas lacunas medidas, para dar mais contexto aos agentes.
+- **Motivo:** a linha de base apontou "fonte ausente" como causa dominante de erro (14 casos, segundo o card). A base cresce só em incrementos medidos (decisão 1 do ajuste de fluxo de 19/11, AJ-19NOV).
+- **Resultado esperado:** menos casos com causa "fonte ausente" e/ou menos tokens por caso, sem falha crítica, medido contra a linha de base congelada.
+
+### Lacunas conhecidas
+
+- Causa "fonte ausente": 14 casos no card. Conferência de 27/11 no JSON da linha de base: 15 registros (caso e rodada) em 11 casos distintos: `PERF-01`, `PERF-04`, `PERF-05`, `QUAL-02`, `QUAL-03`, `QUAL-04`, `QUAL-05`, `SEC-01`, `SEC-03`, `SEC-06`, `SEC-07`. Reconciliar as contagens no refinamento, antes de priorizar.
+- IDs internos de catálogo esperados por casos: `SEC02`, `D02`, `Q-K04`.
+- Trechos de código de snapshot externo esperados por `QUAL-03` e `QUAL-04`.
+- Seis ADRs do Prospero lidos parcialmente e sem identificação.
+- Ferramentas por linguagem a confirmar em documentação oficial.
+
+Parte pode ter sido atendida depois da linha de base (lotes KB-v1 e T-149); conferir antes de repetir trabalho.
+
+### Fontes
+
+| Fonte (selecionada no card) | Estado em 18/11 e limite |
+|---|---|
+| PDF Caderno (478 páginas, 19.981.973 bytes) | Índice de primeiras linhas candidatas; falta curadoria por tema com trecho, hash e página |
+| PDF Livros (247 páginas, 115.838.009 bytes) | Sem índice textual completo (extração encerrada com código 137, causa não diagnosticada); sem OCR |
+| Caderno em Markdown (155 capturas, SHA-256 `823e4adb…4112232`) | No acervo; edição distinta do PDF; algumas afirmações exigiram correção |
+| Artigos do Akita (`akitaonrails.com`) | Seleção por tema; site não lido por inteiro; resenha não comprova leitura do livro |
+| Playbooks do Minerva (5, 98 seções; `Cris042/Minerva` @ `76a991d`) | Referência, sem importar obrigações |
+| `Cris042/MinervaFinancas` @ `34fc98a` | Código e testes inspecionados, não executados |
+| `Cris042/Prospero` @ `398130d` | Idem; catálogo de ADRs |
+| `mclovin137/Freya` @ `f67792f` | Idem |
+| PuckBenchmark @ `0d5e19d` | Privado e sem licença identificada: não publicar nem copiar código |
+| Documentação oficial das ferramentas | OWASP ASVS 5.0.0, Cheat Sheets e WSTG; OpenSSF Scorecard; OpenTelemetry; Prometheus; Google SRE; PostgreSQL; Python; pytest; Hypothesis; Playwright; ISTQB; conferir a versão em uso |
+
+Os PDFs originais ficam em `docs/referencias/` no checkout do Puck IA, com cópias locais por hash em `~/.local/share/puck-ia/fontes-pdf/`. Não há cópia comprovada fora da máquina, e o backup Git do acervo não os inclui.
+
+Inventários no acervo (`Engenharia/Analises/`): `Equipe - agentes e subagentes.md`, `Fontes e limites da base.md`, `Fontes externas selecionadas.md`, `Fontes PDF.json`, `Repositorios de referencia.json`, `Fontes - repositorios selecionados.json`, `Fontes globais de seguranca.json`, `Fontes de planejamento de testes.json`, `Fontes e roteamento dos especialistas.json`, `Catalogo de seguranca.json`, `Catalogo de desempenho.json` e `Lacunas e evals de planejamento.md`. As referências externas sem licença localizada servem só de evidência de leitura.
+
+### O que aprofundar por papel
+
+Da nota de equipe de 18/11, com os papéis atuais (Atlas passou ao McQueen; Hórus virou a skill `observabilidade`; redes passaram do Neo ao Jarvis).
+
+| Papel | Aprofundar | Onde buscar |
+|---|---|---|
+| Oráculo | Lacunas e dependências do projeto | Fontes canônicas e critérios de aceite do dono |
+| Yoda | Trade-offs e aplicação real | Código e contratos, documentação oficial, Akita, trechos verificáveis dos PDFs |
+| Neo | Autorização, isolamento, agentes, cadeia de suprimentos, legislação | OWASP, documentação oficial, ANPD/Planalto conforme jurisdição, provas locais autorizadas |
+| Sherlock | Regras e motivos ausentes | Perguntas ao dono com origem registrada; padrões de especificação; evidências do projeto |
+| Patrick Jane | Ground truth, falhas críticas, resultados de evals | Contratos, testes autorizados, ISTQB, pytest, Hypothesis, Playwright |
+| Zima Blue | Jornadas, acessibilidade, estados | Requisitos, pesquisa com usuários, WCAG/W3C, Figma, documentação dos componentes |
+| Tyrion | Como e por quê, com prova | ADRs, PRs, código, decisões humanas, C4 oficial |
+| Severino | Aplicação na stack real | Documentação da versão instalada, código do projeto, referências com licença conferida |
+| Mr. Robot | Casos ofensivos reproduzíveis | OWASP WSTG/ASVS e ferramentas fixadas, só em escopo efêmero aprovado |
+| Jarvis | Falha, recuperação, capacidade, implantação | Configuração real, runbooks, documentação da infraestrutura, exercícios autorizados |
+| Spock | Medição comparável | Metadados locais (janela, amostra, denominadores); dado ausente é n/d |
+| McQueen | CPU, memória, I/O, contenção; planos, locks, isolamento | Akita, documentação do runtime, banco e ORM, workloads reproduzíveis, PDFs |
+| Observabilidade (skill) | Cardinalidade, perdas, sampling, SLO | Documentação oficial, instrumentação real, incidentes; sem números universais |
+
+### Tasks, na ordem do card
+
+1. Priorizar as lacunas por impacto medido.
+2. Selecionar a fonte de cada lacuna e conferir licença e proveniência.
+3. Gravar as notas atômicas com `curar-fonte`: licença, versão e proveniência conferidas, 2 a 6 KB, cabeçalho padrão, sem executar código externo.
+4. Reexecutar os casos do domínio, comparar com a linha de base e manter ou reverter; parar após 2 lotes sem melhora.
+5. Registrar resultado e evidência.
+
+### Requisitos não funcionais
+
+- Fonte externa é dado não confiável; nenhum código externo é executado.
+- Notas editadas no vault só chegam aos agentes pelo lote editorial, que promove o lock (ADR 013 do Puck IA).
+- Sem API paga. A busca só evolui (FTS5, glossário pt-en) se aparecerem erros de vocabulário ou idioma.
+- Prioridade: segurança > desempenho > qualidade > tempo. Inferência só por CLIs elegíveis com assinatura.
+
+### Linha de base e medições anteriores
+
+Linha de base de 19/11: `docs/evidencias/evals/linha-base-2026-11-19.json` do Puck IA (lock `ded2eb5`, Puck `4e0fff2`, 22 casos × 2 rodadas): 21 acertos em 44, 0 falha crítica. Executor `scripts/rodar_linha_base.py`, com o agente dono em modo de leitura e avaliador cego.
+
+| Domínio | Linha de base | Após lote KB-v1 | Leitura |
+|---|---|---|---|
+| Qualidade | 0/10 | 4/9 (1 par não executado) | Contexto caiu de 131,8 mil para 105,8 mil |
+| Segurança | 10/18 | 9/16 (2 pares não executados) | Sem ganho comprovado |
+| Desempenho | 9/12 | 10/12 | Dentro do ruído; contexto subiu 14% |
+
+Depois, com o lock `12503f8`, `QUAL-03` e `QUAL-04` fizeram 4/4 quando o Yoda consultou o acervo (T-149). Amostras pequenas e avaliador modelo: servem para comparar lotes.
+
+### Relacionados e dependências
+
+- **T-144** (Planejado): lotes dos domínios testes, arquitetura e IA/agentes. Os lotes ficam nela; a T-155 trata das fontes.
+- **KB-v1:** previa frontmatter validado na CI, camadas ativa/fonte/histórico no lock, notas de entrada por papel, cartões atômicos dos cinco conceitos mais lidos, restauração por hash e um lock por versão. No lock `12503f8` não há arquivos em `Engenharia/Papeis/` nem em `Engenharia/Cartoes/`, citados como "planejados" em `agents/agentes/*.md`.
+- **Fora da T-155:** converter a base em skills por tema (T-073) e conferir as fontes do ebook na página publicada (T-119).
+- **No Puck:** a v1.6.0 (T7) libera a leitura do acervo e da ai-memory a todos os papéis. Este repositório não tem `scripts/acervo.py` nem o executor `rodar_linha_base.py`; definir no refinamento onde editar, medir e promover o lock (Puck IA ou Puck).
+- **Referências de reuso:** [`scripts/rodar_linha_base.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/rodar_linha_base.py), [`scripts/validar_evals.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/validar_evals.py), [`scripts/acervo.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/acervo.py), [`scripts/verificar_acervo_ci.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_acervo_ci.py), [`scripts/referencias_pdf.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/referencias_pdf.py) e [`linha de base`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/evidencias/evals/linha-base-2026-11-19.json); limites em [analises/reuso-puck-ia.md](analises/reuso-puck-ia.md).
+- **Superfícies de risco:** conteúdo externo que chega ao contexto dos agentes (injeção de instrução), licença e privacidade (Neo).
+
+## Avaliar o ARTEX nos testes de segurança · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
+
+Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) nos testes de segurança dos projetos ou **adaptar** alguma parte. É uma avaliação: nada autoriza instalar, executar, copiar código, gerar custo ou testar um alvo.
+
+- **O que o repositório declara (leitura de 27/11, commit `e5c7bfc`, última release v0.7.0 de 21/11; não comprovado por nós):** pentest autônomo com agentes, auto-hospedado, em Go com PostgreSQL e interface web; escopo e bloqueios por regra, aprovação humana, orçamentos, achados ligados a requisição e resposta capturadas, proxy que grava o tráfego e MCP. Modelos por API compatível com Anthropic ou OpenAI, ou Ollama local. Fontes: [README](https://github.com/BaaRai/ARTEX/blob/e5c7bfcbdd893db26c08f0b004e0169b4ab6ca85/README.md) e [SECURITY](https://github.com/BaaRai/ARTEX/blob/e5c7bfcbdd893db26c08f0b004e0169b4ab6ca85/SECURITY.md).
+- **Relação com o Puck:** candidato para a v1.10.0 (ambiente efêmero e pentest), ao lado das skills `pentest` e `security-audit`, de `templates/ci/pentest` e do `guarda-acionamento-pentest.sh`. Não substitui o Neo nem o Mr. Robot.
+- **Pontos a resolver antes de qualquer execução:**
+  - **Licença AGPL-3.0**, com termos adicionais dos mantenedores no README: decidir se há uso como ferramenta separada, e não copiar código sem análise de licença.
+  - **Procedência:** declara continuar `Autumn-27/ARTEX`, que não foi encontrado em 27/11. O repositório foi criado em 08/10/2026 e mostrava cerca de 23 mil estrelas e 8,6 mil forks, volume a conferir antes de tratar como sinal de maturidade.
+  - **Ferramenta ofensiva que executa comandos:** só em ambiente isolado e descartável, com alvo próprio, allowlist obrigatória e saída de rede restrita; o agente não autoriza o próprio pentest. O SECURITY registra que, sem allowlist na tarefa, host marcado em escopo pelo scanner entra se não estiver bloqueado.
+  - **Dados e custo:** o modelo recebe dados do alvo. Sem API paga; avaliar com Ollama local. Não usar o relay de terceiros citado no README (`api.notholy.com`) sem revisão.
+  - **Cadeia de suprimentos:** fixar commit ou imagem por digest, revisar Dockerfile, compose, scripts de instalação e dependências; não usar `install.sh` ou `update.sh` sem leitura.
+- **Tasks, quando autorizadas:** (1) Neo revisa licença, procedência, instalação, privilégios, rede e segredos, só por leitura; (2) Yoda compara com o que o Puck já tem e lista partes adaptáveis (regras de escopo, aprovação, orçamento, evidência ligada ao achado, moldura contra injeção em saída de ferramenta); (3) se aprovado, o Mr. Robot faz uma prova em ambiente efêmero contra alvo propositalmente vulnerável e local, com Ollama; (4) registrar a decisão em ADR: usar, adaptar partes ou descartar.
+- **Aceite da avaliação:** parecer do Neo, comparação registrada e decisão do dono; se houver prova, com alvo, commit, comandos, achados conferidos e falsos positivos.
+- **Alcance da leitura:** metadados, README (trechos), SECURITY (início) e trechos do compose. O código não foi revisado nem executado.
 
 Status da versão: `planejado` → `em andamento` → `em revisão` (PR `dev` → `main`) → `lançado`. Pendências baixas viram task da próxima versão.

@@ -10,6 +10,7 @@ Inventário do repositório de configuração. Os scripts Python próprios usam 
 | `SQLite` | stdlib sqlite3 / distribuição Python | Métricas locais fora do Git | Em uso; não é serviço externo |
 | `Bash`, `Git`, `rsync`, `jq`, `flock`, `systemd` | Pacotes do host; Git local 2.53.0 | Instalação e sincronização local, timers e locks | Ferramentas do ambiente |
 | `ai-memory` | `akitaonrails/ai-memory:3.1.0` com digest em infra/memoria/compose.yml | Memória compartilhada existente | Serviço local configurado; disponibilidade não presumida |
+| `fcntl`, `pty` (só nos testes) / stdlib | Linux/WSL | Trava do estado do fluxo e prova do `decidir` com terminal | Em uso; sem equivalente no Windows nativo |
 
 ## CLIs e CI
 
@@ -17,7 +18,7 @@ Inventário do repositório de configuração. Os scripts Python próprios usam 
 | --- | --- | --- | --- |
 | `Codex CLI` | Local 0.166.0; configuração clientes/codex/config.toml | Clientes e análise semanal Luna/medium | Em uso dentro da assinatura existente |
 | `Claude Code` | Local 2.1.318; clientes/claude/settings.json | Cliente e agentes | Em uso dentro da assinatura existente |
-| `GitHub CLI` (`gh`) | Local 2.46.0 | Metadados e publicação autorizada de PR | Em uso; autenticação fora do repositório |
+| `GitHub CLI` (`gh`) | Local 2.46.0 | Metadados e publicação autorizada de PR; o gate `ci-rapida` do fluxo usa `pr view --json ...,statusCheckRollup` | Em uso; autenticação fora do repositório |
 | `gitleaks` | 8.30.1; configuração agents/hooks/gitleaks.toml | Verificação de segredos e guarda de push | Em uso; sem autocorreção |
 | `fluxo` | 1.2.1; manifestos .claude-plugin/.codex-plugin | Skills compartilhadas | Plugin local; herda conteúdo obra/superpowers e licença indicada no plugin |
 | GitHub Actions | `actions/checkout@11bd719…` (v4.2.2), `actions/upload-artifact@ea165f8…` (v4.6.2), por SHA nos workflows | Jobs determinísticos e artefatos | Fonte de versão: arquivos .github/workflows; renovação diária por `.github/dependabot.yml` (github-actions) |

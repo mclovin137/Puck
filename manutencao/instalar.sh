@@ -23,7 +23,7 @@ mkdir -p "$HOME/.agents" "$HOME/.claude/agents" "$HOME/.codex/agents"
 copiar "$repo/agents/" "$HOME/.agents/"
 # Reorganização de pastas: remover caminhos antigos para o export (rsync --delete) não os trazer de volta.
 rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
-  "$HOME/.agents/referencias"
+  "$HOME/.agents/referencias" "$HOME/.agents/agentes/ultron"
 copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"
 # >>> migracao-nomes
@@ -39,7 +39,7 @@ rm -f -- "$HOME/.agents/agentes/produto.md" "$HOME/.agents/agentes/c4-diagram-ge
   "$HOME/.agents/agentes/horus.md" "$HOME/.claude/agents/horus.md" "$HOME/.codex/agents/horus.toml"
 rm -f -- "$HOME/.agents/agentes/neo/system-prompt.md" "$HOME/.agents/agentes/neo/metodo-investigacao.md" \
   "$HOME/.agents/agentes/neo/playbook-redes.md"
-# Atlas e Hórus deixaram de existir (v1.3.0), mas o hook de escrita ainda os trata como restritos:
+# Atlas e Hórus deixaram de existir (v1.3.0) e o hook os trata como papel desconhecido (somente leitura):
 # nenhum adaptador antigo pode sobrar depois da instalação.
 for resto in "$HOME/.agents/agentes/atlas.md" "$HOME/.claude/agents/atlas.md" "$HOME/.codex/agents/atlas.toml" \
              "$HOME/.agents/agentes/horus.md" "$HOME/.claude/agents/horus.md" "$HOME/.codex/agents/horus.toml"; do
@@ -174,7 +174,8 @@ else
 fi
 # Rotina diária roda de cópia instalada (revisada ao instalar), nunca direto do repositório.
 mkdir -p "$HOME/.local/lib/puck"
-install -m 0755 "$repo/manutencao/sincronizar-diario.sh" "$repo/manutencao/exportar.sh" "$HOME/.local/lib/puck/"
+install -m 0755 "$repo/manutencao/sincronizar-diario.sh" "$repo/manutencao/exportar.sh" \
+  "$repo/manutencao/filtrar-hooks.py" "$HOME/.local/lib/puck/"
 mkdir -p "$HOME/.local/state/puck"
 git -C "$repo" rev-parse HEAD > "$HOME/.local/state/puck/instalado.sha" 2>/dev/null || true
 echo "Instalado. Backup anterior em $bkp. Reinicie o Claude Code e o Codex."

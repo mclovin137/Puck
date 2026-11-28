@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1295" viewBox="0 0 1100 1295" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1341" viewBox="0 0 1100 1341" role="img" aria-labelledby="title desc">
 <title id="title">Skills</title>
-<desc id="desc">42 skills agrupadas por objetivo; carregadas sob demanda.</desc>
+<desc id="desc">43 skills agrupadas por objetivo; carregadas sob demanda.</desc>
 <defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
-<rect width="1100" height="1295" fill="#0a1425"/>
+<rect width="1100" height="1341" fill="#0a1425"/>
 <text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
 <text x="55" y="104" font-family="Arial,Helvetica,sans-serif" font-size="40" font-weight="700" fill="#f0f5fe" text-anchor="start">Skills</text>
-<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">42 skills · só a descrição fica no contexto · o corpo carrega sob demanda</text>
+<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">43 skills · só a descrição fica no contexto · o corpo carrega sob demanda</text>
 <text x="55" y="185" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#468fff" text-anchor="start">ENTENDER E DECIDIR · 8</text>
 <line x1="55" y1="197" x2="1045" y2="197" stroke="#468fff" stroke-opacity="0.35"/>
 <rect x="55" y="215" width="148.39999999999998" height="36" rx="18" stroke="#468fff" fill="#0f1e36" stroke-width="1.5"/>
@@ -52,64 +52,66 @@
 <text x="882.5000000000001" y="485" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">padrao-visual</text>
 <rect x="55" y="507" width="251.6" height="36" rx="18" stroke="#3fb68b" fill="#0f1e36" stroke-width="1.5"/>
 <text x="180.8" y="531" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">depurar-sistematicamente ⚙</text>
-<text x="55" y="577" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f0a33a" text-anchor="start">VALIDAR E ENTREGAR · 11</text>
+<text x="55" y="577" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#f0a33a" text-anchor="start">VALIDAR E ENTREGAR · 12</text>
 <line x1="55" y1="589" x2="1045" y2="589" stroke="#f0a33a" stroke-opacity="0.35"/>
 <rect x="55" y="607" width="157.0" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
 <text x="133.5" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">planejar-testes</text>
 <rect x="222.0" y="607" width="122.6" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
 <text x="283.3" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">rodar-evals</text>
-<rect x="354.6" y="607" width="157.0" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="433.1" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">entregar-tarefa</text>
-<rect x="521.6" y="607" width="139.8" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="591.5" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">fechar-versao</text>
-<rect x="671.4000000000001" y="607" width="96.8" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="719.8000000000001" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">pr-audit</text>
-<rect x="778.2" y="607" width="148.39999999999998" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="852.4000000000001" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">security-audit</text>
-<rect x="55" y="653" width="174.2" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="142.1" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">performance-audit</text>
-<rect x="239.2" y="653" width="157.0" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="317.7" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">diagnosticar-ci</text>
-<rect x="406.2" y="653" width="165.6" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="489.0" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">loop-engineering</text>
-<rect x="581.8" y="653" width="174.2" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="668.9" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">receber-revisao ⚙</text>
-<rect x="766.0" y="653" width="277.4" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
-<text x="904.7" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">verificar-antes-de-concluir ⚙</text>
-<text x="55" y="723" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#ff6b6b" text-anchor="start">SEGURANÇA OFENSIVA · 1</text>
-<line x1="55" y1="735" x2="1045" y2="735" stroke="#ff6b6b" stroke-opacity="0.35"/>
-<rect x="55" y="753" width="88.19999999999999" height="36" rx="18" stroke="#ff6b6b" fill="#0f1e36" stroke-width="1.5"/>
-<text x="99.1" y="777" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">pentest</text>
-<text x="55" y="823" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">PROJETO E MEMÓRIA · 6</text>
-<line x1="55" y1="835" x2="1045" y2="835" stroke="#61a1ff" stroke-opacity="0.35"/>
-<rect x="55" y="853" width="157.0" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="133.5" y="877" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">adequar-projeto</text>
-<rect x="222.0" y="853" width="191.4" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="317.7" y="877" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-retrieval</text>
-<rect x="423.4" y="853" width="174.2" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="510.5" y="877" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-handoff</text>
-<rect x="607.5999999999999" y="853" width="225.79999999999998" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="720.4999999999999" y="877" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-durable-pages</text>
-<rect x="55" y="899" width="208.6" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="159.3" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">paralelizar-agentes ⚙</text>
-<rect x="273.6" y="899" width="174.2" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="360.70000000000005" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">escrever-skills ⚙</text>
-<text x="55" y="969" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#aebddd" text-anchor="start">OUTRAS · 4</text>
-<line x1="55" y1="981" x2="1045" y2="981" stroke="#aebddd" stroke-opacity="0.35"/>
-<rect x="55" y="999" width="286.0" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
-<text x="198.0" y="1023" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-learning-maintenance</text>
-<rect x="351.0" y="999" width="191.4" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
-<text x="446.7" y="1023" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-messaging</text>
-<rect x="552.4" y="999" width="243.0" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
-<text x="673.9" y="1023" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-routing-install</text>
-<rect x="805.4" y="999" width="157.0" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
-<text x="883.9" y="1023" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">observabilidade</text>
-<text x="55" y="1075" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#61a1ff" text-anchor="start">⚙ = plugin fluxo@pessoal  ·  pentest e fechar-versao: invocação explícita ou ao concluir a versão</text>
-<text x="55" y="1109" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">COMO AS SKILLS AJUDAM OS SUBAGENTES</text>
-<line x1="55" y1="1121" x2="1045" y2="1121" stroke="#61a1ff" stroke-opacity="0.35"/>
-<text x="75" y="1151" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Briefing curto aponta para o quadro da tarefa (.contexto/&lt;id&gt;.md) em vez de repetir contexto.</text>
-<text x="75" y="1177" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• paralelizar-agentes: tarefas independentes em paralelo, até 3, sem disputar arquivos.</text>
-<text x="75" y="1203" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• ai-memory-*: handoff e memória durável entre sessões e entre Claude e Codex.</text>
-<text x="75" y="1229" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• mapear-codebase: mapa curto do projeto reutilizado em vez de reexplorar.</text>
-<text x="75" y="1255" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Ficha de delegação: tarefa, agente, skill, nível, aceite e orçamento; fechamento registra retrabalho e tokens.</text>
+<rect x="354.6" y="607" width="148.39999999999998" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="428.8" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">conduzir-fluxo</text>
+<rect x="513.0" y="607" width="157.0" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="591.5" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">entregar-tarefa</text>
+<rect x="680.0" y="607" width="139.8" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="749.9" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">fechar-versao</text>
+<rect x="829.8" y="607" width="96.8" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="878.1999999999999" y="631" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">pr-audit</text>
+<rect x="55" y="653" width="148.39999999999998" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="129.2" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">security-audit</text>
+<rect x="213.39999999999998" y="653" width="174.2" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="300.5" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">performance-audit</text>
+<rect x="397.59999999999997" y="653" width="157.0" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="476.09999999999997" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">diagnosticar-ci</text>
+<rect x="564.5999999999999" y="653" width="165.6" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="647.3999999999999" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">loop-engineering</text>
+<rect x="740.1999999999999" y="653" width="174.2" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="827.3" y="677" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">receber-revisao ⚙</text>
+<rect x="55" y="699" width="277.4" height="36" rx="18" stroke="#f0a33a" fill="#0f1e36" stroke-width="1.5"/>
+<text x="193.7" y="723" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">verificar-antes-de-concluir ⚙</text>
+<text x="55" y="769" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#ff6b6b" text-anchor="start">SEGURANÇA OFENSIVA · 1</text>
+<line x1="55" y1="781" x2="1045" y2="781" stroke="#ff6b6b" stroke-opacity="0.35"/>
+<rect x="55" y="799" width="88.19999999999999" height="36" rx="18" stroke="#ff6b6b" fill="#0f1e36" stroke-width="1.5"/>
+<text x="99.1" y="823" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">pentest</text>
+<text x="55" y="869" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">PROJETO E MEMÓRIA · 6</text>
+<line x1="55" y1="881" x2="1045" y2="881" stroke="#61a1ff" stroke-opacity="0.35"/>
+<rect x="55" y="899" width="157.0" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="133.5" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">adequar-projeto</text>
+<rect x="222.0" y="899" width="191.4" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="317.7" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-retrieval</text>
+<rect x="423.4" y="899" width="174.2" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="510.5" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-handoff</text>
+<rect x="607.5999999999999" y="899" width="225.79999999999998" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="720.4999999999999" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-durable-pages</text>
+<rect x="55" y="945" width="208.6" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="159.3" y="969" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">paralelizar-agentes ⚙</text>
+<rect x="273.6" y="945" width="174.2" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="360.70000000000005" y="969" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">escrever-skills ⚙</text>
+<text x="55" y="1015" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#aebddd" text-anchor="start">OUTRAS · 4</text>
+<line x1="55" y1="1027" x2="1045" y2="1027" stroke="#aebddd" stroke-opacity="0.35"/>
+<rect x="55" y="1045" width="286.0" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
+<text x="198.0" y="1069" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-learning-maintenance</text>
+<rect x="351.0" y="1045" width="191.4" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
+<text x="446.7" y="1069" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-messaging</text>
+<rect x="552.4" y="1045" width="243.0" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
+<text x="673.9" y="1069" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-routing-install</text>
+<rect x="805.4" y="1045" width="157.0" height="36" rx="18" stroke="#aebddd" fill="#0f1e36" stroke-width="1.5"/>
+<text x="883.9" y="1069" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">observabilidade</text>
+<text x="55" y="1121" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="400" fill="#61a1ff" text-anchor="start">⚙ = plugin fluxo@pessoal  ·  pentest e fechar-versao: invocação explícita ou ao concluir a versão</text>
+<text x="55" y="1155" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">COMO AS SKILLS AJUDAM OS SUBAGENTES</text>
+<line x1="55" y1="1167" x2="1045" y2="1167" stroke="#61a1ff" stroke-opacity="0.35"/>
+<text x="75" y="1197" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Briefing curto aponta para o quadro da tarefa (.contexto/&lt;id&gt;.md) em vez de repetir contexto.</text>
+<text x="75" y="1223" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• paralelizar-agentes: tarefas independentes em paralelo, até 3, sem disputar arquivos.</text>
+<text x="75" y="1249" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• ai-memory-*: handoff e memória durável entre sessões e entre Claude e Codex.</text>
+<text x="75" y="1275" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• mapear-codebase: mapa curto do projeto reutilizado em vez de reexplorar.</text>
+<text x="75" y="1301" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="400" fill="#aebddd" text-anchor="start">• Ficha de delegação: tarefa, agente, skill, nível, aceite e orçamento; fechamento registra retrabalho e tokens.</text>
 </svg>

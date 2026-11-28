@@ -14,7 +14,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── agentes/               ← definições canônicas dos 12 papéis (neo/, jarvis/ e spock/ com material de apoio)
 │     ├── ~/.claude/agents/*.md      (adaptadores finos)
 │     └── ~/.codex/agents/*.toml     (adaptadores finos + [agents.*] no config.toml)
-├── skills/                ← 36 skills globais
+├── skills/                ← 37 skills globais
 │     ├── ~/.claude/skills/<nome>    (links)
 │     └── Codex lê ~/.agents/skills diretamente
 ├── plugins/fluxo/         ← plugin com 6 skills, instalado nos dois como fluxo@pessoal
@@ -60,7 +60,7 @@ O `instalar.sh` também ativa o timer systemd de usuário `Puck-sincronizar.time
 
 | Sentido | Como acontece | O que conferir |
 | --- | --- | --- |
-| Máquina → repositório local | `manutencao/exportar.sh` copia `~/.agents`, adaptadores e configurações gerenciadas | O exportador usa `rsync --delete` nos diretórios gerenciados: revise o diff; não execute sobre mudanças do repositório que ainda quer preservar |
+| Máquina → repositório local | `manutencao/exportar.sh` copia `~/.agents`, adaptadores e configurações gerenciadas | `filtrar-hooks.py` leva para o template só hooks do Puck (scripts de `~/.agents` e ai-memory) e lista os demais. O exportador usa `rsync --delete` nos diretórios gerenciados: revise o diff; não execute sobre mudanças do repositório que ainda quer preservar |
 | Repositório local → GitHub | Commit e push explícitos em branch própria; ou rotina diária, que só envia a branch `sync/<host>-<data>` e abre PR | Gitleaks antes do commit e guarda antes do push; nada vai direto para `main`; sem force-push nem merge automático |
 | GitHub → repositório local | `git fetch` e integração da `main` | A rotina diária só faz `fetch` e avisa; a integração é manual, com `pull --ff-only` e árvore limpa, seguida de `manutencao/instalar.sh` |
 | Repositório local → clientes | `manutencao/instalar.sh` | Backup por caminho, preservação das seções locais do Codex, links e atualização do cache do plugin; reinicie os clientes |

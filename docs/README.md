@@ -7,5 +7,6 @@
 | `verificacao.md` | Comandos de verificação e alcance |
 | `governanca-agentes.md` | Mapa resumido da governança (com SVG) |
 | `migracao-rules.md` | Guia geral para migrar um projeto ao fluxo |
+| `plano-fluxo-puck-ia.md` | Plano proposto (26/11/2026): fluxo, skills, hooks e gates do Puck IA trazidos ao Puck, com o mapa dos requisitos e as versões v1.7.0 a v2.0.0 |
 | [`guias/`](guias/README.md) | Guias detalhados |
 | [`assets/`](assets/README.md) | Imagens geradas |
