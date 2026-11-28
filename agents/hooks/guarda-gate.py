@@ -46,6 +46,9 @@ FIND_MUTANTE = ("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fp
 OPCOES_GIT_COM_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
                         "--super-prefix", "--exec-path"}
 FERRAMENTAS_ESCRITA = {"write", "edit", "multiedit", "notebookedit"}
+FERRAMENTAS_SHELL = ("bash", "shell", "monitor", "powershell")
+# Trocam a configuração instalada (inclusive estas guardas) pelo conteúdo da árvore: só o dono executa.
+MANUTENCAO = {f"manutencao/{n}.sh" for n in ("instalar", "exportar", "sincronizar-diario")}
 
 
 class Negar(Exception):
@@ -83,6 +86,7 @@ class Analise:
         self.comandos = []   # listas de palavras
         self.palavras = []   # toda palavra, inclusive alvo de redirecionamento
         self.heredocs = []   # corpos de heredoc (dados, salvo quando alimentam um shell)
+        self.entradas = []   # (alvo de `<`, comando que o recebe)
         self.composto = set()
         self.opaco = set()   # formas que escondem o comando: candidato e negado
         self.saidas = []     # alvos de redirecionamento de saída
@@ -109,6 +113,8 @@ def ler_comandos(texto, analise, i=0, fecha=None):
             analise.heredocs.append((palavra, comando))
         if redireciona == "saida":
             analise.saidas.append(palavra)
+        if redireciona == "entrada":
+            analise.entradas.append((palavra, comando))
         if redireciona == "<<":
             pendentes.append((palavra, comando, citada))
         elif redireciona is None:
@@ -394,7 +400,7 @@ def aninhar(analise, texto, nivel):
     interna = Analise()
     ler_comandos(texto, interna)
     expandir(interna, nivel + 1)
-    for campo in ("comandos", "palavras", "heredocs", "saidas", "originais"):
+    for campo in ("comandos", "palavras", "heredocs", "entradas", "saidas", "originais"):
         getattr(analise, campo).extend(getattr(interna, campo))
     analise.composto |= interna.composto
     analise.opaco |= interna.opaco
@@ -606,6 +612,45 @@ def altera_configuracao_do_usuario(analise, cwd):
             return True
     return any(cita_protegido(corpo) and any(nome(dono[0]) not in LEITORES for dono in [d] if dono)
                for corpo, d in analise.heredocs)
+
+
+def script_de_manutencao(palavra, pastas):
+    """Raízes dos repositórios cujo script de manutenção a palavra alcança, pelo caminho real."""
+    valor = expandir_casa(re.sub(r"^--?[\w-]+=", "", palavra))
+    formas = expandir_chaves(valor) if getattr(palavra, "chaves", False) else [valor]
+    for forma, pasta in itertools.product(formas, pastas):
+        try:
+            alvos = [os.path.join(pasta, forma)]
+            if getattr(palavra, "glob", False):
+                alvos = list(itertools.islice(glob.iglob(alvos[0]), 2000))
+            for alvo in map(os.path.realpath, alvos):
+                if "/".join(alvo.split(os.sep)[-2:]).casefold() not in MANUTENCAO:
+                    continue  # descarta cedo, sem subir a árvore
+                raiz = raiz_do_repo(alvo)
+                if raiz and os.path.relpath(alvo, raiz).casefold() in MANUTENCAO:
+                    yield raiz
+        except (OSError, ValueError):
+            continue
+
+
+def execucoes_de_manutencao(analise, cwd):
+    """Tudo que não é leitura, git, gh, cd ou script instalado conta como execução (inclusive `bash -n`)."""
+    def le(argv):
+        base = nome(argv[0])
+        return base in ("git", "gh", "cd", "pushd") or base in LEITORES and not (
+            base == "find" and set(argv) & set(FIND_MUTANTE))
+
+    palavras = []
+    for argv in analise.comandos:
+        palavras.append(argv[0])  # o próprio script como programa
+        if not le(argv) and script_instalado(argv, cwd) is None:
+            palavras += argv[1:]
+    palavras += [alvo for alvo, dono in analise.entradas if dono and not le(dono)]
+    if "shell lendo comandos da entrada" in analise.opaco:  # `cat x | bash`
+        palavras += analise.palavras
+    pastas = pastas_de_trabalho(analise, cwd)
+    for palavra in palavras:
+        yield from script_de_manutencao(palavra, pastas)
 
 
 def heredoc_opaco(analise):
@@ -1031,7 +1076,7 @@ def decidir(dados):
                 raise Negar(f"falha ao avaliar a escrita ({type(erro).__name__})") from erro
         return
     comando = entrada.get("command")
-    if ferramenta not in ("bash", "shell") or not isinstance(comando, (str, list)):
+    if ferramenta not in FERRAMENTAS_SHELL or not isinstance(comando, (str, list)):
         return
     try:
         analise = analisar(comando)
@@ -1041,6 +1086,10 @@ def decidir(dados):
         if suspeito and primeira_ativada([cwd, sessao]):
             raise Negar(f"comando ilegível ({erro})", "reescreva em um único comando simples") from erro
         return
+    # Vale pelo repositório do script, mesmo com o cwd fora dele.
+    if any(ativado(raiz) for raiz in set(execucoes_de_manutencao(analise, cwd))):
+        raise Negar("o agente não executa manutencao/instalar.sh, exportar.sh nem sincronizar-diario.sh",
+                    "leitura e edição são livres; a execução é do dono")
     if not candidato(analise, cwd):
         return  # caminho rápido: nenhum git é chamado
     # A configuração do usuário conta o projeto da sessão, mesmo que o comando aponte para fora (git -C).

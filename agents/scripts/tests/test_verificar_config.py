@@ -15,7 +15,8 @@ POLITICA = "manutencao/politica-classificacao.json"
 # Sem elas, mudança em clientes, manutenção, scripts ou fluxos de controle cai abaixo de crítica.
 OBRIGATORIAS = ("clientes/**", "manutencao/*.sh", "manutencao/*.py", "agents/scripts/fluxo.py",
                 "agents/scripts/registrar-gate.py", "agents/scripts/validar-plano.py", "agents/scripts/docflow.py",
-                "agents/fluxos/*")
+                "agents/fluxos/*", "infra/**", "agents/scripts/gateway-*.py",
+                "agents/hooks/guarda-ficha-delegacao.py")
 GATES = {"revisores_criticos": ["neo"], "checks": ["testes-e-segredos"], "politica_classificacao": POLITICA}
 
 

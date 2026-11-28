@@ -18,6 +18,15 @@
       ]
     },
     {
+      "padrao": "manutencao/*.py",
+      "nivel": "critica",
+      "area": "instalacao-sincronizacao",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
       "padrao": "infra/**",
       "nivel": "critica",
       "area": "operacao",

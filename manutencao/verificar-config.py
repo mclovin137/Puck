@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import argparse
+import importlib.util
 import re
 import subprocess
 import sys
@@ -13,6 +14,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EFFORTS = {"low", "medium"}
+POLITICA = "manutencao/politica-classificacao.json"
+REGRAS_CRITICAS = (
+    "clientes/**", "manutencao/*.sh", "manutencao/*.py", "infra/**", "agents/scripts/gateway-*.py",
+    "agents/scripts/fluxo.py", "agents/scripts/registrar-gate.py", "agents/scripts/validar-plano.py",
+    "agents/scripts/docflow.py", "agents/hooks/guarda-ficha-delegacao.py", "agents/fluxos/*",
+)
 # Exceção de segurança (rules.md#esforço-modelos-e-custo): somente Neo e Mr. Robot (pentest) podem usar high.
 HIGH_EFFORT_ALLOWED = {"clientes/codex/agents/neo.toml", "clientes/claude/agents/neo.md",
                        "clientes/codex/agents/mr_robot.toml", "clientes/claude/agents/mr-robot.md"}
@@ -216,10 +223,23 @@ def validate_gates(root: Path = ROOT) -> list[str]:
         valor = dados.get(campo)
         if not isinstance(valor, list) or exigido not in valor:
             errors.append(f"{nome}: {campo} deve incluir {exigido}")
-    politica = dados.get("politica_classificacao")
-    if not isinstance(politica, str) or not (root / politica).is_file():
-        errors.append(f"{nome}: politica_classificacao deve apontar para um arquivo existente")
-    return errors
+    if dados.get("politica_classificacao") != POLITICA:
+        errors.append(f"{nome}: politica_classificacao deve ser {POLITICA}")
+    return errors + validate_politica(root)
+
+
+def validate_politica(root: Path) -> list[str]:
+    """A política não pode perder nem rebaixar as regras críticas obrigatórias."""
+    spec = importlib.util.spec_from_file_location("classificar_mudanca", ROOT / "agents/scripts/classificar-mudanca.py")
+    classificador = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(classificador)
+    try:
+        regras = classificador.ler_politica(root / POLITICA)
+    except classificador.ErroClassificacao as exc:
+        return [f"{POLITICA}: {exc}"]
+    criticas = {regra["padrao"] for regra in regras if regra["nivel"] == "critica"}
+    return [f"{POLITICA}: regra obrigatória ausente ou abaixo de critica: {padrao}"
+            for padrao in REGRAS_CRITICAS if padrao not in criticas]
 
 
 def main() -> int:

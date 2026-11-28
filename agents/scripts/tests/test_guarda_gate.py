@@ -640,6 +640,7 @@ class OutrasFerramentasDeShellTest(Guarda):
                     self.assertIn("BLOQUEADO (guarda-gate)", r.stderr)
 
     def test_comando_comum_e_push_permitido_passam(self):
+        self.git("update-ref", "refs/remotes/origin/dev", "HEAD")  # diff vazio: o gates.json novo é crítico
         for comando in ("git status", "git push origin feat/x"):
             for ferramenta, entrada in self.entradas(comando):
                 with self.subTest(ferramenta=ferramenta, comando=comando):
@@ -701,6 +702,31 @@ class ScriptsDeManutencaoTest(Guarda):
                     self.nega(comando, cwd=self.repo / "manutencao")
         (self.repo / "pasta").symlink_to(self.repo / "manutencao")
         self.nega("bash pasta/instalar.sh")
+
+    def test_conferir_sintaxe_tambem_e_negado(self):
+        for script in MANUTENCAO:
+            for comando in (f"bash -n manutencao/{script}", f"sh -n ./manutencao/{script}"):
+                with self.subTest(comando):
+                    self.nega(comando)
+
+    def test_vale_pelo_repositorio_do_script_com_cwd_fora(self):
+        fora = self.tmp / "sem-git"
+        fora.mkdir()
+        for script in MANUTENCAO:
+            x = self.repo / "manutencao" / script
+            for comando in (str(x), f"bash {x}", f"bash -n {x}", f"source {x}", f"bash < {x}", f"cat {x} | bash",
+                            f"cd {self.repo} && ./manutencao/{script}"):
+                with self.subTest(comando):
+                    self.nega(comando, cwd=fora)
+            with self.subTest(script):
+                self.passa(f"cat {x}", cwd=fora)
+
+    def test_glob_e_opcao_colada(self):
+        for comando in ("bash manutencao/insta*.sh", "bash manutencao/{instalar,outro}.sh",
+                        "bash --rcfile=manutencao/instalar.sh"):
+            with self.subTest(comando):
+                self.nega(comando)
+        self.passa("cat manutencao/instalar.sh | head -5")
 
     def test_demais_ferramentas_de_shell(self):
         for ferramenta in ("Monitor", "PowerShell"):

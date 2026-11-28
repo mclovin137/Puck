@@ -99,6 +99,7 @@ def regras_padrao(caminho):
     if (nome in {"rules.md", "classificar-mudanca.py", ".gitlab-ci.yml"}
             or baixo.startswith(".github/workflows/")
             or "hooks" in partes
+            or PurePosixPath(baixo).parts[-2:] == (".puck", "gates.json")
             or ("classifica" in nome and nome.endswith(".json"))):
         regras.append(("critica", "controles", {"revisao-politica", "seguranca"}))
     if partes & {"auth", "authentication", "authorization", "autenticacao", "autorizacao"}:
