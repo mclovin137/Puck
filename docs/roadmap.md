@@ -31,7 +31,7 @@ Cada bloco é uma **versão** com **tasks agrupadas por tema e risco, sem teto r
 - **Objetivo e aceite:** fundir `refinar-tarefa`+`planejar-implementacao` e `grilling`→`explorar-ideia`; novas `consultar-base`, `curar-fonte`, `rodar-evals` (`observabilidade` entrou na v1.3.0); remover os nomes `atlas` e `horus` do hook `guarda-escrita-papel` só se nenhum adaptador antigo estiver instalado ou se o hook negar por padrão papel desconhecido; limiar do `humanizer`; telemetria com nome único por skill e metas por tipo de papel.
 - **Baixos da revisão da v1.3.0 (Neo):** excluir `.contexto/.docflow` da fronteira de escrita de Yoda/Sherlock; dar a subagentes restritos um caminho para `contexto-tarefa anotar` (ou validar segredo no hook); vetos explícitos do Jarvis em redes (alvo de terceiros, produção sem autorização, carga/DoS).
 
-## v1.6.0 — fronteiras de agentes fechadas · status: em andamento (refinado em 21/11/2026)
+## v1.6.0 — fronteiras de agentes fechadas · status: lançado na v1.7.0, sem tag própria (refinado em 21/11/2026)
 
 - **Decisões de 27/11/2026 (prevalecem sobre o texto abaixo):** Tyrion escreve só em `docs/` (exceto `docs/agentes/` e `docs/rules.md`), `.contexto/`, `README.md` e `CHANGELOG.md`; acervo por papel; restritos sem `answer`/`global`/`scopes`/`any_owner` e com `reasoning` só `minimal` na memória; `ToolSearch` não liberado; teste com papel restrito instalado pendente.
 
@@ -61,11 +61,11 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
   - **v2.0.0:** [`src/puck_ia/service.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/service.py) e [`src/puck_ia/api.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/api.py) permanecem na proxy; o Puck consome por MCP.
 - **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
 
-## v1.7.0 — fluxo com estado e gates · status: em andamento (iniciado em 27/11/2026)
+## v1.7.0 — fluxo com estado e gates · status: lançado (v1.7.0; pendências do Codex abaixo)
 
 - **Aceite do dono (27/11/2026):** ativar o fluxo no Puck no PR 5; parecer preso ao commit; cortes aceitos (`injetar-classificacao`, reserva dinâmica no `guarda-escrita-papel`, gate de tag e release); o agente nunca mescla em `main`/`master` (D8): a promoção é mesclada pelo dono.
 - **Nível:** crítica. Decisões em [ADR 001](adr/001-fluxo-com-estado-e-gates.md).
-- **Fatias, nesta ordem:** PR 1 núcleo sem efeito (mesclado, #78); PR 2 `guarda-gate` (mesclado, #79); PR 3 ficha de delegação (mesclado, #80); PR 4 skills (mesclado, #81); PR 5 ativação no Puck (em andamento desde 28/11).
+- **Fatias, nesta ordem:** PR 1 núcleo sem efeito (mesclado, #78); PR 2 `guarda-gate` (mesclado, #79); PR 3 ficha de delegação (mesclado, #80); PR 4 skills (mesclado, #81); PR 5 ativação no Puck (mesclado, #82).
 - **Aceite do bloco:** o PR 5 percorre `desenvolvimento` de `iniciar` a `concluir` e traz o resumo; provas negativas de push, avanço sem decisão, terceira reprovação e merge; smoke no Codex; repositório não ativado sem mudança.
 - **Smoke no Claude (28/11):** com a instalação feita a partir de `dev` (887ef59), o `guarda-gate` negou o push num repositório descartável ativado.
 
