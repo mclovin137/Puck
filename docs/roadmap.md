@@ -87,6 +87,15 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Não testado:** mudança de estado de card, repetição com o mesmo `external_id`, restrição de quem conclui, dependências entre cards (só estão no texto), rastreio Git e notificação da CI.
 - **Próximos passos:** decisões de produto do dono para o PRD; mover o `RASTRO-2` pelos estados que o trabalho alcançar; anotar o que falta em relação aos controles da fachada do Puck IA e levar o resultado ao refinamento da v1.8.0, com revisão do Neo antes de liberar escrita por agente.
 
+## v1.8.0 — especificação até o card · status: em andamento (refinada em 28/11/2026)
+
+- **Fatias:** PR1 (normal) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 skills (`escrever-card`, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 `gerir-quadro` (depende da D4 e de rodada do Neo).
+- **Decisões aprovadas pelo dono (28/11/2026):** D1, o texto do card fica no repositório (`docs/cards/`) e o Plane guarda estado e cópia com link; D2, IDs `RF-001`, `RNF-001`, `TC-001` e `T-001`, e RNF sem meta reprova; D3, a rastreabilidade vai de requisito a caso de teste e card, sem ler código.
+- **Decisões abertas:** D4 (MCP oficial do Plane com script de política local; escrita só após o Neo), D5 (adiar `verificar-arquitetura` e o fluxo de arquitetura para a v1.9.0), D6 (`planejar-roadmap` como seção da `escrever-card`), D7 (onde ficam os artefatos do Rastro; bloqueia o aceite do bloco).
+- **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados; cards no Plane.
+- **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, sujeito à D5), skill `planejar-roadmap` (D6), validador de HLD e notificador.
+- **Para os próximos PRs:** os quatro scripts novos entram em `manutencao/politica-classificacao.json` (PR2); `fluxo.py` precisa aceitar os fluxos novos ou eles precisam das etapas exigidas (PR2); `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (PR3, com o Neo se o hook mudar).
+
 ## Base de conhecimento — alimentar o acervo (T-155) · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
 
 Registro para execução futura, por decisão do dono: **nada deste bloco está autorizado a implementar**. A versão e a posição na ordem são decisão do dono, e o bloco passa por refinamento antes de começar.

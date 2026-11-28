@@ -15,3 +15,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `fluxo.py` | Estado das etapas de um fluxo (`agents/fluxos/*.json`) e registro de decisão |
 | `registrar-gate.py` | Roda o gate da etapa e registra o resultado pelo código de saída |
 | `validar-plano.py` | Confere o plano da sessão (`.contexto/<T>-plano.json`) |
+| `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
+| `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
+| `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
+| `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
