@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,34 @@ SPEC.loader.exec_module(verificar)
 
 
 class VerificarConfigTests(unittest.TestCase):
+    def gates(self, conteudo, politica=True):
+        with tempfile.TemporaryDirectory() as directory:
+            raiz = Path(directory)
+            if conteudo is not None:
+                (raiz / ".puck").mkdir()
+                (raiz / ".puck/gates.json").write_text(conteudo, encoding="utf-8")
+            if politica:
+                (raiz / "politica.json").write_text("{}", encoding="utf-8")
+            return verificar.validate_gates(raiz)
+
+    def test_gates_do_repositorio_sao_validos(self):
+        self.assertEqual(verificar.validate_gates(ROOT), [])
+
+    def test_gates_ausente_ou_ilegivel_falha(self):
+        for conteudo in (None, "{", "[]", "{}"):
+            with self.subTest(conteudo=conteudo):
+                self.assertTrue(self.gates(conteudo))
+
+    def test_gates_exige_revisor_check_e_politica(self):
+        base = {"revisores_criticos": ["neo"], "checks": ["testes-e-segredos"],
+                "politica_classificacao": "politica.json"}
+        self.assertEqual(self.gates(json.dumps(base)), [])
+        for campo, valor in (("revisores_criticos", []), ("revisores_criticos", "neo"),
+                             ("checks", []), ("checks", ["outro"]),
+                             ("politica_classificacao", "falta.json"), ("politica_classificacao", None)):
+            with self.subTest(campo=campo, valor=valor):
+                self.assertTrue(self.gates(json.dumps({**base, campo: valor})))
+
     def test_rejeita_esforco_acima_do_teto(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             path = Path(directory) / "agent.toml"
