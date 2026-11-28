@@ -28,5 +28,19 @@ Na dúvida reprovam. Não são um interpretador completo de Markdown.
 - Comentário de várias linhas precisa começar no início da linha. Código inline em duas linhas não é interpretado; um comentário na mesma linha de um trecho dele ainda é removido.
 - Cercas e comentários não contam como conteúdo: seção só com diagrama é considerada vazia, exceto "Como vamos provar".
 - No PRD, item ou início de parágrafo começando por `RF`/`RNF` e número reprova se o ID não tiver `### ID nome`; nas seções de requisitos reprova mesmo com ID definido (escreva "Depende de RF-001"). Definição no meio de uma frase ou depois da primeira célula de uma tabela não é detectada, e só os primeiros 200 caracteres da linha são examinados.
-- Nomes em `Implementa:`/`Revisa:` aceitam letras latinas, espaço, hífen e apóstrofo, separados por vírgula; abreviação com ponto no meio ("J. Silva"), dígito e parênteses reprovam. Não detecta apelido, nome parcial ("Patrick" e "Patrick Jane") nem letras latinas parecidas; a lista de placeholders é fixa.
+- Nomes em `Implementa:`/`Revisa:` aceitam letras latinas, espaço, hífen e apóstrofo, separados por vírgula; ponto de abreviação só em `Mr.`, `Dr.`, `Dra.`, `Sr.`, `Sra.` ou inicial maiúscula, seguido de espaço ("J. Silva"); outro ponto no meio, dígito e parênteses reprovam. Não detecta apelido, nome parcial ("Patrick" e "Patrick Jane") nem letras latinas parecidas; a lista de placeholders é fixa.
+- Título que só menciona requisito passa quando cita apenas IDs exatos (`RF-001`, `RNF-001`) definidos no PRD, não começa por `RF`/`RNF` e tem uma palavra antes do primeiro ID.
+- Não detecta requisito escondido em HTML, entidades, `R F-002`, meio de frase ou depois de `-->` na mesma linha (`--> ## Resumo`). Efeito: o autor pode esconder dos scripts um requisito que o revisor vê renderizado.
 - Não confere se o caso de teste existe no código nem executa comandos.
+
+## Limites dos gates documentais
+
+`prd-valido`, `cards-validos` e `rastreabilidade` (fluxos `descoberta` e `planejamento`) rodam os validadores instalados sobre a worktree.
+
+- O nível da tarefa só é calculado no parecer.
+- A base fica congelada no `iniciar`: merge de `dev` mais nova na branch aparece no diff e reprova se trouxer arquivo fora do escopo.
+- `skip-worktree` e `assume-unchanged` escondem diferenças entre disco e commit, como nos demais gates.
+- O aceite do dono é registrado em `avancar --papel dono`, sem prova de quem executou.
+- Em bootstrap, commit de `.puck/` no diff reprova os três gates.
+- `planejamento` sem card alterado ou sem PRD a conferir não passa: mudança só de roadmap ou só de remoção vai por `desenvolvimento`.
+- A `gerar-prd` ainda aponta `docs/prds/` e o hook não libera `docs/cards/` ao Sherlock (PR3 da v1.8.0).
