@@ -2,18 +2,20 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Não lançado — v1.8.0 em andamento: especificação até o card
+## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
+
+- **Também vai nesta versão:** o PR 1 da v1.8.0 (validadores de PRD, card e rastreabilidade, ainda sem ligação a fluxo, hook ou CI), descrito abaixo.
+- **Mudou:** no Claude, `Monitor` e `PowerShell` passam pelo `guarda-gate`, pelo `guarda-push-gitleaks` e pelo `guarda-acionamento-pentest` como o `Bash`. O `guarda-gate` nega ao agente a execução de `manutencao/instalar.sh`, `exportar.sh` e `sincronizar-diario.sh` de repositório ativado, pelo caminho real (inclusive `bash -n` e com o diretório atual fora do repositório); leitura, `git` e `Edit` continuam livres. `.puck/gates.json` e `manutencao/*.py` passam a ser críticos; o `verificar-config.py` reprova política de classificação em outro caminho, sem regra obrigatória ou com nível rebaixado.
+- **Riscos e limites:** execução indireta (cópia do script, variáveis, outras linguagens, `make`, `git bisect run`) passa; a sintaxe do PowerShell é lida como a do Bash, então caminhos com `\` escapam; outros comandos que citem os três scripts (`shellcheck`, `sed`, `chmod`, `rm`) são negados. Sem smoke de `Monitor` ou `PowerShell` no Claude Code real. Codex inalterado. Falha anterior, com um caminho novo: um comando com glob grande, chaves e várias opções `-C` levou cerca de 174 s, contra 10 s de limite do `guarda-gate`; o estouro deixa passar (efeito no cliente real não testado). Quatro formas indiretas de executar os três scripts também passam (`| bash /dev/stdin`, `bash "$(ls …)"`, `bash $(echo …)`, `find -exec bash`).
+- **Migrações e recuperação:** a proteção só vale depois de o dono rodar `manutencao/instalar.sh` (que o agente deixa de poder executar). Para voltar, reinstalar a tag v1.7.0.
+- **Pendências:** achados baixos do parecer (o do tempo limite primeiro); confiar o hook no Codex.
+
+## Incluído na v1.7.1 — v1.8.0 PR 1 · validadores de especificação (bloco v1.8.0 ainda em andamento)
 
 - **Mudou (PR 1):** scripts `validar-prd.py`, `validar-card.py` e `verificar-rastreabilidade.py` (módulo `especificacao.py`); molde `templates/docs/card.md`; o molde de PRD passa a pedir `Fora de escopo:`, `Prioridade:` por RF e `Meta:` com número por RNF. Nenhum fluxo, hook ou CI os executa ainda.
 - **Riscos e limites:** conferem estrutura, não a qualidade do texto; a rastreabilidade não lê o código nem o Plane; cercas e comentários HTML não contam como conteúdo (uma seção só com diagrama é considerada vazia, exceto "Como vamos provar").
 - **Migrações e recuperação:** PRDs anteriores podem reprovar até receberem os campos novos; para voltar, reverter o PR.
 
-## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
-
-- **Mudou:** no Claude, `Monitor` e `PowerShell` passam pelo `guarda-gate`, pelo `guarda-push-gitleaks` e pelo `guarda-acionamento-pentest` como o `Bash`. O `guarda-gate` nega ao agente a execução de `manutencao/instalar.sh`, `exportar.sh` e `sincronizar-diario.sh` de repositório ativado, pelo caminho real (inclusive `bash -n` e com o diretório atual fora do repositório); leitura, `git` e `Edit` continuam livres. `.puck/gates.json` e `manutencao/*.py` passam a ser críticos; o `verificar-config.py` reprova política de classificação em outro caminho, sem regra obrigatória ou com nível rebaixado.
-- **Riscos e limites:** execução indireta (cópia do script, variáveis, outras linguagens, `make`, `git bisect run`) passa; a sintaxe do PowerShell é lida como a do Bash, então caminhos com `\` escapam; outros comandos que citem os três scripts (`shellcheck`, `sed`, `chmod`, `rm`) são negados. Sem smoke de `Monitor` ou `PowerShell` no Claude Code real. Codex inalterado.
-- **Migrações e recuperação:** a proteção só vale depois de o dono rodar `manutencao/instalar.sh` (que o agente deixa de poder executar). Para voltar, reinstalar a tag v1.7.0.
-- **Pendências:** achados baixos do parecer; confiar o hook no Codex.
 ## v1.7.0 — 2026-11-28 · fluxo com estado e gates, junto com as fronteiras de agentes (v1.6.0)
 
 Esta versão leva à `main` os blocos v1.6.0 e v1.7.0. A v1.6.0 não tem tag própria.

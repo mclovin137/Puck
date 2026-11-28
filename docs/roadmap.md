@@ -78,11 +78,11 @@ Decisão do dono de 28/11/2026: ativar sem esperar o Codex. **Até estes passos 
 3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher.
 4. [ ] Registrar o resultado aqui e fechar o item do aceite.
 
-## v1.7.1 — correções das guardas · status: em implementação, não lançado
+## v1.7.1 — correções das guardas · status: lançado (v1.7.1)
 
 - **Origem:** três achados médios do Neo sobre a v1.7.0 (M1 `Monitor`/`PowerShell` fora das guardas; M2 scripts de manutenção executáveis pelo agente; M3 gates e política sem piso crítico).
 - **Nível:** crítica; rodada curta do Neo no delta. Merge em `main` pelo dono, depois da CI e das revisões.
-- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer.
+- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também o PR 1 da v1.8.0.
 
 ## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
 
@@ -101,6 +101,14 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados; cards no Plane.
 - **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, sujeito à D5), skill `planejar-roadmap` (D6), validador de HLD e notificador.
 - **Para os próximos PRs:** os quatro scripts novos entram em `manutencao/politica-classificacao.json` (PR2); `fluxo.py` precisa aceitar os fluxos novos ou eles precisam das etapas exigidas (PR2); `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (PR3, com o Neo se o hook mudar).
+
+## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
+
+Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. **Nada deste bloco está autorizado a implementar**; versão e ordem são decisão do dono.
+
+- **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.
+- **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
+- **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
 
 ## Base de conhecimento — alimentar o acervo (T-155) · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
 
