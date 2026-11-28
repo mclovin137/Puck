@@ -31,7 +31,7 @@ Cada bloco é uma **versão** com **tasks agrupadas por tema e risco, sem teto r
 - **Objetivo e aceite:** fundir `refinar-tarefa`+`planejar-implementacao` e `grilling`→`explorar-ideia`; novas `consultar-base`, `curar-fonte`, `rodar-evals` (`observabilidade` entrou na v1.3.0); remover os nomes `atlas` e `horus` do hook `guarda-escrita-papel` só se nenhum adaptador antigo estiver instalado ou se o hook negar por padrão papel desconhecido; limiar do `humanizer`; telemetria com nome único por skill e metas por tipo de papel.
 - **Baixos da revisão da v1.3.0 (Neo):** excluir `.contexto/.docflow` da fronteira de escrita de Yoda/Sherlock; dar a subagentes restritos um caminho para `contexto-tarefa anotar` (ou validar segredo no hook); vetos explícitos do Jarvis em redes (alvo de terceiros, produção sem autorização, carga/DoS).
 
-## v1.6.0 — fronteiras de agentes fechadas · status: em andamento (refinado em 21/11/2026)
+## v1.6.0 — fronteiras de agentes fechadas · status: lançado na v1.7.0, sem tag própria (refinado em 21/11/2026)
 
 - **Decisões de 27/11/2026 (prevalecem sobre o texto abaixo):** Tyrion escreve só em `docs/` (exceto `docs/agentes/` e `docs/rules.md`), `.contexto/`, `README.md` e `CHANGELOG.md`; acervo por papel; restritos sem `answer`/`global`/`scopes`/`any_owner` e com `reasoning` só `minimal` na memória; `ToolSearch` não liberado; teste com papel restrito instalado pendente.
 
@@ -61,11 +61,11 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
   - **v2.0.0:** [`src/puck_ia/service.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/service.py) e [`src/puck_ia/api.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/api.py) permanecem na proxy; o Puck consome por MCP.
 - **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
 
-## v1.7.0 — fluxo com estado e gates · status: em andamento (iniciado em 27/11/2026)
+## v1.7.0 — fluxo com estado e gates · status: lançado (v1.7.0; pendências do Codex abaixo)
 
 - **Aceite do dono (27/11/2026):** ativar o fluxo no Puck no PR 5; parecer preso ao commit; cortes aceitos (`injetar-classificacao`, reserva dinâmica no `guarda-escrita-papel`, gate de tag e release); o agente nunca mescla em `main`/`master` (D8): a promoção é mesclada pelo dono.
 - **Nível:** crítica. Decisões em [ADR 001](adr/001-fluxo-com-estado-e-gates.md).
-- **Fatias, nesta ordem:** PR 1 núcleo sem efeito (mesclado, #78); PR 2 `guarda-gate` (mesclado, #79); PR 3 ficha de delegação (mesclado, #80); PR 4 skills (mesclado, #81); PR 5 ativação no Puck (em andamento desde 28/11).
+- **Fatias, nesta ordem:** PR 1 núcleo sem efeito (mesclado, #78); PR 2 `guarda-gate` (mesclado, #79); PR 3 ficha de delegação (mesclado, #80); PR 4 skills (mesclado, #81); PR 5 ativação no Puck (mesclado, #82).
 - **Aceite do bloco:** o PR 5 percorre `desenvolvimento` de `iniciar` a `concluir` e traz o resumo; provas negativas de push, avanço sem decisão, terceira reprovação e merge; smoke no Codex; repositório não ativado sem mudança.
 - **Smoke no Claude (28/11):** com a instalação feita a partir de `dev` (887ef59), o `guarda-gate` negou o push num repositório descartável ativado.
 
@@ -192,5 +192,21 @@ Depois, com o lock `12503f8`, `QUAL-03` e `QUAL-04` fizeram 4/4 quando o Yoda co
 - **No Puck:** a v1.6.0 (T7) libera a leitura do acervo e da ai-memory a todos os papéis. Este repositório não tem `scripts/acervo.py` nem o executor `rodar_linha_base.py`; definir no refinamento onde editar, medir e promover o lock (Puck IA ou Puck).
 - **Referências de reuso:** [`scripts/rodar_linha_base.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/rodar_linha_base.py), [`scripts/validar_evals.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/validar_evals.py), [`scripts/acervo.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/acervo.py), [`scripts/verificar_acervo_ci.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_acervo_ci.py), [`scripts/referencias_pdf.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/referencias_pdf.py) e [`linha de base`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/evidencias/evals/linha-base-2026-11-19.json); limites em [analises/reuso-puck-ia.md](analises/reuso-puck-ia.md).
 - **Superfícies de risco:** conteúdo externo que chega ao contexto dos agentes (injeção de instrução), licença e privacidade (Neo).
+
+## Avaliar o ARTEX nos testes de segurança · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
+
+Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) nos testes de segurança dos projetos ou **adaptar** alguma parte. É uma avaliação: nada autoriza instalar, executar, copiar código, gerar custo ou testar um alvo.
+
+- **O que o repositório declara (leitura de 27/11, commit `e5c7bfc`, última release v0.7.0 de 21/11; não comprovado por nós):** pentest autônomo com agentes, auto-hospedado, em Go com PostgreSQL e interface web; escopo e bloqueios por regra, aprovação humana, orçamentos, achados ligados a requisição e resposta capturadas, proxy que grava o tráfego e MCP. Modelos por API compatível com Anthropic ou OpenAI, ou Ollama local. Fontes: [README](https://github.com/BaaRai/ARTEX/blob/e5c7bfcbdd893db26c08f0b004e0169b4ab6ca85/README.md) e [SECURITY](https://github.com/BaaRai/ARTEX/blob/e5c7bfcbdd893db26c08f0b004e0169b4ab6ca85/SECURITY.md).
+- **Relação com o Puck:** candidato para a v1.10.0 (ambiente efêmero e pentest), ao lado das skills `pentest` e `security-audit`, de `templates/ci/pentest` e do `guarda-acionamento-pentest.sh`. Não substitui o Neo nem o Mr. Robot.
+- **Pontos a resolver antes de qualquer execução:**
+  - **Licença AGPL-3.0**, com termos adicionais dos mantenedores no README: decidir se há uso como ferramenta separada, e não copiar código sem análise de licença.
+  - **Procedência:** declara continuar `Autumn-27/ARTEX`, que não foi encontrado em 27/11. O repositório foi criado em 08/10/2026 e mostrava cerca de 23 mil estrelas e 8,6 mil forks, volume a conferir antes de tratar como sinal de maturidade.
+  - **Ferramenta ofensiva que executa comandos:** só em ambiente isolado e descartável, com alvo próprio, allowlist obrigatória e saída de rede restrita; o agente não autoriza o próprio pentest. O SECURITY registra que, sem allowlist na tarefa, host marcado em escopo pelo scanner entra se não estiver bloqueado.
+  - **Dados e custo:** o modelo recebe dados do alvo. Sem API paga; avaliar com Ollama local. Não usar o relay de terceiros citado no README (`api.notholy.com`) sem revisão.
+  - **Cadeia de suprimentos:** fixar commit ou imagem por digest, revisar Dockerfile, compose, scripts de instalação e dependências; não usar `install.sh` ou `update.sh` sem leitura.
+- **Tasks, quando autorizadas:** (1) Neo revisa licença, procedência, instalação, privilégios, rede e segredos, só por leitura; (2) Yoda compara com o que o Puck já tem e lista partes adaptáveis (regras de escopo, aprovação, orçamento, evidência ligada ao achado, moldura contra injeção em saída de ferramenta); (3) se aprovado, o Mr. Robot faz uma prova em ambiente efêmero contra alvo propositalmente vulnerável e local, com Ollama; (4) registrar a decisão em ADR: usar, adaptar partes ou descartar.
+- **Aceite da avaliação:** parecer do Neo, comparação registrada e decisão do dono; se houver prova, com alvo, commit, comandos, achados conferidos e falsos positivos.
+- **Alcance da leitura:** metadados, README (trechos), SECURITY (início) e trechos do compose. O código não foi revisado nem executado.
 
 Status da versão: `planejado` → `em andamento` → `em revisão` (PR `dev` → `main`) → `lançado`. Pendências baixas viram task da próxima versão.
