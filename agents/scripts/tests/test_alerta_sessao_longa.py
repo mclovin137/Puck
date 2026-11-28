@@ -53,6 +53,19 @@ class AlertaSessaoLongaTests(unittest.TestCase):
             self.assertIn("uma sessão por versão/bloco", texto)
             self.assertEqual(rodar(d, transcript(d, 40, tokens=170000), sessao="s2"), "")
 
+    def test_faixa2_pede_handoff_tarefa_de_continuacao_e_mensagem_pronta(self):
+        with tempfile.TemporaryDirectory() as d:
+            texto = self.texto(rodar(d, transcript(d, 30, tokens=155000), sessao="s6"))
+            self.assertIn("ai-memory-handoff", texto)
+            self.assertIn(".contexto/<id>-proxima-sessao.md", texto)
+            self.assertIn("mensagem pronta para colar", texto)
+            self.assertIn("sem segredos", texto)
+
+    def test_faixa1_nao_pede_tarefa_de_continuacao(self):
+        with tempfile.TemporaryDirectory() as d:
+            texto = self.texto(rodar(d, transcript(d, 30, tokens=125000), sessao="s7"))
+            self.assertNotIn("proxima-sessao", texto)
+
     def test_escalona_de_faixa1_para_faixa2_na_mesma_sessao(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIn("Lembrete", self.texto(rodar(d, transcript(d, 30, tokens=121000), sessao="s3")))
