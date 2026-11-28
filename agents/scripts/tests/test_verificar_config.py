@@ -11,15 +11,34 @@ verificar = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(verificar)
 
 
+POLITICA = "manutencao/politica-classificacao.json"
+# Sem elas, mudança em clientes, manutenção, scripts ou fluxos de controle cai abaixo de crítica.
+OBRIGATORIAS = ("clientes/**", "manutencao/*.sh", "manutencao/*.py", "agents/scripts/fluxo.py",
+                "agents/scripts/registrar-gate.py", "agents/scripts/validar-plano.py", "agents/scripts/docflow.py",
+                "agents/fluxos/*", "infra/**", "agents/scripts/gateway-*.py",
+                "agents/hooks/guarda-ficha-delegacao.py")
+GATES = {"revisores_criticos": ["neo"], "checks": ["testes-e-segredos"], "politica_classificacao": POLITICA}
+
+
+def politica_completa():
+    """A política versionada, garantindo todas as regras obrigatórias."""
+    regras = json.loads((ROOT / POLITICA).read_text(encoding="utf-8"))["regras"]
+    presentes = {regra["padrao"] for regra in regras}
+    regras += [{"padrao": padrao, "nivel": "critica", "area": "controles", "checks": ["seguranca"]}
+               for padrao in OBRIGATORIAS if padrao not in presentes]
+    return {"regras": regras}
+
+
 class VerificarConfigTests(unittest.TestCase):
-    def gates(self, conteudo, politica=True):
+    def gates(self, conteudo, politica=None, arquivo=POLITICA):
         with tempfile.TemporaryDirectory() as directory:
             raiz = Path(directory)
             if conteudo is not None:
                 (raiz / ".puck").mkdir()
                 (raiz / ".puck/gates.json").write_text(conteudo, encoding="utf-8")
-            if politica:
-                (raiz / "politica.json").write_text("{}", encoding="utf-8")
+            (raiz / arquivo).parent.mkdir(parents=True, exist_ok=True)
+            texto = politica if isinstance(politica, str) else json.dumps(politica or politica_completa())
+            (raiz / arquivo).write_text(texto, encoding="utf-8")
             return verificar.validate_gates(raiz)
 
     def test_gates_do_repositorio_sao_validos(self):
@@ -31,14 +50,46 @@ class VerificarConfigTests(unittest.TestCase):
                 self.assertTrue(self.gates(conteudo))
 
     def test_gates_exige_revisor_check_e_politica(self):
-        base = {"revisores_criticos": ["neo"], "checks": ["testes-e-segredos"],
-                "politica_classificacao": "politica.json"}
-        self.assertEqual(self.gates(json.dumps(base)), [])
+        self.assertEqual(self.gates(json.dumps(GATES)), [])
         for campo, valor in (("revisores_criticos", []), ("revisores_criticos", "neo"),
                              ("checks", []), ("checks", ["outro"]),
                              ("politica_classificacao", "falta.json"), ("politica_classificacao", None)):
             with self.subTest(campo=campo, valor=valor):
-                self.assertTrue(self.gates(json.dumps({**base, campo: valor})))
+                self.assertTrue(self.gates(json.dumps({**GATES, campo: valor})))
+
+    def test_politica_vazia_ou_malformada_falha(self):  # v1.7.1 M3
+        for politica in ({"regras": []}, "{}", "{", "[]", '{"regras": {}}', '{"regras": ["x"]}',
+                         '{"regras": [{"padrao": "clientes/**"}]}'):
+            with self.subTest(politica=politica):
+                self.assertTrue(self.gates(json.dumps(GATES), politica))
+
+    def test_politica_sem_regra_obrigatoria_falha(self):  # v1.7.1 M3
+        for padrao in OBRIGATORIAS:
+            regras = [r for r in politica_completa()["regras"] if r["padrao"] != padrao]
+            with self.subTest(padrao):
+                self.assertTrue(self.gates(json.dumps(GATES), {"regras": regras}))
+
+    def test_politica_com_regra_obrigatoria_estreitada_falha(self):  # v1.7.1 M3
+        for padrao, estreito in (("clientes/**", "clientes/codex/**"), ("manutencao/*.py", "manutencao/x*.py"),
+                                 ("agents/fluxos/*", "agents/fluxos/desenvolvimento.json")):
+            regras = [{**r, "padrao": estreito} if r["padrao"] == padrao else r
+                      for r in politica_completa()["regras"]]
+            with self.subTest(padrao):
+                self.assertTrue(self.gates(json.dumps(GATES), {"regras": regras}))
+
+    def test_politica_com_nivel_rebaixado_falha(self):  # v1.7.1 M3
+        for padrao in OBRIGATORIAS:
+            for nivel in ("normal", "leve"):
+                regras = [{**r, "nivel": nivel} if r["padrao"] == padrao else r
+                          for r in politica_completa()["regras"]]
+                with self.subTest(padrao=padrao, nivel=nivel):
+                    self.assertTrue(self.gates(json.dumps(GATES), {"regras": regras}))
+
+    def test_politica_em_outro_arquivo_falha(self):  # v1.7.1 M3
+        for arquivo in ("politica.json", "docs/politica-classificacao.json"):
+            with self.subTest(arquivo):
+                gates = {**GATES, "politica_classificacao": arquivo}
+                self.assertTrue(self.gates(json.dumps(gates), arquivo=arquivo))
 
     def test_rejeita_esforco_acima_do_teto(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
