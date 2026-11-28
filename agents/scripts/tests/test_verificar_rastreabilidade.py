@@ -281,6 +281,12 @@ class CoberturaTest(Base):
         self.apagar(f"{CARDS}/T-002.md")
         self.aceita()
 
+    def test_requisito_disfarcado_nao_escapa_da_cobertura(self):
+        invalido = PRD.replace("## Requisitos não funcionais",
+                               "### **RF-003** Exportar\n\n## Requisitos não funcionais")
+        self.gravar(PRD_ALVO, invalido)
+        self.reprova(PRD_ALVO, linha(invalido, "RF-003"))
+
     def test_caso_orfao(self):
         orfao = card(2, [(3, "RNF-001"), (4, "RF-999")])
         self.gravar(f"{CARDS}/T-002.md", orfao)

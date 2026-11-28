@@ -357,6 +357,101 @@ class CamposTest(Base):
         self.reprova(trocar(item, "Projeto cadastrado aparece na lista."))
 
 
+class RecuoEComentarioTest(Base):
+    RUIM = "### RF-003 Sem prioridade\n"
+
+    def test_cerca_recuada_4_nao_fecha(self):
+        self.reprova("```\n    ```\n" + PRD + "```\n    ```\n")
+
+    def test_cerca_recuada_4_ou_tab_nao_abre(self):
+        for recuo in ("    ", "\t", "  \t"):
+            with self.subTest(recuo=recuo):
+                cerca = recuo + "```\n"
+                self.reprova(trocar("## Requisitos não funcionais",
+                                    f"\n{cerca}{self.RUIM}{cerca}\n## Requisitos não funcionais"))
+
+    def test_cerca_recuada_ate_3_em_lista_continua_valendo(self):
+        for recuo in ("  ", "   "):
+            with self.subTest(recuo=recuo):
+                bloco = f"- exemplo:\n{recuo}```\n{recuo}### RF-9 exemplo\n{recuo}```"
+                self.aceita(trocar("O usuário lista projetos.", bloco))
+
+    def test_cerca_recuada_com_conteudo_menos_recuado(self):
+        self.reprova(trocar("## Requisitos não funcionais",
+                            f"- x\n  ```\n{self.RUIM}```\n## Requisitos não funcionais"))
+
+    def test_linha_recuada_nao_define_cabecalho_nem_campo(self):
+        casos = {
+            "secao": trocar("## Resumo", "    ## Resumo"),
+            "data": trocar("Versão: 1 |", "    Versão: 1 |"),
+            "fora": trocar("- Fora de escopo", "    - Fora de escopo"),
+            "prioridade": trocar("- Prioridade: alta", "    Prioridade: alta"),
+            "meta": trocar("Meta: p95", "\tMeta: p95"),
+            "nao_se_aplica": trocar(SECAO_RNF, "## Requisitos não funcionais\n    não se aplica: x\n"),
+            "criterio": trocar("- [ ] Projeto", "    - [ ] Projeto"),
+            "requisito": trocar("### RF-002 Listar", "    ### RF-002 Listar"),
+        }
+        for nome, conteudo in casos.items():
+            with self.subTest(nome):
+                self.reprova(conteudo)
+
+    def test_subitens_legitimos_continuam_aceitos(self):
+        conteudo = trocar("O usuário cadastra um projeto.",
+                          "1. Fluxo principal:\n    - abrir o formulário\n        - salvar")
+        conteudo = trocar("lista\n", "lista\n    - detalhe do critério\n", conteudo)
+        self.aceita(trocar("- Prioridade: média" if "- Prioridade: média" in conteudo
+                           else "Prioridade: média", "  - Prioridade: média", conteudo))
+
+    def test_comentario_curto_nao_oculta_o_resto(self):
+        for curto in ("<!-->", "<!--->"):
+            with self.subTest(curto=curto):
+                self.reprova(trocar("## Requisitos não funcionais",
+                                    f"{curto}\n{self.RUIM}<!-- -->\n## Requisitos não funcionais"))
+
+    def test_comentario_multilinha_so_no_inicio_da_linha(self):
+        for abre in ("texto `codigo\n<b> <!--` x", "texto <!--", "    <!--", "- <!--"):
+            with self.subTest(abre=abre):
+                self.reprova(trocar("## Requisitos não funcionais",
+                                    f"{abre}\n{self.RUIM}-->\n## Requisitos não funcionais"))
+
+    def test_linha_horizontal_nao_e_criterio(self):
+        for risca in ("* * *", "- - -", "***"):
+            with self.subTest(risca=risca):
+                self.reprova(trocar("- [ ] Projeto cadastrado aparece na lista", risca))
+
+
+class RequisitoDisfarcadoTest(Base):
+    def antes_dos_rnf(self, trecho):
+        return trocar("## Requisitos não funcionais", f"{trecho}\n\n## Requisitos não funcionais")
+
+    def test_cabecalho_que_parece_requisito(self):
+        for titulo in ("### **RF-003** x", "### [RF-003] x", "### `RF-003` x", "### Requisito RF-003",
+                       "### __RNF-002__ x", "#### Novo RF 3", "### R​F-003 x",
+                       "## 1. RF-003 x"):
+            with self.subTest(titulo=titulo):
+                conteudo = self.antes_dos_rnf(titulo)
+                self.reprova(conteudo, linha(conteudo, titulo))
+
+    def test_item_ou_paragrafo_que_define_requisito(self):
+        for trecho in ("- RF-003 Exportar", "- **RF-003**: Exportar", "**RF-003** Exportar",
+                       "RF-003 Exportar", "1. [RF-003] Exportar", "| RF-003 | Exportar |",
+                       "> RF-003: Exportar", "###RF-003 Exportar", "    - RF-003 Exportar",
+                       "Texto.\nRF-003: Exportar", "- Requisito RF-003 exportar",
+                       "<b>RF-003</b> Exportar", "- **RF-001** Outra coisa"):
+            with self.subTest(trecho=trecho):
+                self.reprova(self.antes_dos_rnf(trecho))
+
+    def test_definicao_fora_das_secoes_de_requisito(self):
+        self.reprova(trocar("- Incluso: cadastro", "- RF-003 Exportar"))
+
+    def test_mencoes_continuam_permitidas(self):
+        conteudo = self.antes_dos_rnf("Depende de RF-001 e do RNF-001.\nVer também\n"
+                                      "RF-001 e RF-002 juntos.")
+        conteudo = trocar("- [ ] Projeto cadastrado aparece na lista",
+                          "- [ ] RF-001: projeto cadastrado aparece na lista", conteudo)
+        self.aceita(trocar("- Incluso: cadastro", "- RF-001 e RF-002 inclusos", conteudo))
+
+
 class MoldeTest(Base):
     def bloco(self):
         achado = re.search(r"^```markdown\n(.*?)^```$", MOLDE.read_text(encoding="utf-8"), re.M | re.S)

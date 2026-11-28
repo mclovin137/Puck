@@ -336,6 +336,61 @@ class CasosDeTesteTest(Base):
         self.reprova(conteudo, linha(conteudo, "Sem prova"))
 
 
+class EndurecimentoTest(Base):
+    def responsaveis(self, implementa, revisa):
+        return secao("Responsáveis", f"Implementa: {implementa}\nRevisa: {revisa}")
+
+    def test_secoes_dentro_de_codigo(self):
+        cabeca = f"# T-001 [Cadastro] Cadastrar projeto\nPRD: {PRD_ALVO}\n"
+        self.reprova(cabeca + "```\n    ```\n" + CARD.split("\n", 2)[2] + "```\n    ```\n")
+
+    def test_mesmo_nome_disfarcado(self):
+        for revisa in ("Severino.", "**Severino**", "@Severino", "_severino_", "(Severino)",
+                       "Seve​rino", "Neo, `Severino`", "Severíno"):
+            with self.subTest(revisa=revisa):
+                self.reprova(self.responsaveis("Severino", revisa))
+        self.reprova(self.responsaveis("Patrick  Jane", "patrick-jane"))
+
+    def test_separador_so_virgula_e_sem_placeholder(self):
+        for revisa in ("Neo e Yoda", "Neo and Yoda", "Neo (Sonnet)", "Neo; Yoda", "Neo / Yoda",
+                       "Neo & Yoda", "Neo + Yoda", "Neo. Yoda", "TBD", "<nome>", "a definir",
+                       "pendente", "N/A", "-", "**", "Lacuna", "Nеo"):
+            with self.subTest(revisa=revisa):
+                self.reprova(self.responsaveis("Severino", revisa))
+
+    def test_nomes_marcados_e_diferentes_sao_aceitos(self):
+        self.aceita(self.responsaveis("**Severino**, @Jarvis", "Patrick Jane, João d'Ávila, Zima-Blue."))
+
+    def test_outra_linha_em_responsaveis(self):
+        self.reprova(secao("Responsáveis", "Implementa: Severino\nRevisa: Neo\n- Severino"))
+
+    def test_citacao_de_tc_com_limite(self):
+        for citado in ("TC-001abc", "TC-001_x", "xTC-001"):
+            with self.subTest(citado=citado):
+                self.reprova(secao("Critérios de aceite", f"- [ ] Salvo ({citado})"))
+
+    def test_linha_horizontal_nos_criterios(self):
+        self.aceita(secao("Critérios de aceite", "- [ ] Salvo (TC-001)\n\n* * *"))
+
+    def test_linha_recuada_nao_define_campo_requisito_nem_caso(self):
+        casos = {
+            "prd": montar(SECOES, prd=f"    PRD: {PRD_ALVO}"),
+            "requisitos": secao("Requisitos", "    - RF-001 a\n    - RNF-001 b"),
+            "responsaveis": secao("Responsáveis", "    Implementa: Severino\n    Revisa: Neo"),
+            "tabela": trocar(TC1, "    " + TC1),
+            "criterio": secao("Critérios de aceite", "    - [ ] Salvo (TC-001)"),
+        }
+        for nome, conteudo in casos.items():
+            with self.subTest(nome):
+                self.reprova(conteudo)
+
+    def test_subitens_legitimos_continuam_aceitos(self):
+        conteudo = secao("Requisitos", "- RF-001 a\n    - detalhe\n  - RNF-001 b")
+        conteudo = trocar("1. Usuário envia o formulário.",
+                          "1. Usuário envia.\n    - com nome\n        - obrigatório", conteudo)
+        self.aceita(conteudo)
+
+
 class MoldeTest(Base):
     def molde(self):
         self.assertTrue(MOLDE.is_file(), f"molde ausente: {MOLDE}")
