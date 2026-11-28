@@ -202,6 +202,26 @@ def validate_ci_workflows(files: list[Path]) -> list[str]:
     return errors
 
 
+def validate_gates(root: Path = ROOT) -> list[str]:
+    """O Puck é um repositório ativado: o gates.json é obrigatório e não pode perder o mínimo."""
+    nome = ".puck/gates.json"
+    try:
+        dados = json.loads((root / nome).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"{nome}: ausente ou ilegível: {exc}"]
+    if not isinstance(dados, dict):
+        return [f"{nome}: deve ser um objeto"]
+    errors: list[str] = []
+    for campo, exigido in (("revisores_criticos", "neo"), ("checks", "testes-e-segredos")):
+        valor = dados.get(campo)
+        if not isinstance(valor, list) or exigido not in valor:
+            errors.append(f"{nome}: {campo} deve incluir {exigido}")
+    politica = dados.get("politica_classificacao")
+    if not isinstance(politica, str) or not (root / politica).is_file():
+        errors.append(f"{nome}: politica_classificacao deve apontar para um arquivo existente")
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Verifica sintaxe, links ativos, aliases Codex, modelos, sandboxes e contratos dos workflows."
@@ -217,7 +237,7 @@ def main() -> int:
         print("Superfícies de permissões de workflow/agentes válidas.")
         return 0
     active_docs = [path for path in files if is_active_markdown(path)]
-    errors = validate_files(files) + validate_models(files) + validate_agent_references() + validate_agent_sandboxes(files) + validate_links(active_docs) + validate_ci_workflows(files)
+    errors = validate_files(files) + validate_models(files) + validate_agent_references() + validate_agent_sandboxes(files) + validate_links(active_docs) + validate_ci_workflows(files) + validate_gates()
     for contract in ("docs/rules.md", "docs/lib.md", "docs/verificacao.md"):
         if not (ROOT / contract).is_file():
             errors.append(f"{contract}: documento obrigatório ausente")
