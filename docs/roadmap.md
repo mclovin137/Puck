@@ -102,6 +102,14 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, sujeito à D5), skill `planejar-roadmap` (D6), validador de HLD e notificador.
 - **Para os próximos PRs:** os quatro scripts novos entram em `manutencao/politica-classificacao.json` (PR2); `fluxo.py` precisa aceitar os fluxos novos ou eles precisam das etapas exigidas (PR2); `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (PR3, com o Neo se o hook mudar).
 
+## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
+
+Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. **Nada deste bloco está autorizado a implementar**; versão e ordem são decisão do dono.
+
+- **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.
+- **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
+- **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
+
 ## Base de conhecimento — alimentar o acervo (T-155) · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
 
 Registro para execução futura, por decisão do dono: **nada deste bloco está autorizado a implementar**. A versão e a posição na ordem são decisão do dono, e o bloco passa por refinamento antes de começar.
