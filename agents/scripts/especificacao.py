@@ -35,7 +35,18 @@ PRIORIDADES = ("alta", "média", "baixa")
 COLUNAS = ["ID", "Requisito", "Categoria", "Partida", "Roteiro", "Esperado", "Evidência"]
 CATEGORIAS = {"unitario", "integracao", "contrato", "api", "e2e", "seguranca", "desempenho"}
 
-CERCA = re.compile(r"\s*(`{3,}|~{3,})(.*)\Z")
+CERCA = re.compile(r"( {0,3})(`{3,}|~{3,})(.*)\Z")
+FECHO = re.compile(r" {0,3}(`{3,}|~{3,})\s*\Z")
+RECUO = re.compile(r" {4}| {0,3}\t")  # linha de código recuado: não define nada
+RISCA = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\Z")
+PARECE_REQUISITO = re.compile(r"(?<![^\W\d_])rn?f[\W_]{0,3}[0-9]", re.I)
+DECORACAO = re.compile(r"(?:<[^<>]{0,40}>|\[[ xX]\]|[0-9]{1,9}[.)]|[^\w<\[]|[<\[_])*")
+DEFINICAO = re.compile(r"(?:requisito[\W_]{1,5}(?:(?:n[aã]o[\W_]{1,5})?funcional[\W_]{1,5})?)?"
+                       r"(rn?f)[\W_]{0,3}([0-9]{1,9})", re.I)
+APOS_ID = re.compile(r"[ \t]*(?:[*_`\]:–—-]|\Z)")
+PLACEHOLDERS = {"tbd", "todo", "lacuna", "nome", "definir", "a definir", "pendente", "ninguem",
+                "nenhum", "n a", "na", "x", "xx", "xxx"}
+SEPARADORES = {"e", "and"}
 MARCAS = re.compile(r"`+|<!--")
 CABECALHO = re.compile(r" {0,3}(#{1,6})(?:\s+(.*))?\Z")
 CANDIDATO = re.compile(r"rn?f(?![^\W\d_])", re.I)
@@ -45,7 +56,7 @@ TITULO_CARD = re.compile(r"# (T-[0-9]{3}) \[([^\]]*)\]\s+\S")
 ITEM = re.compile(r"\s*(?:[-*+]|[0-9]{1,9}[.)])\s+(.*)\Z")
 CAIXA = re.compile(r"\[[ xX]\](?:\s+|\Z)(.*)\Z")
 ID_CASO = re.compile(r"TC-[0-9]{3}\Z")
-CITACAO = re.compile(r"\bTC-[0-9]+")
+CITACAO = re.compile(r"\bTC-[0-9]+(?!\w)")
 BARRA = re.compile(r"(?<!\\)\|")
 CELULA_SEPARADORA = re.compile(r":?-+:?\Z")
 NOME_CARD = re.compile(r"T-[0-9]{3}\.md\Z")
@@ -168,7 +179,7 @@ def _visivel(linha, em_comentario):
             continue
         if marca[0] == "<!--":
             partes.append(linha[inicio:marca.start()])
-            fim = linha.find("-->", marca.end())
+            fim = linha.find("-->", marca.start() + 2)  # `<!-->` é um comentário completo
             if fim < 0:
                 return "".join(partes), codigos, True
             inicio = posicao = fim + 3
@@ -184,40 +195,53 @@ def _visivel(linha, em_comentario):
 
 
 class Linha:
-    def __init__(self, numero, texto="", codigos=(), cercado=""):
+    def __init__(self, numero, texto="", codigos=(), cercado="", recuada=False):
         self.numero, self.texto, self.codigos, self.cercado = numero, texto, codigos, cercado
-        achado = CABECALHO.match(texto)
+        self.recuada = recuada
+        achado = None if recuada else CABECALHO.match(texto)
         self.nivel = len(achado[1]) if achado else 0
         self.titulo = (achado[2] or "").rstrip().rstrip("#").strip() if achado else ""
 
+    def valor(self, rotulo):
+        return None if self.recuada else campo(self.texto, rotulo)
+
 
 def analisar(conteudo):
-    """Devolve (linhas com a numeração original, linha de um bloco sem fechamento ou None)."""
-    linhas, cerca, comentario, aberto = [], "", False, None
+    """Devolve (linhas com a numeração original, [(linha, mensagem)] de blocos recusados)."""
+    linhas, problemas = [], []
+    cerca, recuo, comentario, aberto = "", 0, False, None
     for numero, bruta in enumerate(conteudo.split("\n"), 1):
         bruta = bruta.rstrip("\r")
         if cerca:
-            fecho = bruta.strip()
-            if fecho.startswith(cerca) and not fecho.strip(cerca[0]):
+            fecho = FECHO.match(bruta)
+            if fecho and fecho[1].startswith(cerca):
                 cerca, aberto = "", None
                 linhas.append(Linha(numero))
-            else:
-                linhas.append(Linha(numero, cercado=bruta))
+                continue
+            if recuo and bruta.strip() and len(bruta) - len(bruta.lstrip(" ")) < recuo:
+                # Em lista, o Markdown encerraria o bloco aqui e mostraria o resto.
+                problemas.append((numero, "linha menos recuada que a abertura do bloco de código"))
+                recuo = 0
+            linhas.append(Linha(numero, cercado=bruta))
             continue
         if not comentario:
             achado = CERCA.match(bruta)
-            if achado and not (achado[1][0] == "`" and "`" in achado[2]):
-                cerca, aberto = achado[1], numero
+            if achado and not (achado[2][0] == "`" and "`" in achado[3]):
+                recuo, cerca, aberto = len(achado[1]), achado[2], numero
                 linhas.append(Linha(numero))
                 continue
         visivel, codigos, segue = _visivel(bruta, comentario)
         if segue and (not comentario or "-->" in bruta):
             aberto = numero
+            if visivel.strip() or not comentario and RECUO.match(bruta):
+                problemas.append((numero, "comentário de várias linhas deve começar no início da linha"))
         elif not segue:
             aberto = None
         comentario = segue
-        linhas.append(Linha(numero, visivel, codigos))
-    return linhas, aberto
+        linhas.append(Linha(numero, visivel, codigos, recuada=bool(RECUO.match(bruta))))
+    if aberto:
+        problemas.append((aberto, "cerca ou comentário sem fechamento"))
+    return linhas, problemas
 
 
 def secoes(linhas):
@@ -244,9 +268,9 @@ def preambulo(linhas):
 class Documento:
     def __init__(self, arquivo, conteudo):
         self.arquivo, self.erros = arquivo, []
-        self.linhas, aberto = analisar(conteudo)
-        if aberto:
-            self.falha(aberto, "bloco-aberto", "cerca ou comentário sem fechamento")
+        self.linhas, problemas = analisar(conteudo)
+        for numero, mensagem in problemas:
+            self.falha(numero, "bloco", mensagem)
 
     def falha(self, linha, regra, mensagem):
         self.erros.append(erro(self.arquivo, linha, regra, mensagem))
@@ -271,7 +295,7 @@ class Documento:
 
     def unico(self, linhas, rotulo, regra, onde, linha_ausente):
         """Exige exatamente uma linha `rótulo: valor`; devolve (linha, valor) ou None."""
-        achadas = [(l.numero, v) for l in linhas if (v := campo(l.texto, rotulo)) is not None]
+        achadas = [(l.numero, v) for l in linhas if (v := l.valor(rotulo)) is not None]
         if not achadas:
             self.falha(linha_ausente, regra, f"falta a linha '{rotulo}:' {onde}")
             return None
@@ -280,11 +304,49 @@ class Documento:
         return achadas[0]
 
 
+def _item(linha):
+    """Item de lista; linha horizontal não é item."""
+    return None if RISCA.match(linha.texto) else ITEM.match(linha.texto)
+
+
 # PRD
+
+def _parece_requisito(titulo):
+    inicio = limpo(unicodedata.normalize("NFKC", titulo[:LIMITE_NOME]))
+    return CANDIDATO.match(inicio) or PARECE_REQUISITO.search(inicio) or PARECE_REQUISITO.search(limpo(titulo))
+
+
+def _definicoes_disfarcadas(doc, requisitos, donas):
+    """Reprova item ou parágrafo que pareça definir RF/RNF sem o '### RF-001 nome'.
+
+    Menção em texto corrido passa. Fora das seções de requisitos, citar um ID definido também passa.
+    """
+    inicio_de_bloco = True
+    for linha in doc.linhas:
+        comeca, inicio_de_bloco = inicio_de_bloco, bool(linha.nivel) or not linha.texto.strip()
+        if linha.nivel or not linha.texto.strip():
+            continue
+        texto = limpo(unicodedata.normalize("NFKC", linha.texto[:LIMITE_NOME]))
+        decoracao = DECORACAO.match(texto)
+        achado = DEFINICAO.match(texto, decoracao.end())
+        if not achado:
+            continue
+        # Linha que apenas continua um parágrafo só define se trouxer marcação ou separador.
+        if not (comeca or decoracao[0].strip() or ITEM.match(texto)
+                or APOS_ID.match(texto, achado.end())):
+            continue
+        ident = f"{achado[1].upper()}-{achado[2]}"
+        if ident in requisitos and not donas.get(linha.numero, "").startswith("Requisitos"):
+            continue
+        doc.falha(linha.numero, "requisito-malformado",
+                  f"requisito se define só com '### {ident} nome': {trecho(linha.texto.strip())}")
+
 
 def _data(doc):
     achadas = []
     for linha in preambulo(doc.linhas):
+        if linha.recuada:
+            continue
         for parte in linha.texto.split("|"):
             valor = campo(parte, "Data de emissão")
             if valor is not None:
@@ -321,7 +383,7 @@ def _requisitos_do_prd(doc, obrigatorias):
     for linha in doc.linhas:
         if 0 < linha.nivel <= 3:
             atual = None
-        if linha.nivel and CANDIDATO.match(linha.titulo):
+        if linha.nivel and _parece_requisito(linha.titulo):
             achado = REQUISITO.match(linha.titulo)
             if linha.nivel != 3 or not achado:
                 doc.falha(linha.numero, "requisito-malformado",
@@ -342,6 +404,7 @@ def _requisitos_do_prd(doc, obrigatorias):
             atual.append(linha)
     for ident, numero, bloco in blocos:
         _campo_do_requisito(doc, ident, numero, bloco)
+    _definicoes_disfarcadas(doc, requisitos, donas)
     return requisitos
 
 
@@ -352,7 +415,7 @@ def validar_prd(arquivo, conteudo):
     _data(doc)
     if "Escopo" in obrigatorias:
         cabecalho, corpo = obrigatorias["Escopo"]
-        if not any(campo(l.texto, "Fora de escopo") for l in corpo):
+        if not any(l.valor("Fora de escopo") for l in corpo):
             doc.falha(cabecalho.numero, "fora-de-escopo",
                       "Escopo exige 'Fora de escopo: <texto>' na mesma linha")
     requisitos = _requisitos_do_prd(doc, obrigatorias)
@@ -360,11 +423,11 @@ def validar_prd(arquivo, conteudo):
         doc.falha(obrigatorias["Requisitos funcionais"][0].numero, "sem-rf", "exige ao menos um RF")
     if "Requisitos não funcionais" in obrigatorias and not any(r.startswith("RNF-") for r in requisitos):
         cabecalho, corpo = obrigatorias["Requisitos não funcionais"]
-        if not any(campo(l.texto, "não se aplica") for l in corpo):
+        if not any(l.valor("não se aplica") for l in corpo):
             doc.falha(cabecalho.numero, "sem-rnf", "exige um RNF ou 'não se aplica: <motivo>'")
     if "Critérios de aceitação" in obrigatorias:
         cabecalho, corpo = obrigatorias["Critérios de aceitação"]
-        itens = (ITEM.match(l.texto) for l in corpo)
+        itens = (_item(l) for l in corpo if not l.recuada)
         if not any(i and (c[1] if (c := CAIXA.match(i[1])) else i[1]).strip() for i in itens):
             doc.falha(cabecalho.numero, "criterios", "exige ao menos um item de lista")
     return doc.erros, requisitos
@@ -405,12 +468,13 @@ def _titulo(doc):
 def _requisitos_do_card(doc, cabecalho, corpo):
     listados = set()
     for linha in corpo:
-        item = ITEM.match(linha.texto)
+        item = _item(linha)
         if not item or not CANDIDATO.match(item[1]):
             continue
         ident = item[1].split(maxsplit=1)[0].rstrip(":,.;")
         if ID_REQUISITO.match(ident):
-            listados.add(ident)
+            if not linha.recuada:
+                listados.add(ident)
         else:
             doc.falha(linha.numero, "requisitos", f"ID de requisito inválido: {trecho(ident)}")
     if not listados:
@@ -426,7 +490,8 @@ def _casos(doc, cabecalho, corpo, listados):
         if tem_barra:
             if not dentro:
                 tabelas.append([])
-            tabelas[-1].append((linha.numero, BARRA.split(linha.texto.strip())))
+            partes = [] if linha.recuada else BARRA.split(linha.texto.strip())
+            tabelas[-1].append((linha.numero, partes))
         dentro = tem_barra
     if len(tabelas) != 1:
         numero = tabelas[1][0][0] if tabelas else cabecalho.numero
@@ -436,7 +501,7 @@ def _casos(doc, cabecalho, corpo, listados):
     linhas = []
     for numero, partes in tabelas[0]:
         if len(partes) < 3 or partes[0] or partes[-1]:
-            doc.falha(numero, "tabela", "a linha da tabela precisa de '|' nas duas bordas")
+            doc.falha(numero, "tabela", "linha da tabela sem '|' nas duas bordas ou recuada como código")
             linhas.append((numero, None))
         else:
             linhas.append((numero, [p.strip() for p in partes[1:-1]]))
@@ -480,10 +545,10 @@ def _casos(doc, cabecalho, corpo, listados):
 def _criterios(doc, cabecalho, corpo, identificadores):
     total = 0
     for linha in corpo:
-        item = ITEM.match(linha.texto)
+        item = _item(linha)
         if not item:
             continue
-        total += 1
+        total += not linha.recuada
         caixa = CAIXA.match(item[1])
         if not caixa or not caixa[1].strip():
             doc.falha(linha.numero, "criterio", "critério deve ser '- [ ] texto' ou '- [x] texto'")
@@ -498,13 +563,42 @@ def _criterios(doc, cabecalho, corpo, identificadores):
         doc.falha(cabecalho.numero, "criterio", "exige ao menos um critério '- [ ]'")
 
 
+def _nome(parte):
+    """Nome comparável, sem marcação nem invisíveis; None se não parecer um único nome."""
+    if len(parte) > LIMITE_NOME:
+        return None
+    nome = limpo(unicodedata.normalize("NFKC", parte))
+    nome = "".join(c for c in nome if c not in "*_`~@").strip(" .:!?\"'()[]")
+    if not nome or not all(c in " -'’" or c.isalpha() and unicodedata.name(c, "").startswith("LATIN")
+                           for c in nome):
+        return None
+    chave = normalizar(nome)
+    palavras = set(chave.split())
+    if not palavras or chave in PLACEHOLDERS or palavras & (SEPARADORES | {"tbd", "lacuna"}):
+        return None
+    return chave
+
+
 def _responsaveis(doc, cabecalho, corpo):
+    for linha in corpo:
+        if linha.texto.strip() and all(linha.valor(r) is None for r in ("Implementa", "Revisa")):
+            doc.falha(linha.numero, "responsaveis",
+                      "a seção aceita só 'Implementa:' e 'Revisa:', com nomes por vírgula")
     nomes = []
     for rotulo in ("Implementa", "Revisa"):
         achado = doc.unico(corpo, rotulo, "responsaveis", "em Responsáveis", cabecalho.numero)
-        grupo = {comparavel(n.strip()) for n in achado[1].split(",") if n.strip()} if achado else set()
-        if achado and not grupo:
-            doc.falha(achado[0], "responsaveis", f"'{rotulo}:' sem nome")
+        grupo = set()
+        if achado:
+            partes = [p.strip() for p in achado[1].split(",") if p.strip()]
+            if not partes:
+                doc.falha(achado[0], "responsaveis", f"'{rotulo}:' sem nome")
+            for parte in partes:
+                nome = _nome(parte)
+                if nome is None:
+                    doc.falha(achado[0], "responsaveis",
+                              f"nome inválido em '{rotulo}:' (separe por vírgula): {trecho(parte)}")
+                else:
+                    grupo.add(nome)
         nomes.append(grupo)
     if nomes[0] & nomes[1]:
         doc.falha(cabecalho.numero, "responsaveis", "quem implementa não pode revisar")
