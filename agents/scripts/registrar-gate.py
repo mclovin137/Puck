@@ -27,6 +27,8 @@ TRECHO_FINAL = 64 * 1024
 REGULARES = ("100644", "100755")
 REMOVIDO = "000000"
 LIMITE_DOCUMENTOS = 50
+INDICES = ("docs/prd/README.md", "docs/cards/README.md")
+INSTRUCOES_DE_AGENTE = ("agents.md", "claude.md", "gemini.md", "skill.md")
 
 
 def abrir_log(pasta, task, gate):
@@ -222,7 +224,10 @@ def listar_problemas(titulo, itens):
 
 def documento_permitido(caminho, planejamento):
     partes = caminho.split("/")
-    if fluxo.plano_mod.sensivel(caminho) or partes[-1].casefold() in ("agents.md", "claude.md"):
+    nome = partes[-1].casefold()
+    # Documento que uma ferramenta pode carregar como instrução não passa pelo fluxo documental.
+    if (fluxo.plano_mod.sensivel(caminho) or any(p.startswith(".") for p in partes)
+            or nome in INSTRUCOES_DE_AGENTE or nome.endswith((".override.md", ".local.md"))):
         return False
     if caminho.startswith("docs/prd/") and caminho.endswith(".md"):
         return True
@@ -254,8 +259,8 @@ def escopo_documental(ctx, planejamento):
 
 
 def alterados(mudancas, pasta):
-    """Mudanças sob a pasta, sem os README.md."""
-    return [m for m in mudancas if m[0].startswith(pasta) and m[0].rsplit("/", 1)[-1] != "README.md"]
+    """Mudanças sob a pasta, sem os índices isentos de validação."""
+    return [m for m in mudancas if m[0].startswith(pasta) and m[0] not in INDICES]
 
 
 def validar_alvos(ctx, script, alvos):

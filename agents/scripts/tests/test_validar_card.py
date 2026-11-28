@@ -6,6 +6,10 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import especificacao  # noqa: E402
+
 
 AGENTS = Path(__file__).resolve().parents[2]
 SCRIPT = AGENTS / "scripts" / "validar-card.py"
@@ -375,8 +379,33 @@ class EndurecimentoTest(Base):
                 erros = self.reprova(self.responsaveis(implementa, revisa))
                 self.assertEqual(["quem implementa não pode revisar"], [e["mensagem"] for e in erros])
 
+    def test_inicial_e_com_ponto_e_aceita(self):
+        for nome in ("João E. Silva", "E. Silva", "J. E. Silva"):
+            with self.subTest(nome=nome):
+                self.aceita(self.responsaveis(nome, "Neo"))
+                self.aceita(self.responsaveis("Severino", nome))
+
+    def test_e_sem_ponto_continua_separador(self):
+        for revisa in ("Ana e Bia", "Ana E Bia", "Ana e. Bia", "João E. Silva e Bia", "Silva E."):
+            with self.subTest(revisa=revisa):
+                self.reprova(self.responsaveis("Severino", revisa))
+
+    def test_placeholder_soletrado_e_invalido(self):
+        for nome in ("T. B. D.", "T. B. D", "T B D", "N. A.", "T. O. D. O.", "L. A. C. U. N. A.",
+                     "X. X."):
+            with self.subTest(nome=nome):
+                self.reprova(self.responsaveis(nome, "Neo"))
+                self.reprova(self.responsaveis("Severino", nome))
+
+    def test_prd_declarado_recusa_caminho_inseguro(self):
+        for valor in ("", "/docs/prd/a.md", "docs\\prd\\a.md", "docs/prd/../a.md", "docs/prd/a\0.md"):
+            with self.subTest(valor=valor):
+                self.assertIsNone(especificacao.prd_declarado("T-001.md", f"PRD: {valor}\n"))
+        self.assertEqual("docs/prd/a.md",
+                         especificacao.prd_declarado("T-001.md", "PRD: docs//prd/./a.md\n"))
+
     def test_ponto_fora_de_abreviacao_continua_invalido(self):
-        for revisa in ("Ana. Bia", "Mr.Robot", "j. Silva", "Ana B.Costa", "Robot Mr.. Bia",
+        for revisa in ("Ana. Bia", "ANA. BIA", "Mr.Robot", "j. Silva", "Ana B.Costa", "Robot Mr.. Bia",
                        "Senhor. Silva"):
             with self.subTest(revisa=revisa):
                 self.reprova(self.responsaveis("Severino", revisa))

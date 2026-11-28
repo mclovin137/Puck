@@ -47,6 +47,8 @@ APOS_ID = re.compile(r"[ \t]*(?:[*_`\]:–—-]|\Z)")
 PLACEHOLDERS = {"tbd", "todo", "lacuna", "nome", "definir", "a definir", "pendente", "ninguem",
                 "nenhum", "n a", "na", "x", "xx", "xxx"}
 SEPARADORES = {"e", "and"}
+SOLETRADOS = {p.replace(" ", "") for p in PLACEHOLDERS | {"tbd", "lacuna"}}  # "T. B. D.", "N. A."
+INICIAL_E = re.compile(r"(?<![^\W\d_])E\.(?=\s)")  # "E." é inicial, não o separador "e"
 MARCAS = re.compile(r"`+|<!--")
 # Ponto de abreviação num nome: Mr., Dr., Dra., Sr., Sra. ou inicial maiúscula, antes de espaço.
 ABREVIACAO = re.compile(r"(?<![^\W\d_])(Mr|Dr|Dra|Sr|Sra|[^\W\d_])\.(?=\s)")
@@ -605,13 +607,16 @@ def _nome(parte):
         return None
     nome = limpo(unicodedata.normalize("NFKC", parte))
     nome = "".join(c for c in nome if c not in "*_`~@").strip(" .:!?\"'()[]")
+    separaveis = set(normalizar(INICIAL_E.sub(" ", nome)).split())
     nome = ABREVIACAO.sub(lambda a: a[1] if len(a[1]) > 1 or a[1].isupper() else a[0], nome)
     if not nome or not all(c in " -'’" or c.isalpha() and unicodedata.name(c, "").startswith("LATIN")
                            for c in nome):
         return None
     chave = normalizar(nome)
     palavras = set(chave.split())
-    if not palavras or chave in PLACEHOLDERS or palavras & (SEPARADORES | {"tbd", "lacuna"}):
+    soletrado = all(len(p) == 1 for p in palavras) and "".join(chave.split()) in SOLETRADOS
+    if (not palavras or chave in PLACEHOLDERS or soletrado or separaveis & SEPARADORES
+            or palavras & {"tbd", "lacuna"}):
         return None
     return chave
 

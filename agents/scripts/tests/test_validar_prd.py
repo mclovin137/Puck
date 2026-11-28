@@ -457,7 +457,8 @@ class RequisitoDisfarcadoTest(Base):
                        "## 1. RF-001 x", "### **RF-002** notas", "### Requisito RF-001",
                        "### x RF-001", "### Notas do rf-001", "### Notas do RF 001",
                        "### Notas do RF-1", "### Notas do RF-001 e RF 2",
-                       "### RNF sobre RF-001", "#### Novo RF 3 como RF-001"):
+                       "### RNF sobre RF-001", "#### Novo RF 3 como RF-001",
+                       "### 1. RF novo, ver RF-001"):
             with self.subTest(titulo=titulo):
                 conteudo = self.antes_dos_rnf(titulo)
                 self.reprova(conteudo, linha(conteudo, titulo))

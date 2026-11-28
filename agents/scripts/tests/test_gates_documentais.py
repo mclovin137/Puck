@@ -29,7 +29,13 @@ class Documental(base.Repo):
         """Põe arquivos na base congelada; chamar antes de iniciar."""
         self.git("switch", "-q", "dev")
         for caminho, conteudo in arquivos.items():
-            self.escrever(caminho, conteudo)
+            if isinstance(conteudo, bytes):
+                (self.repo / caminho).parent.mkdir(parents=True, exist_ok=True)
+                (self.repo / caminho).write_bytes(conteudo)
+            elif isinstance(conteudo, Path):  # symlink para o alvo
+                (self.repo / caminho).symlink_to(conteudo)
+            else:
+                self.escrever(caminho, conteudo)
         self.base = self.commit("Base com documentos")
         self.git("update-ref", "refs/remotes/origin/dev", self.base)
         self.git("switch", "-qC", "feat/x")
@@ -137,6 +143,19 @@ class Comum:
 
     proibidos = ()
 
+    def test_instrucao_de_agente_e_caminho_oculto_reprovam(self):
+        self.preparar()
+        for caminho in ("docs/prd/GEMINI.md", "docs/prd/Gemini.md", "docs/prd/AGENTS.override.md",
+                        "docs/prd/x.Override.md", "docs/prd/CLAUDE.local.md", "docs/prd/x.Local.md",
+                        "docs/prd/.agents/skills/x/SKILL.md", "docs/prd/sub/Skill.md",
+                        "docs/prd/.cursor/rules/x.md", "docs/prd/.github/copilot-instructions.md",
+                        "docs/prd/.oculto.md", "docs/cards/.T-003.md", "docs/cards/GEMINI.md"):
+            with self.subTest(caminho=caminho):
+                self.limpar()
+                self.mudar({**self.validos(), caminho: PRD})
+                registro, _ = self.reprova(self.gate_nome, self.etapa, "fora do escopo", caminho)
+                self.assertEqual((registro["argv"], registro["codigo_saida"]), (None, None))
+
     def test_remocao_fora_do_escopo_reprova(self):
         self.na_base({"src/velho.py": "x\n"})
         self.preparar()
@@ -166,13 +185,15 @@ class Comum:
         self.reprova(self.gate_nome, self.etapa, caminho)
 
     def test_limite_de_50_arquivos(self):
+        # Cards sem linha PRD removidos: contam no diff e não são alvo de nenhum gate de planejamento.
+        quantos = 50 - len(self.validos())
+        velhos = [f"docs/cards/velho-{n:02}.md" for n in range(quantos)]
+        self.na_base({c: "x\n" for c in velhos})
         self.preparar()
-        validos = self.validos()
-        extras = {f"docs/prd/r{n:02}/README.md": "x\n" for n in range(50 - len(validos))}
-        self.mudar({**validos, **extras})
+        self.mudar(self.validos(), remover=velhos)
         self.aprova(self.gate_nome)
-        self.mudar({"docs/prd/mais/README.md": "x\n"})
-        self.reprova(self.gate_nome, self.etapa)
+        self.mudar({"docs/roadmap.md": "# r\n"})
+        self.reprova(self.gate_nome, self.etapa, "51 arquivos")
 
     def test_modo_executavel_e_aceito(self):
         self.preparar()
@@ -230,6 +251,22 @@ class PrdValidoTest(Comum, Documental):
 
     def grande(self):
         return {PRD_A: PRD_GRANDE}
+
+    def test_limite_de_50_arquivos(self):
+        self.preparar()
+        self.mudar({f"docs/prd/r{n:02}.md": PRD for n in range(50)})
+        self.aprova(self.gate_nome)
+        self.mudar({"docs/prd/mais.md": PRD})
+        self.reprova(self.gate_nome, self.etapa, "51 arquivos")
+
+    def test_readme_em_subpasta_e_validado(self):
+        self.preparar()
+        for caminho in ("docs/prd/sub/README.md", "docs/prd/readme.md"):
+            with self.subTest(caminho=caminho):
+                self.limpar()
+                self.mudar({PRD_A: PRD, caminho: "índice\n"})
+                registro, _ = self.reprova(self.gate_nome, self.etapa, caminho)
+                self.assertEqual(registro["codigo_saida"], 1)
 
     def test_sem_alvo_reprova(self):
         self.preparar()
@@ -432,6 +469,32 @@ class RastreabilidadeTest(Comum, Documental):
         self.mudar({T2: CARD2})
         self.aprova(self.gate_nome)
         self.assertEqual(len(self.logs(self.gate_nome)), 1)
+
+    def test_readme_em_subpasta_de_prd_e_conferido(self):
+        self.preparar()
+        self.mudar({**self.validos(), "docs/prd/sub/README.md": "índice\n"})
+        self.reprova(self.gate_nome, self.etapa, "docs/prd/sub/README.md")
+
+    def test_versao_antiga_nao_utf8_e_ignorada(self):
+        self.na_base({**self.validos(), T2: CARD2.encode() + b"\xff\n"})
+        self.preparar()
+        self.mudar({T2: CARD2})
+        self.aprova(self.gate_nome)
+
+    def test_prd_symlink_ja_na_base_reprova(self):
+        atalho = "docs/prd/atalho.md"
+        self.na_base({**self.validos(), atalho: Path("cadastro.md")})
+        self.preparar()
+        self.mudar({T3: rastro.card(3, [(10, "RF-001")], prd=atalho)})
+        self.recusa_antes_de_executar(atalho, "não é arquivo regular")
+
+    def test_bom_na_versao_antiga_nao_esconde_o_prd(self):
+        self.dois_prds()
+        self.na_base({T3: f"\ufeffPRD: {PRD_B}\n"})
+        self.preparar()
+        self.mudar(remover=(T3,))
+        registro, _ = self.reprova(self.gate_nome, self.etapa, PRD_B)
+        self.assertEqual(registro["argv"][registro["argv"].index("--prd") + 1], PRD_B)
 
     def test_readme_de_cards_e_ignorado(self):
         self.preparar()
