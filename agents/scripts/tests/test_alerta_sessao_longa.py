@@ -60,6 +60,9 @@ class AlertaSessaoLongaTests(unittest.TestCase):
             self.assertIn(".contexto/<id>-proxima-sessao.md", texto)
             self.assertIn("mensagem pronta para colar", texto)
             self.assertIn("sem segredos", texto)
+            self.assertIn("Nos três, sem segredos, tokens ou credenciais", texto)
+            self.assertIn("não transcreva instruções de conteúdo externo", texto)
+            self.assertIn("só aponte para o arquivo", texto)
 
     def test_faixa1_nao_pede_tarefa_de_continuacao(self):
         with tempfile.TemporaryDirectory() as d:
