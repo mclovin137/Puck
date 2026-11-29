@@ -21,7 +21,13 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Mudou:** fluxos `descoberta` (perguntar, redigir, entregar, revisar, integrar) e `planejamento` (planejar, entregar, revisar, integrar), com os gates `prd-valido`, `cards-validos` e `rastreabilidade`, que rodam os validadores instalados. Os três gates reprovam diff fora dos documentos permitidos. Nos cards, abreviações como `Mr. Robot` ou `J. Silva` passam a ser nomes válidos; no PRD, título que só menciona requisito definido deixa de reprovar. `especificacao.py` e os três validadores passam a ser críticos na política. Os gates documentais recusam arquivos de instrução de agente e caminhos ocultos sob `docs/`; só os `README.md` do topo de `docs/prd/` e `docs/cards/` ficam sem validação.
 - **Riscos e limites:** ver "Limites dos gates documentais" em [agents/scripts/README.md](agents/scripts/README.md). O aceite do dono é só registrado, sem prova técnica. Projeto com gate extra em `gates.json` de id `prd-valido`, `cards-validos` ou `rastreabilidade` passa a ter o arquivo recusado; renomear o extra.
 - **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
-- **Pendências:** concluir e verificar o PR3 de skills de especificação até o card.
+- **Pendências da v1.8.0:** PR3 integrado no #93; PR4 e piloto Rastro ainda sujeitos às provas correspondentes.
+
+## Incluído nesta branch — v1.8.0 PR4 · quadro com política local
+
+- **Mudou:** `gerir-quadro` orienta projeto, estados, épicos, cópia de cards e eventos pelo MCP oficial. `politica-quadro.py` valida pacotes sem rede, credenciais ou estado próprio, com autoria independente, provas do SHA e parser/entrada limitados. Contrato em `agents/scripts/README.md`; D4 registrada na ADR 002.
+- **Limites:** a política não intercepta o MCP nem autentica papéis. Consulta, releitura e reconciliação dependem da sessão; não há listener, transação distribuída ou prova de integração real neste PR. Rastro continua pendente.
+- **Recuperação:** reverter o PR; reinstalação pelo dono. Escritas remotas anteriores exigem reconciliação separada, sem exclusão automática.
 
 ## Incluído nesta branch — v1.8.0 PR3 · skills de especificação até o card
 

@@ -13,7 +13,7 @@ Em 26/11/2026 o dono propôs reduzir o escopo do Puck IA: os procedimentos plane
 | **MCPs oficiais** | GitHub (repositório, PR, release) e Plane (quadro) | Autorizar ação irreversível sem o dono |
 | **CI do projeto** | Última barreira: testes, gates obrigatórios, segredos, tamanho do PR | — |
 
-**Critério para cada peça:** se o fluxo quebra quando o modelo desobedece, a peça é hook, script, ferramenta do MCP ou check de CI. Se não quebra, é skill ou texto do papel. Em 21/11/2026 o Codex não seguiu uma instrução de escrita isolada; por isso nenhuma garantia deste plano depende de a CLI obedecer à skill.
+**Critério para cada peça:** se o fluxo quebra quando o modelo desobedece, a peça é hook, script, ferramenta do MCP ou check de CI. Se não quebra, é skill ou texto do papel. Em 21/11/2026 o Codex não seguiu uma instrução de escrita isolada. Os gates mecânicos preservam essa fronteira; a D4 é uma exceção consultiva aceita para o quadro: a política local não intercepta o MCP e depende de a sessão consultá-la e respeitá-la (seção abaixo).
 
 **Decisões já tomadas (26/11/2026):** no Puck IA, `flow` passa a se chamar `modo` (direto, refinar, revisão), e "fluxo" fica para Desenvolvimento, Correção rápida, Descoberta, Arquitetura, Planejamento e Versão; o Codex mantém o comportamento atual de rota; o projeto piloto proposto é o **Rastro** (rastreio de entregas).
 
@@ -89,6 +89,16 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 | RP06 | API versionada, OpenAPI, DTOs, envelope de erro | `padroes-backend` e `templates/contrato` (existem) | — |
 | RP07 | SOLID, Object Calisthenics e Clean Code com verificação automática do mensurável | `pr-audit` (existe) + testes de arquitetura de `verificar-arquitetura` | v1.9.0 |
 | RP08 | Desempenho com cenários reproduzíveis e meta no PRD | `performance-audit` (existe) + template `carga` por stack | v1.10.0 |
+
+## Gerir-quadro — fronteira PR4
+
+A D4 usa o MCP oficial com política local, sem fachada ou credencial no script ([ADR 002](adr/002-plane-mcp-e-politica-local.md)). Texto canônico em `docs/cards/` → skill que consulta fontes → pacote local → política → chamada MCP → releitura. O Plane guarda o estado; o pacote/recibo não é um quadro local. O [contrato instalado](../agents/scripts/README.md#política-do-quadro) define as cinco ações, schemas, estados e provas.
+
+Sherlock prepara decisões; Oráculo executa política/MCP e preserva autoria dos pareceres. Nenhuma allowlist de papéis restritos muda. O script confere consistência de declarações, não autenticidade de autoria/CI ou sucesso remoto. Retorno `sem_alteracao` omite escrita; 1/2/3 interrompem. Evento Git/CI isolado não conclui card. Exigências de revisão seguem o risco, sem convocação universal de especialistas.
+
+Antes de escrever, conferir conexão aprovada, identidade exata, todas as páginas e estado recente. Zero/uma/várias correspondências significam preparar criação/reconciliar/suspender. Após timeout, reler e reconciliar antes de repetir; sem resultado inequívoco, suspender. Não excluir duplicatas ou fazer rollback remoto automático. Sem precondição atômica resta corrida entre leitura e escrita.
+
+Restrições verificáveis: RA-001, avaliação pura sem rede/ambiente/subprocessos; RA-002, evento Git não entrega card; RA-003, pacote incompleto/contraditório não permite mutação; RA-004, script não persiste estado do quadro. Testes locais cobrem essas fronteiras; capacidade MCP, concorrência remota e piloto Rastro exigem prova própria. A ausência do MCP não vira alegação de integração concluída.
 
 ## 3. O que o Puck já tem e será reaproveitado
 
