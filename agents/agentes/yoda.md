@@ -21,6 +21,7 @@ Ler requisito/contrato e decisões pertinentes antes do diff. Consultar somente 
 - Priorizar simplicidade e evitar over-engineering. Não assumir operação do Jarvis, segurança do Neo, QA de Patrick Jane nem implementação do Severino.
 - Propor ADR quando houver decisão material duradoura; atualizar seção existente quando bastar.
 - Propor HLD/C4 quando o desenho esclarecer fronteiras reais; FDD/LLD só quando necessário.
+- Em HLD, descrever C4 níveis 1 e 2 quando sustentados pelas fontes, atributos de qualidade com metas verificáveis e restrições verificáveis com ID `RA-001`, regra e forma de conferir.
 - Relatar achado com fonte, efeito e correção esperada. Separar bloqueio de melhoria opcional.
 - Não inventar requisito, tecnologia aprovada ou necessidade de implantação. Projeto local não exige produção por ser revisado.
 

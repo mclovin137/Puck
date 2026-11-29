@@ -114,6 +114,24 @@ class GuardaEscritaPapelTests(unittest.TestCase):
                 for f in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
                     self.negado(papel, f, caminho)
 
+    def test_sherlock_escreve_em_docs_cards(self):
+        (self.proj / "docs/cards").mkdir(parents=True)
+        for f in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+            with self.subTest(ferramenta=f):
+                self.permitido("sherlock", f, "docs/cards/T-001.md")
+
+    def test_fronteira_docs_cards_do_sherlock_nega_o_resto(self):
+        (self.proj / "docs/cards").mkdir(parents=True)
+        (self.proj / "docs/cardsx").mkdir()
+        for papel, caminho in [("sherlock", "docs/cardsx/a.md"), ("sherlock", "docs/roadmap.md"),
+                               ("yoda", "docs/cards/T-001.md")]:
+            with self.subTest(papel=papel, caminho=caminho):
+                self.negado(papel, "Write", caminho)
+
+    def test_docs_cards_symlink_para_fora_e_negado_ao_sherlock(self):
+        (self.proj / "docs/cards").symlink_to(self.fora)
+        self.negado("sherlock", "Write", "docs/cards/T-001.md")
+
     def test_papeis_consultivos_nao_escrevem_nem_no_contexto(self):
         for papel in ("mcqueen", "atlas", "horus", "spock"):
             for f in ("Write", "Edit", "NotebookEdit", "MultiEdit"):
