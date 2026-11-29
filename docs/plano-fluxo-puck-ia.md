@@ -81,13 +81,13 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 
 | ID | Requisito (resumo) | Peça no Puck | Versão |
 |---|---|---|---|
-| RP01 | Roadmap → PRD → tasks → casos de teste, até 10 tasks por PRD | `planejar-roadmap` (nova) + `escrever-card` (promovida) + `validar-card.py` | v1.8.0 |
+| RP01 | Roadmap → PRD → tasks → casos de teste, até 10 tasks por PRD | `escrever-card` (promovida, com o planejamento de roadmap) + `validar-card.py` | v1.8.0 |
 | RP02 | Testes antes, ciclo TDD | `tdd-workflow` (existe); etapa "testes primeiro" no fluxo Desenvolvimento | v1.7.0 |
 | RP03 | Casos de teste Unit, API, E2E com ID rastreável | `planejar-testes` (existe) + `verificar-rastreabilidade.py` | v1.8.0 |
 | RP04 | Repetitivo e evidência por script | princípio geral; todas as peças `*.py` | — |
 | RP05 | Templates de código por linguagem | `templates/ci/stacks` (python, node, java existem) estendidos com esqueleto de projeto | v1.9.0 |
 | RP06 | API versionada, OpenAPI, DTOs, envelope de erro | `padroes-backend` e `templates/contrato` (existem) | — |
-| RP07 | SOLID, Object Calisthenics e Clean Code com verificação automática do mensurável | `pr-audit` (existe) + testes de arquitetura de `verificar-arquitetura` | v1.8.0 |
+| RP07 | SOLID, Object Calisthenics e Clean Code com verificação automática do mensurável | `pr-audit` (existe) + testes de arquitetura de `verificar-arquitetura` | v1.9.0 |
 | RP08 | Desempenho com cenários reproduzíveis e meta no PRD | `performance-audit` (existe) + template `carga` por stack | v1.10.0 |
 
 ## 3. O que o Puck já tem e será reaproveitado
@@ -138,7 +138,7 @@ etapas:
 | Fluxo | Etapas | Gate de saída |
 |---|---|---|
 | `descoberta` | perguntas ao dono → PRD → revisão dos critérios | `validar-prd.py` + aceite do dono |
-| `arquitetura` | HLD → ADRs → pareceres de Neo e McQueen → testes de fronteira | ADR aceito pelo dono + testes de arquitetura falhando numa violação de propósito |
+| `arquitetura` (v1.9.0) | HLD → ADRs → pareceres de Neo e McQueen → testes de fronteira | ADR aceito pelo dono + testes de arquitetura falhando numa violação de propósito |
 | `planejamento` | roadmap por versões → itens → cards → quadro | `validar-card.py` + `verificar-rastreabilidade.py` |
 | `desenvolvimento` | refinar → testes → implementar → revisar → entregar | CI rápida + parecer sem bloqueante |
 | `correcao-rapida` | reproduzir → corrigir com teste → revisar → entregar | teste que reproduz falhando antes e passando depois |
@@ -166,10 +166,9 @@ Regras: o Oráculo grava o registro a partir dos pareceres e das respostas dos p
 |---|---|---|
 | `conduzir-fluxo` | nova | Orienta o Oráculo a usar `fluxo.py`: escolher o fluxo pela classificação, acionar o papel e a skill da etapa, registrar gates, parar em `needs_decision` |
 | `criar-projeto` | nova | Projeto novo do zero: propõe o manifesto (nome, visibilidade, branches `main` e `dev`, labels, CODEOWNERS, controle detectivo quando não houver proteção de branch), espera o dono autorizar e executa pelo MCP do GitHub ou `gh`, com prova por comando (afirmação, comando, saída esperada, saída real, incluindo a negativa). Depois chama `adequar-projeto` |
-| `planejar-roadmap` | nova | PRD e HLD viram versões com objetivo, aceite e gates, épicos e itens com dependências sem ciclo, até 10 tasks por PRD |
 | `escrever-card` | promovida do Puck IA | Card com resumo, requisitos, fluxo, casos de teste, layout esperado, critérios de aceite e prova de validação |
-| `gerir-quadro` | nova | Cria o projeto no Plane pelo MCP oficial, os estados padrão e os épicos; move cards por evento do fluxo (plano aceito, PR aberto, merge, versão) |
-| `verificar-arquitetura` | nova | Fronteiras do HLD e dos ADRs viram testes de arquitetura por stack, que rodam na CI rápida |
+| `gerir-quadro` | nova | Cria o projeto no Plane pelo MCP oficial, com script de política local e sem fachada (escrita por agente só após o Neo; depende de o agente chamar o script), os estados padrão e os épicos; move cards por evento do fluxo (plano aceito, PR aberto, merge, versão) |
+| `verificar-arquitetura` | nova (v1.9.0) | Fronteiras do HLD e dos ADRs viram testes de arquitetura por stack, que rodam na CI rápida |
 | `validar-estabilidade` | nova | Roteiro em ambiente efêmero: subida limpa, migração e restore conferidos por valor, tempo de restauração e perda máxima de dados medidos (RTO e RPO), rollback para a versão anterior, carga contínua de 30 minutos; relatório com hashes |
 | `delegar-modelo` | nova | Quando e como pedir outro provedor pela ferramenta `delegar` da proxy, com a ficha; sem a proxy, cai para subagente nativo |
 | `gerar-prd` | extensão | Modo descoberta para projeto novo: atores, casos de uso, escopo e fora de escopo, RNF com meta numérica, glossário, perguntas curtas ao dono |
@@ -223,8 +222,8 @@ Nenhum papel novo. Muda o que cada um conduz.
 | Papel | Mudança |
 |---|---|
 | Oráculo | Conduz os fluxos com `conduzir-fluxo`; é o único que avança etapa no `fluxo.py` |
-| Sherlock | Dono da descoberta (`gerar-prd` modo descoberta) e dos cards (`escrever-card`, `planejar-roadmap`) |
-| Yoda | Dono do fluxo de arquitetura e de `verificar-arquitetura` |
+| Sherlock | Dono da descoberta (`gerar-prd` modo descoberta) e dos cards (`escrever-card`, com o planejamento de roadmap) |
+| Yoda | Dono do fluxo de arquitetura e de `verificar-arquitetura` (v1.9.0) |
 | Severino | Implementa; nunca avança etapa nem registra gate de revisão |
 | Patrick Jane | Revisa testes e confere `verificar-rastreabilidade.py` |
 | Neo | Parecer de segurança no desenho e na revisão; triagem do pentest |
@@ -315,8 +314,8 @@ Cada versão segue a regra do Puck: refinamento do bloco antes de implementar, P
 | Versão | Objetivo | Entregas | Aceite |
 |---|---|---|---|
 | **v1.7.0** — fluxo com estado e gates | Etapas que não dependem de obediência | `agents/fluxos/` (desenvolvimento e correção rápida), `fluxo.py` com o registro de decisão por etapa, `registrar-gate.py`, `guarda-gate.py`, `injetar-classificacao.sh`, ficha e `guarda-ficha-delegacao.py`, reserva de arquivos, `conduzir-fluxo`, `refinar-tarefa` com plano, `validar-plano.py` | Um card do próprio Puck percorre o fluxo; `git push` sem gate é negado (prova negativa); terceira falha gera `needs_decision`; avançar etapa sem registro de decisão é recusado, e a `documentar-projeto` explica o motivo a partir dos registros |
-| **v1.8.0** — da ideia ao card | Especificação verificável | Fluxos `descoberta`, `arquitetura` e `planejamento`; `gerar-prd` e `gerar-hld` estendidos; `planejar-roadmap`, `escrever-card`, `gerir-quadro`, `verificar-arquitetura`; `validar-prd.py`, `validar-card.py`, `verificar-rastreabilidade.py` | O piloto **Rastro** sai com PRD, HLD, ADR, roadmap e cards no Plane, todos aprovados pelos validadores, mesmo que a criação do repositório ainda seja manual |
-| **v1.9.0** — projeto, CI e padrão visual | Criar e configurar o projeto | `criar-projeto`, perfil e versão fixada, `verificar-perfil.py`, núcleo protegido, `gate-obrigatorio`, métricas de qualidade no template de CI (complexidade, duplicação e cobertura, medidas e impressas por stack), esqueleto por stack, sandbox do orquestrador, tokens de design e `verificar-visual.py` | Repositório criado pelo fluxo com CI verde no primeiro PR; perfil que tenta desligar o núcleo é recusado |
+| **v1.8.0** — da ideia ao card | Especificação verificável | Fluxos `descoberta` e `planejamento`; `gerar-prd` e `gerar-hld` estendidos; `escrever-card` (com o planejamento de roadmap), `gerir-quadro`; `validar-prd.py`, `validar-card.py`, `verificar-rastreabilidade.py` | O piloto **Rastro** sai com PRD, HLD, ADR, roadmap e cards no Plane, todos aprovados (o que tem validador, por ele), sem exigir o fluxo de arquitetura nem testes de fronteira, mesmo que a criação do repositório ainda seja manual |
+| **v1.9.0** — projeto, CI e padrão visual | Criar e configurar o projeto | Fluxo `arquitetura` e `verificar-arquitetura`; `criar-projeto`, perfil e versão fixada, `verificar-perfil.py`, núcleo protegido, `gate-obrigatorio`, métricas de qualidade no template de CI (complexidade, duplicação e cobertura, medidas e impressas por stack), esqueleto por stack, sandbox do orquestrador, tokens de design e `verificar-visual.py` | Repositório criado pelo fluxo com CI verde no primeiro PR; perfil que tenta desligar o núcleo é recusado |
 | **v1.10.0** — versão, orçamento e evals | Fechar versão com prova | `ambiente-efemero`, `carga`, `validar-estabilidade`, `fechar-versao` estendido, `rodar-evals` em modo regressão e `evals.yml`, `guarda-orcamento-sessao.py`, `registrar-turno.py` | Versão de exemplo com estabilidade, carga, pentest, visual e evals provados; sessão acima do teto é bloqueada; **nova rodada do PuckBenchmark com repetições** e controle de cache, comparando tokens por entrega aceita, retrabalho e defeitos com a rodada de 13/11 |
 | **v2.0.0** — integração com a proxy e piloto | Multimodelo pelo MCP | `delegar-modelo`, configuração do MCP da proxy nos clientes, hash da composição no `delegar`; piloto **Rastro** até a v0.1.0 | Rastro na v0.1.0 com relatório de tokens por etapa e papel, retrabalho e lições convertidas em casos de eval |
 
@@ -328,7 +327,7 @@ Fonte: `reports/comparison.md` do puck-benchmark (rodada de 13/11/2026). Achado 
 
 | Achado | Correção no plano | Situação |
 |---|---|---|
-| Camadas REST→Actor→Service/DAO aprovadas só no C2 (reprovadas no C1 e no C3, parciais no C4), vistas apenas no parecer final | `verificar-arquitetura`: fronteiras viram teste na CI rápida, a violação aparece no PR | Corrigido (v1.8.0) |
+| Camadas REST→Actor→Service/DAO aprovadas só no C2 (reprovadas no C1 e no C3, parciais no C4), vistas apenas no parecer final | `verificar-arquitetura`: fronteiras viram teste na CI rápida, a violação aparece no PR | Corrigido (v1.9.0) |
 | Falhas de contrato do C4 (erro JSON não UTF-8, status de login) reveladas só no aceite externo | Testes públicos de contrato (v1.5.0) passam a ser gate da etapa `implementar` | Corrigido em parte (v1.7.0) |
 | Retrabalho sem série comparável: sem início e fim, aceite e tentativas por tarefa | `fluxo.py` grava `task_id`, tentativas e gates por card | Corrigido (v1.7.0) |
 | Custo por skill e efeito dos especialistas não disponíveis | `registrar-turno.py` com papel, skill, fase e `task_id`; o efeito causal ainda exige repetição | Medição corrigida (v1.10.0) |
@@ -343,7 +342,7 @@ Fonte: `reports/comparison.md` do puck-benchmark (rodada de 13/11/2026). Achado 
 ## 9. Orientações de execução
 
 - **Piloto cedo:** o Rastro começa na v1.8.0, mesmo com partes manuais. O piloto decide quais peças fazem falta; peça que o piloto não usar não entra antes da v2.0.0.
-- **v1.7.0 enxuta:** só os fluxos `desenvolvimento` e `correcao-rapida`, o estado, os gates e a ficha. Descoberta, arquitetura e planejamento esperam a v1.8.0.
+- **v1.7.0 enxuta:** só os fluxos `desenvolvimento` e `correcao-rapida`, o estado, os gates e a ficha. Descoberta e planejamento esperam a v1.8.0; arquitetura, a v1.9.0.
 - **Claude e Codex orquestram:** gates de Git, orçamento de sessão, handoff, briefing e telemetria valem nos dois (4.3 e 4.7). Fronteira de escrita por papel e ficha de delegação seguem sem hook no Codex, cobertas pela CI e pela proxy; toda garantia de hook tem check equivalente na CI.
 - **Teto de planejamento:** manter a meta da política (no máximo 30–40% do esforço em planejamento e revisão), medida pelo `metricas-fluxo` a cada versão.
 

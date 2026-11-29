@@ -1,6 +1,6 @@
 ---
 name: conduzir-fluxo
-description: Use em repositório ativado (.puck/gates.json) ao iniciar, retomar ou avançar uma tarefa de desenvolvimento ou correção rápida, ou quando um gate ou hook do fluxo negar push, PR ou merge.
+description: Use em repositório ativado (.puck/gates.json) ao iniciar, retomar ou avançar uma tarefa de desenvolvimento, correção rápida, descoberta ou planejamento, ou quando um gate ou hook do fluxo negar push, PR ou merge.
 ---
 
 # Conduzir o fluxo
@@ -12,7 +12,7 @@ Só em repositório ativado (`.puck/gates.json`); fora dele, usar `entregar-tare
 Cada um é um comando único (sem `;`, `&`, `|`, `cd`, `$(...)` ou `VAR=`). Os textos dos argumentos não citam os programas `git` e `gh` nem o diretório de estado.
 
 ```text
-python3 ~/.agents/scripts/fluxo.py iniciar --task <T> --fluxo desenvolvimento|correcao-rapida [--base dev]
+python3 ~/.agents/scripts/fluxo.py iniciar --task <T> --fluxo desenvolvimento|correcao-rapida|descoberta|planejamento [--base dev]
 python3 ~/.agents/scripts/fluxo.py etapa-atual
 python3 ~/.agents/scripts/registrar-gate.py --task <T> <gate> [--relatorio <arquivo>]
 python3 ~/.agents/scripts/fluxo.py avancar --decisao "..." --papel <papel|dono> [--motivo "..."] [--alternativa "..."] [--custo "..."] [--aprovado-por "..."] [--fonte "..."]
@@ -32,7 +32,12 @@ python3 ~/.agents/scripts/fluxo.py concluir
 | `implementar` / `corrigir` | `testes-passam`; `escopo-do-plano` só em `desenvolvimento` | mais os `extras` do `gates.json` |
 | `entregar` | `ci-rapida` | push e PR (`entregar-tarefa`) antes do gate |
 | `revisar` | `parecer-sem-bloqueante` | um relatório por revisor |
+| `perguntar` (`descoberta`) | nenhum | perguntas ao dono; avançar com a resposta registrada |
+| `redigir` (`descoberta`) | `prd-valido` | PRD em `docs/prd/`; o aceite do dono vai em `avancar --papel dono` e não é conferido |
+| `planejar` (`planejamento`) | `cards-validos`, `rastreabilidade` | cards em `docs/cards/`, PRD e roadmap |
 | `integrar` | nenhum | merge e `concluir` |
+
+Os fluxos `descoberta` e `planejamento` são só de documentos: o diff aceita `docs/prd/**.md` e, no `planejamento`, também `docs/cards/<nome>.md` e `docs/roadmap.md`, com no máximo 50 arquivos. Mudança só de roadmap ou só de remoção vai por `desenvolvimento`. Na revisão deles valem `neo`, `patrick-jane` e `yoda`.
 
 3. Saída do gate: 0 ok; 1 reprovado (conta tentativa: corrigir a causa); 3 pendente (CI ou revisor obrigatório: aguardar e repetir); 2 erro sem registro (corrigir o pedido ou o ambiente).
 4. Parecer: relatório em `<raiz principal>/.contexto/`, escrito pelo revisor (sem escrita, a sessão principal salva o texto sem alterar), com as linhas `Ficha: tarefa=<T> agente=<papel>`, `Commit: <sha completo do HEAD>` e `Bloqueantes: <n>`. O autor não revisa; nível crítica exige os `revisores_criticos`. Nunca editar contagem ou commit.

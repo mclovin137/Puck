@@ -787,7 +787,10 @@ class RegistroTest(unittest.TestCase):
         modulo = base.carregar("classificador_t", ROOT / "agents/scripts/classificar-mudanca.py")
         for caminho in ("agents/scripts/fluxo.py", "agents/scripts/registrar-gate.py",
                         "agents/scripts/validar-plano.py", "agents/scripts/docflow.py",
-                        "agents/fluxos/desenvolvimento.json", "agents/hooks/guarda-gate.py"):
+                        "agents/fluxos/desenvolvimento.json", "agents/hooks/guarda-gate.py",
+                        "agents/fluxos/descoberta.json", "agents/fluxos/planejamento.json",
+                        "agents/scripts/especificacao.py", "agents/scripts/validar-prd.py",
+                        "agents/scripts/validar-card.py", "agents/scripts/verificar-rastreabilidade.py"):
             with self.subTest(caminho):
                 self.assertEqual(modulo.classificar([caminho], "leve", politica)["nivel_efetivo"], "critica")
 

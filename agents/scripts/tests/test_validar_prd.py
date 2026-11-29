@@ -444,6 +444,25 @@ class RequisitoDisfarcadoTest(Base):
     def test_definicao_fora_das_secoes_de_requisito(self):
         self.reprova(trocar("- Incluso: cadastro", "- RF-003 Exportar"))
 
+    def test_titulo_que_so_menciona_id_definido_passa(self):
+        for titulo in ("### Detalhes do RF-001", "#### Notas sobre RF-001 e RNF-001",
+                       "### 1. Notas do RF-002", "###### Origem do RNF-001"):
+            with self.subTest(titulo=titulo):
+                self.aceita(self.antes_dos_rnf(titulo))
+        # em qualquer nível, e antes de o ID ser definido
+        self.aceita(trocar("## Escopo", "## Contexto do RF-001\nTexto.\n\n## Escopo"))
+
+    def test_titulo_com_mencao_invalida_reprova(self):
+        for titulo in ("### Notas sobre RF-009", "### Notas sobre RF-001 e RF-009",
+                       "## 1. RF-001 x", "### **RF-002** notas", "### Requisito RF-001",
+                       "### x RF-001", "### Notas do rf-001", "### Notas do RF 001",
+                       "### Notas do RF-1", "### Notas do RF-001 e RF 2",
+                       "### RNF sobre RF-001", "#### Novo RF 3 como RF-001",
+                       "### 1. RF novo, ver RF-001"):
+            with self.subTest(titulo=titulo):
+                conteudo = self.antes_dos_rnf(titulo)
+                self.reprova(conteudo, linha(conteudo, titulo))
+
     def test_mencoes_continuam_permitidas(self):
         conteudo = self.antes_dos_rnf("Depende de RF-001 e do RNF-001.\nVer também\n"
                                       "RF-001 e RF-002 juntos.")

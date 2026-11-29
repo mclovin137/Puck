@@ -16,7 +16,10 @@ POLITICA = "manutencao/politica-classificacao.json"
 OBRIGATORIAS = ("clientes/**", "manutencao/*.sh", "manutencao/*.py", "agents/scripts/fluxo.py",
                 "agents/scripts/registrar-gate.py", "agents/scripts/validar-plano.py", "agents/scripts/docflow.py",
                 "agents/fluxos/*", "infra/**", "agents/scripts/gateway-*.py",
-                "agents/hooks/guarda-ficha-delegacao.py")
+                "agents/hooks/guarda-ficha-delegacao.py", "agents/scripts/especificacao.py",
+                "agents/scripts/validar-prd.py", "agents/scripts/validar-card.py",
+                "agents/scripts/verificar-rastreabilidade.py")
+VALIDADORES = OBRIGATORIAS[-4:]
 GATES = {"revisores_criticos": ["neo"], "checks": ["testes-e-segredos"], "politica_classificacao": POLITICA}
 
 
@@ -43,6 +46,14 @@ class VerificarConfigTests(unittest.TestCase):
 
     def test_gates_do_repositorio_sao_validos(self):
         self.assertEqual(verificar.validate_gates(ROOT), [])
+
+    def test_validadores_dos_gates_sao_controles_do_fluxo(self):
+        regras = {r["padrao"]: r for r in json.loads((ROOT / POLITICA).read_text(encoding="utf-8"))["regras"]}
+        for padrao in VALIDADORES:
+            with self.subTest(padrao):
+                regra = regras.get(padrao, {})
+                self.assertEqual((regra.get("nivel"), regra.get("area"), regra.get("checks")),
+                                 ("critica", "controles-fluxo", ["seguranca", "revisao-politica"]))
 
     def test_gates_ausente_ou_ilegivel_falha(self):
         for conteudo in (None, "{", "[]", "{}"):

@@ -95,12 +95,12 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 
 ## v1.8.0 — especificação até o card · status: em andamento (refinada em 28/11/2026)
 
-- **Fatias:** PR1 (normal) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 skills (`escrever-card`, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 `gerir-quadro` (depende da D4 e de rodada do Neo).
+- **Fatias:** PR1 (normal, mesclado no #85) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 (crítica, em andamento) fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 skills (`escrever-card`, com o planejamento de roadmap, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 `gerir-quadro` (segue a D4 e depende de rodada do Neo).
 - **Decisões aprovadas pelo dono (28/11/2026):** D1, o texto do card fica no repositório (`docs/cards/`) e o Plane guarda estado e cópia com link; D2, IDs `RF-001`, `RNF-001`, `TC-001` e `T-001`, e RNF sem meta reprova; D3, a rastreabilidade vai de requisito a caso de teste e card, sem ler código.
-- **Decisões abertas:** D4 (MCP oficial do Plane com script de política local; escrita só após o Neo), D5 (adiar `verificar-arquitetura` e o fluxo de arquitetura para a v1.9.0), D6 (`planejar-roadmap` como seção da `escrever-card`), D7 (onde ficam os artefatos do Rastro; bloqueia o aceite do bloco).
-- **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados; cards no Plane.
-- **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, sujeito à D5), skill `planejar-roadmap` (D6), validador de HLD e notificador.
-- **Para os próximos PRs:** os quatro scripts novos entram em `manutencao/politica-classificacao.json` (PR2); `fluxo.py` precisa aceitar os fluxos novos ou eles precisam das etapas exigidas (PR2); `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (PR3, com o Neo se o hook mudar).
+- **Decisões D4 a D7, aceitas pelo dono (28/11/2026):** D4, MCP oficial do Plane com script de política local, sem fachada, e escrita por agente só após o Neo (limite: a política depende de o agente chamar o script); D5, `verificar-arquitetura` e o fluxo de arquitetura vão para a v1.9.0; D6, `planejar-roadmap` vira seção da `escrever-card`; D7, os artefatos do Rastro ficam em repositório privado `rastro`, criado à mão pelo dono, com requisitos, escopo e stack ainda indefinidos.
+- **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados, sem exigir o fluxo de arquitetura nem testes de fronteira (D5); cards no Plane.
+- **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, D5), validador de HLD e notificador. A skill `planejar-roadmap` não será criada (D6).
+- **Para o PR3:** a `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (com o Neo se o hook mudar).
 
 ## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
 

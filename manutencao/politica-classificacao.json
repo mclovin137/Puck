@@ -96,6 +96,42 @@
         "seguranca",
         "revisao-politica"
       ]
+    },
+    {
+      "padrao": "agents/scripts/especificacao.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/scripts/validar-prd.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/scripts/validar-card.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/scripts/verificar-rastreabilidade.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
     }
   ]
 }
