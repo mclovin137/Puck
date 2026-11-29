@@ -100,7 +100,7 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Decisões D4 a D7, aceitas pelo dono (28/11/2026):** D4, MCP oficial do Plane com script de política local, sem fachada, e escrita por agente só após o Neo (limite: a política depende de o agente chamar o script); D5, `verificar-arquitetura` e o fluxo de arquitetura vão para a v1.9.0; D6, `planejar-roadmap` vira seção da `escrever-card`; D7, os artefatos do Rastro ficam em repositório privado `rastro`, criado à mão pelo dono, com requisitos, escopo e stack ainda indefinidos.
 - **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados, sem exigir o fluxo de arquitetura nem testes de fronteira (D5); cards no Plane.
 - **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, D5), validador de HLD e notificador. A skill `planejar-roadmap` não será criada (D6).
-- **Para o PR3:** a `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (com o Neo se o hook mudar).
+- **Entrega do PR3:** a `gerar-prd` usa `docs/prd/`; a fronteira do Sherlock inclui `docs/cards/`; `planejamento` usa `escrever-card`; a skill propõe até 10 cards e registra o roadmap em `.contexto/` para decisão do Oráculo.
 
 ## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
 

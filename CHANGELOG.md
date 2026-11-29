@@ -21,7 +21,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Mudou:** fluxos `descoberta` (perguntar, redigir, entregar, revisar, integrar) e `planejamento` (planejar, entregar, revisar, integrar), com os gates `prd-valido`, `cards-validos` e `rastreabilidade`, que rodam os validadores instalados. Os três gates reprovam diff fora dos documentos permitidos. Nos cards, abreviações como `Mr. Robot` ou `J. Silva` passam a ser nomes válidos; no PRD, título que só menciona requisito definido deixa de reprovar. `especificacao.py` e os três validadores passam a ser críticos na política. Os gates documentais recusam arquivos de instrução de agente e caminhos ocultos sob `docs/`; só os `README.md` do topo de `docs/prd/` e `docs/cards/` ficam sem validação.
 - **Riscos e limites:** ver "Limites dos gates documentais" em [agents/scripts/README.md](agents/scripts/README.md). O aceite do dono é só registrado, sem prova técnica. Projeto com gate extra em `gates.json` de id `prd-valido`, `cards-validos` ou `rastreabilidade` passa a ter o arquivo recusado; renomear o extra.
 - **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
-- **Pendências:** PR3 precisa alinhar a `gerar-prd` (`docs/prds/` para `docs/prd/`) e liberar `docs/cards/` ao Sherlock no hook.
+- **Pendências:** concluir e verificar o PR3 de skills de especificação até o card.
+
+## Incluído nesta branch — v1.8.0 PR3 · skills de especificação até o card
+
+- **Mudou:** `escrever-card` usa o molde e os validadores locais, sem integração com Plane; o planejamento usa essa skill e propõe até 10 cards com roadmap em `.contexto/`. A `gerar-prd` usa `docs/prd/` e inclui modo de descoberta; `gerar-hld` pede C4 níveis 1 e 2 quando sustentados e restrições verificáveis `RA-001`. O Sherlock pode escrever em `docs/cards/`.
+- **Limites:** a proposta de roadmap não altera `docs/roadmap.md`; o Oráculo decide essa mudança. Os validadores conferem estrutura e rastreabilidade, não qualidade semântica nem implementação.
 
 ## Incluído na v1.7.1 — v1.8.0 PR 1 · validadores de especificação (bloco v1.8.0 ainda em andamento)
 

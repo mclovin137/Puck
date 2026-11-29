@@ -8,6 +8,8 @@ Versão: <v> | Data: <AAAA-MM-DD> | Responsável: <nome>
 
 ## Objetivo técnico (problema que resolve; dependências com outros sistemas; link aos requisitos/PRD)
 ## Arquitetura geral (topologia, camadas, ambiente de implantação, tecnologias e padrões já decididos)
+### Contexto C4 — nível 1 (sistema e atores)
+### Contexto C4 — nível 2 (contêineres e responsabilidades)
 ## Componentes e responsabilidades
 | Componente | Responsabilidades | Dependências |
 ## Fluxos de requisição e de dados (ponta a ponta: validações, transformações, eventos, persistência)
@@ -15,9 +17,13 @@ Versão: <v> | Data: <AAAA-MM-DD> | Responsável: <nome>
 ## Interfaces públicas
 | Nome | Tipo | Protocolo | Exposição | Limites/SLAs |
 ## Escalabilidade e disponibilidade (estratégia, técnicas, meta mensurável)
-## Segurança (autenticação, autorização, proteção de dados, segredos)
-## Observabilidade (logs, métricas, tracing, painéis e alertas)
+## Segurança (autenticação, autorização, proteção de dados, segredos e metas aplicáveis)
+## Observabilidade (logs, métricas, tracing, painéis, alertas e metas aplicáveis)
 ## Riscos arquiteturais (probabilidade, impacto, mitigações, contingência)
+## Restrições verificáveis
+| ID | Regra | Como verificar |
+|---|---|---|
+| RA-001 | <restrição verificável> | <comando, teste ou inspeção observável> |
 ## ADRs e próximos passos (ADRs aprovados; decisões pendentes com critério; passos técnicos)
 ```
 

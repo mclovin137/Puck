@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1341" viewBox="0 0 1100 1341" role="img" aria-labelledby="title desc">
 <title id="title">Skills</title>
-<desc id="desc">43 skills agrupadas por objetivo; carregadas sob demanda.</desc>
+<desc id="desc">44 skills agrupadas por objetivo; carregadas sob demanda.</desc>
 <defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
 <rect width="1100" height="1341" fill="#0a1425"/>
 <text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
 <text x="55" y="104" font-family="Arial,Helvetica,sans-serif" font-size="40" font-weight="700" fill="#f0f5fe" text-anchor="start">Skills</text>
-<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">43 skills · só a descrição fica no contexto · o corpo carrega sob demanda</text>
+<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">44 skills · só a descrição fica no contexto · o corpo carrega sob demanda</text>
 <text x="55" y="185" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#468fff" text-anchor="start">ENTENDER E DECIDIR · 8</text>
 <line x1="55" y1="197" x2="1045" y2="197" stroke="#468fff" stroke-opacity="0.35"/>
 <rect x="55" y="215" width="148.39999999999998" height="36" rx="18" stroke="#468fff" fill="#0f1e36" stroke-width="1.5"/>
@@ -24,7 +24,7 @@
 <text x="137.8" y="285" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">explorar-ideia ⚙</text>
 <rect x="230.6" y="261" width="157.0" height="36" rx="18" stroke="#468fff" fill="#0f1e36" stroke-width="1.5"/>
 <text x="309.1" y="285" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">contexto-tarefa</text>
-<text x="55" y="331" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#a27bff" text-anchor="start">DOCUMENTAR · 5</text>
+<text x="55" y="331" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#a27bff" text-anchor="start">DOCUMENTAR · 6</text>
 <line x1="55" y1="343" x2="1045" y2="343" stroke="#a27bff" stroke-opacity="0.35"/>
 <rect x="55" y="361" width="182.79999999999998" height="36" rx="18" stroke="#a27bff" fill="#0f1e36" stroke-width="1.5"/>
 <text x="146.39999999999998" y="385" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">documentar-projeto</text>
@@ -34,8 +34,10 @@
 <text x="415.9" y="385" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">gerar-hld</text>
 <rect x="478.59999999999997" y="361" width="105.39999999999999" height="36" rx="18" stroke="#a27bff" fill="#0f1e36" stroke-width="1.5"/>
 <text x="531.3" y="385" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">gerar-adr</text>
-<rect x="594.0" y="361" width="105.39999999999999" height="36" rx="18" stroke="#a27bff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="646.7" y="385" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">humanizer</text>
+<rect x="594.0" y="361" width="139.8" height="36" rx="18" stroke="#a27bff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="663.9" y="385" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">escrever-card</text>
+<rect x="743.8" y="361" width="105.39999999999999" height="36" rx="18" stroke="#a27bff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="796.5" y="385" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">humanizer</text>
 <text x="55" y="431" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#3fb68b" text-anchor="start">CONSTRUIR · 7</text>
 <line x1="55" y1="443" x2="1045" y2="443" stroke="#3fb68b" stroke-opacity="0.35"/>
 <rect x="55" y="461" width="157.0" height="36" rx="18" stroke="#3fb68b" fill="#0f1e36" stroke-width="1.5"/>

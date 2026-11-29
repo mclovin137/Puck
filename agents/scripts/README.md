@@ -46,4 +46,4 @@ Na dúvida reprovam. Não são um interpretador completo de Markdown.
 - O aceite do dono é registrado em `avancar --papel dono`, sem prova de quem executou.
 - Em bootstrap, commit de `.puck/` no diff reprova os três gates.
 - `planejamento` sem card alterado ou sem PRD a conferir não passa: mudança só de roadmap ou só de remoção vai por `desenvolvimento`.
-- A `gerar-prd` ainda aponta `docs/prds/` e o hook não libera `docs/cards/` ao Sherlock (PR3 da v1.8.0).
+- O fluxo `planejamento` usa `escrever-card`; o Sherlock pode gravar em `docs/cards/`, e a `gerar-prd` usa `docs/prd/` como padrão. A proposta de roadmap fica em `.contexto/` para decisão do Oráculo.

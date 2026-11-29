@@ -44,7 +44,7 @@ CONTEXTO = (".contexto",)
 FRONTEIRAS = {
     "yoda": ("docs/adr", "docs/arquitetura") + CONTEXTO,
     "neo": CONTEXTO,  # inclui .contexto/relatorios/ (convenção de relatório do Neo)
-    "sherlock": ("docs/prd",) + CONTEXTO,
+    "sherlock": ("docs/prd", "docs/cards") + CONTEXTO,
     "mcqueen": (),
     "tyrion": ("docs",) + CONTEXTO,
     "spock": (),
