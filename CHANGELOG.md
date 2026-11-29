@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Não lançado — aviso de sessão longa pede continuação
+
+- **Mudou:** a partir de 150k de contexto, o `alerta-sessao-longa.py` pede ao agente handoff, tarefa de continuação em `.contexto/<id>-proxima-sessao.md` e mensagem pronta para colar na sessão nova.
+- **Riscos e limites:** o hook só injeta texto e não confere se o agente cumpriu; vale só para a sessão principal do Claude.
+- **Migrações e recuperação:** reinstalar com `manutencao/instalar.sh`; para voltar, reverter o PR.
+
 ## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
 
 - **Também vai nesta versão:** o PR 1 da v1.8.0 (validadores de PRD, card e rastreabilidade, ainda sem ligação a fluxo, hook ou CI), descrito abaixo.
