@@ -525,7 +525,7 @@ class FluxosDocumentaisTest(Documental):
              "tentativas": 3, "autor": True},
             *final])
         self.assertEqual(self.definicao("planejamento")["etapas"], [
-            {"id": "planejar", "papel": "sherlock", "skill": "gerar-prd",
+            {"id": "planejar", "papel": "sherlock", "skill": "escrever-card",
              "gates": ["cards-validos", "rastreabilidade"], "autor": True},
             *final])
 

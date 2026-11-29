@@ -154,7 +154,7 @@ def agentes(saida: Path):
 # ---------------------------------------------------------------- skills
 GRUPOS = [
     ("Entender e decidir", AZUL, ["refinar-tarefa", "mapear-codebase", "iss-audit", "consultar-base", "curar-fonte", "deep-research", "explorar-ideia", "contexto-tarefa"]),
-    ("Documentar", ROXO, ["documentar-projeto", "gerar-prd", "gerar-hld", "gerar-adr", "humanizer"]),
+    ("Documentar", ROXO, ["documentar-projeto", "gerar-prd", "gerar-hld", "gerar-adr", "escrever-card", "humanizer"]),
     ("Construir", VERDE, ["padroes-backend", "tdd-workflow", "criar-migration", "e2e-testing", "agent-browser", "padrao-visual", "depurar-sistematicamente"]),
     ("Validar e entregar", LARANJA, ["planejar-testes", "rodar-evals", "conduzir-fluxo", "entregar-tarefa", "fechar-versao", "pr-audit", "security-audit", "performance-audit", "diagnosticar-ci", "loop-engineering", "receber-revisao", "verificar-antes-de-concluir"]),
     ("Segurança ofensiva", VERMELHO, ["pentest"]),

@@ -137,9 +137,9 @@ etapas:
 
 | Fluxo | Etapas | Gate de saída |
 |---|---|---|
-| `descoberta` | perguntas ao dono → PRD → revisão dos critérios | `validar-prd.py` + aceite do dono |
+| `descoberta` | perguntas ao dono → PRD → revisão dos critérios | `validar-prd.py`; o aceite do dono é registrado, mas não é conferido pelo gate |
 | `arquitetura` (v1.9.0) | HLD → ADRs → pareceres de Neo e McQueen → testes de fronteira | ADR aceito pelo dono + testes de arquitetura falhando numa violação de propósito |
-| `planejamento` | roadmap por versões → itens → cards → quadro | `validar-card.py` + `verificar-rastreabilidade.py` |
+| `planejamento` | PRD → até 10 cards → proposta de roadmap em `.contexto/`; o Oráculo decide alterações em `docs/roadmap.md` | `validar-card.py` + `verificar-rastreabilidade.py` |
 | `desenvolvimento` | refinar → testes → implementar → revisar → entregar | CI rápida + parecer sem bloqueante |
 | `correcao-rapida` | reproduzir → corrigir com teste → revisar → entregar | teste que reproduz falhando antes e passando depois |
 | `versao` | documentação opcional → CI completa → ambiente efêmero → estabilidade e carga → pentest → evals → relatório | todos os gates da versão + autorização do dono |
@@ -171,8 +171,8 @@ Regras: o Oráculo grava o registro a partir dos pareceres e das respostas dos p
 | `verificar-arquitetura` | nova (v1.9.0) | Fronteiras do HLD e dos ADRs viram testes de arquitetura por stack, que rodam na CI rápida |
 | `validar-estabilidade` | nova | Roteiro em ambiente efêmero: subida limpa, migração e restore conferidos por valor, tempo de restauração e perda máxima de dados medidos (RTO e RPO), rollback para a versão anterior, carga contínua de 30 minutos; relatório com hashes |
 | `delegar-modelo` | nova | Quando e como pedir outro provedor pela ferramenta `delegar` da proxy, com a ficha; sem a proxy, cai para subagente nativo |
-| `gerar-prd` | extensão | Modo descoberta para projeto novo: atores, casos de uso, escopo e fora de escopo, RNF com meta numérica, glossário, perguntas curtas ao dono |
-| `gerar-hld` | extensão | C4 níveis 1 e 2, atributos de qualidade com meta e a lista de restrições que viram teste de arquitetura |
+| `gerar-prd` | extensão | Modo descoberta para projeto novo: atores, casos de uso, escopo e fora de escopo, RNF com meta numérica, glossário, perguntas curtas ao dono, uma por vez; pasta padrão `docs/prd/` |
+| `gerar-hld` | extensão | C4 níveis 1 e 2 quando sustentados, atributos de qualidade com meta e restrições `RA-001` com regra e forma de verificar |
 | `refinar-tarefa` | extensão | Gera o plano da sessão com subtarefas, papel, arquivos que cada uma pode escrever e critério de pronto, no formato que `validar-plano.py` confere |
 | `fechar-versao` | extensão | Passa a exigir os gates de `validar-estabilidade`, carga, `verificar-visual.py`, pentest no ambiente efêmero e `rodar-evals` em modo regressão |
 | `rodar-evals` | extensão | Modo regressão: casos fixos em `evals/casos/`, limiar por caso crítico, comparação com a última versão, resultado como gate. Passa a ter executor e validador próprios (4.5), hoje só existentes no Puck IA |
