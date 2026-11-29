@@ -462,6 +462,18 @@ class ValidarFluxosTest(unittest.TestCase):
         r = subprocess.run([sys.executable, "-B", str(FLUXO), "validar-fluxos"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_todos_os_fluxos_mantem_as_garantias(self):
+        definicoes = self.f.definicoes()
+        self.assertEqual(set(definicoes), {"correcao-rapida", "desenvolvimento", "descoberta", "planejamento"})
+        for nome, definicao in definicoes.items():
+            with self.subTest(nome):
+                etapas = definicao["etapas"]
+                autores = [e["papel"] for e in etapas if e.get("autor")]
+                self.assertEqual((len(autores), etapas[-1]["id"]), (1, "integrar"))
+                gates = {g: e for e in etapas for g in e["gates"]}
+                self.assertLessEqual({"ci-rapida", "parecer-sem-bloqueante"}, set(gates))
+                self.assertNotIn(autores[0], gates["parecer-sem-bloqueante"]["papeis"])
+
     def test_negativos(self):
         def mudar(funcao):
             copia = json.loads(json.dumps(self.bom))

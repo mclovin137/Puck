@@ -2,6 +2,33 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
+
+- **Também vai nesta versão:** o aviso de sessão longa passa a pedir handoff e mensagem de continuação; os PRs 1 e 2 da v1.8.0 (validadores de PRD, card e rastreabilidade; fluxos `descoberta` e `planejamento` com gates documentais). Descritos abaixo.
+- **Mudou:** no Claude, `Monitor` e `PowerShell` passam pelo `guarda-gate`, pelo `guarda-push-gitleaks` e pelo `guarda-acionamento-pentest` como o `Bash`. O `guarda-gate` nega ao agente a execução de `manutencao/instalar.sh`, `exportar.sh` e `sincronizar-diario.sh` de repositório ativado, pelo caminho real (inclusive `bash -n` e com o diretório atual fora do repositório); leitura, `git` e `Edit` continuam livres. `.puck/gates.json` e `manutencao/*.py` passam a ser críticos; o `verificar-config.py` reprova política de classificação em outro caminho, sem regra obrigatória ou com nível rebaixado.
+- **Riscos e limites:** execução indireta (cópia do script, variáveis, outras linguagens, `make`, `git bisect run`) passa; a sintaxe do PowerShell é lida como a do Bash, então caminhos com `\` escapam; outros comandos que citem os três scripts (`shellcheck`, `sed`, `chmod`, `rm`) são negados. Sem smoke de `Monitor` ou `PowerShell` no Claude Code real. Codex inalterado. Falha anterior, com um caminho novo: um comando com glob grande, chaves e várias opções `-C` levou cerca de 174 s, contra 10 s de limite do `guarda-gate`; o estouro deixa passar (efeito no cliente real não testado). Quatro formas indiretas de executar os três scripts também passam (`| bash /dev/stdin`, `bash "$(ls …)"`, `bash $(echo …)`, `find -exec bash`).
+- **Migrações e recuperação:** a proteção só vale depois de o dono rodar `manutencao/instalar.sh` (que o agente deixa de poder executar). Para voltar, reinstalar a tag v1.7.0.
+- **Pendências:** achados baixos do parecer (o do tempo limite primeiro); confiar o hook no Codex.
+
+## Incluído na v1.7.1 — aviso de sessão longa pede continuação
+
+- **Mudou:** a partir de 150k de contexto, o `alerta-sessao-longa.py` pede ao agente handoff, tarefa de continuação em `.contexto/<id>-proxima-sessao.md` e mensagem pronta para colar na sessão nova.
+- **Riscos e limites:** o hook só injeta texto e não confere se o agente cumpriu; vale só para a sessão principal do Claude.
+- **Migrações e recuperação:** reinstalar com `manutencao/instalar.sh`; para voltar, reverter o PR.
+
+## Incluído na v1.7.1 — v1.8.0 PR 2 · fluxos documentais (bloco v1.8.0 ainda em andamento)
+
+- **Mudou:** fluxos `descoberta` (perguntar, redigir, entregar, revisar, integrar) e `planejamento` (planejar, entregar, revisar, integrar), com os gates `prd-valido`, `cards-validos` e `rastreabilidade`, que rodam os validadores instalados. Os três gates reprovam diff fora dos documentos permitidos. Nos cards, abreviações como `Mr. Robot` ou `J. Silva` passam a ser nomes válidos; no PRD, título que só menciona requisito definido deixa de reprovar. `especificacao.py` e os três validadores passam a ser críticos na política. Os gates documentais recusam arquivos de instrução de agente e caminhos ocultos sob `docs/`; só os `README.md` do topo de `docs/prd/` e `docs/cards/` ficam sem validação.
+- **Riscos e limites:** ver "Limites dos gates documentais" em [agents/scripts/README.md](agents/scripts/README.md). O aceite do dono é só registrado, sem prova técnica. Projeto com gate extra em `gates.json` de id `prd-valido`, `cards-validos` ou `rastreabilidade` passa a ter o arquivo recusado; renomear o extra.
+- **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
+- **Pendências:** PR3 precisa alinhar a `gerar-prd` (`docs/prds/` para `docs/prd/`) e liberar `docs/cards/` ao Sherlock no hook.
+
+## Incluído na v1.7.1 — v1.8.0 PR 1 · validadores de especificação (bloco v1.8.0 ainda em andamento)
+
+- **Mudou (PR 1):** scripts `validar-prd.py`, `validar-card.py` e `verificar-rastreabilidade.py` (módulo `especificacao.py`); molde `templates/docs/card.md`; o molde de PRD passa a pedir `Fora de escopo:`, `Prioridade:` por RF e `Meta:` com número por RNF. No PR 1, nenhum fluxo, hook ou CI os executava; o PR 2 os liga aos fluxos.
+- **Riscos e limites:** conferem estrutura, não a qualidade do texto; a rastreabilidade não lê o código nem o Plane; cercas e comentários HTML não contam como conteúdo (uma seção só com diagrama é considerada vazia, exceto "Como vamos provar").
+- **Migrações e recuperação:** PRDs anteriores podem reprovar até receberem os campos novos; para voltar, reverter o PR.
+
 ## v1.7.0 — 2026-11-28 · fluxo com estado e gates, junto com as fronteiras de agentes (v1.6.0)
 
 Esta versão leva à `main` os blocos v1.6.0 e v1.7.0. A v1.6.0 não tem tag própria.

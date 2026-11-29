@@ -197,6 +197,35 @@ class ClassificadorTest(unittest.TestCase):
                 self.assertEqual(rc, 2)
                 self.assertIn("erro", dados)
 
+    def test_gates_do_fluxo_sao_criticos_sem_politica(self):  # v1.7.1 M3
+        self.escrever(".puck/gates.json", "{}\n")
+        self.commit()
+        rc, dados = self.executar()
+        self.assertEqual(rc, 0)
+        self.assertEqual(dados["piso"], "critica")
+        self.assertEqual(dados["nivel_efetivo"], "critica")
+        self.assertIn("seguranca", dados["checks_minimos"])
+
+    def test_remover_gates_do_fluxo_e_critico(self):  # v1.7.1 M3
+        self.escrever(".puck/gates.json", "{}\n")
+        base = self.commit()
+        self.git("rm", "-q", ".puck/gates.json")
+        self.commit()
+        rc, dados = self.executar(base=base)
+        self.assertEqual(rc, 0)
+        self.assertEqual(dados["nivel_efetivo"], "critica")
+
+    def test_scripts_de_manutencao_sao_criticos_com_a_politica_do_repositorio(self):  # v1.7.1 M3
+        raiz = SCRIPT.parents[2]
+        politica = MODULO.ler_politica(raiz / "manutencao/politica-classificacao.json")
+        caminhos = sorted(f"manutencao/{p.name}" for p in (raiz / "manutencao").glob("*.py"))
+        self.assertIn("manutencao/mesclar-hooks.py", caminhos)
+        for caminho in [*caminhos, "manutencao/novo.py"]:
+            with self.subTest(caminho):
+                resultado = MODULO.classificar([caminho], "leve", politica)
+                self.assertEqual(resultado["nivel_efetivo"], "critica")
+                self.assertIn("seguranca", resultado["checks_minimos"])
+
     def test_contrato_entre_servicos_exige_produtores_consumidores(self):
         self.escrever("contratos/v2/evento.json", "{}\n")
         self.commit()

@@ -78,6 +78,12 @@ Decisão do dono de 28/11/2026: ativar sem esperar o Codex. **Até estes passos 
 3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher.
 4. [ ] Registrar o resultado aqui e fechar o item do aceite.
 
+## v1.7.1 — correções das guardas · status: lançado (v1.7.1)
+
+- **Origem:** três achados médios do Neo sobre a v1.7.0 (M1 `Monitor`/`PowerShell` fora das guardas; M2 scripts de manutenção executáveis pelo agente; M3 gates e política sem piso crítico).
+- **Nível:** crítica; rodada curta do Neo no delta. Merge em `main` pelo dono, depois da CI e das revisões.
+- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também os PRs 1 e 2 da v1.8.0 e o aviso de sessão longa (#90).
+
 ## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
 
 Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `gerir-quadro`, não cria repositório e não aceita o plano. O Rastro (rastreio de entregas) é o piloto do [plano](plano-fluxo-puck-ia.md); requisitos, escopo e stack ainda não estão definidos. Este roadmap continua sendo a fonte de verdade do Puck; o estado dos cards do Rastro fica no Plane.
@@ -86,6 +92,23 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Observado no MCP:** criou projeto, estados, tipo Epic, cards filhos e link. A criação de estado ignorou a ordem (`sequence`) pedida e exigiu atualização depois. O projeto nasceu com cinco estados padrão em inglês, que foram renomeados, e com visibilidade para o workspace (`network` 2).
 - **Não testado:** mudança de estado de card, repetição com o mesmo `external_id`, restrição de quem conclui, dependências entre cards (só estão no texto), rastreio Git e notificação da CI.
 - **Próximos passos:** decisões de produto do dono para o PRD; mover o `RASTRO-2` pelos estados que o trabalho alcançar; anotar o que falta em relação aos controles da fachada do Puck IA e levar o resultado ao refinamento da v1.8.0, com revisão do Neo antes de liberar escrita por agente.
+
+## v1.8.0 — especificação até o card · status: em andamento (refinada em 28/11/2026)
+
+- **Fatias:** PR1 (normal, mesclado no #85) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 (crítica, mesclado no #91) fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 skills (`escrever-card`, com o planejamento de roadmap, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 `gerir-quadro` (segue a D4 e depende de rodada do Neo).
+- **Decisões aprovadas pelo dono (28/11/2026):** D1, o texto do card fica no repositório (`docs/cards/`) e o Plane guarda estado e cópia com link; D2, IDs `RF-001`, `RNF-001`, `TC-001` e `T-001`, e RNF sem meta reprova; D3, a rastreabilidade vai de requisito a caso de teste e card, sem ler código.
+- **Decisões D4 a D7, aceitas pelo dono (28/11/2026):** D4, MCP oficial do Plane com script de política local, sem fachada, e escrita por agente só após o Neo (limite: a política depende de o agente chamar o script); D5, `verificar-arquitetura` e o fluxo de arquitetura vão para a v1.9.0; D6, `planejar-roadmap` vira seção da `escrever-card`; D7, os artefatos do Rastro ficam em repositório privado `rastro`, criado à mão pelo dono, com requisitos, escopo e stack ainda indefinidos.
+- **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados, sem exigir o fluxo de arquitetura nem testes de fronteira (D5); cards no Plane.
+- **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, D5), validador de HLD e notificador. A skill `planejar-roadmap` não será criada (D6).
+- **Para o PR3:** a `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (com o Neo se o hook mudar).
+
+## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
+
+Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. **Nada deste bloco está autorizado a implementar**; versão e ordem são decisão do dono.
+
+- **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.
+- **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
+- **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
 
 ## Base de conhecimento — alimentar o acervo (T-155) · status: proposto, sem versão e não iniciado (registrado em 27/11/2026)
 

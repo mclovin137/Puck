@@ -18,11 +18,17 @@ import time
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
+import especificacao  # noqa: E402
 import fluxo  # noqa: E402
 from fluxo import ErroFluxo, exigir  # noqa: E402
 
 SEM_COMANDO = (126, 127)  # convenção de shell para "não executável" e "não encontrado"
 TRECHO_FINAL = 64 * 1024
+REGULARES = ("100644", "100755")
+REMOVIDO = "000000"
+LIMITE_DOCUMENTOS = 50
+INDICES = ("docs/prd/README.md", "docs/cards/README.md")
+INSTRUCOES_DE_AGENTE = ("agents.md", "claude.md", "gemini.md", "skill.md")
 
 
 def abrir_log(pasta, task, gate):
@@ -210,8 +216,165 @@ def gate_parecer(ctx):
     return int(bloqueantes[1]) == 0
 
 
+# --- Gates documentais --------------------------------------------------------------------------------
+
+def listar_problemas(titulo, itens):
+    print(f"{titulo} ({len(itens)}):\n  " + "\n  ".join(repr(i)[1:-1] for i in itens[:20]))
+
+
+def documento_permitido(caminho, planejamento):
+    partes = caminho.split("/")
+    nome = partes[-1].casefold()
+    # Documento que uma ferramenta pode carregar como instrução não passa pelo fluxo documental.
+    if (fluxo.plano_mod.sensivel(caminho) or any(p.startswith(".") for p in partes)
+            or nome in INSTRUCOES_DE_AGENTE or nome.endswith((".override.md", ".local.md"))):
+        return False
+    if caminho.startswith("docs/prd/") and caminho.endswith(".md"):
+        return True
+    card = len(partes) == 3 and partes[:2] == ["docs", "cards"] and caminho.endswith(".md")
+    return planejamento and (card or caminho == "docs/roadmap.md")
+
+
+def escopo_documental(ctx, planejamento):
+    """(merge-base, [(caminho, modo antigo, modo novo)]) ou None quando o diff não é só documento."""
+    raiz = ctx["raiz"]
+    ctx["registro"].update(espera="interno")
+    origem = fluxo.git(raiz, "merge-base", ctx["estado"]["base_sha"], "HEAD").strip()
+    partes = fluxo.git(raiz, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=none",
+                       "--raw", "-z", f"{origem}..HEAD", "--").split("\0")
+    mudancas = []
+    for meta, caminho in zip(partes[::2], partes[1::2]):
+        campos = meta.split()
+        exigir(meta.startswith(":") and len(campos) == 5 and caminho, "git diff --raw: saída inesperada")
+        mudancas.append((caminho, campos[0][1:], campos[1]))
+    if len(mudancas) > LIMITE_DOCUMENTOS:
+        print(f"diff com {len(mudancas)} arquivos; o máximo é {LIMITE_DOCUMENTOS}")
+        return None
+    fora = [c for c, _, novo in mudancas
+            if novo not in (*REGULARES, REMOVIDO) or not documento_permitido(c, planejamento)]
+    if fora:
+        listar_problemas("fora do escopo documental", fora)
+        return None
+    return origem, mudancas
+
+
+def alterados(mudancas, pasta):
+    """Mudanças sob a pasta, sem os índices isentos de validação."""
+    return [m for m in mudancas if m[0].startswith(pasta) and m[0] not in INDICES]
+
+
+def validar_alvos(ctx, script, alvos):
+    """Roda o validador instalado em todos os alvos; um registro resume todas as execuções."""
+    registro = ctx["registro"]
+    hashes, ultimo, reprovado = [], None, None
+    for alvo in alvos:
+        argv = [sys.executable, "-I", "-B", str(AQUI / script), "--raiz", str(ctx["raiz"]), *alvo]
+        ok = comando(ctx, argv, 60)
+        exigir(registro["codigo_saida"] in (0, 1), f"{script} terminou sem resultado; nada registrado")
+        hashes.append(registro["saida_sha256"])
+        ultimo = {c: registro[c] for c in ("argv", "codigo_saida", "log")}
+        if not ok:
+            reprovado = ultimo
+    registro.update(reprovado or ultimo, espera="interno",
+                    saida_sha256=hashlib.sha256("\n".join(hashes).encode("ascii")).hexdigest())
+    return reprovado is None
+
+
+def gate_prd(ctx):
+    escopo = escopo_documental(ctx, False)
+    if escopo is None:
+        return False
+    prds = alterados(escopo[1], "docs/prd/")
+    removidos = [c for c, _, novo in prds if novo == REMOVIDO]
+    if removidos:
+        listar_problemas("PRD removido (remoção só no fluxo planejamento)", removidos)
+        return False
+    if not prds:
+        print("nenhum PRD alterado em docs/prd/")
+        return False
+    return validar_alvos(ctx, "validar-prd.py", [[c] for c, _, _ in prds])
+
+
+def gate_cards(ctx):
+    escopo = escopo_documental(ctx, True)
+    if escopo is None:
+        return False
+    cards = [c for c, _, novo in alterados(escopo[1], "docs/cards/") if novo != REMOVIDO]
+    if not cards:
+        print("nenhum card alterado em docs/cards/")
+        return False
+    return validar_alvos(ctx, "validar-card.py", [[c] for c in cards])
+
+
+def prd_do_card(raiz, commit, caminho):
+    """Valor da linha PRD: do card naquele commit; None se ausente, recusado ou não UTF-8."""
+    try:
+        conteudo = fluxo.git(raiz, "cat-file", "blob", f"{commit}:{caminho}")
+    except ErroFluxo as erro:
+        if isinstance(erro.__cause__, UnicodeError):
+            return None
+        raise
+    return especificacao.prd_declarado(caminho, conteudo.removeprefix("﻿"))
+
+
+def prds_a_conferir(ctx, origem, mudancas):
+    """(PRDs do commit a conferir, problemas que reprovam antes de executar)."""
+    raiz, head = ctx["raiz"], ctx["registro"]["head"]
+    modos = {}
+    for item in fluxo.git(raiz, "ls-tree", "-r", "-z", head, "--", "docs").split("\0"):
+        if item:
+            meta, _, caminho = item.partition("\t")
+            modos[caminho] = meta.split(" ", 1)[0]
+    if not any(c.startswith("docs/cards/") for c in modos):
+        return [], ["docs/cards/ ausente no commit"]
+    try:
+        nomes = especificacao.listar(raiz, "docs/cards")
+    except especificacao.ErroEntrada as erro:
+        raise ErroFluxo(f"docs/cards: {erro}") from erro
+    # O validador lê o disco: card fora do commit (ignorado) não pode cobrir requisito.
+    problemas = [f"docs/cards/{n}: card fora do commit" for n in nomes
+                 if n.startswith("T-") and n.endswith(".md") and modos.get(f"docs/cards/{n}") not in REGULARES]
+    conjunto = {c for c, _, _ in alterados(mudancas, "docs/prd/")}
+    for caminho, antes, depois in alterados(mudancas, "docs/cards/"):
+        if depois != REMOVIDO:
+            prd = prd_do_card(raiz, head, caminho)
+            if prd and prd.startswith("docs/prd/") and prd.endswith(".md"):
+                conjunto.add(prd)
+            else:
+                problemas.append(f"{caminho}: exige uma linha 'PRD:' com arquivo .md sob docs/prd/")
+        if antes in REGULARES:
+            prd = prd_do_card(raiz, origem, caminho)
+            if prd and prd.startswith("docs/prd/"):
+                conjunto.add(prd)
+    ausentes = conjunto - set(modos)
+    if ausentes:
+        for caminho, _, _ in alterados([(c, None, None) for c in modos], "docs/cards/"):
+            if caminho.count("/") == 2 and caminho.endswith(".md"):
+                prd = prd_do_card(raiz, head, caminho)
+                if prd in ausentes:
+                    problemas.append(f"{caminho}: aponta para PRD ausente no commit: {prd}")
+    presentes = sorted(conjunto - ausentes)
+    problemas += [f"{p}: PRD não é arquivo regular" for p in presentes if modos[p] not in REGULARES]
+    if not problemas and not presentes:
+        problemas = ["nenhum PRD a conferir"]
+    return presentes, problemas
+
+
+def gate_rastreabilidade(ctx):
+    escopo = escopo_documental(ctx, True)
+    if escopo is None:
+        return False
+    prds, problemas = prds_a_conferir(ctx, *escopo)
+    if problemas:
+        listar_problemas("rastreabilidade não conferida", problemas)
+        return False
+    return validar_alvos(ctx, "verificar-rastreabilidade.py",
+                         [["--prd", p, "--cards", "docs/cards"] for p in prds])
+
+
 INTERNOS = {"plano-valido": gate_plano, "escopo-do-plano": gate_escopo, "ci-rapida": gate_ci,
-            "parecer-sem-bloqueante": gate_parecer}
+            "parecer-sem-bloqueante": gate_parecer, "prd-valido": gate_prd, "cards-validos": gate_cards,
+            "rastreabilidade": gate_rastreabilidade}
 
 
 def registrar(args):
