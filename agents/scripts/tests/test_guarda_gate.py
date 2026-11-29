@@ -675,6 +675,19 @@ class ScriptsDeManutencaoTest(Guarda):
             self.escrever(script, "#!/bin/sh\nexit 0\n")
             (self.repo / script).chmod(0o755)
 
+    def test_manutencao_depois_do_antigo_prefixo_de_chaves(self):
+        fora = self.tmp / "externo"
+        fora.mkdir()
+        formas = [str(self.repo / f"inocuo{i}") for i in range(65)]
+        formas.append(str(self.repo / "manutencao/instalar.sh"))
+        self.nega("bash {" + ",".join(formas) + "}", cwd=fora)
+
+    def test_expansao_incompleta_nega_sem_ativacao_confirmada(self):
+        fora = self.tmp / "externo"
+        fora.mkdir()
+        formas = [str(fora / f"inocuo{i}") for i in range(257)]
+        self.nega("bash {" + ",".join(formas) + "}", "análise incompleta", cwd=fora)
+
     def execucoes(self, script):
         x = f"manutencao/{script}"
         absoluto = self.repo / x
