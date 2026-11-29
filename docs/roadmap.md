@@ -82,7 +82,7 @@ Decisão do dono de 28/11/2026: ativar sem esperar o Codex. **Até estes passos 
 
 - **Origem:** três achados médios do Neo sobre a v1.7.0 (M1 `Monitor`/`PowerShell` fora das guardas; M2 scripts de manutenção executáveis pelo agente; M3 gates e política sem piso crítico).
 - **Nível:** crítica; rodada curta do Neo no delta. Merge em `main` pelo dono, depois da CI e das revisões.
-- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também o PR 1 da v1.8.0.
+- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também os PRs 1 e 2 da v1.8.0 e o aviso de sessão longa (#90).
 
 ## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
 
@@ -95,7 +95,7 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 
 ## v1.8.0 — especificação até o card · status: em andamento (refinada em 28/11/2026)
 
-- **Fatias:** PR1 (normal, mesclado no #85) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 (crítica, em andamento) fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 skills (`escrever-card`, com o planejamento de roadmap, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 `gerir-quadro` (segue a D4 e depende de rodada do Neo).
+- **Fatias:** PR1 (normal, mesclado no #85) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 (crítica, mesclado no #91) fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 skills (`escrever-card`, com o planejamento de roadmap, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 `gerir-quadro` (segue a D4 e depende de rodada do Neo).
 - **Decisões aprovadas pelo dono (28/11/2026):** D1, o texto do card fica no repositório (`docs/cards/`) e o Plane guarda estado e cópia com link; D2, IDs `RF-001`, `RNF-001`, `TC-001` e `T-001`, e RNF sem meta reprova; D3, a rastreabilidade vai de requisito a caso de teste e card, sem ler código.
 - **Decisões D4 a D7, aceitas pelo dono (28/11/2026):** D4, MCP oficial do Plane com script de política local, sem fachada, e escrita por agente só após o Neo (limite: a política depende de o agente chamar o script); D5, `verificar-arquitetura` e o fluxo de arquitetura vão para a v1.9.0; D6, `planejar-roadmap` vira seção da `escrever-card`; D7, os artefatos do Rastro ficam em repositório privado `rastro`, criado à mão pelo dono, com requisitos, escopo e stack ainda indefinidos.
 - **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados, sem exigir o fluxo de arquitetura nem testes de fronteira (D5); cards no Plane.
