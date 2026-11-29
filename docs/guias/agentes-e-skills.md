@@ -27,7 +27,7 @@ Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yo
 
 ## Skills
 
-São 38 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 39 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
@@ -63,6 +63,8 @@ São 38 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 | `agent-browser` | Automação de navegador pelo CLI | Navegar, preencher formulários, clicar, capturar tela, extrair dados e testar exploratoriamente uma aplicação web. A skill é um ponteiro: o guia real vem de `agent-browser skills get core`. Exige `npm i -g agent-browser && agent-browser install` |
 
 ### Validar e entregar
+
+`gerir-quadro` conduz operações no Plane configurado, pelo Oráculo, após a política local. Consulta fontes de CI/QA e identidade antes de escrever, sem novo acesso aos papéis restritos; resultado incerto suspende para reconciliação. Não autentica a conta compartilhada nem substitui os gates ([contrato](../../agents/scripts/README.md#política-do-quadro)).
 
 | Skill | Descrição | Como é usada |
 |---|---|---|

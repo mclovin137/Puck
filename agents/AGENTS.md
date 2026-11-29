@@ -41,6 +41,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Promoção `dev → main` (revisão do bloco) | `fechar-versao` → `pr-audit` |
 | Novo módulo/integração; decisão de arquitetura; funcionalidade a especificar | `gerar-hld`; `gerar-adr`; `gerar-prd` |
 | Criar ou revisar card a partir de PRD | `escrever-card` |
+| Gerir projeto, cards e eventos no Plane configurado | `gerir-quadro` |
 | Meta numérica com iterações | `loop-engineering` |
 | Pesquisa aprofundada | `deep-research` |
 | Subagentes ou várias sessões | `contexto-tarefa`; `paralelizar-agentes` |

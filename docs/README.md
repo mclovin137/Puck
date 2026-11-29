@@ -4,6 +4,7 @@
 |---|---|
 | `rules.md` | Encaminha à política global (`agents/rules.md`) |
 | `lib.md` | Inventário de dependências conferidas |
+| [ADR 002](adr/002-plane-mcp-e-politica-local.md) | D4: MCP oficial do Plane e política local consultiva |
 | `verificacao.md` | Comandos de verificação e alcance |
 | `governanca-agentes.md` | Mapa resumido da governança (com SVG) |
 | `migracao-rules.md` | Guia geral para migrar um projeto ao fluxo |
