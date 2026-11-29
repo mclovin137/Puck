@@ -549,12 +549,17 @@ class _Avaliador:
         git = alvo.get("git", {}) if isinstance(alvo, dict) else {}
         if base and base != "dev" or merged is False:
             self.negar("merge_nao_aprovado")
+        if repo and repo != alvo.get("repositorio"):
+            self.negar("repositorio_merge_inconsistente")
+        if isinstance(sha_merge, str) and p.get("sha") is not None and sha_merge != p["sha"]:
+            self.negar("sha_merge_inconsistente")
         if isinstance(git, dict):
-            if repo and (repo != alvo.get("repositorio") or repo != git.get("repositorio")):
+            if repo and git.get("repositorio") is not None and repo != git["repositorio"]:
                 self.negar("repositorio_merge_inconsistente")
-            if isinstance(pr, int) and not isinstance(pr, bool) and pr != git.get("pr_numero"):
+            if (isinstance(pr, int) and not isinstance(pr, bool)
+                    and git.get("pr_numero") is not None and pr != git["pr_numero"]):
                 self.negar("pr_merge_inconsistente")
-            if isinstance(sha_merge, str) and (sha_merge != p.get("sha") or sha_merge != git.get("sha")):
+            if isinstance(sha_merge, str) and git.get("sha") is not None and sha_merge != git["sha"]:
                 self.negar("sha_merge_inconsistente")
 
     def _qa(self, value):
@@ -622,7 +627,7 @@ class _Avaliador:
             if item:
                 self._sha_alvo(item.get("sha"), alvo)
         if qa:
-            if qa.get("autor") not in {"patrick-jane", "oraculo"}:
+            if qa.get("autor") is not None and qa["autor"] not in {"patrick-jane", "oraculo"}:
                 self.negar("autor_qa_nao_autorizado")
             if qa.get("autor") in executors:
                 self.negar("executor_nao_aprova_propria_contribuicao")

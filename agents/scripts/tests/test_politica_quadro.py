@@ -199,6 +199,29 @@ class PoliticaQuadroTest(unittest.TestCase):
         pacote["alvo"]["git"]["sha"] = SHA_OUTRO
         self.assert_decisao(pacote, 3, "pendente", "evidencia_pendente")
 
+    def test_qa_null_ou_sem_autor_e_pendencia_nao_autoria_proibida(self):
+        pacote = conclusao()
+        pacote["dados"]["provas"]["qa"] = None
+        self.assert_decisao(pacote, 3, "pendente", "evidencia_pendente")
+        pacote = conclusao()
+        del pacote["dados"]["provas"]["qa"]["autor"]
+        self.assert_decisao(pacote, 3, "pendente", "evidencia_pendente")
+        pacote["dados"]["provas"]["ci"]["checks"][0]["estado"] = "failure"
+        self.assert_decisao(pacote, 1, "negar", "politica_negada")
+
+    def test_merge_com_prova_ausente_so_nega_contradicoes_presentes(self):
+        for caminho in (("alvo", "git"), ("alvo", "git", "pr_numero"),
+                        ("dados", "provas", "sha")):
+            with self.subTest(ausente=caminho):
+                pacote = transicao_merge_dev()
+                alvo = pacote
+                for chave in caminho[:-1]:
+                    alvo = alvo[chave]
+                del alvo[caminho[-1]]
+                self.assert_decisao(pacote, 3, "pendente", "evidencia_pendente")
+                pacote["dados"]["provas"]["merge"]["repositorio"] = "outro/projeto"
+                self.assert_decisao(pacote, 1, "negar", "politica_negada")
+
     def test_tipos_invalidos_no_alvo_sao_entrada_invalida(self):
         for campo in ("estado_atual",):
             pacote = conclusao()
