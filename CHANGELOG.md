@@ -21,7 +21,13 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Mudou:** fluxos `descoberta` (perguntar, redigir, entregar, revisar, integrar) e `planejamento` (planejar, entregar, revisar, integrar), com os gates `prd-valido`, `cards-validos` e `rastreabilidade`, que rodam os validadores instalados. Os três gates reprovam diff fora dos documentos permitidos. Nos cards, abreviações como `Mr. Robot` ou `J. Silva` passam a ser nomes válidos; no PRD, título que só menciona requisito definido deixa de reprovar. `especificacao.py` e os três validadores passam a ser críticos na política. Os gates documentais recusam arquivos de instrução de agente e caminhos ocultos sob `docs/`; só os `README.md` do topo de `docs/prd/` e `docs/cards/` ficam sem validação.
 - **Riscos e limites:** ver "Limites dos gates documentais" em [agents/scripts/README.md](agents/scripts/README.md). O aceite do dono é só registrado, sem prova técnica. Projeto com gate extra em `gates.json` de id `prd-valido`, `cards-validos` ou `rastreabilidade` passa a ter o arquivo recusado; renomear o extra.
 - **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
-- **Pendências da v1.8.0:** PR3 integrado no #93; PR4 e piloto Rastro ainda sujeitos às provas correspondentes.
+- **Pendências da v1.8.0:** PR3 integrado no #93 e PR4 no #94; piloto Rastro e integração real com o MCP continuam pendentes.
+
+## Incluído nesta branch — B2 · orçamento do guarda-gate
+
+- **Mudou:** o `guarda-gate` compartilha limites e caches dentro de cada decisão, deduplica expansões e verifica manutenção sem materializar todos os alvos. Análise necessária incompleta por complexidade passa a negar com código 2, inclusive sem ativação confirmada, conforme autorização do dono em 29/11/2026. Comandos completos sem alvo protegido continuam passando.
+- **Limites:** interrupção temporal exige POSIX e thread principal; prazo interno de 8 s, sem aumentar os 10 s do cliente. Limites e ressalvas em [hooks](agents/hooks/README.md#orçamento-do-guarda-gate-b2). Sem smoke no cliente real; chamadas diretas de ativação por outro hook conservam o comportamento anterior.
+- **Recuperação:** reverter o PR. A proteção só vale depois da reinstalação pelo dono; esta mudança não instala nem altera a configuração do cliente.
 
 ## Incluído nesta branch — v1.8.0 PR4 · quadro com política local
 

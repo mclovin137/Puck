@@ -1,11 +1,19 @@
 """guarda-gate.py com payloads sintéticos, Git temporário e sem rede."""
 
+import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
+import tempfile
+import threading
+import time
+import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -41,6 +49,371 @@ class Guarda(base.Repo):
                   "NotebookEdit": {"new_source": texto}}[ferramenta]
         chave = "notebook_path" if ferramenta == "NotebookEdit" else "file_path"
         return self.hook(ferramenta, {chave: str(caminho), **campos}, **kw).returncode
+
+
+def carregar_guarda():
+    spec = importlib.util.spec_from_file_location("guarda_gate_testado", HOOK)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+class InfraestruturaDecisaoTest(unittest.TestCase):
+    """Provas internas determinísticas do orçamento e do watchdog B2."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.modulo = carregar_guarda()
+
+    def test_falha_parcial_ao_armar_timer_restaura_handler_e_contexto(self):
+        m = self.modulo
+        handler_original = signal.getsignal(signal.SIGALRM)
+        chamadas = []
+
+        def instalar(_sinal, handler):
+            chamadas.append(handler)
+            return handler_original
+
+        def timer(_qual, _segundos, _intervalo=0):
+            raise OSError("falha simulada no timer")
+
+        with mock.patch.object(m.signal, "getsignal", return_value=handler_original), \
+             mock.patch.object(m.signal, "getitimer", return_value=(0.0, 0.0)), \
+             mock.patch.object(m.signal, "signal", side_effect=instalar) as troca, \
+             mock.patch.object(m.signal, "setitimer", side_effect=timer):
+            with self.assertRaises(m.AnaliseIncompleta):
+                with m.fronteira_decisao():
+                    self.fail("fronteira não deve prosseguir sem timer")
+
+        self.assertEqual(m.contexto_atual(), None)
+        self.assertGreaterEqual(troca.call_count, 2, "o handler deve ser restaurado mesmo após falha parcial")
+        self.assertIs(chamadas[-1], handler_original)
+
+    def test_operacoes_de_filesystem_somam_no_mesmo_orcamento(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta, \
+             mock.patch.object(m, "UNIDADES_FS", 1):
+            primeiro = os.path.join(pasta, "a")
+            segundo = os.path.join(pasta, "b")
+            with m.fronteira_decisao():
+                m.realpath(primeiro)
+                with self.assertRaises(m.AnaliseIncompleta):
+                    m.realpath(segundo)
+
+    def test_cache_e_limites_agregados_contam_unicos_e_nao_resetam(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta, \
+             mock.patch.object(m, "FORMAS_FINAIS", 2), \
+             mock.patch.object(m, "DESTINOS", 1), \
+             mock.patch.object(m, "PASSOS", 5):
+            caminho = os.path.join(pasta, "mesmo")
+            original = os.path.realpath
+            with m.fronteira_decisao():
+                with mock.patch.object(m.os.path, "realpath", wraps=original) as real:
+                    m.realpath(caminho)
+                    m.realpath(caminho)
+                    self.assertEqual(real.call_count, 1, "repetição deve usar o cache")
+                m.cobrar_forma("forma-a")
+                m.cobrar_forma("forma-a")
+                m.cobrar_forma("forma-b")
+                self.assertEqual(m.contexto_atual().formas, 2)
+                m.cobrar_destino("destino-a")
+                m.cobrar_destino("destino-a")
+                with self.assertRaises(m.AnaliseIncompleta):
+                    m.cobrar_destino("destino-b")
+                m.cobrar_passo(3)
+                with self.assertRaises(m.AnaliseIncompleta):
+                    m.cobrar_passo(3)
+
+    def test_erro_ao_consultar_ativacao_nao_vira_negativo_cacheado(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            chamadas = []
+
+            def git_seguro(argv, *_args, **_kwargs):
+                chamadas.append(tuple(argv))
+                if argv[0] == "rev-parse":
+                    raise OSError("falha simulada ao ler HEAD")
+                return types.SimpleNamespace(stdout="")
+
+            fake = types.SimpleNamespace(git_seguro=git_seguro)
+            with mock.patch.dict(sys.modules, {"docflow": fake}):
+                with m.fronteira_decisao():
+                    self.assertFalse(m.ativado(str(raiz)))
+                    self.assertFalse(m.ativado(str(raiz)))
+            self.assertEqual(sum(argv[0] == "for-each-ref" for argv in chamadas), 2,
+                             "falha ao verificar HEAD deve permitir nova consulta")
+
+    def test_ativacao_recalculada_na_decisao_seguinte(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            gates = raiz / ".puck" / "gates.json"
+            gates.parent.mkdir()
+            gates.write_text("{}")
+            with m.fronteira_decisao():
+                self.assertTrue(m.ativado(str(raiz)))
+                gates.unlink()
+                self.assertTrue(m.ativado(str(raiz)), "cache fica limitado a esta decisão")
+            with m.fronteira_decisao():
+                self.assertFalse(m.ativado(str(raiz)))
+
+    def test_timer_preexistente_intacto_e_contexto_novo_apos_interrupcao(self):
+        m = self.modulo
+        with mock.patch.object(m.signal, "getsignal", return_value=signal.SIG_DFL), \
+             mock.patch.object(m.signal, "getitimer", return_value=(12.0, 0.5)), \
+             mock.patch.object(m.signal, "signal") as troca, \
+             mock.patch.object(m.signal, "setitimer") as timer:
+            with self.assertRaises(m.WatchdogIndisponivel):
+                with m.fronteira_decisao():
+                    self.fail("não deve substituir timer preexistente")
+            troca.assert_not_called()
+            timer.assert_not_called()
+        self.assertIsNone(m.contexto_atual())
+
+        with m.fronteira_decisao() as decisao:
+            prazo = decisao.fim
+            with m.fronteira_decisao() as aninhada:
+                self.assertIs(aninhada, decisao)
+                self.assertEqual(aninhada.fim, prazo, "reentrada não renova o orçamento")
+
+        with mock.patch.object(m, "ORCAMENTO_SEGUNDOS", 0.03):
+            with self.assertRaises(m.AnaliseIncompleta):
+                with m.fronteira_decisao():
+                    time.sleep(1)
+        self.assertIsNone(m.contexto_atual())
+
+        m.decidir({"tool_name": "Bash", "tool_input": {"command": "cat README.md"}, "cwd": str(ROOT)})
+        self.assertIsNone(m.contexto_atual())
+
+    def test_watchdog_usa_tempo_restante_do_orcamento_unico(self):
+        m = self.modulo
+        with mock.patch.object(m, "ORCAMENTO_SEGUNDOS", 8), \
+             mock.patch.object(m.time, "monotonic", side_effect=[100.0, 103.0]), \
+             mock.patch.object(m.signal, "getsignal", return_value=signal.SIG_DFL), \
+             mock.patch.object(m.signal, "getitimer", return_value=(0.0, 0.0)), \
+             mock.patch.object(m.signal, "signal"), \
+             mock.patch.object(m.signal, "setitimer") as timer:
+            with m.fronteira_decisao():
+                pass
+        self.assertEqual(timer.call_args_list[0].args, (m.signal.ITIMER_REAL, 5.0),
+                         "setup não deve renovar os oito segundos desde o armamento")
+
+    def test_watchdog_real_tambem_interrompe_payload_ilegivel(self):
+        m = self.modulo
+
+        def lento(_caminhos):
+            time.sleep(3)
+
+        with mock.patch.object(m, "ORCAMENTO_SEGUNDOS", 0.05), \
+             mock.patch.object(m, "primeira_ativada", side_effect=lento):
+            with self.assertRaises(m.Negar) as erro:
+                m.payload_ilegivel('{"cwd":"/tmp","command":"git push')
+        self.assertIn("análise incompleta", str(erro.exception))
+
+    def test_cache_realpath_e_glob_isolado_por_decisao_e_symlink(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            a, b, link = raiz / "a", raiz / "b", raiz / "atalho"
+            a.mkdir()
+            b.mkdir()
+            link.symlink_to(a, target_is_directory=True)
+            with m.fronteira_decisao():
+                resolvido = m.realpath(str(link))
+                self.assertEqual(m.realpath(str(link)), resolvido)
+                link.unlink()
+                link.symlink_to(b, target_is_directory=True)
+                self.assertEqual(m.realpath(str(link)), resolvido, "cache é coerente dentro da decisão")
+                glob_a = list(m.glob_iglob(str(raiz / "*")))
+                glob_b = list(m.glob_iglob(str(raiz / "*")))
+                self.assertEqual(glob_a, glob_b)
+            with m.fronteira_decisao():
+                self.assertEqual(m.realpath(str(link)), str(b))
+                self.assertEqual(list(m.glob_iglob(str(raiz / "*"))), glob_a)
+
+    def test_realpath_preserva_semantica_de_symlink_antes_de_ponto_ponto(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            destino = raiz / "destino"
+            (destino / "interno").mkdir(parents=True)
+            (raiz / "atalho").symlink_to(destino / "interno", target_is_directory=True)
+            literal = str(raiz / "atalho" / ".." / "alvo")
+            resultado = str(destino / "alvo")
+            normalizado_antes = str(raiz / "alvo")
+            with m.fronteira_decisao():
+                self.assertEqual(m.realpath(literal), resultado)
+            self.assertNotEqual(resultado, normalizado_antes)
+
+    def test_glob_interrompido_nao_publica_prefixo_no_cache(self):
+        m = self.modulo
+        chamadas = []
+
+        def enumerar(_padrao):
+            chamadas.append(len(chamadas))
+            yield "/tmp/prefixo"
+            raise OSError("falha de enumeração após prefixo")
+
+        with mock.patch.object(m.glob, "iglob", side_effect=enumerar):
+            with m.fronteira_decisao() as contexto:
+                padrao = "/tmp/arquivo-*"
+                with self.assertRaises(OSError):
+                    list(m.glob_iglob(padrao))
+                self.assertNotIn(padrao, contexto.globs)
+                with self.assertRaises(OSError):
+                    list(m.glob_iglob(padrao))
+                self.assertEqual(len(chamadas), 2, "a próxima consulta deve enumerar novamente")
+
+    def test_curto_circuito_de_manutencao_nao_publica_glob_parcial(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            (raiz / ".git").mkdir()
+            manutencao = raiz / "manutencao"
+            manutencao.mkdir()
+            (manutencao / "instalar.sh").write_text("exit 0\n")
+            padrao = str(manutencao / "*.sh")
+            analise = m.analisar(f"bash {padrao}")
+            original = m.glob.iglob
+            chamadas = []
+
+            def contar(p):
+                chamadas.append(p)
+                yield from original(p)
+
+            with mock.patch.object(m.glob, "iglob", side_effect=contar):
+                with m.fronteira_decisao() as contexto:
+                    execucoes = m.execucoes_de_manutencao(analise, str(raiz))
+                    self.assertEqual(next(execucoes), str(raiz))
+                    execucoes.close()  # o consumidor nega ao reconhecer o primeiro script
+                    self.assertNotIn(padrao, contexto.globs)
+                    list(m.glob_iglob(padrao))
+                    self.assertEqual(chamadas.count(padrao), 2,
+                                     "consulta seguinte precisa enumerar glob parcialmente consumido")
+
+    def test_watchdog_real_interrompe_glob_lento(self):
+        m = self.modulo
+
+        def lento(_padrao):
+            import time
+            time.sleep(3)
+            yield "/tmp/nunca-alcancado"
+
+        with mock.patch.object(m, "ORCAMENTO_SEGUNDOS", 0.05), \
+             mock.patch.object(m.glob, "iglob", side_effect=lento):
+            inicio = __import__("time").monotonic()
+            with self.assertRaises(m.AnaliseIncompleta):
+                with m.fronteira_decisao():
+                    list(m.glob_iglob("/tmp/arquivo-*"))
+            self.assertLess(__import__("time").monotonic() - inicio, 1.0)
+
+    def test_watchdog_encerra_e_recolhe_filho_direto_de_subprocess_run(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            pidfile = Path(pasta) / "filho.pid"
+            codigo = ("import os,time; "
+                      f"open({str(pidfile)!r}, 'w').write(str(os.getpid())); "
+                      "os.write(1, b'pronto\\n'); time.sleep(30)")
+            popen_original = subprocess.Popen
+
+            class PopenControlado:
+                def __init__(self, *args, **kwargs):
+                    self.processo = popen_original(*args, **kwargs)
+                    self.interrompeu = False
+
+                def __enter__(self):
+                    self.processo.__enter__()
+                    return self
+
+                def __exit__(self, *args):
+                    return self.processo.__exit__(*args)
+
+                def __getattr__(self, nome):
+                    return getattr(self.processo, nome)
+
+                def communicate(self, *args, **kwargs):
+                    if not self.interrompeu:
+                        limite = time.monotonic() + 5
+                        while not pidfile.exists() and time.monotonic() < limite:
+                            time.sleep(0.01)
+                        if not pidfile.exists():
+                            raise AssertionError("filho não sinalizou início")
+                        self.interrompeu = True
+                        raise m.AnaliseIncompleta("interrupção controlada após iniciar o filho")
+                    return self.processo.communicate(*args, **kwargs)
+
+            with mock.patch.object(subprocess, "Popen", PopenControlado):
+                with self.assertRaises(m.AnaliseIncompleta):
+                    with m.fronteira_decisao():
+                        subprocess.run([sys.executable, "-c", codigo], capture_output=True, check=True)
+            pid = int(pidfile.read_text())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_hook_cli_interrompe_trabalho_lento_antes_de_dez_segundos(self):
+        driver = (
+            "import os,runpy,sys,time\n"
+            "original=os.path.realpath\n"
+            "chamadas=0\n"
+            "def realpath_lento(*args, **kwargs):\n"
+            " global chamadas\n"
+            " chamadas += 1\n"
+            " if chamadas > 1: time.sleep(30)\n"
+            " return original(*args, **kwargs)\n"
+            "os.path.realpath=realpath_lento\n"
+            "runpy.run_path(sys.argv[1], run_name='__main__')\n"
+        )
+        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                              "tool_input": {"command": "git status"}, "cwd": str(ROOT)})
+        ambiente = dict(os.environ)
+        ambiente.pop("PUCK_GUARDAS_FLUXO", None)
+        inicio = time.monotonic()
+        resultado = subprocess.run([sys.executable, "-c", driver, str(HOOK)], input=payload, text=True,
+                                   capture_output=True, cwd=ROOT, env=ambiente, timeout=11)
+        duracao = time.monotonic() - inicio
+        self.assertEqual(resultado.returncode, 2, resultado.stderr)
+        self.assertIn("BLOQUEADO (guarda-gate)", resultado.stderr)
+        self.assertIn("análise incompleta", resultado.stderr)
+        self.assertLess(duracao, 10, f"hook levou {duracao:.2f}s")
+
+    def test_ferramenta_ou_entrada_sem_analise_nao_exige_watchdog(self):
+        m = self.modulo
+        with mock.patch.object(m, "fronteira_decisao", side_effect=AssertionError("no-op não arma watchdog")):
+            m.decidir({"tool_name": "Other", "tool_input": {"command": "git push -f"}})
+            m.decidir({"tool_name": "Bash", "tool_input": None})
+
+    def test_leitor_simples_sem_analise_auxiliar_com_watchdog_apto(self):
+        m = self.modulo
+        dados = {"tool_name": "Bash", "tool_input": {"command": "cat README.md"},
+                 "cwd": str(Path.cwd())}
+        with mock.patch.object(m, "realpath", side_effect=AssertionError("realpath não é necessário")), \
+             mock.patch.object(m, "primeira_ativada", side_effect=AssertionError("ativação não é necessária")), \
+             mock.patch.object(m, "ativado", side_effect=AssertionError("sondagem de raiz não é necessária")):
+            m.decidir(dados)
+
+    def test_chamada_fora_da_thread_principal_negar_so_se_trabalho_for_necessario(self):
+        m = self.modulo
+        resultados = []
+
+        def executar(dados):
+            try:
+                m.decidir(dados)
+            except BaseException as erro:
+                resultados.append(erro)
+            else:
+                resultados.append(None)
+
+        leitor = {"tool_name": "Bash", "tool_input": {"command": "cat README.md"}, "cwd": str(Path.cwd())}
+        proibido = {"tool_name": "Bash", "tool_input": {"command": "git push -f"}, "cwd": str(Path.cwd())}
+        for dados in (leitor, proibido):
+            thread = threading.Thread(target=executar, args=(dados,))
+            thread.start()
+            thread.join(timeout=5)
+            self.assertFalse(thread.is_alive(), "decisão na thread secundária travou")
+        self.assertIsNone(resultados[0])
+        self.assertIsInstance(resultados[1], m.Negar)
 
 
 class AtivacaoTest(Guarda):

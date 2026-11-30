@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse (Claude Code e Codex): push, abertura e merge de PR dependem dos gates do fluxo.
 
-Só age em repositório ativado (.puck/gates.json na árvore, em HEAD ou em origin/{dev,main,master}).
+Aplica gates em repositório ativado (.puck/gates.json na árvore, HEAD ou origin/{dev,main,master}).
+Análise necessária incompleta nega mesmo quando a ativação ainda é desconhecida.
 Exit 2 nega; exit 0 não decide. PUCK_GUARDAS_FLUXO=0 no ambiente do cliente desliga (só o dono).
 Camada contra erro e desobediência, não contra adulteração deliberada: variáveis, aliases do git ou do
 gh, scripts intermediários e linguagens que chamam o git não são interpretados.
@@ -9,11 +10,15 @@ gh, scripts intermediários e linguagens que chamam o git não são interpretado
 
 import fnmatch
 import glob
-import itertools
 import json
 import os
 import re
+import signal
 import sys
+import threading
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 PASTA_SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts")
 BASES = ("dev", "main", "master")
@@ -59,6 +64,165 @@ class Negar(Exception):
 
 class Ilegivel(ValueError):
     pass
+
+
+class AnaliseIncompleta(BaseException):
+    """Interrupção de controle que não pode virar um resultado permissivo."""
+
+
+class WatchdogIndisponivel(AnaliseIncompleta):
+    pass
+
+
+ORCAMENTO_SEGUNDOS = 8
+UNIDADES_FS = 4096
+FORMAS_FINAIS = 256
+DESTINOS = 32
+PASSOS = 8192
+
+
+class ContextoDecisao:
+    def __init__(self):
+        self.fim = time.monotonic() + ORCAMENTO_SEGUNDOS
+        self.fs = self.formas = self.destinos = self.passos = 0
+        self.realpaths = {}
+        self.globs = {}
+        self.raizes = {}
+        self.ativacoes = {}
+        self.configuracoes = {}
+        self.formas_vistas = set()
+        self.destinos_vistos = set()
+
+    def cobrar(self, campo, limite, quantidade=1):
+        if time.monotonic() >= self.fim:
+            raise AnaliseIncompleta("prazo de análise excedido")
+        novo = getattr(self, campo) + quantidade
+        if novo > limite:
+            raise AnaliseIncompleta("orçamento de análise excedido")
+        setattr(self, campo, novo)
+
+
+_CONTEXTO = ContextVar("guarda_gate_contexto_decisao", default=None)
+
+
+def contexto_atual():
+    return _CONTEXTO.get()
+
+
+def cobrar_fs(quantidade=1):
+    contexto = contexto_atual()
+    if contexto is not None:
+        contexto.cobrar("fs", UNIDADES_FS, quantidade)
+
+
+def cobrar_passo(quantidade=1):
+    contexto = contexto_atual()
+    if contexto is not None:
+        contexto.cobrar("passos", PASSOS, quantidade)
+
+
+def realpath(caminho):
+    contexto = contexto_atual()
+    bruto = caminho if os.path.isabs(caminho) else os.path.join(os.getcwd(), caminho)
+    if contexto is None:
+        cobrar_fs()
+        return os.path.realpath(bruto)
+    if bruto not in contexto.realpaths:
+        cobrar_fs()
+        contexto.realpaths[bruto] = os.path.realpath(bruto)
+    return contexto.realpaths[bruto]
+
+
+def glob_iglob(padrao):
+    """Enumera incrementalmente; só publica o cache depois de consumir tudo."""
+    contexto = contexto_atual()
+    bruto = padrao if os.path.isabs(padrao) else os.path.join(os.getcwd(), padrao)
+    if contexto is not None and bruto in contexto.globs:
+        yield from contexto.globs[bruto]
+        return
+    cobrar_fs()  # início de padrão
+    encontrados = []
+    try:
+        for achado in glob.iglob(bruto):
+            cobrar_fs()  # resultado, inclusive duplicado por outro padrão
+            encontrados.append(achado)
+            yield achado
+    except BaseException:
+        raise
+    else:
+        if contexto is not None:
+            contexto.globs[bruto] = tuple(encontrados)
+
+
+def cobrar_forma(texto):
+    contexto = contexto_atual()
+    if contexto is None or texto in contexto.formas_vistas:
+        return
+    contexto.cobrar("formas", FORMAS_FINAIS)
+    contexto.formas_vistas.add(texto)
+
+
+def cobrar_destino(texto):
+    contexto = contexto_atual()
+    if contexto is None or texto in contexto.destinos_vistos:
+        return
+    contexto.cobrar("destinos", DESTINOS)
+    contexto.destinos_vistos.add(texto)
+
+
+@contextmanager
+def fronteira_decisao():
+    existente = contexto_atual()
+    if existente is not None:
+        yield existente
+        return
+    contexto = ContextoDecisao()
+    token = _CONTEXTO.set(contexto)
+    handler_anterior = temporizador_anterior = None
+    tentou_armar = False
+    try:
+        if (threading.current_thread() is not threading.main_thread()
+                or not all(hasattr(signal, n) for n in ("SIGALRM", "ITIMER_REAL", "getitimer", "setitimer"))):
+            raise WatchdogIndisponivel("watchdog POSIX indisponível")
+        try:
+            handler_anterior = signal.getsignal(signal.SIGALRM)
+            temporizador_anterior = signal.getitimer(signal.ITIMER_REAL)
+        except (AttributeError, OSError, RuntimeError, ValueError) as erro:
+            raise WatchdogIndisponivel(f"watchdog POSIX indisponível ({type(erro).__name__})") from erro
+        if temporizador_anterior != (0.0, 0.0):
+            raise WatchdogIndisponivel("watchdog indisponível: timer preexistente ativo")
+        try:
+            signal.signal(signal.SIGALRM, _alarme)
+            tentou_armar = True
+            restante = contexto.fim - time.monotonic()
+            if restante <= 0:
+                raise AnaliseIncompleta("prazo de análise excedido")
+            signal.setitimer(signal.ITIMER_REAL, restante)
+        except (AttributeError, OSError, RuntimeError, ValueError) as erro:
+            raise WatchdogIndisponivel(f"watchdog POSIX indisponível ({type(erro).__name__})") from erro
+        yield contexto
+    finally:
+        erro_limpeza = None
+        try:
+            if tentou_armar:
+                try:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                except (AttributeError, OSError, RuntimeError, ValueError) as erro:
+                    erro_limpeza = erro
+        finally:
+            try:
+                if tentou_armar:
+                    signal.signal(signal.SIGALRM, handler_anterior)
+            except (AttributeError, OSError, RuntimeError, ValueError) as erro:
+                erro_limpeza = erro
+            finally:
+                _CONTEXTO.reset(token)
+        if erro_limpeza is not None:
+            raise AnaliseIncompleta("falha ao restaurar watchdog") from erro_limpeza
+
+
+def _alarme(_sinal, _quadro):
+    raise AnaliseIncompleta("prazo de análise excedido")
 
 
 class Palavra(str):
@@ -135,6 +299,7 @@ def ler_comandos(texto, analise, i=0, fecha=None):
 
     n = len(texto)
     while i < n:
+        cobrar_passo()
         c = texto[i]
         if fecha == ")" and c == ")" and profundidade == 0 or fecha == "`" and c == "`":
             fim_comando()
@@ -337,6 +502,7 @@ def expandir(analise, nivel):
     fila, analise.comandos = analise.comandos, []
     analise.originais.extend(fila)
     for argv in fila:
+        cobrar_passo(len(argv))
         configura_git = False
         while argv and (ATRIBUICAO.match(argv[0]) or argv[0] in RESERVADAS):
             analise.composto.add("prefixo VAR= ou palavra reservada")
@@ -454,15 +620,35 @@ def troca_de_base(argv):
         a == "--base" or a.startswith("--base=") or re.match(r"-(?!-)[A-Za-z]*B", a) for a in argv[1:])
 
 
-def expandir_chaves(texto, limite=64):
-    achado = re.search(r"\{([^{}]*,[^{}]*)\}", texto)
-    if not achado:
-        return [texto]
-    saida = []
-    for opcao in achado[1].split(","):
-        saida += expandir_chaves(texto[:achado.start()] + opcao + texto[achado.end():], limite)
-        if len(saida) > limite:
-            break
+def iterar_chaves(texto):
+    """Expande chaves em fila incremental, sem recursão nem truncamento permissivo."""
+    pendentes, vistos, finais = [texto], set(), set()
+    while pendentes:
+        estado = pendentes.pop()
+        cobrar_passo()
+        if estado in vistos:
+            continue
+        vistos.add(estado)
+        achado = re.search(r"\{([^{}]*,[^{}]*)\}", estado)
+        if not achado:
+            if estado in finais:
+                continue
+            finais.add(estado)
+            cobrar_forma(estado)
+            yield estado
+            continue
+        opcoes = achado[1].split(",")
+        for opcao in reversed(opcoes):
+            novo = estado[:achado.start()] + opcao + estado[achado.end():]
+            cobrar_passo()  # cada estado criado, antes da deduplicação
+            if novo not in vistos:
+                pendentes.append(novo)
+
+
+def expandir_chaves(texto, limite=None):
+    saida = list(iterar_chaves(texto))
+    if limite is not None and len(saida) > limite:
+        raise AnaliseIncompleta("expansão de chaves excedeu o limite")
     return saida
 
 
@@ -471,7 +657,7 @@ def glob_alcanca_puck(analise, cwd):
     for palavra in analise.palavras:
         if not (getattr(palavra, "glob", False) or getattr(palavra, "chaves", False)):
             continue
-        for padrao in expandir_chaves(palavra):
+        for padrao in iterar_chaves(palavra):
             segmentos = padrao.casefold().split("/")
             if any(s.startswith(".") and s not in (".", "..") and fnmatch.fnmatchcase(".puck", s)
                    for s in segmentos):
@@ -480,8 +666,8 @@ def glob_alcanca_puck(analise, cwd):
                 return True
             if re.search(r"[*?[]", padrao):
                 alvo = os.path.join(cwd, os.path.expanduser(padrao))
-                for achado in itertools.islice(glob.iglob(alvo), 2000):
-                    if "/.puck/" in os.path.realpath(achado).casefold() + "/":
+                for achado in glob_iglob(alvo):
+                    if "/.puck/" in realpath(achado).casefold() + "/":
                         return True
     return False
 
@@ -495,16 +681,17 @@ def caminho_protegido(texto, cwd, ancestrais=False):
     """O texto aponta para ~/.claude/settings*.json, ~/.codex ou ~/.agents (literal, symlink ou glob)?
     Com `ancestrais`, vale também a pasta que os contém (apagar ou mover)."""
     casa = os.path.expanduser("~")
-    casas = {os.path.normpath(casa), os.path.realpath(casa)}
+    casas = {os.path.normpath(casa), realpath(casa)}
     try:
-        literal = os.path.normpath(os.path.join(cwd, expandir_casa(texto)))
-        alvos = {literal, os.path.realpath(literal)}
-        if re.search(r"[*?[]", literal):
-            alvos |= {os.path.realpath(a) for a in itertools.islice(glob.iglob(literal), 2000)}
-        pastas = [os.path.realpath(os.path.join(c, p)) for c in casas for p in (".codex", ".agents")]
+        literal_bruto = os.path.join(cwd, expandir_casa(texto))
+        literal = os.path.normpath(literal_bruto)
+        alvos = {literal, realpath(literal_bruto)}
+        if re.search(r"[*?[]", literal_bruto):
+            alvos |= {realpath(a) for a in glob_iglob(literal_bruto)}
+        pastas = [realpath(os.path.join(c, p)) for c in casas for p in (".codex", ".agents")]
         pastas += [os.path.join(c, p) for c in casas for p in (".codex", ".agents")]
-        ajustes = {os.path.realpath(a) for c in casas
-                   for a in glob.glob(os.path.join(glob.escape(c), ".claude", "settings*.json"))}
+        ajustes = {realpath(a) for c in casas
+                   for a in glob_iglob(os.path.join(glob.escape(c), ".claude", "settings*.json"))}
     except (OSError, ValueError):
         return False
     for alvo in alvos:
@@ -546,8 +733,8 @@ def script_instalado(argv, cwd):
         i = 1
     if not argv[i:] or argv[i].startswith("-"):
         return None
-    agentes = os.path.realpath(os.path.join(os.path.expanduser("~"), ".agents"))
-    alvo = os.path.realpath(os.path.join(cwd, expandir_casa(argv[i])))
+    agentes = realpath(os.path.join(os.path.expanduser("~"), ".agents"))
+    alvo = realpath(os.path.join(cwd, expandir_casa(argv[i])))
     instalado = (os.path.dirname(alvo) == os.path.join(agentes, "scripts") and alvo.endswith(".py")
                  or alvo.startswith(os.path.join(agentes, "skills") + os.sep) and alvo.endswith((".py", ".sh")))
     return argv[i] if instalado else None
@@ -556,6 +743,7 @@ def script_instalado(argv, cwd):
 def pastas_de_trabalho(analise, cwd):
     """cwd, destinos acumulados de cd/pushd e pastas de -C/-d/--directory/--chdir."""
     pastas = [cwd]
+    cobrar_destino(cwd)
     for argv in [*analise.originais, *analise.comandos]:
         destinos = []
         troca = next((p for p, a in enumerate(argv) if a in ("cd", "pushd")), None)
@@ -566,12 +754,27 @@ def pastas_de_trabalho(analise, cwd):
                 destinos.append(argv[posicao + 1])
             elif a.startswith(("--directory=", "--chdir=")):
                 destinos.append(a.partition("=")[2])
-        novas = [os.path.normpath(os.path.join(p, expandir_casa(d))) for p in pastas for d in destinos]
-        pastas = list(dict.fromkeys(pastas + novas))[:32]
+        for p in tuple(pastas):
+            for d in destinos:
+                destino = os.path.join(p, expandir_casa(d))
+                cobrar_destino(destino)
+                if destino not in pastas:
+                    pastas.append(destino)
     return pastas
 
 
 def altera_configuracao_do_usuario(analise, cwd):
+    contexto = contexto_atual()
+    chave = (id(analise), cwd)
+    if contexto is not None and chave in contexto.configuracoes:
+        return contexto.configuracoes[chave]
+    resultado = _altera_configuracao_do_usuario(analise, cwd)
+    if contexto is not None:
+        contexto.configuracoes[chave] = resultado
+    return resultado
+
+
+def _altera_configuracao_do_usuario(analise, cwd):
     """Redirecionar para lá, ou citar o caminho em comando que não seja só leitura ou execução de script."""
     pastas = pastas_de_trabalho(analise, cwd)
     if any(caminho_protegido(s, p) for s in analise.saidas for p in pastas):
@@ -602,8 +805,8 @@ def altera_configuracao_do_usuario(analise, cwd):
     copia = any(nome(argv[0]) == "cp" and any(re.match(r"-(?!-)[A-Za-z]*[rRa]|--(recursive|archive)", a) for a in argv)
                 for argv, _ in mutantes)
     apaga = extrai or copia or any(nome(argv[0]) in ("rm", "mv", "chmod", "chown", "ln") for argv, _ in mutantes)
-    casa = os.path.realpath(os.path.expanduser("~"))
-    if extrai and any(os.path.realpath(p) == casa for p in pastas):
+    casa = realpath(os.path.expanduser("~"))
+    if extrai and any(realpath(p) == casa for p in pastas):
         return True
     for palavra in palavras:
         valor = re.sub(r"^(-[A-Za-z]|[\w-]*=|--[\w-]+=)", "", palavra)
@@ -617,20 +820,21 @@ def altera_configuracao_do_usuario(analise, cwd):
 def script_de_manutencao(palavra, pastas):
     """Raízes dos repositórios cujo script de manutenção a palavra alcança, pelo caminho real."""
     valor = expandir_casa(re.sub(r"^--?[\w-]+=", "", palavra))
-    formas = expandir_chaves(valor) if getattr(palavra, "chaves", False) else [valor]
-    for forma, pasta in itertools.product(formas, pastas):
-        try:
-            alvos = [os.path.join(pasta, forma)]
-            if getattr(palavra, "glob", False):
-                alvos = list(itertools.islice(glob.iglob(alvos[0]), 2000))
-            for alvo in map(os.path.realpath, alvos):
-                if "/".join(alvo.split(os.sep)[-2:]).casefold() not in MANUTENCAO:
-                    continue  # descarta cedo, sem subir a árvore
-                raiz = raiz_do_repo(alvo)
-                if raiz and os.path.relpath(alvo, raiz).casefold() in MANUTENCAO:
-                    yield raiz
-        except (OSError, ValueError):
-            continue
+    formas = iterar_chaves(valor) if getattr(palavra, "chaves", False) else (valor,)
+    for forma in formas:
+        for pasta in pastas:
+            try:
+                alvos = [os.path.join(pasta, forma)]
+                if getattr(palavra, "glob", False):
+                    alvos = glob_iglob(alvos[0])
+                for alvo in map(realpath, alvos):
+                    if "/".join(alvo.split(os.sep)[-2:]).casefold() not in MANUTENCAO:
+                        continue  # descarta cedo, sem subir a árvore
+                    raiz = raiz_do_repo(alvo)
+                    if raiz and os.path.relpath(alvo, raiz).casefold() in MANUTENCAO:
+                        yield raiz
+            except (OSError, ValueError):
+                continue
 
 
 def execucoes_de_manutencao(analise, cwd):
@@ -693,12 +897,21 @@ def cita_desligamento(textos):
 
 def raiz_do_repo(caminho):
     """Primeiro ancestral com `.git`, sem chamar o git."""
-    atual = os.path.realpath(caminho)
+    contexto = contexto_atual()
+    chave = caminho if os.path.isabs(caminho) else os.path.join(os.getcwd(), caminho)
+    if contexto is not None and chave in contexto.raizes:
+        return contexto.raizes[chave]
+    atual = realpath(caminho)
     while True:
+        cobrar_fs()  # sondagem de ancestral
         if os.path.lexists(os.path.join(atual, ".git")):
+            if contexto is not None:
+                contexto.raizes[chave] = atual
             return atual
         pai = os.path.dirname(atual)
         if pai == atual:
+            if contexto is not None:
+                contexto.raizes[chave] = None
             return None
         atual = pai
 
@@ -712,19 +925,30 @@ def modulo_fluxo():
 
 def ativado(raiz):
     """Falha ao consultar o git não confirma a ativação."""
+    contexto = contexto_atual()
+    if contexto is not None and raiz in contexto.ativacoes:
+        return contexto.ativacoes[raiz]
+    cobrar_fs()
     if os.path.lexists(os.path.join(raiz, ".puck", "gates.json")):
+        if contexto is not None:
+            contexto.ativacoes[raiz] = True
         return True
     try:
         sys.path.insert(0, PASTA_SCRIPTS)
         from docflow import git_seguro
         refs = git_seguro(["for-each-ref", "--format=%(refname)", *REFS], raiz, timeout=5).stdout.split()
+        consulta_completa = True
         try:
             git_seguro(["rev-parse", "--verify", "-q", "HEAD^{commit}"], raiz, timeout=5)
             refs.insert(0, "HEAD")
         except Exception:
-            pass  # repositório sem commit
-        return any(git_seguro(["ls-tree", "--name-only", ref, "--", ".puck/gates.json"], raiz,
-                              timeout=5).stdout.strip() for ref in refs)
+            # Pode ser HEAD inexistente ou uma consulta que falhou: não guardar o negativo.
+            consulta_completa = False
+        ativo = any(git_seguro(["ls-tree", "--name-only", ref, "--", ".puck/gates.json"], raiz,
+                               timeout=5).stdout.strip() for ref in refs)
+        if contexto is not None and (ativo or consulta_completa):
+            contexto.ativacoes[raiz] = ativo
+        return ativo
     except Exception:
         return False
 
@@ -749,12 +973,18 @@ def diretorios(analise, cwd):
             for opcao in partes_git(argv)[0]:
                 if opcao[0] == "-C" and len(opcao) == 2:
                     destino = os.path.join(destino, os.path.expanduser(opcao[1]))
+            cobrar_destino(destino)
             achados.append(destino)
         elif nome(argv[0]) in ("cd", "pushd") and argv[1:]:
-            achados.append(os.path.join(cwd, os.path.expanduser(argv[-1])))
+            destino = os.path.join(cwd, os.path.expanduser(argv[-1]))
+            cobrar_destino(destino)
+            achados.append(destino)
     unico = len(analise.comandos) == 1 and not analise.composto
     # Um único `git -C d`: vale d. Nos demais casos o cwd também conta.
-    return achados if unico and achados else [*achados, cwd]
+    if not (unico and achados):
+        cobrar_destino(cwd)
+        achados.append(cwd)
+    return list(dict.fromkeys(achados))
 
 
 # --- Regras ------------------------------------------------------------------------------------------
@@ -1029,7 +1259,7 @@ def verificar_escrita(ferramenta, entrada, cwd):
     if isinstance(entrada.get("edits"), list):
         caminhos += [e["file_path"] for e in entrada["edits"]
                      if isinstance(e, dict) and isinstance(e.get("file_path"), str)]
-    reais = [os.path.realpath(os.path.join(cwd, os.path.expanduser(c))) for c in caminhos]
+    reais = [realpath(os.path.join(cwd, os.path.expanduser(c))) for c in caminhos]
     antigos = [entrada.get("old_string")] + [e.get("old_string") for e in entrada.get("edits") or []
                                             if isinstance(e, dict)]
     desliga = cita_desligamento(textos_novos(entrada))
@@ -1057,7 +1287,59 @@ def verificar_escrita(ferramenta, entrada, cwd):
                         "essa configuração é do dono")
 
 
+def leitor_rapido(dados):
+    """Triagem sintática limitada, sem parsing geral nem consultas ao filesystem."""
+    ferramenta = str(dados.get("tool_name", "")).lower() if isinstance(dados, dict) else ""
+    if ferramenta not in FERRAMENTAS_SHELL:
+        return False
+    entrada = dados.get("tool_input") if isinstance(dados, dict) else None
+    comando = entrada.get("command") if isinstance(entrada, dict) else None
+    if not isinstance(comando, (str, list)):
+        return False
+    if isinstance(comando, str):
+        if len(comando) > PASSOS:
+            return False
+        if not re.fullmatch(r"[A-Za-z0-9_./:@%+=,-]+(?:[ \t]+[A-Za-z0-9_./:@%+=,-]+)*", comando.strip()):
+            return False
+        argv = comando.split()
+    else:
+        if not comando or len(comando) > PASSOS or sum(len(p) for p in comando if isinstance(p, str)) > PASSOS:
+            return False
+        if not all(isinstance(p, str) and re.fullmatch(r"[A-Za-z0-9_./:@%+=,-]+", p) for p in comando):
+            return False
+        argv = comando
+    if not argv or argv[0] not in LEITORES:
+        return False
+    if nome(argv[0]) == "find" and set(argv) & set(FIND_MUTANTE):
+        return False
+    texto = " ".join(argv)
+    if CITA_PUCK.search(texto) or cita_desligamento(argv) or CITA_GIT.search(texto):
+        return False
+    if any(any(script in p for script in SCRIPTS_FLUXO) for p in argv):
+        return False
+    return True
+
+
 def decidir(dados):
+    ferramenta = str(dados.get("tool_name", "")).lower()
+    entrada = dados.get("tool_input")
+    if not isinstance(entrada, dict) or (ferramenta not in FERRAMENTAS_SHELL
+                                       and ferramenta not in FERRAMENTAS_ESCRITA):
+        return
+    if ferramenta in FERRAMENTAS_SHELL and not isinstance(entrada.get("command"), (str, list)):
+        return
+    if leitor_rapido(dados):
+        return
+    if contexto_atual() is not None:
+        return _decidir(dados)
+    try:
+        with fronteira_decisao():
+            return _decidir(dados)
+    except AnaliseIncompleta as erro:
+        raise Negar(f"análise incompleta ({erro})", "repita em comando simples") from erro
+
+
+def _decidir(dados):
     ferramenta = str(dados.get("tool_name", "")).lower()
     entrada = dados.get("tool_input")
     cwd = dados.get("cwd") if isinstance(dados.get("cwd"), str) else os.getcwd()
@@ -1087,9 +1369,14 @@ def decidir(dados):
             raise Negar(f"comando ilegível ({erro})", "reescreva em um único comando simples") from erro
         return
     # Vale pelo repositório do script, mesmo com o cwd fora dele.
-    if any(ativado(raiz) for raiz in set(execucoes_de_manutencao(analise, cwd))):
-        raise Negar("o agente não executa manutencao/instalar.sh, exportar.sh nem sincronizar-diario.sh",
-                    "leitura e edição são livres; a execução é do dono")
+    raizes_vistas = set()
+    for raiz in execucoes_de_manutencao(analise, cwd):
+        if raiz in raizes_vistas:
+            continue
+        raizes_vistas.add(raiz)
+        if ativado(raiz):
+            raise Negar("o agente não executa manutencao/instalar.sh, exportar.sh nem sincronizar-diario.sh",
+                        "leitura e edição são livres; a execução é do dono")
     if not candidato(analise, cwd):
         return  # caminho rápido: nenhum git é chamado
     # A configuração do usuário conta o projeto da sessão, mesmo que o comando aponte para fora (git -C).
@@ -1109,6 +1396,18 @@ def decidir(dados):
 
 
 def payload_ilegivel(bruto):
+    if not re.search(r"\bgit\b[^\"]{0,200}\bpush\b|\bgh\s+pr\b", bruto):
+        return
+    if contexto_atual() is not None:
+        return _payload_ilegivel(bruto)
+    try:
+        with fronteira_decisao():
+            return _payload_ilegivel(bruto)
+    except AnaliseIncompleta as erro:
+        raise Negar(f"análise incompleta ({erro})", "repita em comando simples") from erro
+
+
+def _payload_ilegivel(bruto):
     if not re.search(r"\bgit\b[^\"]{0,200}\bpush\b|\bgh\s+pr\b", bruto):
         return
     achado = re.search(r'"cwd"\s*:\s*("(?:[^"\\]|\\.)*")', bruto)
