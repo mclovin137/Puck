@@ -197,9 +197,21 @@ class InfraestruturaDecisaoTest(unittest.TestCase):
         profundo = ('{"campo":' + "[" * niveis + "0" + "]" * niveis
                     + ',"tool_name":"Bash","tool_input":{"command":"echo seguro"}'
                     + ',"cwd":' + json.dumps(str(ROOT)) + "}")
-        with self.assertRaises(RecursionError):
+        # A profundidade suportada pelo decoder depende do runtime e da pilha disponível.
+        try:
             json.loads(profundo)
+        except RecursionError:
+            esperado = 2
+        else:
+            esperado = 0  # JSON completo com comando benigno mantém o no-op.
         codigo, stderr = executar_main(m, profundo)
+        self.assertEqual(codigo, esperado, stderr)
+        if esperado == 2:
+            self.assertIn("análise incompleta", stderr)
+
+        # Exercita o tratamento do limite mesmo em runtimes que decodificam toda a fixture.
+        with mock.patch.object(m.json, "loads", side_effect=RecursionError("limite controlado do decoder")):
+            codigo, stderr = executar_main(m, bruto)
         self.assertEqual(codigo, 2, stderr)
         self.assertIn("análise incompleta", stderr)
 
