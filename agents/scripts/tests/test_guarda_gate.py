@@ -1,6 +1,7 @@
 """guarda-gate.py com payloads sintéticos, Git temporário e sem rede."""
 
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -56,6 +57,14 @@ def carregar_guarda():
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
+
+
+def executar_main(modulo, bruto):
+    erro = io.StringIO()
+    with mock.patch.object(modulo.sys, "stdin", io.StringIO(bruto)), \
+         mock.patch.object(modulo.sys, "stderr", erro):
+        codigo = modulo.main()
+    return codigo, erro.getvalue()
 
 
 class InfraestruturaDecisaoTest(unittest.TestCase):
@@ -144,6 +153,102 @@ class InfraestruturaDecisaoTest(unittest.TestCase):
                     self.assertFalse(m.ativado(str(raiz)))
             self.assertEqual(sum(argv[0] == "for-each-ref" for argv in chamadas), 2,
                              "falha ao verificar HEAD deve permitir nova consulta")
+
+    def test_timeout_de_ativacao_negar_por_main_preserva_legacy_none(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = str(Path(pasta))
+            for etapa in ("for-each-ref", "rev-parse", "ls-tree"):
+                chamadas = []
+
+                def git_seguro(argv, *_args, _etapa=etapa, **_kwargs):
+                    chamadas.append(tuple(argv))
+                    if argv[0] == _etapa:
+                        raise subprocess.TimeoutExpired(argv, 5)
+                    if argv[0] == "for-each-ref":
+                        return types.SimpleNamespace(stdout="refs/remotes/origin/dev\\n")
+                    if argv[0] == "rev-parse":
+                        return types.SimpleNamespace(stdout="commit\\n")
+                    return types.SimpleNamespace(stdout="")
+
+                fake = types.SimpleNamespace(git_seguro=git_seguro)
+                with self.subTest(etapa=etapa), \
+                     mock.patch.object(m, "raiz_do_repo", return_value=raiz), \
+                     mock.patch.object(m.os.path, "lexists", return_value=False), \
+                     mock.patch.dict(sys.modules, {"docflow": fake}):
+                    self.assertIsNone(m.primeira_ativada([raiz]),
+                                      "API legada fora da fronteira mantém resultado inconclusivo None")
+                    bruto = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                                        "tool_input": {"command": "git push -f"}, "cwd": raiz})
+                    codigo, stderr = executar_main(m, bruto)
+                    self.assertEqual(codigo, 2, f"TimeoutExpired em {etapa}: {stderr}")
+                    self.assertIn("análise incompleta", stderr)
+
+    def test_recursionerror_de_parser_negar_por_main(self):
+        m = self.modulo
+        comando = "echo " + "$(" * 1000 + "true" + ")" * 1000
+        bruto = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                            "tool_input": {"command": comando}, "cwd": str(ROOT)})
+        codigo, stderr = executar_main(m, bruto)
+        self.assertEqual(codigo, 2, stderr)
+        self.assertIn("análise incompleta", stderr)
+
+        niveis = max(100_000, sys.getrecursionlimit() + 50)
+        profundo = ('{"campo":' + "[" * niveis + "0" + "]" * niveis
+                    + ',"tool_name":"Bash","tool_input":{"command":"echo seguro"}'
+                    + ',"cwd":' + json.dumps(str(ROOT)) + "}")
+        with self.assertRaises(RecursionError):
+            json.loads(profundo)
+        codigo, stderr = executar_main(m, profundo)
+        self.assertEqual(codigo, 2, stderr)
+        self.assertIn("análise incompleta", stderr)
+
+    def test_recursionerror_em_ativacao_e_escrita_nao_e_engolido(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = str(Path(pasta))
+
+            def git_seguro(*_args, **_kwargs):
+                raise RecursionError("falha simulada de análise")
+
+            fake = types.SimpleNamespace(git_seguro=git_seguro)
+            with mock.patch.object(m, "raiz_do_repo", return_value=raiz), \
+                 mock.patch.object(m.os.path, "lexists", return_value=False), \
+                 mock.patch.dict(sys.modules, {"docflow": fake}):
+                self.assertIsNone(m.primeira_ativada([raiz]))
+                bruto = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                                    "tool_input": {"command": "git push -f"}, "cwd": raiz})
+                codigo, stderr = executar_main(m, bruto)
+                self.assertEqual(codigo, 2, stderr)
+                self.assertIn("análise incompleta", stderr)
+
+        dados = {"tool_name": "Write", "tool_input": {"file_path": str(Path(pasta) / "x.py"),
+                                                          "content": "x"}, "cwd": str(ROOT)}
+        with mock.patch.object(m, "verificar_escrita", side_effect=RecursionError("parser profundo")):
+            with self.assertRaises(m.Negar) as erro:
+                m.decidir(dados)
+        self.assertIn("análise incompleta", str(erro.exception))
+
+    def test_watchdog_indisponivel_so_isenta_leitor_literal(self):
+        m = self.modulo
+        comandos = {
+            "cat README.md": False,
+            "cat README.md > copia": True,
+            "find . -exec echo x \\;": True,
+            "bash -c 'echo seguro'": True,
+            "cat *.txt": True,
+        }
+        for comando, deve_negar in comandos.items():
+            dados = {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": str(ROOT)}
+            with self.subTest(comando=comando), \
+                 mock.patch.object(m, "fronteira_decisao",
+                                   side_effect=m.WatchdogIndisponivel("fixture sem SIGALRM")):
+                if not deve_negar:
+                    m.decidir(dados)
+                    continue
+                with self.assertRaises(m.Negar) as erro:
+                    m.decidir(dados)
+                self.assertIn("análise incompleta", str(erro.exception))
 
     def test_ativacao_recalculada_na_decisao_seguinte(self):
         m = self.modulo
@@ -293,6 +398,190 @@ class InfraestruturaDecisaoTest(unittest.TestCase):
                     self.assertEqual(chamadas.count(padrao), 2,
                                      "consulta seguinte precisa enumerar glob parcialmente consumido")
 
+    def test_rota_manutencao_nao_multiplica_formas_pastas_e_resultados(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            (raiz / ".git").mkdir()
+            cwd, destino = raiz / "cwd", raiz / "destino"
+            cwd.mkdir()
+            destino.mkdir()
+            manutencao = raiz / "manutencao"
+            manutencao.mkdir()
+            alvos = [manutencao / nome for nome in ("instalar.sh", "exportar.sh")]
+            for alvo in alvos:
+                alvo.write_text("exit 0\n")
+            padrao = str(manutencao / "*.sh")
+
+            def medir(comando):
+                contagens = {"glob_alvo_enumeracoes": 0, "glob_alvo_resultados": 0,
+                             "realpath_alvos": {str(alvo): 0 for alvo in alvos},
+                             "raiz_chamadas_alvo": {str(alvo): 0 for alvo in alvos},
+                             "sondagens_git_por_alvo": {str(alvo) + "/.git": 0 for alvo in alvos},
+                             "git_consultas": 0}
+                glob_original = m.glob.iglob
+                realpath_original = m.os.path.realpath
+                lexists_original = m.os.path.lexists
+                raiz_original = m.raiz_do_repo
+
+                def contar_glob(padrao):
+                    if padrao == str(manutencao / "*.sh"):
+                        contagens["glob_alvo_enumeracoes"] += 1
+                    for resultado in glob_original(padrao):
+                        if padrao == str(manutencao / "*.sh"):
+                            contagens["glob_alvo_resultados"] += 1
+                        yield resultado
+
+                def contar_realpath(caminho, *args, **kwargs):
+                    if caminho in contagens["realpath_alvos"]:
+                        contagens["realpath_alvos"][caminho] += 1
+                    return realpath_original(caminho, *args, **kwargs)
+
+                def contar_lexists(caminho):
+                    if caminho in contagens["sondagens_git_por_alvo"]:
+                        contagens["sondagens_git_por_alvo"][caminho] += 1
+                    return lexists_original(caminho)
+
+                def contar_raiz(caminho):
+                    if caminho in contagens["raiz_chamadas_alvo"]:
+                        contagens["raiz_chamadas_alvo"][caminho] += 1
+                    return raiz_original(caminho)
+
+                def git_seguro(_argv, *_args, **_kwargs):
+                    contagens["git_consultas"] += 1
+                    return types.SimpleNamespace(stdout="")
+
+                fake = types.SimpleNamespace(git_seguro=git_seguro)
+                with mock.patch.dict(sys.modules, {"docflow": fake}), \
+                     mock.patch.object(m.glob, "iglob", side_effect=contar_glob), \
+                     mock.patch.object(m.os.path, "realpath", side_effect=contar_realpath), \
+                     mock.patch.object(m.os.path, "lexists", side_effect=contar_lexists), \
+                     mock.patch.object(m, "raiz_do_repo", side_effect=contar_raiz):
+                    m.decidir({"tool_name": "Bash", "tool_input": {"command": comando,
+                                                                    "cwd": str(cwd)},
+                               "cwd": str(cwd)})
+                return contagens
+
+            base_comando = f"bash {padrao} .puck/marker"
+            repetido = f"cd {destino} && bash {{{padrao},{padrao}}} .puck/marker"
+            simples, duplicado = medir(base_comando), medir(repetido)
+            self.assertEqual(simples["glob_alvo_enumeracoes"], 1)
+            self.assertEqual(duplicado["glob_alvo_enumeracoes"], 1,
+                             "duas pastas e duas formas devem reutilizar o padrão absoluto cacheado")
+            self.assertEqual(simples["glob_alvo_resultados"], 2)
+            self.assertEqual(duplicado["glob_alvo_resultados"], 2)
+            self.assertEqual(simples["realpath_alvos"], {str(alvo): 1 for alvo in alvos})
+            self.assertEqual(duplicado["realpath_alvos"], simples["realpath_alvos"])
+            self.assertEqual(simples["sondagens_git_por_alvo"], {str(alvo) + "/.git": 1 for alvo in alvos})
+            self.assertEqual(duplicado["sondagens_git_por_alvo"], simples["sondagens_git_por_alvo"])
+            self.assertEqual(simples["raiz_chamadas_alvo"], {str(alvo): 1 for alvo in alvos})
+            self.assertEqual(duplicado["raiz_chamadas_alvo"], {str(alvo): 2 for alvo in alvos},
+                             "as chaves repetidas devem reutilizar raiz já descoberta")
+            self.assertEqual(simples["git_consultas"], 3)
+            self.assertEqual(duplicado["git_consultas"], simples["git_consultas"],
+                             "a ativação do mesmo .git deve consultar uma vez")
+
+    def test_cache_configuracao_reutilizado_na_mesma_decisao(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = str(Path(pasta))
+            analise = m.analisar("cp origem destino")
+            original = m._altera_configuracao_do_usuario
+            with m.fronteira_decisao():
+                with mock.patch.object(m, "_altera_configuracao_do_usuario", wraps=original) as calcular:
+                    primeira = m.altera_configuracao_do_usuario(analise, raiz)
+                    segunda = m.altera_configuracao_do_usuario(analise, raiz)
+            self.assertFalse(primeira)
+            self.assertEqual(segunda, primeira)
+            self.assertEqual(calcular.call_count, 1,
+                             "o consumidor deve reutilizar o resultado cacheado pela chave da decisão")
+
+    def test_limites_reais_negam_na_rota_e_antes_do_alvo_protegido(self):
+        m = self.modulo
+        with tempfile.TemporaryDirectory() as pasta:
+            base = Path(pasta)
+            cwd, destino = base / "cwd", base / "destino"
+            for raiz in (cwd, destino):
+                (raiz / ".git").mkdir(parents=True)
+                (raiz / ".puck").mkdir()
+                (raiz / ".puck/gates.json").write_text("{}")
+                manutencao = raiz / "manutencao"
+                manutencao.mkdir()
+                for nome in ("instalar.sh", "exportar.sh"):
+                    (manutencao / nome).write_text("exit 0\n")
+
+            casos = (
+                ("FORMAS_FINAIS", 1, "bash {nao-existe,manutencao/instalar.sh}"),
+                ("FORMAS_FINAIS", 1,
+                 "bash {{nao-existe,nao-existe},{manutencao/instalar.sh,manutencao/instalar.sh}}"),
+                ("DESTINOS", 1, f"cd {destino} && bash manutencao/instalar.sh"),
+                ("PASSOS", 1, "bash manutencao/instalar.sh"),
+            )
+            for atributo, limite, comando in casos:
+                with self.subTest(limite=atributo), mock.patch.object(m, atributo, limite):
+                    bruto = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                                        "tool_input": {"command": comando}, "cwd": str(cwd)})
+                    codigo, stderr = executar_main(m, bruto)
+                    self.assertEqual(codigo, 2, stderr)
+                    self.assertIn("análise incompleta", stderr)
+                    self.assertNotIn("não executa manutencao", stderr)
+
+            with mock.patch.object(m, "FORMAS_FINAIS", 2):
+                bruto = json.dumps({"tool_name": "Bash", "cwd": str(cwd), "tool_input": {
+                    "command": "bash {{nao-existe,nao-existe},{manutencao/instalar.sh,manutencao/instalar.sh}}"}})
+                codigo, stderr = executar_main(m, bruto)
+            self.assertEqual(codigo, 2, stderr)
+            self.assertIn("não executa manutencao", stderr)
+            self.assertNotIn("análise incompleta", stderr)
+
+            comando = "bash manutencao/instalar.sh"
+            dados = {"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": str(cwd)}
+            fs_antes_da_ativacao = []
+            ativado_original = m.ativado
+
+            def observar_ativacao(raiz):
+                fs_antes_da_ativacao.append(m.contexto_atual().fs)
+                return ativado_original(raiz)
+
+            with mock.patch.object(m, "ativado", side_effect=observar_ativacao):
+                with self.assertRaises(m.Negar) as erro:
+                    m.decidir(dados)
+            self.assertIn("não executa manutencao", str(erro.exception))
+            self.assertTrue(fs_antes_da_ativacao)
+            with mock.patch.object(m, "UNIDADES_FS", fs_antes_da_ativacao[0]), \
+                 mock.patch.object(m, "ativado", side_effect=observar_ativacao):
+                bruto = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                                    "tool_input": {"command": comando}, "cwd": str(cwd)})
+                codigo, stderr = executar_main(m, bruto)
+            self.assertEqual(codigo, 2, stderr)
+            self.assertIn("análise incompleta", stderr)
+            self.assertNotIn("não executa manutencao", stderr)
+
+    def test_consumidores_reais_compartilham_limites_sem_reset(self):
+        m = self.modulo
+        with mock.patch.object(m, "FORMAS_FINAIS", 1):
+            with m.fronteira_decisao():
+                self.assertEqual(list(m.iterar_chaves("{a,a}")), ["a"])
+                with self.assertRaises(m.AnaliseIncompleta):
+                    list(m.iterar_chaves("{b,b}"))
+
+        # Estado inicial, duas opções criadas e duas visitas (inclusive duplicada): 5 passos.
+        with mock.patch.object(m, "PASSOS", 5):
+            with m.fronteira_decisao():
+                self.assertEqual(list(m.iterar_chaves("{a,a}")), ["a"])
+                with self.assertRaises(m.AnaliseIncompleta):
+                    list(m.iterar_chaves("b"))
+
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(m, "UNIDADES_FS", 2):
+            alvo = Path(pasta) / "alvo"
+            alvo.write_text("inerte")
+            padrao = str(Path(pasta) / "*")
+            with m.fronteira_decisao() as contexto:
+                m.realpath(str(alvo))  # 1: resolução; 2: início do glob; resultado excede o total.
+                with self.assertRaises(m.AnaliseIncompleta):
+                    list(m.glob_iglob(padrao))
+                self.assertNotIn(padrao, contexto.globs)
+
     def test_watchdog_real_interrompe_glob_lento(self):
         m = self.modulo
 
@@ -336,9 +625,14 @@ class InfraestruturaDecisaoTest(unittest.TestCase):
                 def communicate(self, *args, **kwargs):
                     if not self.interrompeu:
                         limite = time.monotonic() + 5
-                        while not pidfile.exists() and time.monotonic() < limite:
+                        conteudo = ""
+                        while not conteudo and time.monotonic() < limite:
+                            try:
+                                conteudo = pidfile.read_text()
+                            except FileNotFoundError:
+                                pass
                             time.sleep(0.01)
-                        if not pidfile.exists():
+                        if not conteudo:
                             raise AssertionError("filho não sinalizou início")
                         self.interrompeu = True
                         raise m.AnaliseIncompleta("interrupção controlada após iniciar o filho")
@@ -354,28 +648,40 @@ class InfraestruturaDecisaoTest(unittest.TestCase):
 
     def test_hook_cli_interrompe_trabalho_lento_antes_de_dez_segundos(self):
         driver = (
-            "import os,runpy,sys,time\n"
-            "original=os.path.realpath\n"
-            "chamadas=0\n"
-            "def realpath_lento(*args, **kwargs):\n"
-            " global chamadas\n"
-            " chamadas += 1\n"
-            " if chamadas > 1: time.sleep(30)\n"
-            " return original(*args, **kwargs)\n"
-            "os.path.realpath=realpath_lento\n"
-            "runpy.run_path(sys.argv[1], run_name='__main__')\n"
+            "import importlib.util,os,signal,subprocess,sys\n"
+            "spec=importlib.util.spec_from_file_location('hook_fixture',sys.argv[1])\n"
+            "m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+            "pidfile=sys.argv[2]\n"
+            "codigo=\"import os,time; open(%r,'w').write(str(os.getpid())); time.sleep(30)\" % pidfile\n"
+            "analisar=m.analisar\n"
+            "def analisar_lento(comando):\n"
+            " subprocess.run([sys.executable,'-c',codigo],capture_output=True,check=True)\n"
+            " return analisar(comando)\n"
+            "m.analisar=analisar_lento\n"
+            "handler=signal.getsignal(signal.SIGALRM)\n"
+            "codigo_saida=m.main()\n"
+            "pid=int(open(pidfile).read())\n"
+            "try: os.kill(pid,0)\n"
+            "except ProcessLookupError: filho_encerrado=True\n"
+            "else: filho_encerrado=False\n"
+            "if not filho_encerrado or m.contexto_atual() is not None or signal.getsignal(signal.SIGALRM) is not handler: sys.exit(99)\n"
+            "print('HOOK_STATE_OK')\n"
+            "sys.exit(codigo_saida)\n"
         )
         payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
                               "tool_input": {"command": "git status"}, "cwd": str(ROOT)})
         ambiente = dict(os.environ)
         ambiente.pop("PUCK_GUARDAS_FLUXO", None)
-        inicio = time.monotonic()
-        resultado = subprocess.run([sys.executable, "-c", driver, str(HOOK)], input=payload, text=True,
-                                   capture_output=True, cwd=ROOT, env=ambiente, timeout=11)
-        duracao = time.monotonic() - inicio
+        with tempfile.TemporaryDirectory() as pasta:
+            pidfile = str(Path(pasta) / "filho.pid")
+            inicio = time.monotonic()
+            resultado = subprocess.run([sys.executable, "-c", driver, str(HOOK), pidfile], input=payload,
+                                       text=True, capture_output=True, cwd=ROOT, env=ambiente, timeout=11)
+            duracao = time.monotonic() - inicio
         self.assertEqual(resultado.returncode, 2, resultado.stderr)
         self.assertIn("BLOQUEADO (guarda-gate)", resultado.stderr)
         self.assertIn("análise incompleta", resultado.stderr)
+        self.assertIn("HOOK_STATE_OK", resultado.stdout)
         self.assertLess(duracao, 10, f"hook levou {duracao:.2f}s")
 
     def test_ferramenta_ou_entrada_sem_analise_nao_exige_watchdog(self):

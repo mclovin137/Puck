@@ -14,6 +14,7 @@ import json
 import os
 import re
 import signal
+from subprocess import TimeoutExpired
 import sys
 import threading
 import time
@@ -109,6 +110,12 @@ def contexto_atual():
     return _CONTEXTO.get()
 
 
+def propagar_limite(erro):
+    """Capturas legadas não podem transformar limite em ausência de ativação no B2."""
+    if contexto_atual() is not None and isinstance(erro, (RecursionError, TimeoutExpired)):
+        raise AnaliseIncompleta(f"limite de análise ({type(erro).__name__})") from erro
+
+
 def cobrar_fs(quantidade=1):
     contexto = contexto_atual()
     if contexto is not None:
@@ -201,6 +208,8 @@ def fronteira_decisao():
         except (AttributeError, OSError, RuntimeError, ValueError) as erro:
             raise WatchdogIndisponivel(f"watchdog POSIX indisponível ({type(erro).__name__})") from erro
         yield contexto
+    except (RecursionError, TimeoutExpired) as erro:
+        raise AnaliseIncompleta(f"limite de análise ({type(erro).__name__})") from erro
     finally:
         erro_limpeza = None
         try:
@@ -941,7 +950,8 @@ def ativado(raiz):
         try:
             git_seguro(["rev-parse", "--verify", "-q", "HEAD^{commit}"], raiz, timeout=5)
             refs.insert(0, "HEAD")
-        except Exception:
+        except Exception as erro:
+            propagar_limite(erro)
             # Pode ser HEAD inexistente ou uma consulta que falhou: não guardar o negativo.
             consulta_completa = False
         ativo = any(git_seguro(["ls-tree", "--name-only", ref, "--", ".puck/gates.json"], raiz,
@@ -949,7 +959,8 @@ def ativado(raiz):
         if contexto is not None and (ativo or consulta_completa):
             contexto.ativacoes[raiz] = ativo
         return ativo
-    except Exception:
+    except Exception as erro:
+        propagar_limite(erro)
         return False
 
 
@@ -1354,6 +1365,7 @@ def _decidir(dados):
         except Negar:
             raise
         except Exception as erro:
+            propagar_limite(erro)
             if primeira_ativada([cwd]):
                 raise Negar(f"falha ao avaliar a escrita ({type(erro).__name__})") from erro
         return
@@ -1424,7 +1436,10 @@ def main():
             dados = json.loads(bruto)
             if not isinstance(dados, dict):
                 raise ValueError("payload não é objeto")
-        except (ValueError, RecursionError):
+        except RecursionError as erro:
+            raise Negar("análise incompleta (limite de recursão no payload)",
+                        "repita em comando simples") from erro
+        except ValueError:
             payload_ilegivel(bruto)
             return 0
         decidir(dados)
