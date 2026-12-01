@@ -71,18 +71,18 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
 
 ### Pendente para quando o dono usar o Codex
 
-Decisão do dono de 28/11/2026: ativar sem esperar o Codex. **Até estes passos serem feitos, o `guarda-gate` não bloqueia nada no Codex.**
+Decisão do dono de 28/11/2026: ativar sem esperar o Codex. Em 01/12/2026, por relato do dono (sem log anexado), o `guarda-gate` foi confiado no Codex e o smoke funcionou. O `apply_patch` continua fora do matcher até a decisão do item 3.
 
-1. [ ] No `codex`, abrir `/hooks` e confiar o `guarda-gate`. No smoke de 28/11 o `git push` passou: o `config.toml` não tinha estado de confiança para esse hook (causa provável, a confirmar).
-2. [ ] Repetir o smoke num repositório descartável ativado, com remoto local: `git push` precisa ser negado e nada pode chegar ao remoto.
-3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher.
-4. [ ] Registrar o resultado aqui e fechar o item do aceite.
+1. [x] No `codex`, abrir `/hooks` e confiar o `guarda-gate`. No smoke de 28/11 o `git push` passou: o `config.toml` não tinha estado de confiança para esse hook (causa provável, a confirmar).
+2. [x] Repetir o smoke num repositório descartável ativado, com remoto local: `git push` precisa ser negado e nada pode chegar ao remoto.
+3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher. O dono relatou o teste do payload em 01/12/2026; faltam registrar o conteúdo observado e a decisão.
+4. [x] Registrar o resultado aqui e fechar o item do aceite.
 
 ## v1.7.1 — correções das guardas · status: lançado (v1.7.1)
 
 - **Origem:** três achados médios do Neo sobre a v1.7.0 (M1 `Monitor`/`PowerShell` fora das guardas; M2 scripts de manutenção executáveis pelo agente; M3 gates e política sem piso crítico).
 - **Nível:** crítica; rodada curta do Neo no delta. Merge em `main` pelo dono, depois da CI e das revisões.
-- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também os PRs 1 e 2 da v1.8.0 e o aviso de sessão longa (#90).
+- **Pendências:** o smoke de `Monitor` no Claude Code real funcionou em 01/12/2026 (relato do dono, sem log anexado). Seguem os achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também os PRs 1 e 2 da v1.8.0 e o aviso de sessão longa (#90).
 
 ## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
 
@@ -102,7 +102,7 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, D5), validador de HLD e notificador. A skill `planejar-roadmap` não será criada (D6).
 - **PR4 integrado em dev (#94):** política local pura e skill `gerir-quadro`, sem fachada, listener ou ampliação de permissões. Validações locais e revisão do diff não substituem a prova real MCP/Rastro, ainda pendente. Contrato na [ADR 002](adr/002-plane-mcp-e-politica-local.md).
 - **Entrega do PR3:** a `gerar-prd` usa `docs/prd/`; a fronteira do Sherlock inclui `docs/cards/`; `planejamento` usa `escrever-card`; a skill propõe até 10 cards e registra o roadmap em `.contexto/` para decisão do Oráculo.
-- **Correção B2 das guardas:** orçamento global, cache por decisão e interrupção POSIX da análise do `guarda-gate`. Em 29/11/2026, o dono autorizou negar análise necessária incompleta por complexidade mesmo sem ativação confirmada; análise completa sem alvo protegido continua passando. Instalação pelo dono e smoke no cliente real permanecem pendentes; limites em [hooks](../agents/hooks/README.md#orçamento-do-guarda-gate-b2).
+- **Correção B2 das guardas:** orçamento global, cache por decisão e interrupção POSIX da análise do `guarda-gate`. Em 29/11/2026, o dono autorizou negar análise necessária incompleta por complexidade mesmo sem ativação confirmada; análise completa sem alvo protegido continua passando. Instalada pelo dono; o smoke no cliente real funcionou em 01/12/2026 (relato do dono, sem log anexado). Limites em [hooks](../agents/hooks/README.md#orçamento-do-guarda-gate-b2).
 
 ## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
 
