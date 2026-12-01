@@ -104,6 +104,13 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Entrega do PR3:** a `gerar-prd` usa `docs/prd/`; a fronteira do Sherlock inclui `docs/cards/`; `planejamento` usa `escrever-card`; a skill propõe até 10 cards e registra o roadmap em `.contexto/` para decisão do Oráculo.
 - **Correção B2 das guardas:** orçamento global, cache por decisão e interrupção POSIX da análise do `guarda-gate`. Em 29/11/2026, o dono autorizou negar análise necessária incompleta por complexidade mesmo sem ativação confirmada; análise completa sem alvo protegido continua passando. Instalada pelo dono; o smoke no cliente real funcionou em 01/12/2026 (relato do dono, sem log anexado). Limites em [hooks](../agents/hooks/README.md#orçamento-do-guarda-gate-b2).
 
+## v1.9.0 — projeto, CI e padrão visual · status: em andamento (fatia 1 iniciada em 01/12/2026)
+
+Entregas e aceite no [plano](plano-fluxo-puck-ia.md). Cada fatia passa por refinamento próprio.
+
+- **Fatia 1 (crítica, dono escolheu iniciar por ela):** `verificar-perfil.py` e o núcleo protegido (RF17, RF19, RNF15). Perfil em `.puck/perfil.json` (JSON, não YAML, para não depender de biblioteca) com `desligar` e `adicionar`; recusa desligar o núcleo; `--composicao` imprime a composição com hash. Contrato em [scripts](../agents/scripts/README.md#perfil-do-projeto-verificar-perfilpy).
+- **Fatia 2 e seguintes, ainda sem refinamento:** `sobrescrever` e versão fixada (RF16, `.puck/versao`, instalador), hash no `delegar` (RNF18), `criar-projeto`, `gate-obrigatorio` (RNF09), métricas de qualidade e esqueleto por stack, sandbox do orquestrador (RNF03), tokens de design e `verificar-visual.py` (RNF11), fluxo `arquitetura` e `verificar-arquitetura` (D5).
+
 ## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
 
 Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. **Nada deste bloco está autorizado a implementar**; versão e ordem são decisão do dono.
