@@ -1,0 +1,7 @@
+{
+  "versao_esquema": 1,
+  "skills": ["security-audit", "conduzir-fluxo", "entregar-tarefa", "refinar-tarefa"],
+  "hooks": ["guarda-gate.py", "guarda-ficha-delegacao.py", "guarda-escrita-papel.py", "guarda-push-gitleaks.sh", "guarda-acionamento-pentest.sh", "gitleaks.toml"],
+  "gates": ["plano-valido", "testes-passam", "escopo-do-plano", "ci-rapida", "parecer-sem-bloqueante"],
+  "papeis": ["oraculo", "severino", "neo", "patrick-jane"]
+}
