@@ -30,7 +30,7 @@ BASE = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/config.toml",
 
 class AplicarTemplateTests(unittest.TestCase):
     def aplicar(self, destino, *extra):
-        return subprocess.run(["python3", str(SCRIPT), str(destino), "--templates", str(ROOT / "agents/templates"), *extra],
+        return subprocess.run(["python3", str(SCRIPT), str(destino), "--templates", str(ROOT / "agents/templates"), "--versao", "v0.0.1", *extra],
                               capture_output=True, text=True, check=True).stdout
 
     def test_cria_arquivos_base_para_claude_e_codex(self):

@@ -270,5 +270,77 @@ class VerificarPerfilTest(unittest.TestCase):
         (self.cat / "perfil" / "nucleo-protegido.json").write_text("{}")
         self.assertEqual(self.cli().returncode, 2)
 
+    # --- fatia 2a: sobrescrever e pendências baixas da fatia 1 ---
+    def skill_local(self, nome):
+        pasta = self.raiz / "agents" / "skills" / nome
+        pasta.mkdir(parents=True)
+        (pasta / "SKILL.md").write_text("local")
+
+    def test_sobrescreve_skill_do_catalogo_fora_do_nucleo(self):
+        self.skill_local("padrao-visual")
+        comp = self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        self.assertIn("padrao-visual", comp["skills"])
+        self.assertEqual(comp["sobrescritas"], ["padrao-visual"])
+
+    def test_sobrescrever_muda_o_hash(self):
+        self.skill_local("padrao-visual")
+        sem = self.verificar(self.valido())
+        com = self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        self.assertNotEqual(self.m.hash_composicao(sem), self.m.hash_composicao(com))
+
+    def test_recusa_sobrescrever_nucleo_inexistente_ou_sem_skill_local(self):
+        self.skill_local("security-audit")
+        self.recusa(self.valido(sobrescrever={"skills": ["security-audit"]}), "núcleo protegido")
+        self.recusa(self.valido(sobrescrever={"skills": ["nao-existe"]}), "desconhecid")
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "não encontrada")
+
+    def test_recusa_sobrescrever_so_skills_e_sem_conflito(self):
+        self.skill_local("padrao-visual")
+        self.recusa(self.valido(sobrescrever={"hooks": ["guarda-gate.py"]}), "não permitida")
+        self.recusa(self.valido(sobrescrever="x"), "objeto")
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}, desligar={"skills": ["padrao-visual"]}), "desligar")
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}, adicionar={"skills": ["padrao-visual"]}), "já existe")
+
+    def test_recusa_sobrescrever_com_link_simbolico(self):
+        alvo = self.base / "fora"
+        alvo.mkdir()
+        (alvo / "SKILL.md").write_text("x")
+        pasta = self.raiz / "agents" / "skills"
+        pasta.mkdir(parents=True)
+        (pasta / "padrao-visual").symlink_to(alvo, target_is_directory=True)
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "link simbólico")
+
+    def test_perfil_fifo_nao_trava(self):
+        import os
+        arq = self.raiz / ".puck" / "perfil.json"
+        os.mkfifo(arq)
+        # subprocesso com prazo: o código antigo ficava preso na abertura do FIFO
+        try:
+            r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--catalogo", str(self.cat), "--raiz", str(self.raiz)],
+                               capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            self.fail("verificador travou ao abrir perfil FIFO")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("regular", r.stderr)
+
+    def test_nucleo_com_versao_esquema_booleana_e_recusado(self):
+        (self.cat / "perfil" / "nucleo-protegido.json").write_text(json.dumps({
+            "versao_esquema": True, "skills": ["security-audit"], "hooks": ["guarda-gate.py"],
+            "gates": ["plano-valido"], "papeis": ["oraculo"]}))
+        with self.assertRaises(self.m.CatalogoInvalido):
+            self.m.carregar_catalogo(self.cat)
+
+    def test_fluxo_link_simbolico_ou_tipo_errado_no_catalogo(self):
+        real = self.base / "f-real.json"
+        real.write_text("{}")
+        (self.cat / "fluxos" / "g.json").symlink_to(real)
+        with self.assertRaises(self.m.CatalogoInvalido):
+            self.m.carregar_catalogo(self.cat)
+        (self.cat / "fluxos" / "g.json").unlink()
+        (self.cat / "fluxos" / "g.json").write_text(json.dumps({"etapas": [{"gates": "x"}, 3, {"gates": [1, "ok-gate"]}]}))
+        self.assertIn("ok-gate", self.m.carregar_catalogo(self.cat)["gates"])
+        (self.cat / "fluxos" / "g.json").write_text("[]")
+        self.m.carregar_catalogo(self.cat)
+
 if __name__ == "__main__":
     unittest.main()
