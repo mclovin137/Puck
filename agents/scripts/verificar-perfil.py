@@ -53,7 +53,9 @@ def _decodificar(texto: str, erro: type[Exception], rotulo: str) -> object:
 def _ler(caminho: Path, erro: type[Exception], rotulo: str) -> object:
     """Lê JSON sem seguir link simbólico, com limite de tamanho e uma só abertura."""
     try:
-        fd = os.open(caminho, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        if not stat.S_ISREG(os.lstat(caminho).st_mode):
+            raise erro(f"{rotulo}: não é arquivo regular")
+        fd = os.open(caminho, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     except OSError:
         raise erro(f"{rotulo}: ilegível ou link simbólico") from None
     if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -163,11 +165,12 @@ def _confinado(raiz: Path, item: str) -> Path:
 def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
     if type(perfil.get("versao_esquema")) is not int or perfil["versao_esquema"] != 1:
         raise PerfilInvalido("versao_esquema deve ser 1")
-    extras = set(perfil) - {"versao_esquema", "desligar", "adicionar"}
+    extras = set(perfil) - {"versao_esquema", "desligar", "adicionar", "sobrescrever"}
     if extras:
         raise PerfilInvalido(f"chave não permitida {sorted(extras)[0]!r}")
     desligar = _bloco(perfil, "desligar", CATEGORIAS)
     adicionar = _bloco(perfil, "adicionar", ("skills",), ID_SKILL_LOCAL)
+    sobrescrever = _bloco(perfil, "sobrescrever", ("skills",), ID_SKILL_LOCAL)
     for categoria, itens in desligar.items():
         for item in itens:
             if item in catalogo["nucleo"][categoria]:
@@ -185,13 +188,29 @@ def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
         if not (pasta / "SKILL.md").is_file():
             raise PerfilInvalido(f"skills: {item} não encontrada em agents/skills do projeto")
         locais.append(item)
+    sobrescritas = []
+    for item in sobrescrever.get("skills", []):
+        if item in catalogo["nucleo"]["skills"]:
+            raise PerfilInvalido(f"skills: {item} está no núcleo protegido e não pode ser sobrescrita")
+        if item not in catalogo["skills"]:
+            raise PerfilInvalido(f"skills: {item} desconhecida no catálogo (use adicionar para skill nova)")
+        if item in desligar.get("skills", []):
+            raise PerfilInvalido(f"skills: {item} não pode estar em desligar e em sobrescrever")
+        pasta = _confinado(raiz, item)
+        if (pasta / "SKILL.md").is_symlink():
+            raise PerfilInvalido(f"skills: {item} passa por link simbólico")
+        if not (pasta / "SKILL.md").is_file():
+            raise PerfilInvalido(f"skills: {item} não encontrada em agents/skills do projeto")
+        sobrescritas.append(item)
     comp = {c: sorted(catalogo[c] - set(desligar.get(c, []))) for c in CATEGORIAS}
     comp["skills"] = sorted(set(comp["skills"]) | set(locais))
+    comp["sobrescritas"] = sorted(sobrescritas)
     return comp
 
 
 def hash_composicao(composicao: dict) -> str:
-    canonico = json.dumps({c: composicao[c] for c in CATEGORIAS}, sort_keys=True, separators=(",", ":"))
+    campos = {c: composicao[c] for c in (*CATEGORIAS, "sobrescritas")}
+    canonico = json.dumps(campos, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
 
 

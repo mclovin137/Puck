@@ -1,19 +1,57 @@
 #!/usr/bin/env python3
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
-Uso: aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design] [--com-cd] [--dry-run] [--templates DIR]
+Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
+     [--com-cd] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
+
+Versão fixada (RF16): grava a tag do Puck em `.puck/versao` (a de `--versao` ou a última tag do
+repositório do template). Se o projeto já tem outra versão, recusa (saída 1, nada escrito) até
+`--atualizar`. Sem versão resolvível, recusa.
 """
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
+VERSAO = re.compile(r"v\d+\.\d+\.\d+")
+
+
+def resolver_versao(informada: str | None, templates: Path) -> str:
+    if informada is None:
+        try:
+            r = subprocess.run(["git", "-C", str(templates), "describe", "--tags", "--abbrev=0"],
+                               capture_output=True, text=True, timeout=10)
+            informada = r.stdout.strip() if r.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            informada = None
+        if informada is None:
+            raise SystemExit("versão do Puck indeterminada: informe --versao vX.Y.Z")
+    if not VERSAO.fullmatch(informada):
+        raise SystemExit(f"versão inválida {informada!r}: use vX.Y.Z")
+    return informada
+
+
+def conferir_versao(destino: Path, nova: str, atualizar: bool) -> None:
+    """Recusa (SystemExit) se `.puck/versao` for incomum ou de outra versão sem --atualizar."""
+    pasta, arq = destino / ".puck", destino / ".puck" / "versao"
+    if pasta.is_symlink() or arq.is_symlink():
+        raise SystemExit(".puck ou .puck/versao é link simbólico: recusado")
+    if not arq.exists():
+        return
+    if not arq.is_file():
+        raise SystemExit(".puck/versao não é arquivo regular: recusado")
+    atual = arq.read_text(encoding="utf-8", errors="replace").strip()
+    if atual != nova and not atualizar:
+        motivo = f"projeto na {atual}" if VERSAO.fullmatch(atual) else "versão gravada ilegível"
+        raise SystemExit(f"{motivo}, template na {nova}: nada foi escrito. Use --atualizar para trocar a versão")
 
 
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False) -> list[tuple[Path, str]]:
@@ -83,13 +121,24 @@ def main() -> int:
     ap.add_argument("--com-cd", action="store_true", help="inclui cd-production.yml, rollback.yml e stubs scripts/cd/*.sh (falham até adaptar)")
     ap.add_argument("--com-design", action="store_true", help="inclui o padrão visual (tokens, componentes, animações) em design/")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
+    ap.add_argument("--versao", help="tag do Puck a fixar em .puck/versao (padrão: última tag do repositório do template)")
+    ap.add_argument("--atualizar", action="store_true", help="permite trocar a versão já fixada no projeto")
     ap.add_argument("--templates", type=Path, default=PADRAO_TEMPLATES)
     a = ap.parse_args()
-    rel = aplicar(a.projeto.resolve(), a.templates.resolve(), a.com_pentest, a.dry_run, a.com_design, a.com_cd)
+    destino, templates = a.projeto.resolve(), a.templates.resolve()
+    if not destino.is_dir():
+        raise SystemExit(f"destino inexistente: {destino}")
+    versao = resolver_versao(a.versao, templates)
+    conferir_versao(destino, versao, a.atualizar)
+    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd)
+    if not a.dry_run:
+        (destino / ".puck").mkdir(exist_ok=True)
+        (destino / ".puck" / "versao").write_text(versao + "\n", encoding="utf-8")
     modo = " (dry-run)" if a.dry_run else ""
     print(f"Criados{modo}: {len(rel['criados'])}")
     for c in rel["criados"]:
         print(f"  + {c}")
+    print(f"Versão do Puck fixada: {versao}{modo}")
     print(f"Mantidos (já existiam; revisar à mão): {len(rel['mantidos'])}")
     for m in rel["mantidos"]:
         print(f"  = {m}")
