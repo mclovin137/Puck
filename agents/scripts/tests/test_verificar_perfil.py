@@ -174,5 +174,101 @@ class VerificarPerfilTest(unittest.TestCase):
         self.assertEqual(subprocess.run([sys.executable, "-I", str(SCRIPT), "--x"], capture_output=True).returncode, 2)
 
 
+    # --- correções da revisão (Neo B1/M1/M2/L1-L4; Patrick Jane 1-3) ---
+    def test_recusa_caixa_e_ponto_em_skill_local(self):
+        for ident in ("Security-Audit", "security-audit.", "a_b", "-x"):
+            with self.subTest(ident=ident):
+                self.recusa(self.valido(adicionar={"skills": [ident]}), "identificador")
+
+    def test_recusa_colisao_sem_distinguir_caixa(self):
+        cat = self.m.carregar_catalogo(self.cat)
+        cat["skills"].add("Outra-Skill")
+        local = self.raiz / "agents" / "skills" / "outra-skill"
+        local.mkdir(parents=True)
+        (local / "SKILL.md").write_text("x")
+        perfil = self.m.carregar_perfil(self.perfil(self.valido(adicionar={"skills": ["outra-skill"]})))
+        with self.assertRaises(self.m.PerfilInvalido) as erro:
+            self.m.verificar(perfil, cat, self.raiz)
+        self.assertIn("já existe", str(erro.exception))
+
+    def test_recusa_nucleo_malformado(self):
+        arq = self.cat / "perfil" / "nucleo-protegido.json"
+        bom = {"versao_esquema": 1, "skills": ["security-audit"], "hooks": ["guarda-gate.py"],
+               "gates": ["plano-valido"], "papeis": ["oraculo"]}
+        ruins = {"vazio": {}, "versao": {**bom, "versao_esquema": 2}, "categoria ausente": {k: v for k, v in bom.items() if k != "gates"},
+                 "lista vazia": {**bom, "skills": []}, "texto": {**bom, "papeis": "oraculo"},
+                 "item nao texto": {**bom, "hooks": [{"a": 1}]}, "fora do catalogo": {**bom, "skills": ["nao-existe"]},
+                 "chave extra": {**bom, "extra": []}, "lista": []}
+        for nome, dados in ruins.items():
+            with self.subTest(nome=nome):
+                arq.write_text(json.dumps(dados))
+                with self.assertRaises(self.m.CatalogoInvalido):
+                    self.m.carregar_catalogo(self.cat)
+        arq.unlink()
+        with self.assertRaises(self.m.CatalogoInvalido):
+            self.m.carregar_catalogo(self.cat)
+
+    def test_versao_esquema_exige_inteiro(self):
+        self.recusa({"versao_esquema": True}, "versao_esquema")
+        self.recusa({"versao_esquema": 1.0}, "versao_esquema")
+
+    def test_recusa_chave_duplicada_no_json(self):
+        self.recusa('{"versao_esquema":1,"desligar":{"skills":[]},"desligar":{"skills":["padrao-visual"]}}', "duplicad")
+
+    def test_recusa_blocos_mal_formados(self):
+        self.recusa(self.valido(adicionar={"hooks": ["x"]}), "chave")
+        self.recusa(self.valido(desligar=None), "objeto")
+        self.recusa(self.valido(adicionar=[]), "objeto")
+
+    def test_recusa_link_simbolico_intermediario(self):
+        fora = self.base / "fora"
+        (fora / "minha-skill").mkdir(parents=True)
+        (fora / "minha-skill" / "SKILL.md").write_text("x")
+        (self.raiz / "agents").mkdir()
+        (self.raiz / "agents" / "skills").symlink_to(fora, target_is_directory=True)
+        self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "link simbólico")
+        (self.base / "puck-fora").mkdir()
+        (self.base / "puck-fora" / "perfil.json").write_text(json.dumps(self.valido()))
+        for resto in (self.raiz / ".puck").iterdir():
+            resto.unlink()
+        (self.raiz / ".puck").rmdir()
+        (self.raiz / ".puck").symlink_to(self.base / "puck-fora", target_is_directory=True)
+        with self.assertRaises(self.m.PerfilInvalido) as erro:
+            self.m.carregar_perfil(self.raiz / ".puck" / "perfil.json")
+        self.assertIn("link simbólico", str(erro.exception))
+
+    def test_recusa_perfil_diretorio_vazio_e_utf8_invalido(self):
+        arq = self.raiz / ".puck" / "perfil.json"
+        arq.mkdir()
+        with self.assertRaises(self.m.PerfilInvalido):
+            self.m.carregar_perfil(arq)
+        arq.rmdir()
+        arq.write_bytes(b"")
+        with self.assertRaises(self.m.PerfilInvalido):
+            self.m.carregar_perfil(arq)
+        arq.write_bytes(b"\xff\xfe{")
+        with self.assertRaises(self.m.PerfilInvalido):
+            self.m.carregar_perfil(arq)
+
+    def test_nucleo_real_fixado_e_recusado_no_catalogo_real(self):
+        cat = self.m.carregar_catalogo(AGENTS)
+        nucleo = json.loads((AGENTS / "perfil" / "nucleo-protegido.json").read_text())
+        minimo = {"skills": {"security-audit"}, "hooks": {"guarda-gate.py", "guarda-push-gitleaks.sh", "guarda-acionamento-pentest.sh"},
+                  "gates": {"plano-valido", "ci-rapida", "parecer-sem-bloqueante"}, "papeis": {"oraculo", "neo"}}
+        for categoria, itens in minimo.items():
+            self.assertLessEqual(itens, set(nucleo[categoria]), categoria)
+            for item in nucleo[categoria]:
+                perfil = {"versao_esquema": 1, "desligar": {categoria: [item]}}
+                with self.assertRaises(self.m.PerfilInvalido, msg=f"{categoria}:{item}"):
+                    self.m.verificar(perfil, cat, self.raiz)
+        tudo = {"versao_esquema": 1, "desligar": {c: sorted(cat[c] - set(nucleo[c])) for c in nucleo if c != "versao_esquema"}}
+        comp = self.m.verificar(tudo, cat, self.raiz)
+        for categoria in ("skills", "hooks", "gates", "papeis"):
+            self.assertEqual(set(comp[categoria]), set(nucleo[categoria]))
+
+    def test_cli_catalogo_malformado_sai_com_2(self):
+        (self.cat / "perfil" / "nucleo-protegido.json").write_text("{}")
+        self.assertEqual(self.cli().returncode, 2)
+
 if __name__ == "__main__":
     unittest.main()
