@@ -1,0 +1,35 @@
+"""Contrato documental: a avaliação do ARTEX pertence à v1.10.0 (decisão do dono de 01/12/2026) sem perder as restrições."""
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def secao_artex():
+    texto = (ROOT / "docs/roadmap.md").read_text()
+    inicio = texto.index("## Avaliar o ARTEX")
+    fim = texto.find("\n## ", inicio + 1)
+    return texto[inicio:] if fim == -1 else texto[inicio:fim]
+
+
+class RoadmapArtex(unittest.TestCase):
+    def test_artex_planejado_na_v1_10_0(self):
+        titulo = secao_artex().splitlines()[0]
+        self.assertIn("v1.10.0", titulo)
+        self.assertNotIn("sem versão", titulo)
+
+    def test_restricoes_de_execucao_preservadas(self):
+        secao = secao_artex()
+        for termo in ("nada autoriza instalar, executar", "AGPL-3.0", "ambiente isolado e descartável",
+                      "allowlist obrigatória", "Sem API paga"):
+            with self.subTest(termo=termo):
+                self.assertIn(termo, secao)
+
+    def test_v1_10_0_aponta_para_o_artex(self):
+        texto = (ROOT / "docs/roadmap.md").read_text()
+        linha = next(l for l in texto.splitlines() if l.lstrip().startswith("- **v1.10.0:**"))
+        self.assertIn("ARTEX", linha)
+
+
+if __name__ == "__main__":
+    unittest.main()
