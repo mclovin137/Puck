@@ -1,3 +1,4 @@
+import contextlib
 import importlib.util
 import json
 import os
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "verificar-perfil.py"
@@ -756,13 +758,20 @@ class VerificarPerfilTest(unittest.TestCase):
         self.command("pacote/.claude/commands/ns/padrao-visual.md")
         self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
 
-    def test_m3_link_inofensivo_continua_aceito(self):
-        # Ajustado na 2ª rodada (E1): o alvo externo agora é varrido inteiro; só link para fora sem .claude/.agents
-        # ou para dentro da árvore varrida continua aceito.
+    def test_s1_link_externo_inofensivo_e_recusado(self):
+        # Antes "test_m3_link_inofensivo_continua_aceito" (parte externa). Issue #106, decisão do Yoda (opção B):
+        # todo link cujo destino lexical sai da raiz é recusado, mesmo sem .claude/.agents no alvo.
         fora = self.base / "fora-projeto"
         (fora / "a/b/c").mkdir(parents=True)
         (fora / "a/b/c/x.txt").write_text("x")
         (self.raiz / "atalho").symlink_to(fora, target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("atalho", msg)
+        self.assertIn("fora da raiz", msg)
+        self.assertEqual(self.cli().returncode, 1)
+
+    def test_s1_link_interno_para_pasta_nao_podada_continua_aceito(self):
+        # Antes "test_m3_link_inofensivo_continua_aceito" (parte interna); caso 8 do Yoda.
         (self.raiz / "docs/sub").mkdir(parents=True)
         (self.raiz / "atalho-interno").symlink_to(self.raiz / "docs", target_is_directory=True)
         self.assertEqual(self.verificar(self.valido())["sobrescritas"], [])
@@ -770,13 +779,14 @@ class VerificarPerfilTest(unittest.TestCase):
 
     def test_e1_claude_fundo_em_alvo_externo_e_recusado(self):
         # Antes "test_m3_link_de_diretorio_nao_e_seguido_na_varredura" fixava rc 0 para este caso.
+        # Issue #106: a recusa vem do destino fora da raiz, antes de olhar .claude no alvo.
         fora = self.base / "fora-projeto"
         (fora / "fundo/.claude/skills/security-audit").mkdir(parents=True)
         (fora / "fundo/.claude/skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
         (self.raiz / "atalho").symlink_to(fora, target_is_directory=True)
         msg = self.recusa_msg(self.valido())
         self.assertIn("atalho", msg)
-        self.assertIn("link simbólico", msg)
+        self.assertIn("fora da raiz", msg)
 
     def test_m1_r2_alvo_fora_ou_podado_com_claude_fundo_e_recusado(self):
         alvos = {
@@ -796,23 +806,46 @@ class VerificarPerfilTest(unittest.TestCase):
                         msg = self.recusa_msg(self.valido())
                         if caso != "puck":  # .puck é varrida direto (B2); a recusa cita a pasta, não o link
                             self.assertIn("pkg", msg)
-                            self.assertIn("link simbólico", msg)
+                            self.assertIn("fora da raiz" if caso == "fora" else "link simbólico", msg)
                         self.assertEqual(self.cli().returncode, 1)
                     finally:
                         (self.raiz / "pkg").unlink()
                         shutil.rmtree(alvo)
 
-    def test_m1_r2_link_quebrado_ou_em_laco_e_ignorado(self):
+    # Antes "test_m1_r2_link_quebrado_ou_em_laco_e_ignorado" (tudo aceito); dividido na issue #106.
+    def test_s1_link_quebrado_para_fora_e_recusado(self):
+        # caso 9 do Yoda
         (self.raiz / "quebrado").symlink_to(self.base / "nao-existe", target_is_directory=True)
-        (self.raiz / "laco").symlink_to(self.raiz / "laco", target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("quebrado", msg)
+        self.assertIn("fora da raiz", msg)
+        self.assertEqual(self.cli().returncode, 1)
+
+    def test_s1_link_quebrado_interno_e_ignorado(self):
+        # caso 11 do Yoda
+        (self.raiz / "quebrado-interno").symlink_to(self.raiz / "nao-existe", target_is_directory=True)
+        (self.raiz / "quebrado-rel").symlink_to("docs/nao-existe")
         self.verificar(self.valido())
         self.assertEqual(self.cli().returncode, 0)
 
-    def test_m1_r2_alvo_externo_conta_no_orcamento_de_diretorios(self):
-        fora = self.base / "fora-grande"
+    def test_s1_link_em_laco_interno_e_recusado_por_exceder_saltos(self):
+        # A resolução lexical para em 40 saltos; laço (direto ou a -> b -> a) recusa, sem travar.
+        (self.raiz / "laco").symlink_to(self.raiz / "laco", target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("laco", msg)
+        self.assertIn("saltos", msg)
+        (self.raiz / "laco").unlink()
+        (self.raiz / "ida").symlink_to("volta")
+        (self.raiz / "volta").symlink_to("ida")
+        self.assertIn("saltos", self.recusa_msg(self.valido()))
+
+    def test_m1_r2_alvo_podado_interno_conta_no_orcamento_de_diretorios(self):
+        # Antes "test_m1_r2_alvo_externo_conta_no_orcamento_de_diretorios": alvo externo agora é recusado
+        # sem varrer; o orçamento passa a valer para o destino podado dentro da raiz.
+        real = self.raiz / "node_modules/real"
         for i in range(40):
-            (fora / f"d{i}").mkdir(parents=True)
-        (self.raiz / "pkg").symlink_to(fora, target_is_directory=True)
+            (real / f"d{i}").mkdir(parents=True)
+        (self.raiz / "pkg").symlink_to(real, target_is_directory=True)
         self.verificar(self.valido())
         self.m.LIMITE_DIRETORIOS = 30
         self.assertIn("limite", self.recusa_msg(self.valido()))
@@ -841,7 +874,7 @@ class VerificarPerfilTest(unittest.TestCase):
                     link.symlink_to(fora, target_is_directory=True)
                     try:
                         msg = self.recusa_msg(self.valido())
-                        self.assertIn("link simbólico", msg)
+                        self.assertIn("fora da raiz", msg)  # caso 5 do Yoda (M1 residual), issue #106
                         self.assertIn(onde, msg)
                     finally:
                         link.unlink()
@@ -856,6 +889,129 @@ class VerificarPerfilTest(unittest.TestCase):
         msg = self.recusa_msg(self.valido())
         self.assertIn("pkg2", msg)
         self.assertIn("link simbólico", msg)
+
+    # --- issue #106 (S1): destino lexical fora da raiz é recusado sem tocar o destino ---
+    @contextlib.contextmanager
+    def sem_tocar(self, destino):
+        """Registra stat/lstat/scandir/resolve em caminho sob destino ou que siga link para ele."""
+        prefixo = str(destino)
+        orig_stat, orig_lstat, orig_scandir, orig_resolve = os.stat, os.lstat, os.scandir, Path.resolve
+        acessos = []
+
+        def sob(p):
+            return not isinstance(p, int) and os.fsdecode(os.fspath(p)).startswith(prefixo)
+
+        def segue(p):  # readlink lê só o link, não o destino
+            try:
+                return not isinstance(p, int) and os.fsdecode(os.readlink(p)).startswith(prefixo)
+            except (OSError, ValueError, TypeError):
+                return False
+
+        def stat(p, *a, follow_symlinks=True, **k):
+            if sob(p) or (follow_symlinks and segue(p)):
+                acessos.append(("stat", str(p)))
+            return orig_stat(p, *a, follow_symlinks=follow_symlinks, **k)
+
+        def lstat(p, *a, **k):
+            if sob(p):
+                acessos.append(("lstat", str(p)))
+            return orig_lstat(p, *a, **k)
+
+        def scandir(p="."):
+            if sob(p) or segue(p):
+                acessos.append(("scandir", str(p)))
+            return orig_scandir(p)
+
+        def resolve(caminho, *a, **k):
+            if sob(caminho) or segue(caminho):
+                acessos.append(("resolve", str(caminho)))
+            return orig_resolve(caminho, *a, **k)
+
+        with mock.patch.object(os, "stat", stat), mock.patch.object(os, "lstat", lstat), \
+                mock.patch.object(os, "scandir", scandir), mock.patch.object(Path, "resolve", resolve):
+            yield acessos
+
+    def test_s1_link_externo_recusado_sem_tocar_destino(self):
+        # caso 1 do Yoda: nada de stat/exists/resolve/scandir no destino antes de recusar
+        fora = self.base / "fora-intocado"
+        (fora / "sub/.claude").mkdir(parents=True)
+        (self.raiz / "ext").symlink_to(fora, target_is_directory=True)
+        erro = None
+        with self.sem_tocar(fora) as acessos:
+            try:
+                self.verificar(self.valido())
+            except self.m.PerfilInvalido as e:
+                erro = e
+        self.assertEqual(acessos, [], "o destino externo foi tocado")
+        self.assertIsNotNone(erro, "link para fora da raiz foi aceito")
+        self.assertIn("ext", str(erro))
+        self.assertIn("fora da raiz", str(erro))
+
+    def test_s1_link_para_pai_da_raiz_e_recusado(self):
+        # caso 2 do Yoda (Q5). Limitação aceita (decisão do Yoda): link legítimo para fora, como `up -> ..`,
+        # também é recusado; documentado no README de scripts.
+        (self.raiz / "up").symlink_to("..", target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("up", msg)
+        self.assertIn("fora da raiz", msg)
+
+    def test_s1_cadeia_de_links_que_sai_da_raiz_e_recusada(self):
+        # caso 3 do Yoda: o segundo elo fica na .git da raiz (podada, não varrida); só a resolução
+        # da cadeia a partir do primeiro elo revela a saída.
+        fora = self.base / "fora-cadeia"
+        fora.mkdir()
+        (self.raiz / ".git").mkdir()
+        (self.raiz / ".git/elo-b").symlink_to(fora, target_is_directory=True)
+        (self.raiz / "elo-a").symlink_to(".git/elo-b", target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("elo-a", msg)
+        self.assertIn("fora da raiz", msg)
+
+    def test_s1_componente_intermediario_que_sai_da_raiz_e_recusado(self):
+        # caso 4 do Yoda: elo -> .git/sub/x, com .git/sub -> fora; resolução componente a componente.
+        fora = self.base / "fora-componente"
+        (fora / "x").mkdir(parents=True)
+        (self.raiz / ".git").mkdir()
+        (self.raiz / ".git/sub").symlink_to(fora, target_is_directory=True)
+        (self.raiz / "elo").symlink_to(".git/sub/x", target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("elo", msg)
+        self.assertIn("fora da raiz", msg)
+
+    def test_s1_link_para_node_modules_limpo_e_aceito(self):
+        # caso 6 do Yoda
+        (self.raiz / "node_modules/a/lib").mkdir(parents=True)
+        (self.raiz / "node_modules/a/index.js").write_text("x")
+        (self.raiz / "pkg").symlink_to("node_modules/a", target_is_directory=True)
+        self.verificar(self.valido())
+        self.assertEqual(self.cli().returncode, 0)
+
+    def test_s1_layout_pnpm_e_aceito(self):
+        # caso 7 do Yoda: links relativos dentro de node_modules (podada) e cadeia interna a partir da raiz.
+        nm = self.raiz / "node_modules"
+        for pacote in ("foo@1.0.0/node_modules/foo", "bar@2.0.0/node_modules/bar"):
+            (nm / ".pnpm" / pacote).mkdir(parents=True)
+            (nm / ".pnpm" / pacote / "index.js").write_text("x")
+        (nm / ".pnpm/foo@1.0.0/node_modules/bar").symlink_to("../../bar@2.0.0/node_modules/bar",
+                                                              target_is_directory=True)
+        (nm / "foo").symlink_to(".pnpm/foo@1.0.0/node_modules/foo", target_is_directory=True)
+        (self.raiz / "packages/app/node_modules").mkdir(parents=True)
+        (self.raiz / "packages/app/node_modules/foo").symlink_to(
+            "../../../node_modules/.pnpm/foo@1.0.0/node_modules/foo", target_is_directory=True)
+        (self.raiz / "vendor-foo").symlink_to("node_modules/foo", target_is_directory=True)
+        self.verificar(self.valido())
+        self.assertEqual(self.cli().returncode, 0)
+
+    def test_s1_link_de_arquivo_para_fora_e_recusado(self):
+        # caso 10 do Yoda. Limitação aceita (decisão do Yoda): `.env -> fora` legítimo também é recusado;
+        # documentado no README de scripts.
+        fora = self.base / "fora-env"
+        fora.mkdir()
+        (fora / "x").write_text("SEGREDO=1\n")
+        (self.raiz / ".env").symlink_to(fora / "x")
+        msg = self.recusa_msg(self.valido())
+        self.assertIn(".env", msg)
+        self.assertIn("fora da raiz", msg)
 
     def test_m3_pastas_podadas_nao_sao_varridas(self):
         # Ajustado na revisão de e85104d (B1) e na 2ª rodada (B2): só .git da raiz e node_modules em todo nível.
