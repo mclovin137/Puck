@@ -170,8 +170,8 @@ def _pasta_skills(raiz: Path, pasta: str) -> Path | None:
     return atual
 
 
-def _hash_skill(arq: Path, item: str) -> str:
-    """SHA-256 do SKILL.md sem seguir link e sem abrir FIFO; recusa não regular ou grande demais."""
+def _ler_skill(arq: Path, item: str) -> bytes:
+    """Bytes do SKILL.md sem seguir link e sem abrir FIFO; recusa não regular ou grande demais."""
     try:
         if not stat.S_ISREG(os.lstat(arq).st_mode):
             raise PerfilInvalido(f"skills: {item}: SKILL.md não é arquivo regular")
@@ -184,12 +184,37 @@ def _hash_skill(arq: Path, item: str) -> str:
         bruto = f.read(LIMITE_SKILL + 1)
     if len(bruto) > LIMITE_SKILL:
         raise PerfilInvalido(f"skills: {item}: SKILL.md grande demais (limite 1 MB)")
-    return hashlib.sha256(bruto).hexdigest()
+    return bruto
+
+
+NOME_CABECALHO = re.compile(r"^name:\s*(.+?)\s*$")
+
+
+def _nome_cabecalho(bruto: bytes, item: str) -> str:
+    """`name` do cabeçalho do SKILL.md (UTF-8 estrito, BOM aceito, sem biblioteca YAML)."""
+    try:
+        texto = bruto.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md não é UTF-8 válido") from None
+    linhas = texto.replace("\r\n", "\n").split("\n")
+    if linhas[0] != "---" or "---" not in linhas[1:]:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md sem cabeçalho `---` (adicione `name: {item}`)")
+    cabecalho = linhas[1 : linhas.index("---", 1)]
+    nomes = [m.group(1) for linha in cabecalho if (m := NOME_CABECALHO.match(linha))]
+    if not nomes:
+        raise PerfilInvalido(f"skills: {item}: cabeçalho sem `name` (adicione `name: {item}`)")
+    if len(nomes) > 1:
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com `name` repetido")
+    nome = nomes[0]
+    if len(nome) >= 2 and nome[0] == nome[-1] and nome[0] in "\"'":
+        nome = nome[1:-1]
+    return nome
 
 
 def _varrer_skills(raiz: Path, catalogo: dict, sobre: set[str], locais: set[str]) -> dict[str, dict[str, str]]:
-    """Percorre as pastas canônicas do projeto. Recusa link simbólico, skill do núcleo e skill do
-    catálogo (casefold) sem `sobrescrever`. Devolve {id declarado: {pasta: hash do SKILL.md}}."""
+    """Percorre as pastas canônicas do projeto. Toda subpasta (declarada ou não) passa por: link
+    simbólico, núcleo, colisão com o catálogo (casefold), nome da pasta válido e `name` do cabeçalho
+    do SKILL.md igual ao da pasta. Devolve {id declarado: {pasta: hash do SKILL.md}}."""
     nucleo = {s.casefold() for s in catalogo["nucleo"]["skills"]}
     existentes = {s.casefold() for s in catalogo["skills"]}
     conteudos: dict[str, dict[str, str]] = {}
@@ -197,22 +222,42 @@ def _varrer_skills(raiz: Path, catalogo: dict, sobre: set[str], locais: set[str]
         dir_skills = _pasta_skills(raiz, pasta)
         if dir_skills is None:
             continue
-        for entrada in sorted(dir_skills.iterdir(), key=lambda e: e.name):
-            if entrada.is_symlink():
-                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é link simbólico")
-            if not entrada.is_dir():
-                continue
+        try:
+            entradas = sorted(dir_skills.iterdir(), key=lambda e: e.name)
+        except OSError:
+            raise PerfilInvalido(f"skills: {pasta} ilegível") from None
+        for entrada in entradas:
+            try:
+                if entrada.is_symlink():
+                    raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é link simbólico")
+                if not entrada.is_dir():
+                    continue
+            except OSError:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} ilegível") from None
             chave = entrada.name.casefold()
             if chave in nucleo:
                 raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é skill do núcleo protegido e não pode ser trocada")
             if chave in existentes and entrada.name not in sobre:
                 raise PerfilInvalido(f"skills: {pasta}/{entrada.name} colide com o catálogo e não está em sobrescrever")
+            if not ID_SKILL_LOCAL.fullmatch(entrada.name):
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} tem nome fora de [a-z0-9-]")
+            arq = entrada / "SKILL.md"
+            try:
+                os.lstat(arq)
+            except FileNotFoundError:
+                continue
+            except OSError:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} ilegível") from None
+            if arq.is_symlink():
+                raise PerfilInvalido(f"skills: {entrada.name} passa por link simbólico")
+            bruto = _ler_skill(arq, entrada.name)
+            nome = _nome_cabecalho(bruto, entrada.name)
+            if nome != entrada.name:
+                raise PerfilInvalido(
+                    f"skills: {pasta}/{entrada.name}: `name: {nome}` difere do nome da pasta (use `name: {entrada.name}`)"
+                )
             if entrada.name in sobre or entrada.name in locais:
-                arq = entrada / "SKILL.md"
-                if arq.is_symlink():
-                    raise PerfilInvalido(f"skills: {entrada.name} passa por link simbólico")
-                if os.path.lexists(arq):
-                    conteudos.setdefault(entrada.name, {})[pasta] = _hash_skill(arq, entrada.name)
+                conteudos.setdefault(entrada.name, {})[pasta] = hashlib.sha256(bruto).hexdigest()
     return conteudos
 
 

@@ -113,7 +113,7 @@ class VerificarPerfilTest(unittest.TestCase):
     def test_adiciona_skill_local_existente(self):
         local = self.raiz / ".agents" / "skills" / "minha-skill"
         local.mkdir(parents=True)
-        (local / "SKILL.md").write_text("x")
+        (local / "SKILL.md").write_text("---\nname: minha-skill\n---\nx")
         comp = self.verificar(self.valido(adicionar={"skills": ["minha-skill"]}))
         self.assertIn("minha-skill", comp["skills"])
 
@@ -281,7 +281,7 @@ class VerificarPerfilTest(unittest.TestCase):
     def skill_local(self, nome):
         pasta = self.raiz / ".agents" / "skills" / nome
         pasta.mkdir(parents=True)
-        (pasta / "SKILL.md").write_text("local")
+        (pasta / "SKILL.md").write_text(f"---\nname: {nome}\n---\nlocal")
 
     def test_sobrescreve_skill_do_catalogo_fora_do_nucleo(self):
         self.skill_local("padrao-visual")
@@ -337,7 +337,7 @@ class VerificarPerfilTest(unittest.TestCase):
     def skill_em(self, pasta, nome, texto="local"):
         d = self.raiz / pasta / nome
         d.mkdir(parents=True)
-        (d / "SKILL.md").write_text(texto)
+        (d / "SKILL.md").write_text(f"---\nname: {nome}\n---\n{texto}")
         return d
 
     def test_b1_catalogo_sem_declarar_e_caixa_recusados_nas_duas_pastas(self):
@@ -371,7 +371,7 @@ class VerificarPerfilTest(unittest.TestCase):
                 self.assertEqual(comp["sobrescritas"], ["padrao-visual"])
                 h1 = self.m.hash_composicao(comp)
                 self.assertNotEqual(h1, limpo)
-                (d / "SKILL.md").write_text("v2")
+                (d / "SKILL.md").write_text("---\nname: padrao-visual\n---\nv2")
                 h2 = self.m.hash_composicao(self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]})))
                 self.assertNotEqual(h1, h2)
                 shutil.rmtree(self.raiz / pasta / "padrao-visual")
@@ -386,7 +386,7 @@ class VerificarPerfilTest(unittest.TestCase):
             shutil.rmtree(self.raiz / pasta / "padrao-visual")
         self.skill_em(".claude/skills", "minha-skill", "x")
         antes = self.m.hash_composicao(self.verificar(self.valido(adicionar={"skills": ["minha-skill"]})))
-        (self.raiz / ".claude/skills/minha-skill/SKILL.md").write_text("y")
+        (self.raiz / ".claude/skills/minha-skill/SKILL.md").write_text("---\nname: minha-skill\n---\ny")
         depois = self.m.hash_composicao(self.verificar(self.valido(adicionar={"skills": ["minha-skill"]})))
         self.assertNotEqual(antes, depois)
 
@@ -430,6 +430,87 @@ class VerificarPerfilTest(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.fail("verificador travou ao abrir SKILL.md FIFO")
         self.assertEqual(r.returncode, 1, r.stderr)
+
+    # --- B2/L7 (rodada 2 do Neo): identidade pelo `name` do cabeçalho e varredura de toda subpasta ---
+    def skill_bruta(self, pasta, nome, conteudo):
+        d = self.raiz / pasta / nome
+        d.mkdir(parents=True)
+        (d / "SKILL.md").write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode("utf-8"))
+        return d
+
+    def test_b2_n1_pasta_nao_declarada_com_name_do_nucleo_e_recusada(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", "---\nname: security-audit\n---\n")
+                self.recusa(self.valido(), "difere do nome da pasta")
+                self.assertEqual(self.cli().returncode, 1)
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b2_n2_declarada_com_name_diferente_e_recusada(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "padrao-visual", "---\nname: security-audit\n---\n")
+                self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "difere do nome da pasta")
+                shutil.rmtree(self.raiz / pasta / "padrao-visual")
+
+    def test_b2_nome_de_pasta_fora_de_id_e_recusado(self):
+        for pasta in self.PASTAS:
+            for nome in ("security-audit.", "security-audit ", "security\u200b-audit", "\uff53ecurity-audit", "Utilitario"):
+                with self.subTest(pasta=pasta, nome=nome):
+                    self.skill_bruta(pasta, nome, f"---\nname: {nome}\n---\n")
+                    self.assertEqual(self.cli().returncode, 1)
+                    shutil.rmtree(self.raiz / pasta / nome)
+
+    def test_b2_cabecalho_invalido_e_recusado(self):
+        casos = {
+            "sem cabeçalho": ("corpo\n", "sem cabeçalho"),
+            "sem fechamento": ("---\nname: foo\n", "sem cabeçalho"),
+            "sem name": ("---\ndescription: x\n---\n", "sem `name`"),
+            "name repetido": ("---\nname: foo\nname: foo\n---\n", "repetido"),
+            "utf8 inválido": (b"---\nname: foo\n---\n\xff\xfe", "UTF-8"),
+        }
+        for pasta in self.PASTAS:
+            for rotulo, (conteudo, trecho) in casos.items():
+                with self.subTest(pasta=pasta, caso=rotulo):
+                    self.skill_bruta(pasta, "foo", conteudo)
+                    self.recusa(self.valido(), trecho)
+                    shutil.rmtree(self.raiz / pasta / "foo")
+
+    def test_b2_aceita_aspas_bom_e_crlf(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for conteudo in ('---\nname: "foo"\n---\n', "---\nname: 'foo'\n---\n",
+                         b"\xef\xbb\xbf---\r\nname: foo\r\n---\r\n"):
+            for pasta in self.PASTAS:
+                with self.subTest(pasta=pasta, conteudo=conteudo):
+                    self.skill_bruta(pasta, "foo", conteudo)
+                    self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                    shutil.rmtree(self.raiz / pasta / "foo")
+
+    def test_b2_pasta_sem_skill_md_e_ignorada_se_nao_declarada(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for pasta in self.PASTAS:
+            (self.raiz / pasta / "vazia").mkdir(parents=True)
+            (self.raiz / pasta / "README.md").write_text("x")
+        self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+        self.recusa(self.valido(adicionar={"skills": ["vazia"]}), "não encontrada")
+
+    def test_b2_skill_local_valida_nao_declarada_mantem_hash(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        self.skill_em(".agents/skills", "utilitario")
+        self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignora chmod")
+    def test_l7_pasta_ilegivel_recusa_sem_traceback(self):
+        self.skill_em(".agents/skills", "utilitario")
+        pasta = self.raiz / ".agents/skills"
+        pasta.chmod(0)
+        try:
+            r = self.cli()
+        finally:
+            pasta.chmod(0o755)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("ilegível", r.stderr + r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
 
     def test_nucleo_com_versao_esquema_booleana_e_recusado(self):
         (self.cat / "perfil" / "nucleo-protegido.json").write_text(json.dumps({
