@@ -12,6 +12,7 @@ Contrato fixado por estes testes, além do quadro:
 - o `cwd` resolvido precisa estar dentro da raiz Git resolvida.
 """
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,7 @@ import sys
 import tempfile
 import unicodedata
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / "agents/hooks/expor-composicao.py"
@@ -171,9 +173,18 @@ class ExporComposicaoTest(unittest.TestCase):
         self.assertNotIn(HASH, saida)
 
     def test_l3_prazo_acima_de_9_s_e_limitado(self):
-        hook = (ROOT / "agents/hooks/expor-composicao.py").read_text()
-        self.assertIn("PRAZO_MAXIMO = 9.0", hook)
-        self.assertIn("PRAZO_GIT = 3.0", hook)
+        # Q3 (2ª rodada): pelo comportamento de prazo(), não pela leitura do código-fonte.
+        spec = importlib.util.spec_from_file_location("expor_composicao", HOOK)
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        casos = {"60": 9.0, "0.5": 0.5, "9": 9.0, "-1": 9.0, "0": 9.0, "x": 9.0, "nan": 9.0, "inf": 9.0}
+        for valor, esperado in casos.items():
+            with self.subTest(valor=valor), mock.patch.dict(os.environ, {"PUCK_TIMEOUT_PERFIL": valor}):
+                self.assertEqual(hook.prazo(), esperado)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PUCK_TIMEOUT_PERFIL", None)
+            self.assertEqual(hook.prazo(), 9.0)
+        self.assertEqual(hook.PRAZO_GIT, 3.0)
 
     def test_l2_cwd_fora_da_raiz_resolvida_nao_imprime(self):
         alheio = self.base / "alheio"

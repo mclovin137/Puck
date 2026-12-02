@@ -120,8 +120,25 @@ class LinkSimbolicoNoDestinoTests(unittest.TestCase):
             (destino / "docs").symlink_to(fora, target_is_directory=True)
             r = self.executar(destino)
             self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertIn("link simbólico", r.stderr)
             self.assertEqual(list(fora.iterdir()), [])
             self.assertEqual(sorted(p.name for p in destino.iterdir()), ["docs"])  # nem .puck/versao
+
+    def test_q1_link_em_segundo_nivel_e_recusado_sem_escrever(self):
+        # `.github` real com `workflows` link: o template grava em .github/workflows/*.yml.
+        with tempfile.TemporaryDirectory() as tmp:
+            destino, fora = Path(tmp) / "projeto", Path(tmp) / "fora"
+            destino.mkdir()
+            fora.mkdir()
+            (destino / ".github").mkdir()
+            (destino / ".github/workflows").symlink_to(fora, target_is_directory=True)
+            r = self.executar(destino)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertIn("link simbólico", r.stderr)
+            self.assertIn(".github/workflows", r.stderr)
+            self.assertEqual(list(fora.iterdir()), [])
+            self.assertEqual(sorted(p.name for p in destino.iterdir()), [".github"])
+            self.assertEqual([p.name for p in (destino / ".github").iterdir()], ["workflows"])
 
     def test_gitignore_link_e_recusado_sem_escrever_no_alvo(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -133,6 +150,7 @@ class LinkSimbolicoNoDestinoTests(unittest.TestCase):
             (destino / ".gitignore").symlink_to(alvo)
             r = self.executar(destino)
             self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertIn("link simbólico", r.stderr)
             self.assertEqual(alvo.read_text(), "original\n")
             self.assertEqual(sorted(p.name for p in destino.iterdir()), [".gitignore"])
 

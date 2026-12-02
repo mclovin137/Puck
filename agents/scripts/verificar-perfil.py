@@ -160,7 +160,7 @@ LIMITE_DIRETORIOS = 20000          # diretórios visitados na varredura do proje
 LIMITE_ARQUIVOS_SKILL = 256        # arquivos regulares na pasta de uma skill declarada
 LIMITE_TOTAL_SKILL = 8 * 1024 * 1024
 PODADAS = frozenset({"node_modules"})          # em qualquer nível (fronteira do gerenciador de pacotes)
-PODADAS_RAIZ = frozenset({".git", ".puck"})    # só na raiz do projeto
+PODADAS_RAIZ = frozenset({".git"})             # só na raiz do projeto (`.puck` é varrida: B2)
 
 
 def _pasta_skills(raiz: Path, pasta: str, rotulo: str | None = None) -> Path | None:
@@ -387,40 +387,70 @@ def _checar_commands(dir_commands: Path, rotulo: str, catalogo: dict) -> None:
 
 
 def _varrer_projeto(raiz: Path, catalogo: dict) -> None:
-    """Varredura do projeto (M3): os.walk sem seguir links. Poda `.git` e `.puck` só na raiz e
-    `node_modules` em qualquer nível. Não corta em silêncio: pasta além de PROFUNDIDADE_MAXIMA ou mais de
-    LIMITE_DIRETORIOS diretórios recusa (L12). Link de diretório cujo alvo tem `.claude` ou `.agents` é
-    recusado (M1). Checa `.claude/skills` e `.agents/skills` aninhados (mesma identidade da raiz, sem
-    isenção de sobrescrever, fora do hash) e `.claude/commands` da raiz e aninhados."""
+    """Varredura do projeto (M3): os.walk sem seguir links. Poda só a pasta do Git da raiz e
+    `node_modules` em qualquer nível (`.puck` é varrida). Não corta em silêncio: pasta além de
+    PROFUNDIDADE_MAXIMA ou mais de LIMITE_DIRETORIOS diretórios recusa (L12). Link de diretório cujo alvo tem
+    `.claude` ou `.agents` é recusado; se o alvo resolvido fica fora da raiz ou em pasta podada, ele é varrido
+    inteiro (sem seguir links, no mesmo orçamento) e qualquer `.claude`/`.agents` ali recusa (M1). Checa
+    `.claude/skills` e `.agents/skills` aninhados (mesma identidade da raiz, sem isenção de sobrescrever, fora
+    do hash) e `.claude/commands` da raiz e aninhados."""
     profundidade_maxima, limite = PROFUNDIDADE_MAXIMA, LIMITE_DIRETORIOS
     visitados = 0
     if not raiz.is_dir():
         return
+    raiz_real = raiz.resolve()
+    git_raiz = raiz_real / ".git"
 
     def erro(_causa: OSError) -> None:
         raise PerfilInvalido("varredura: pasta do projeto ilegível")
 
-    for dirpath, dirnames, _ in os.walk(raiz, followlinks=False, onerror=erro):
+    def contar(profundidade: int) -> None:
+        nonlocal visitados
         visitados += 1
         if visitados > limite:
             raise PerfilInvalido(f"varredura: projeto excede o limite de {limite} diretórios (L12)")
-        base = Path(dirpath)
-        rel = base.relative_to(raiz)
-        profundidade = len(rel.parts)
         if profundidade > profundidade_maxima:
             raise PerfilInvalido(
                 f"varredura: projeto excede o limite de profundidade {profundidade_maxima} (L12)")
+
+    def fora_ou_podado(alvo: Path) -> bool:
+        if not alvo.is_relative_to(raiz_real):
+            return True
+        return alvo.is_relative_to(git_raiz) or any(p in PODADAS for p in alvo.relative_to(raiz_real).parts)
+
+    def varrer_alvo(link: Path, rotulo: str, profundidade_link: int) -> None:
+        try:
+            alvo = link.resolve(strict=True)
+        except (OSError, RuntimeError):
+            return  # link quebrado ou em laço: ignorado
+        if not alvo.is_dir() or not fora_ou_podado(alvo):
+            return  # alvo dentro da árvore varrida: já é varrido
+        for dirpath, dirnames, _ in os.walk(alvo, followlinks=False, onerror=erro):
+            sub = Path(dirpath)
+            contar(profundidade_link + len(sub.relative_to(alvo).parts))
+            if sub.name in (".claude", ".agents") or any(d in (".claude", ".agents") for d in dirnames):
+                raise PerfilInvalido(
+                    f"varredura: {rotulo} é link simbólico para pasta com .claude ou .agents (fora da raiz ou podada)")
+
+    for dirpath, dirnames, _ in os.walk(raiz, followlinks=False, onerror=erro):
+        base = Path(dirpath)
+        rel = base.relative_to(raiz)
+        profundidade = len(rel.parts)
+        contar(profundidade)
         podadas = PODADAS_RAIZ | PODADAS if profundidade == 0 else PODADAS
         dirnames[:] = sorted(d for d in dirnames if d not in podadas)
         prefixo = "" if profundidade == 0 else rel.as_posix() + "/"
         for nome in dirnames:
             filho = base / nome
             try:
-                if filho.is_symlink() and any(os.path.exists(filho / marca) for marca in (".claude", ".agents")):
+                if not filho.is_symlink():
+                    continue
+                if any(os.path.exists(filho / marca) for marca in (".claude", ".agents")):
                     raise PerfilInvalido(
                         f"varredura: {prefixo}{nome} é link simbólico para pasta com .claude ou .agents")
             except OSError:
                 raise PerfilInvalido(f"varredura: {prefixo}{nome} ilegível") from None
+            varrer_alvo(filho, prefixo + nome, profundidade + 1)
         if profundidade > 0:
             for pasta in PASTAS_SKILL:
                 rotulo = prefixo + pasta

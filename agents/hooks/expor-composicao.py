@@ -2,7 +2,7 @@
 """SessionStart: expõe a composição do perfil do projeto (`.puck/perfil.json`) como contexto curto.
 
 Lê `cwd` do JSON de entrada, acha a raiz Git e só age se `<raiz>/.puck` for diretório real (não link).
-Roda `verificar-perfil.py --raiz <raiz> --composicao` (stdlib, sem shell, `-I`, prazo de 10 s) e imprime:
+Roda `verificar-perfil.py --raiz <raiz> --composicao` (stdlib, sem shell, `-I`, prazo de até 9 s) e imprime:
 - rc 0: `Puck: composição do perfil <hash> (skills locais: ...; sobrescritas: ...)`;
 - rc 1 com stderr iniciado por `perfil recusado:`: `Puck: perfil recusado. Motivo ... (dado ...): "<motivo>". Corrija ...`;
 - outro rc, prazo esgotado ou saída ilegível: `Puck: composição indisponível (<causa>).`

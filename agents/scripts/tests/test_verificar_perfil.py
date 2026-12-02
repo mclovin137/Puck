@@ -756,17 +756,78 @@ class VerificarPerfilTest(unittest.TestCase):
         self.command("pacote/.claude/commands/ns/padrao-visual.md")
         self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
 
-    def test_m3_link_de_diretorio_nao_e_seguido_na_varredura(self):
-        # Ajustado na revisão de e85104d (M1): link cujo alvo tem .claude/.agents passou a ser recusado; link
-        # para pasta sem essas marcas continua não seguido (o .claude mais fundo do alvo não é visto).
+    def test_m3_link_inofensivo_continua_aceito(self):
+        # Ajustado na 2ª rodada (E1): o alvo externo agora é varrido inteiro; só link para fora sem .claude/.agents
+        # ou para dentro da árvore varrida continua aceito.
+        fora = self.base / "fora-projeto"
+        (fora / "a/b/c").mkdir(parents=True)
+        (fora / "a/b/c/x.txt").write_text("x")
+        (self.raiz / "atalho").symlink_to(fora, target_is_directory=True)
+        (self.raiz / "docs/sub").mkdir(parents=True)
+        (self.raiz / "atalho-interno").symlink_to(self.raiz / "docs", target_is_directory=True)
+        self.assertEqual(self.verificar(self.valido())["sobrescritas"], [])
+        self.assertEqual(self.cli().returncode, 0)
+
+    def test_e1_claude_fundo_em_alvo_externo_e_recusado(self):
+        # Antes "test_m3_link_de_diretorio_nao_e_seguido_na_varredura" fixava rc 0 para este caso.
         fora = self.base / "fora-projeto"
         (fora / "fundo/.claude/skills/security-audit").mkdir(parents=True)
         (fora / "fundo/.claude/skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
         (self.raiz / "atalho").symlink_to(fora, target_is_directory=True)
-        self.assertEqual(self.verificar(self.valido())["sobrescritas"], [])
-        # controle: o mesmo conteúdo como pasta real é recusado (prova que a varredura existe)
-        shutil.copytree(fora, self.raiz / "real")
-        self.recusa_msg(self.valido())
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("atalho", msg)
+        self.assertIn("link simbólico", msg)
+
+    def test_m1_r2_alvo_fora_ou_podado_com_claude_fundo_e_recusado(self):
+        alvos = {
+            "fora": self.base / "fora-r2",
+            "node_modules": self.raiz / "node_modules/real",
+            "git": self.raiz / ".git/real",
+            "puck": self.raiz / ".puck/real",
+        }
+        for caso, alvo in alvos.items():
+            for marca in (".claude", ".agents"):
+                with self.subTest(caso=caso, marca=marca):
+                    (alvo / "sub" / marca / "skills/security-audit").mkdir(parents=True)
+                    (alvo / "sub" / marca / "skills/security-audit/SKILL.md").write_text(
+                        "---\nname: security-audit\n---\n")
+                    (self.raiz / "pkg").symlink_to(alvo, target_is_directory=True)
+                    try:
+                        msg = self.recusa_msg(self.valido())
+                        if caso != "puck":  # .puck é varrida direto (B2); a recusa cita a pasta, não o link
+                            self.assertIn("pkg", msg)
+                            self.assertIn("link simbólico", msg)
+                        self.assertEqual(self.cli().returncode, 1)
+                    finally:
+                        (self.raiz / "pkg").unlink()
+                        shutil.rmtree(alvo)
+
+    def test_m1_r2_link_quebrado_ou_em_laco_e_ignorado(self):
+        (self.raiz / "quebrado").symlink_to(self.base / "nao-existe", target_is_directory=True)
+        (self.raiz / "laco").symlink_to(self.raiz / "laco", target_is_directory=True)
+        self.verificar(self.valido())
+        self.assertEqual(self.cli().returncode, 0)
+
+    def test_m1_r2_alvo_externo_conta_no_orcamento_de_diretorios(self):
+        fora = self.base / "fora-grande"
+        for i in range(40):
+            (fora / f"d{i}").mkdir(parents=True)
+        (self.raiz / "pkg").symlink_to(fora, target_is_directory=True)
+        self.verificar(self.valido())
+        self.m.LIMITE_DIRETORIOS = 30
+        self.assertIn("limite", self.recusa_msg(self.valido()))
+
+    def test_b2_puck_da_raiz_e_varrida(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.aninhada(".puck", pasta, "security-audit")
+                try:
+                    self.assertIn(f".puck/{pasta}/security-audit", self.recusa_msg(self.valido()))
+                    self.assertEqual(self.cli().returncode, 1)
+                finally:
+                    shutil.rmtree(self.raiz / ".puck" / pasta.split("/")[0])
+        self.perfil(self.valido())  # .puck/perfil.json normal continua valendo
+        self.assertEqual(self.cli().returncode, 0)
 
     def test_m1_link_para_pasta_com_claude_ou_agents_e_recusado(self):
         for marca in (".claude", ".agents"):
@@ -785,16 +846,20 @@ class VerificarPerfilTest(unittest.TestCase):
                     finally:
                         link.unlink()
 
-    def test_m1_link_para_puck_aninhado_e_recusado(self):
-        real = self.raiz / "x/.puck/real"
-        (real / ".claude/skills/security-audit").mkdir(parents=True)
-        (real / ".claude/skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
+    def test_m1_link_para_pasta_podada_aninhada_e_recusado(self):
+        # Q2 (2ª rodada): antes apontava para x/.puck/real, que com B2 é varrida direto; agora o alvo fica
+        # em node_modules (podado) com .claude mais fundo, o que só a checagem do M1 pega.
+        real = self.raiz / "x/node_modules/real"
+        (real / "sub/.claude/skills/security-audit").mkdir(parents=True)
+        (real / "sub/.claude/skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
         (self.raiz / "pkg2").symlink_to(real, target_is_directory=True)
-        self.recusa_msg(self.valido())
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("pkg2", msg)
+        self.assertIn("link simbólico", msg)
 
     def test_m3_pastas_podadas_nao_sao_varridas(self):
-        # Ajustado na revisão de e85104d (B1): .git e .puck só são podados na raiz; node_modules em todo nível.
-        for prefixo in (".git/modulo", "node_modules/pacote", "web/node_modules/pacote", ".puck/extra"):
+        # Ajustado na revisão de e85104d (B1) e na 2ª rodada (B2): só .git da raiz e node_modules em todo nível.
+        for prefixo in (".git/modulo", "node_modules/pacote", "web/node_modules/pacote"):
             with self.subTest(prefixo=prefixo):
                 self.aninhada(prefixo, ".claude/skills", "security-audit")
                 self.command(f"{prefixo}/.claude/commands/padrao-visual.md")
