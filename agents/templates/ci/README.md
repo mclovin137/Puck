@@ -14,6 +14,16 @@ Este template é um ponto de partida que exige adaptação por projeto. Ele fech
 
 Adapte o branch de integração e os comandos antes de ativar. Mantenha permissões somente leitura, SHA imutável para Actions, `persist-credentials: false`, cancelamento apenas para execuções concorrentes da CI e o job `gate` como check obrigatório da proteção de branch. Falha, cancelamento e job ignorado não equivalem a sucesso.
 
+## Gate obrigatório
+
+O job `gate` (nome fixo, `if: always()`) existe em `ci.yml` (`code-review`, `security-review`, `test-review`, `architecture-review`) e em `ci-rapida.yml` (`testes-e-segredos`). Ele roda `python3 scripts/ci/verificar-gate.py <jobs>`, instalado pelo template, com `NEEDS: ${{ toJSON(needs) }}` por `env` (nunca interpolado no `run`).
+
+- Aprova só quando todo job listado está em `needs` com resultado `success`. Recusa (saída 1) `NEEDS` ausente, vazio ou malformado, job ausente, `skipped`, `cancelled`, `failure`, resultado desconhecido e job em `needs` fora da lista (lista desatualizada). Argumentos inválidos ou duplicados saem com 2.
+- `needs` e os argumentos do script devem ser o mesmo conjunto; ao adicionar um job obrigatório, atualize os dois.
+- Exigir o check `gate` na proteção de branch é configuração do dono, fora do repositório.
+- Limite conhecido: remover um job e o argumento correspondente no mesmo PR passa no script; a defesa é a revisão (mudança em CI) e a proteção de branch.
+- Exclusões: os workflows do próprio Puck (`.github/workflows/`) não usam este script; `verificar_resultado_testes.py` (teste pulado/prova nomeada no JUnit) está fora deste bloco.
+
 ## Arquitetura
 
 O gate inclui `architecture-review` e exige um adaptador declarado em cada consumidor. A CI pode verificar contratos e publicar métricas informativas; não deve executar LLM nem impor limite numérico sem decisão do projeto.
