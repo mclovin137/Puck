@@ -12,7 +12,7 @@ Este template é um ponto de partida que exige adaptação por projeto. Ele fech
 - `scripts/ci/code-review.sh`, `security-review.sh`, `test-review.sh` e `architecture-review.sh`: executáveis, revisados e implementados para a stack do consumidor. Code review verifica consistência entre manifests/lockfiles e `docs/lib.md`; arquitetura usa análise adequada à stack declarada e pode publicar métricas informativas. Cada script termina com código diferente de zero quando a verificação falhar ou não puder ser executada. Não use `|| true`, caminhos opcionais nem saída de sucesso em caso de ferramenta ausente.
 - `.gitleaks.toml`: configuração auditável (pode estender as regras padrão); Gitleaks roda sobre o histórico completo por imagem `ghcr.io/gitleaks/gitleaks:v8.30.1`. Não suprima alertas sem justificativa verificável.
 
-Adapte o branch de integração e os comandos antes de ativar. Mantenha permissões somente leitura, SHA imutável para Actions, `persist-credentials: false`, cancelamento apenas para execuções concorrentes da CI e o job `gate` como check obrigatório da proteção de branch. Falha, cancelamento e job ignorado não equivalem a sucesso.
+Adapte o branch de integração e os comandos antes de ativar. Mantenha permissões somente leitura, SHA imutável para Actions, `persist-credentials: false`, cancelamento apenas para execuções concorrentes da CI e o job de gate como check obrigatório da proteção de branch (`gate-rapida` em `dev`, `gate` em `main`; ver "Gate obrigatório"). Falha, cancelamento e job ignorado não equivalem a sucesso.
 
 ## Gate obrigatório
 
