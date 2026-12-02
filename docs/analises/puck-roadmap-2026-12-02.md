@@ -200,3 +200,25 @@ Em cada piloto, registrar a tarefa, o custo, o resultado e a lacuna observada. U
 - **Piloto de Jogos.** Usar um asset representativo para medir polígonos, texturas e níveis de detalhe. Registrar a importação na engine e comparar as métricas antes e depois de uma otimização.
 - **Piloto de Marketing.** Produzir um briefing, duas variantes e um plano de teste A/B com métrica primária. Usar dados de exemplo ou métricas agregadas para demonstrar como os resultados orientariam o próximo experimento.
 - **Critério para formalizar um papel.** O piloto inicial reaproveita os agentes atuais. Considerar um agente próprio quando houver decisões recorrentes que precisem de um responsável claro e os resultados do piloto mostrarem ganho de qualidade, custo ou retrabalho. Registrar quais skills e MCPs foram de fato necessários.
+
+### Pesquisa complementar de agentes, skills e MCPs
+
+Comparação com o [catálogo do Puck no commit analisado](https://github.com/mclovin137/Puck/tree/2ad72d307e8792d827ab9a79b9b954c3def65d2a/agents) e com a documentação dos fornecedores. As integrações são candidatas. Confirmar permissões, disponibilidade e compatibilidade com Claude Code e Codex no piloto.
+
+| Papel | Decisão ou responsabilidade | Skills a avaliar | Encaminhamento |
+| --- | --- | --- | --- |
+| **Artista Técnico 3D** | Define orçamento de polígonos e texturas, níveis de detalhe e critérios de importação. | `revisar-asset-3d`, `validar-importacao-na-engine`, `otimizar-asset-3d` | Priorizar o piloto com Zima Blue e Severino e medir a contribuição de um especialista. |
+| **Estrategista de Marketing** | Define público, posicionamento, canal, métrica principal e próximo experimento. | `preparar-campanha`, `planejar-teste-ab`, `analisar-campanha`, `validar-instrumentacao-de-campanha` para conferir UTMs e eventos. | Priorizar o piloto com Sherlock, Tyrion e Zima Blue. |
+| **Game Designer de Sistemas** | Decide regras, progressão, dificuldade e balanceamento com base em playtests. | `planejar-playtest` e `balancear-progressao`, inicialmente como etapas de `validar-loop-de-jogo`. | Próximo candidato a papel próprio caso regras e progressão exijam decisões recorrentes. |
+| **Especialista em Qualidade Mobile** | Define cobertura de aparelhos e versões e indica falhas de acessibilidade, perda de conexão e retomada que bloqueiam a entrega. | `validar-jornada-mobile` e `validar-ciclo-de-vida-mobile`. | Pilotar com Patrick Jane e Jarvis. Reavaliar um papel próprio conforme a demanda de cobertura Android e iOS. |
+| **Curador de Evals de Agentes** | Seleciona falhas para a regressão, define rubricas e indica resultados que exigem investigação antes de trocar modelo, prompt ou ferramenta. | Evoluir `rodar-evals` com casos de regressão e verificações de chamadas de ferramentas. | Pilotar com Patrick Jane, Spock e Yoda. Reavaliar quando houver casos e rubricas compartilhados entre projetos. |
+
+| Integração | Tipo e uso no piloto |
+| --- | --- |
+| Unity, se for a engine do piloto | **MCP oficial via Unity CLI** para inspecionar a cena e verificar a importação no editor. Usar a CLI para repetir a checagem no build e na CI. A Unity documenta a substituição do antigo servidor embutido por `unity mcp`. [Documentação da Unity](https://docs.unity.com/en-us/unity-cli/replace-mcp-server-unity-cli) |
+| Blender e Khronos | **MCP comunitário para Blender** para interagir com a cena quando isso for necessário. **glTF Validator** como ferramenta de validação do arquivo exportado. Começar pelo arquivo e comparar os resultados antes e depois da otimização. [Projeto do MCP](https://github.com/ahujasid/mcp-for-blender) · [Validador da Khronos](https://github.com/KhronosGroup/glTF-Validator) |
+| Canva, Figma e Google Analytics | **MCPs oficiais**. Escolher Canva ou Figma conforme onde estão os criativos. Usar Analytics em modo de leitura para consultar métricas agregadas e conferir os eventos do experimento. [Canva](https://www.canva.dev/docs/apps/mcp/) · [Figma](https://developers.figma.com/docs/figma-mcp-server/) · [Google Analytics](https://developers.google.com/analytics/devguides/MCP) |
+| Sentry e ferramentas mobile | **MCP do Sentry** com escopo de projeto para consultar crashes e desempenho quando houver dados do app piloto. **CLI e emulador oficiais do Android** para reproduzir a jornada e vincular a evidência ao card. [Sentry](https://mcp.sentry.dev/) · [Android Developers](https://developer.android.com/tools) |
+| Proxy Puck IA e Promptfoo | **Proxy MCP prevista no Puck IA** para as ferramentas. **Promptfoo como executor externo de evals** para comparar o resultado e a sequência de chamadas em casos repetíveis a partir de dados sanitizados. [Documentação do Promptfoo](https://www.promptfoo.dev/docs/providers/openai-agents/) |
+
+**Ordem sugerida.** Definir com `rodar-evals` e o trace do Puck como medir os pilotos. Em seguida, acompanhar um asset 3D da modelagem até a engine e uma campanha do briefing à leitura dos resultados. Usar os playtests para decidir se Game Designer de Sistemas deve virar um papel próprio.
