@@ -123,6 +123,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 |---|---|---|
 | ai-memory | Sessão, prompt, ferramentas, compactação, subagentes | Captura observações sanitizadas e entrega o handoff pendente |
 | `marcar-memoria.sh` | SessionStart | Cria o `.ai-memory.toml` do repositório aberto |
+| `expor-composicao.py` | SessionStart | Em projeto com `.puck/`, mostra o hash da composição do perfil ou o motivo da recusa; nunca bloqueia |
 | `guarda-push-gitleaks.sh` | PreToolUse (Bash) | Bloqueia `git push` com segredo nos commits a enviar |
 | `guarda-acionamento-pentest.sh` | PreToolUse (Bash) | Impede agentes de autorizar o próprio pentest ou de mexer em `vars`/`secrets` (melhor esforço) |
 | `sincronizar-config.sh` | SessionEnd | Só coleta métricas locais de tokens |

@@ -667,5 +667,386 @@ class VerificarPerfilTest(unittest.TestCase):
         (self.cat / "fluxos" / "g.json").write_text("[]")
         self.m.carregar_catalogo(self.cat)
 
+    # --- bloco 2c, D2 (M3): varredura do projeto atrás de skills aninhadas e commands ---
+    # Contrato fixado por estes testes: a implementação expõe, como globais do módulo lidas a cada
+    # chamada (para o teste poder reduzi-las), PROFUNDIDADE_MAXIMA = 6, LIMITE_DIRETORIOS = 20000,
+    # LIMITE_ARQUIVOS_SKILL = 256 e LIMITE_TOTAL_SKILL = 8 MB. A recusa de skill aninhada cita o caminho
+    # relativo da pasta (ex.: "pacote/.claude/skills/x"); a de command cita "commands"; a de limite de
+    # varredura cita "limite".
+    def aninhada(self, prefixo, pasta, nome, cabecalho=None):
+        d = self.raiz / prefixo / pasta / nome
+        d.mkdir(parents=True)
+        (d / "SKILL.md").write_text(f"---\nname: {cabecalho or nome}\n---\nx")
+        return d
+
+    def recusa_msg(self, dados):
+        with self.assertRaises(self.m.PerfilInvalido) as erro:
+            self.verificar(dados)
+        return str(erro.exception)
+
+    def command(self, rel):
+        arq = self.raiz / rel
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text("comando local\n")
+        return arq
+
+    def test_m3_aninhada_com_nome_do_nucleo_ou_catalogo_e_recusada(self):
+        for pasta in self.PASTAS:
+            for nome in ("security-audit", "padrao-visual", "Padrao-Visual"):
+                with self.subTest(pasta=pasta, nome=nome):
+                    self.aninhada("pacote", pasta, nome)
+                    try:
+                        self.assertIn(f"pacote/{pasta}/{nome}", self.recusa_msg(self.valido()))
+                    finally:
+                        shutil.rmtree(self.raiz / "pacote", ignore_errors=True)
+
+    def test_m3_aninhada_do_catalogo_recusada_mesmo_em_sobrescrever(self):
+        self.skill_em(".agents/skills", "padrao-visual")
+        self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))  # na raiz vale
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.aninhada("pacote", pasta, "padrao-visual")
+                try:
+                    msg = self.recusa_msg(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+                    self.assertIn(f"pacote/{pasta}/padrao-visual", msg)
+                finally:
+                    shutil.rmtree(self.raiz / "pacote", ignore_errors=True)
+
+    def test_m3_aninhada_com_name_divergente_ou_link_e_recusada(self):
+        fora = self.base / "fora-aninhada"
+        fora.mkdir()
+        (fora / "SKILL.md").write_text("---\nname: utilitario\n---\n")
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta, caso="name"):
+                self.aninhada("pacote", pasta, "utilitario", cabecalho="security-audit")
+                try:
+                    self.assertIn("pacote/", self.recusa_msg(self.valido()))
+                finally:
+                    shutil.rmtree(self.raiz / "pacote", ignore_errors=True)
+            with self.subTest(pasta=pasta, caso="link"):
+                (self.raiz / "pacote" / pasta).mkdir(parents=True)
+                (self.raiz / "pacote" / pasta / "utilitario").symlink_to(fora, target_is_directory=True)
+                try:
+                    self.assertIn("link simbólico", self.recusa_msg(self.valido()))
+                finally:
+                    shutil.rmtree(self.raiz / "pacote", ignore_errors=True)
+
+    def test_m3_aninhada_valida_aceita_sem_mudar_hash(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for pasta in self.PASTAS:
+            self.aninhada("pacote/sub", pasta, "utilitario")
+        comp = self.verificar(self.valido())
+        self.assertEqual(self.m.hash_composicao(comp), limpo)
+        self.assertNotIn("utilitario", comp["conteudos"])
+
+    def test_m3_command_com_nome_do_catalogo_recusado_na_raiz_e_aninhado(self):
+        for prefixo in ("", "pacote/"):
+            for nome in ("security-audit", "padrao-visual", "E2E-Testing"):
+                with self.subTest(prefixo=prefixo, nome=nome):
+                    arq = self.command(f"{prefixo}.claude/commands/{nome}.md")
+                    try:
+                        self.assertIn("commands", self.recusa_msg(self.valido()))
+                    finally:
+                        arq.unlink()
+
+    def test_m3_command_em_subpasta_ou_nome_livre_e_ignorado(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        self.command(".claude/commands/sub/security-audit.md")
+        self.command(".claude/commands/meu-comando.md")
+        self.command("pacote/.claude/commands/ns/padrao-visual.md")
+        self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+
+    def test_m3_link_inofensivo_continua_aceito(self):
+        # Ajustado na 2ª rodada (E1): o alvo externo agora é varrido inteiro; só link para fora sem .claude/.agents
+        # ou para dentro da árvore varrida continua aceito.
+        fora = self.base / "fora-projeto"
+        (fora / "a/b/c").mkdir(parents=True)
+        (fora / "a/b/c/x.txt").write_text("x")
+        (self.raiz / "atalho").symlink_to(fora, target_is_directory=True)
+        (self.raiz / "docs/sub").mkdir(parents=True)
+        (self.raiz / "atalho-interno").symlink_to(self.raiz / "docs", target_is_directory=True)
+        self.assertEqual(self.verificar(self.valido())["sobrescritas"], [])
+        self.assertEqual(self.cli().returncode, 0)
+
+    def test_e1_claude_fundo_em_alvo_externo_e_recusado(self):
+        # Antes "test_m3_link_de_diretorio_nao_e_seguido_na_varredura" fixava rc 0 para este caso.
+        fora = self.base / "fora-projeto"
+        (fora / "fundo/.claude/skills/security-audit").mkdir(parents=True)
+        (fora / "fundo/.claude/skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
+        (self.raiz / "atalho").symlink_to(fora, target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("atalho", msg)
+        self.assertIn("link simbólico", msg)
+
+    def test_m1_r2_alvo_fora_ou_podado_com_claude_fundo_e_recusado(self):
+        alvos = {
+            "fora": self.base / "fora-r2",
+            "node_modules": self.raiz / "node_modules/real",
+            "git": self.raiz / ".git/real",
+            "puck": self.raiz / ".puck/real",
+        }
+        for caso, alvo in alvos.items():
+            for marca in (".claude", ".agents"):
+                with self.subTest(caso=caso, marca=marca):
+                    (alvo / "sub" / marca / "skills/security-audit").mkdir(parents=True)
+                    (alvo / "sub" / marca / "skills/security-audit/SKILL.md").write_text(
+                        "---\nname: security-audit\n---\n")
+                    (self.raiz / "pkg").symlink_to(alvo, target_is_directory=True)
+                    try:
+                        msg = self.recusa_msg(self.valido())
+                        if caso != "puck":  # .puck é varrida direto (B2); a recusa cita a pasta, não o link
+                            self.assertIn("pkg", msg)
+                            self.assertIn("link simbólico", msg)
+                        self.assertEqual(self.cli().returncode, 1)
+                    finally:
+                        (self.raiz / "pkg").unlink()
+                        shutil.rmtree(alvo)
+
+    def test_m1_r2_link_quebrado_ou_em_laco_e_ignorado(self):
+        (self.raiz / "quebrado").symlink_to(self.base / "nao-existe", target_is_directory=True)
+        (self.raiz / "laco").symlink_to(self.raiz / "laco", target_is_directory=True)
+        self.verificar(self.valido())
+        self.assertEqual(self.cli().returncode, 0)
+
+    def test_m1_r2_alvo_externo_conta_no_orcamento_de_diretorios(self):
+        fora = self.base / "fora-grande"
+        for i in range(40):
+            (fora / f"d{i}").mkdir(parents=True)
+        (self.raiz / "pkg").symlink_to(fora, target_is_directory=True)
+        self.verificar(self.valido())
+        self.m.LIMITE_DIRETORIOS = 30
+        self.assertIn("limite", self.recusa_msg(self.valido()))
+
+    def test_b2_puck_da_raiz_e_varrida(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.aninhada(".puck", pasta, "security-audit")
+                try:
+                    self.assertIn(f".puck/{pasta}/security-audit", self.recusa_msg(self.valido()))
+                    self.assertEqual(self.cli().returncode, 1)
+                finally:
+                    shutil.rmtree(self.raiz / ".puck" / pasta.split("/")[0])
+        self.perfil(self.valido())  # .puck/perfil.json normal continua valendo
+        self.assertEqual(self.cli().returncode, 0)
+
+    def test_m1_link_para_pasta_com_claude_ou_agents_e_recusado(self):
+        for marca in (".claude", ".agents"):
+            for onde in ("pkg", "sub/pkg2"):
+                with self.subTest(marca=marca, onde=onde):
+                    fora = self.base / f"alvo-{marca}-{onde.replace('/', '-')}"
+                    (fora / marca / "skills/security-audit").mkdir(parents=True)
+                    (fora / marca / "skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
+                    link = self.raiz / onde
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    link.symlink_to(fora, target_is_directory=True)
+                    try:
+                        msg = self.recusa_msg(self.valido())
+                        self.assertIn("link simbólico", msg)
+                        self.assertIn(onde, msg)
+                    finally:
+                        link.unlink()
+
+    def test_m1_link_para_pasta_podada_aninhada_e_recusado(self):
+        # Q2 (2ª rodada): antes apontava para x/.puck/real, que com B2 é varrida direto; agora o alvo fica
+        # em node_modules (podado) com .claude mais fundo, o que só a checagem do M1 pega.
+        real = self.raiz / "x/node_modules/real"
+        (real / "sub/.claude/skills/security-audit").mkdir(parents=True)
+        (real / "sub/.claude/skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
+        (self.raiz / "pkg2").symlink_to(real, target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("pkg2", msg)
+        self.assertIn("link simbólico", msg)
+
+    def test_m3_pastas_podadas_nao_sao_varridas(self):
+        # Ajustado na revisão de e85104d (B1) e na 2ª rodada (B2): só .git da raiz e node_modules em todo nível.
+        for prefixo in (".git/modulo", "node_modules/pacote", "web/node_modules/pacote"):
+            with self.subTest(prefixo=prefixo):
+                self.aninhada(prefixo, ".claude/skills", "security-audit")
+                self.command(f"{prefixo}/.claude/commands/padrao-visual.md")
+                try:
+                    self.verificar(self.valido())
+                finally:
+                    shutil.rmtree(self.raiz / prefixo)
+        # controle: o mesmo em pasta comum é recusado
+        self.aninhada("web/pacote", ".claude/skills", "security-audit")
+        self.assertIn("web/pacote/", self.recusa_msg(self.valido()))
+
+    def test_b1_git_e_puck_aninhados_sao_varridos(self):
+        for prefixo in ("x/.puck", "x/.git/modulo", "a/.puck/b"):
+            with self.subTest(prefixo=prefixo):
+                self.aninhada(prefixo, ".claude/skills", "security-audit")
+                try:
+                    self.assertIn(f"{prefixo}/", self.recusa_msg(self.valido()))
+                finally:
+                    shutil.rmtree(self.raiz / prefixo.split("/")[0])
+
+    def test_m3_limites_de_varredura_expostos(self):
+        # Ajustado na revisão de e85104d (B1): 64 e recusa ao exceder, em vez de corte silencioso em 6.
+        self.assertEqual(getattr(self.m, "PROFUNDIDADE_MAXIMA", None), 64)
+        self.assertEqual(getattr(self.m, "LIMITE_DIRETORIOS", None), 20000)
+
+    def test_b1_pasta_profunda_e_vista(self):
+        # Antes "test_m3_alem_da_profundidade_nao_e_visto": o caso a/b/c/d/e/f/g do Neo dava rc 0.
+        for profundo in ("a/b/c/d/e/f/g", "/".join(f"n{i}" for i in range(10))):
+            with self.subTest(profundo=profundo):
+                self.aninhada(profundo, ".claude/skills", "security-audit")
+                try:
+                    self.assertIn(f"{profundo}/", self.recusa_msg(self.valido()))
+                finally:
+                    shutil.rmtree(self.raiz / profundo.split("/")[0])
+
+    def test_b1_alem_da_profundidade_maxima_recusa(self):
+        self.m.PROFUNDIDADE_MAXIMA = 3  # a implementação deve ler a global a cada varredura
+        (self.raiz / "a/b/c").mkdir(parents=True)  # profundidade 3: passa
+        self.verificar(self.valido())
+        (self.raiz / "a/b/c/d").mkdir()  # profundidade 4: recusa, sem corte silencioso
+        self.assertIn("profundidade", self.recusa_msg(self.valido()))
+
+    def test_l3_link_aninhado_nas_pastas_canonicas_e_recusado(self):
+        fora = self.base / "fora-canonica"
+        (fora / "vazia").mkdir(parents=True)
+        for rel in ("pacote/.claude", "pacote/.agents", "pacote/.claude/skills", "pacote/.agents/skills",
+                    "pacote/.claude/commands"):
+            with self.subTest(rel=rel):
+                link = self.raiz / rel
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(fora / "vazia", target_is_directory=True)
+                try:
+                    msg = self.recusa_msg(self.valido())
+                    self.assertIn("link simbólico", msg)
+                    self.assertIn("pacote/", msg)
+                finally:
+                    shutil.rmtree(self.raiz / "pacote")
+
+    def test_l3_recusa_de_command_tem_prefixo_commands(self):
+        for prefixo in ("", "pacote/"):
+            with self.subTest(prefixo=prefixo):
+                arq = self.command(f"{prefixo}.claude/commands/padrao-visual.md")
+                try:
+                    self.assertTrue(self.recusa_msg(self.valido()).startswith("commands: "))
+                finally:
+                    arq.unlink()
+
+    def test_m3_excesso_de_diretorios_recusa(self):
+        self.m.LIMITE_DIRETORIOS = 50  # a implementação deve ler a global a cada varredura
+        for i in range(80):
+            (self.raiz / "muitos" / f"d{i}").mkdir(parents=True)
+        self.assertIn("limite", self.recusa_msg(self.valido()))
+        r = self.cli()  # com o limite real (20 000), 80 pastas passam
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    # --- bloco 2c, D3 (L8): hash e checagens cobrem a pasta inteira da skill declarada ---
+    DECLARADAS = ((".agents/skills", "padrao-visual", "sobrescrever"), (".claude/skills", "minha-skill", "adicionar"))
+
+    def test_l8_limites_da_pasta_declarada_expostos(self):
+        self.assertEqual(getattr(self.m, "LIMITE_ARQUIVOS_SKILL", None), 256)
+        self.assertEqual(getattr(self.m, "LIMITE_TOTAL_SKILL", None), 8 * 1024 * 1024)
+
+    def test_l8_auxiliar_alterado_ou_novo_muda_o_hash(self):
+        for pasta, nome, bloco in self.DECLARADAS:
+            with self.subTest(nome=nome):
+                d = self.skill_em(pasta, nome)
+                (d / "scripts").mkdir()
+                (d / "scripts" / "x.py").write_text("print(1)\n")
+                perfil = self.valido(**{bloco: {"skills": [nome]}})
+                try:
+                    h1 = self.m.hash_composicao(self.verificar(perfil))
+                    (d / "scripts" / "x.py").write_text("print(2)\n")
+                    h2 = self.m.hash_composicao(self.verificar(perfil))
+                    self.assertNotEqual(h1, h2)
+                    (d / "scripts" / "y.py").write_text("")
+                    h3 = self.m.hash_composicao(self.verificar(perfil))
+                    self.assertNotEqual(h2, h3)
+                finally:
+                    shutil.rmtree(d)
+
+    def test_l8_link_na_pasta_declarada_e_recusado(self):
+        fora_arq = self.base / "fora.py"
+        fora_arq.write_text("x")
+        fora_dir = self.base / "fora-dir"
+        fora_dir.mkdir()
+        for pasta, nome, bloco in self.DECLARADAS:
+            for tipo in ("arquivo", "diretorio"):
+                with self.subTest(nome=nome, tipo=tipo):
+                    d = self.skill_em(pasta, nome)
+                    (d / "scripts").mkdir()
+                    if tipo == "arquivo":
+                        (d / "scripts" / "x.py").symlink_to(fora_arq)
+                    else:
+                        (d / "scripts" / "sub").symlink_to(fora_dir, target_is_directory=True)
+                    try:
+                        self.assertIn("link simbólico", self.recusa_msg(self.valido(**{bloco: {"skills": [nome]}})))
+                    finally:
+                        shutil.rmtree(d)
+
+    def test_l8_fifo_na_pasta_declarada_e_recusado_sem_travar(self):
+        d = self.skill_em(".agents/skills", "padrao-visual")
+        (d / "scripts").mkdir()
+        os.mkfifo(d / "scripts" / "cano")
+        self.perfil(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        try:
+            r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--catalogo", str(self.cat), "--raiz", str(self.raiz)],
+                               capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            self.fail("verificador travou com FIFO na pasta da skill declarada")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("perfil recusado", r.stderr)
+        self.assertIn("regular", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_l8_excesso_de_arquivos_na_pasta_declarada_e_recusado(self):
+        d = self.skill_em(".agents/skills", "padrao-visual")
+        (d / "dados").mkdir()
+        for i in range(256):  # com o SKILL.md, 257 arquivos
+            (d / "dados" / f"f{i}").write_text("")
+        self.assertRegex(self.recusa_msg(self.valido(sobrescrever={"skills": ["padrao-visual"]})), "limite|demais|256")
+        (d / "dados" / "f0").unlink()  # 256 exatos passam
+        self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+
+    def test_l8_excesso_de_bytes_na_pasta_declarada_e_recusado(self):
+        self.m.LIMITE_TOTAL_SKILL = 1000  # a implementação deve ler a global a cada verificação
+        d = self.skill_em(".agents/skills", "padrao-visual")
+        (d / "a.txt").write_text("a" * 600)
+        (d / "b.txt").write_text("b" * 600)
+        self.assertRegex(self.recusa_msg(self.valido(sobrescrever={"skills": ["padrao-visual"]})), "limite|demais")
+        (d / "b.txt").unlink()
+        self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+
+    def test_l5_oito_mb_exatos_passam_e_um_byte_a_mais_recusa(self):
+        d = self.skill_em(".agents/skills", "padrao-visual")
+        mb = 1024 * 1024
+        for i in range(7):
+            (d / f"bloco{i}.bin").write_bytes(b"\0" * mb)
+        resto = 8 * mb - 7 * mb - (d / "SKILL.md").stat().st_size
+        (d / "resto.bin").write_bytes(b"\0" * resto)
+        perfil = self.valido(sobrescrever={"skills": ["padrao-visual"]})
+        self.verificar(perfil)  # 8 MB exatos
+        (d / "extra.bin").write_bytes(b"\0")
+        self.assertRegex(self.recusa_msg(perfil), "limite")
+
+    def test_l4_link_de_segundo_nivel_na_pasta_declarada_e_recusado(self):
+        fora = self.base / "fora2.py"
+        fora.write_text("x")
+        d = self.skill_em(".agents/skills", "padrao-visual")
+        (d / "scripts/sub").mkdir(parents=True)
+        (d / "scripts/sub/x.py").symlink_to(fora)
+        msg = self.recusa_msg(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        self.assertIn("link simbólico", msg)
+        self.assertIn("scripts/sub/x.py", msg)
+
+    def test_l4_nome_nao_utf8_na_pasta_declarada_recusa_sem_traceback(self):
+        d = self.skill_em(".agents/skills", "padrao-visual")
+        try:
+            (Path(os.fsdecode(bytes(d) + b"/aux\xff.txt"))).write_text("x")
+        except (OSError, UnicodeError):
+            self.skipTest("sistema de arquivos não aceita nome não UTF-8")
+        self.perfil(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        r = self.cli("--composicao")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("perfil recusado", r.stderr)
+        self.assertIn("UTF-8", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

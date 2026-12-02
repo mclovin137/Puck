@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -102,6 +103,89 @@ class AplicarTemplateTests(unittest.TestCase):
             self.aplicar(tmp)
             r = subprocess.run(["bash", str(Path(tmp) / "scripts/ci/security-review.sh")], capture_output=True)
             self.assertEqual(r.returncode, 1)
+
+
+class LinkSimbolicoNoDestinoTests(unittest.TestCase):
+    """v1.9.0 bloco 2c, D4 (#101): componente link entre o destino e o alvo recusa a execução inteira."""
+
+    def executar(self, destino):
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), str(destino), "--templates", str(ROOT / "agents/templates"),
+                               "--versao", "v0.0.1"], capture_output=True, text=True)
+
+    def test_pasta_intermediaria_link_para_fora_e_recusada_sem_escrever(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destino, fora = Path(tmp) / "projeto", Path(tmp) / "fora"
+            destino.mkdir()
+            fora.mkdir()
+            (destino / "docs").symlink_to(fora, target_is_directory=True)
+            r = self.executar(destino)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertIn("link simbólico", r.stderr)
+            self.assertEqual(list(fora.iterdir()), [])
+            self.assertEqual(sorted(p.name for p in destino.iterdir()), ["docs"])  # nem .puck/versao
+
+    def test_q1_link_em_segundo_nivel_e_recusado_sem_escrever(self):
+        # `.github` real com `workflows` link: o template grava em .github/workflows/*.yml.
+        with tempfile.TemporaryDirectory() as tmp:
+            destino, fora = Path(tmp) / "projeto", Path(tmp) / "fora"
+            destino.mkdir()
+            fora.mkdir()
+            (destino / ".github").mkdir()
+            (destino / ".github/workflows").symlink_to(fora, target_is_directory=True)
+            r = self.executar(destino)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertIn("link simbólico", r.stderr)
+            self.assertIn(".github/workflows", r.stderr)
+            self.assertEqual(list(fora.iterdir()), [])
+            self.assertEqual(sorted(p.name for p in destino.iterdir()), [".github"])
+            self.assertEqual([p.name for p in (destino / ".github").iterdir()], ["workflows"])
+
+    def test_gitignore_link_e_recusado_sem_escrever_no_alvo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destino, fora = Path(tmp) / "projeto", Path(tmp) / "fora"
+            destino.mkdir()
+            fora.mkdir()
+            alvo = fora / "alvo.txt"
+            alvo.write_text("original\n")
+            (destino / ".gitignore").symlink_to(alvo)
+            r = self.executar(destino)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertIn("link simbólico", r.stderr)
+            self.assertEqual(alvo.read_text(), "original\n")
+            self.assertEqual(sorted(p.name for p in destino.iterdir()), [".gitignore"])
+
+    def test_l5_gitignore_nao_regular_recusado_antes_de_copiar(self):
+        for tipo in ("diretorio", "fifo"):
+            with self.subTest(tipo=tipo), tempfile.TemporaryDirectory() as tmp:
+                destino = Path(tmp) / "projeto"
+                destino.mkdir()
+                if tipo == "diretorio":
+                    (destino / ".gitignore").mkdir()
+                else:
+                    os.mkfifo(destino / ".gitignore")
+                try:
+                    r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(destino), "--templates",
+                                        str(ROOT / "agents/templates"), "--versao", "v0.0.1"],
+                                       capture_output=True, text=True, timeout=30)
+                except subprocess.TimeoutExpired:
+                    self.fail("instalador travou com .gitignore FIFO")
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+                self.assertIn("regular", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertEqual(sorted(p.name for p in destino.iterdir()), [".gitignore"])
+
+    def test_l5_copia_nao_segue_link_criado_no_alvo(self):
+        # O_CREAT|O_EXCL|O_NOFOLLOW: alvo que vire link entre a checagem e a cópia não é seguido.
+        aplicador_mod = carregar(SCRIPT, "aplicar_template_l5")
+        with tempfile.TemporaryDirectory() as tmp:
+            origem, fora = Path(tmp) / "origem.txt", Path(tmp) / "fora.txt"
+            origem.write_text("novo\n")
+            fora.write_text("intacto\n")
+            alvo = Path(tmp) / "alvo.txt"
+            alvo.symlink_to(fora)
+            with self.assertRaises(OSError):
+                aplicador_mod._copiar(origem, alvo)
+            self.assertEqual(fora.read_text(), "intacto\n")
 
 
 class GatilhosDeCiTests(unittest.TestCase):
