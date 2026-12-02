@@ -189,6 +189,7 @@ def _ler_skill(arq: Path, item: str) -> bytes:
 
 NOME_PRIMEIRA = re.compile(r"^name:[ \t]+(\S.*?)[ \t]*$")
 CHAVE_NAME = re.compile(r"^[ \t]*(?:[?\-][ \t]+)?[{\[]?[ \t]*[\"']?name[\"']?[ \t]*(?::|$)")
+CHAVE_TOPO = re.compile(r"^([a-z][a-z0-9_-]*):(?:[ \t]|$)")
 QUEBRAS_NAO_LF = ("\r", "\x85", "\u2028", "\u2029")
 
 
@@ -213,8 +214,19 @@ def _nome_cabecalho(bruto: bytes, item: str) -> str:
     primeira = NOME_PRIMEIRA.match(cabecalho[0]) if cabecalho else None
     if not primeira:
         raise PerfilInvalido(f"skills: {item}: cabeçalho sem `name` como primeira linha, na forma `name: {item}`")
-    if any(CHAVE_NAME.match(linha) for linha in cabecalho[1:]):
-        raise PerfilInvalido(f"skills: {item}: cabeçalho com `name` repetido")
+    if any(linha.startswith("\t") for linha in cabecalho):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com linha iniciada por tab")
+    chaves: list[str] = []
+    for linha in cabecalho:
+        if not linha or linha[0] in " #":
+            continue
+        topo = CHAVE_TOPO.match(linha)
+        if not topo:
+            raise PerfilInvalido(
+                f"skills: {item}: cabeçalho com linha de topo fora da forma `chave: valor` (tag, âncora, aspas, `?`, alias)")
+        chaves.append(topo.group(1))
+    if len(chaves) != len(set(chaves)) or any(CHAVE_NAME.match(linha) for linha in cabecalho[1:]):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com `name` repetido ou outra chave de topo duplicada")
     nome = primeira.group(1)
     if nome[0] in "|>" or (nome[0] in "\"'" and (len(nome) < 2 or nome[-1] != nome[0])):
         raise PerfilInvalido(f"skills: {item}: valor de `name` vazio, de bloco ou com aspas sem fechar")

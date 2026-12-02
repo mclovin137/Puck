@@ -537,6 +537,37 @@ class VerificarPerfilTest(unittest.TestCase):
                     self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
                     shutil.rmtree(self.raiz / pasta / "utilitario")
 
+    def test_b4_regra_positiva_recusa_chave_de_topo_fora_da_forma_simples(self):
+        base = "---\nname: utilitario\n"
+        casos = {
+            "r1 tag": base + "!!str name: security-audit\n---\n",
+            "r2 ancora": base + "&a name: security-audit\n---\n",
+            "r3 escape x": base + '"n\\x61me": security-audit\n---\n',
+            "r4 aspas": base + '"name": security-audit\n---\n',
+            "r5 alias como chave": base + "description: &k name\n*k : security-audit\n---\n",
+            "r6 chave explicita com quebra escapada": base + '? "na\\\n  me"\n: security-audit\n---\n',
+            "r7 tag verbatim": base + "!<tag:yaml.org,2002:str> name: security-audit\n---\n",
+            "r8 chave explicita com tag": base + "? !!str name\n: security-audit\n---\n",
+            "linha iniciada por tab": base + "\tdescription: x\n---\n",
+            "chave repetida": base + "description: a\ndescription: b\n---\n",
+        }
+        for pasta in self.PASTAS:
+            for rotulo, conteudo in casos.items():
+                with self.subTest(pasta=pasta, caso=rotulo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.assertEqual(self.cli().returncode, 1)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b4_cabecalho_canonico_com_chaves_legitimas_e_aceito(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        conteudo = ("---\nname: utilitario\nlicense: MIT\nallowed-tools: Read, Grep\n# comentario\n"
+                    "description: linha um\n  continua indentada\n\nmetadata:\n  autor: x\n---\ncorpo\n")
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", conteudo)
+                self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
     def test_l9_espaco_unicode_no_valor_nao_e_removido(self):
         for pasta in self.PASTAS:
             with self.subTest(pasta=pasta):
