@@ -187,11 +187,17 @@ def _ler_skill(arq: Path, item: str) -> bytes:
     return bruto
 
 
-NOME_CABECALHO = re.compile(r"^name:\s*(.+?)\s*$")
+NOME_PRIMEIRA = re.compile(r"^name:[ \t]+(\S.*?)[ \t]*$")
+CHAVE_NAME = re.compile(r"^[ \t]*(?:[?\-][ \t]+)?[{\[]?[ \t]*[\"']?name[\"']?[ \t]*(?::|$)")
+QUEBRAS_NAO_LF = ("\r", "\x85", "\u2028", "\u2029")
 
 
 def _nome_cabecalho(bruto: bytes, item: str) -> str:
-    """`name` do cabeçalho do SKILL.md (UTF-8 estrito, BOM aceito, sem biblioteca YAML)."""
+    """`name` do cabeçalho do SKILL.md (UTF-8 estrito, BOM aceito, sem biblioteca YAML).
+
+    Forma estrita: o verificador e o parser YAML do runtime precisam ler o mesmo `name`, então
+    qualquer forma que os faça divergir é recusada (quebra de linha não-LF, fechamento não canônico,
+    `name` fora da primeira linha, chave `name` repetida em forma não canônica, valor aberto)."""
     try:
         texto = bruto.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -200,13 +206,19 @@ def _nome_cabecalho(bruto: bytes, item: str) -> str:
     if linhas[0] != "---" or "---" not in linhas[1:]:
         raise PerfilInvalido(f"skills: {item}: SKILL.md sem cabeçalho `---` (adicione `name: {item}`)")
     cabecalho = linhas[1 : linhas.index("---", 1)]
-    nomes = [m.group(1) for linha in cabecalho if (m := NOME_CABECALHO.match(linha))]
-    if not nomes:
-        raise PerfilInvalido(f"skills: {item}: cabeçalho sem `name` (adicione `name: {item}`)")
-    if len(nomes) > 1:
+    if any(q in linha for linha in cabecalho for q in QUEBRAS_NAO_LF):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com quebra de linha não-LF (CR isolado, NEL, LS ou PS)")
+    if any(linha.startswith(("---", "...")) for linha in cabecalho):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com marcador de documento YAML (`---` não canônico ou `...`)")
+    primeira = NOME_PRIMEIRA.match(cabecalho[0]) if cabecalho else None
+    if not primeira:
+        raise PerfilInvalido(f"skills: {item}: cabeçalho sem `name` como primeira linha, na forma `name: {item}`")
+    if any(CHAVE_NAME.match(linha) for linha in cabecalho[1:]):
         raise PerfilInvalido(f"skills: {item}: cabeçalho com `name` repetido")
-    nome = nomes[0]
-    if len(nome) >= 2 and nome[0] == nome[-1] and nome[0] in "\"'":
+    nome = primeira.group(1)
+    if nome[0] in "|>" or (nome[0] in "\"'" and (len(nome) < 2 or nome[-1] != nome[0])):
+        raise PerfilInvalido(f"skills: {item}: valor de `name` vazio, de bloco ou com aspas sem fechar")
+    if nome[0] in "\"'":
         nome = nome[1:-1]
     return nome
 

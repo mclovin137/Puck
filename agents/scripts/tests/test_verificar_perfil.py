@@ -486,6 +486,64 @@ class VerificarPerfilTest(unittest.TestCase):
                     self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
                     shutil.rmtree(self.raiz / pasta / "foo")
 
+    # --- B3/L9 (rodada 3 do Neo): forma estrita do cabeçalho, sem divergência com o parser YAML ---
+    ISCA = 'description: "a\nname: utilitario\n  b"\n'
+
+    def test_b3_formas_divergentes_do_cabecalho_sao_recusadas(self):
+        casos = {
+            "p10 chave entre aspas": f"---\n{self.ISCA}\"name\": security-audit\n---\n",
+            "chave entre aspas simples": "---\nname: utilitario\n'name': security-audit\n---\n",
+            "p11 espaço antes de dois-pontos": "---\nname: utilitario\nname : security-audit\n---\n",
+            "p11 indentada": "---\nname: utilitario\n  name: security-audit\n---\n",
+            "chave complexa": "---\nname: utilitario\n? name\n: security-audit\n---\n",
+            "p12 valor na linha seguinte": "---\nname:\n  security-audit\n---\n",
+            "name vazio": "---\nname:\ndescription: x\n---\n",
+            "p13 fechamento com espaço": "---\nname: utilitario\n--- \nname: security-audit\n---\n",
+            "reticências": "---\nname: utilitario\n...\nname: security-audit\n---\n",
+            "p7 CR isolado": "---\nname: utilitario\ndescription: x\rname: security-audit\n---\n",
+            "p8 NEL": "---\nname: utilitario\ndescription: x\u0085name: security-audit\n---\n",
+            "p9 LS": "---\nname: utilitario\ndescription: x\u2028name: security-audit\n---\n",
+            "PS": "---\nname: utilitario\ndescription: x\u2029name: security-audit\n---\n",
+            "name fora da primeira linha": "---\ndescription: x\nname: utilitario\n---\n",
+            "aspas sem fechar": "---\nname: \"utilitario\ndescription: x\n---\n",
+            "indicador de bloco": "---\nname: |\n  utilitario\n---\n",
+            "indicador dobrado": "---\nname: >\n  utilitario\n---\n",
+            "name com isca em string": f"---\nname: utilitario\n{self.ISCA}\"name\": x\n---\n",
+        }
+        for pasta in self.PASTAS:
+            for rotulo, conteudo in casos.items():
+                with self.subTest(pasta=pasta, caso=rotulo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.assertEqual(self.cli().returncode, 1)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b3_p10_com_name_do_nucleo_na_primeira_linha_e_recusado(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", f"---\n{self.ISCA}\"name\": security-audit\n---\n")
+                self.assertEqual(self.cli().returncode, 1)
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b3_formas_canonicas_continuam_aceitas(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for conteudo in ("---\nname: utilitario\ndescription: x\n---\ncorpo\rcom CR\n",
+                         "---\r\nname: utilitario\r\ndescription: x\r\n---\r\n",
+                         b"\xef\xbb\xbf---\nname: utilitario\n---\n",
+                         '---\nname: "utilitario"\n---\n', "---\nname: 'utilitario'\n---\n",
+                         "---\nname: utilitario\nmeta:\n  nome: x\ndescription: fala do name: aqui\n---\n"):
+            for pasta in self.PASTAS:
+                with self.subTest(pasta=pasta, conteudo=conteudo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_l9_espaco_unicode_no_valor_nao_e_removido(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", "---\nname: utilitario\u3000\n---\n")
+                self.assertEqual(self.cli().returncode, 1)
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
     def test_b2_pasta_sem_skill_md_e_ignorada_se_nao_declarada(self):
         limpo = self.m.hash_composicao(self.verificar(self.valido()))
         for pasta in self.PASTAS:
