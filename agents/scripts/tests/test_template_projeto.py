@@ -136,6 +136,39 @@ class LinkSimbolicoNoDestinoTests(unittest.TestCase):
             self.assertEqual(alvo.read_text(), "original\n")
             self.assertEqual(sorted(p.name for p in destino.iterdir()), [".gitignore"])
 
+    def test_l5_gitignore_nao_regular_recusado_antes_de_copiar(self):
+        for tipo in ("diretorio", "fifo"):
+            with self.subTest(tipo=tipo), tempfile.TemporaryDirectory() as tmp:
+                destino = Path(tmp) / "projeto"
+                destino.mkdir()
+                if tipo == "diretorio":
+                    (destino / ".gitignore").mkdir()
+                else:
+                    os.mkfifo(destino / ".gitignore")
+                try:
+                    r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(destino), "--templates",
+                                        str(ROOT / "agents/templates"), "--versao", "v0.0.1"],
+                                       capture_output=True, text=True, timeout=30)
+                except subprocess.TimeoutExpired:
+                    self.fail("instalador travou com .gitignore FIFO")
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+                self.assertIn("regular", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertEqual(sorted(p.name for p in destino.iterdir()), [".gitignore"])
+
+    def test_l5_copia_nao_segue_link_criado_no_alvo(self):
+        # O_CREAT|O_EXCL|O_NOFOLLOW: alvo que vire link entre a checagem e a cópia não é seguido.
+        aplicador_mod = carregar(SCRIPT, "aplicar_template_l5")
+        with tempfile.TemporaryDirectory() as tmp:
+            origem, fora = Path(tmp) / "origem.txt", Path(tmp) / "fora.txt"
+            origem.write_text("novo\n")
+            fora.write_text("intacto\n")
+            alvo = Path(tmp) / "alvo.txt"
+            alvo.symlink_to(fora)
+            with self.assertRaises(OSError):
+                aplicador_mod._copiar(origem, alvo)
+            self.assertEqual(fora.read_text(), "intacto\n")
+
 
 class GatilhosDeCiTests(unittest.TestCase):
     def test_ci_completa_so_no_pr_de_versao_e_rapida_em_dev(self):

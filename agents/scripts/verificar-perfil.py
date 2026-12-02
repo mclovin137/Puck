@@ -155,11 +155,12 @@ def _bloco(perfil: dict, nome: str, permitidas: tuple[str, ...], padrao: re.Patt
 PASTAS_SKILL = (".agents/skills", ".claude/skills")
 LIMITE_SKILL = 1024 * 1024
 # Lidas a cada chamada (nunca como valor padrão de argumento), para os testes poderem reduzi-las.
-PROFUNDIDADE_MAXIMA = 6            # profundidade da pasta que contém `.claude`/`.agents` (raiz = 0)
+PROFUNDIDADE_MAXIMA = 64           # profundidade de pasta na varredura (raiz = 0); além dela, recusa
 LIMITE_DIRETORIOS = 20000          # diretórios visitados na varredura do projeto (L12)
 LIMITE_ARQUIVOS_SKILL = 256        # arquivos regulares na pasta de uma skill declarada
 LIMITE_TOTAL_SKILL = 8 * 1024 * 1024
-PODADAS = frozenset({".git", "node_modules", ".puck"})
+PODADAS = frozenset({"node_modules"})          # em qualquer nível (fronteira do gerenciador de pacotes)
+PODADAS_RAIZ = frozenset({".git", ".puck"})    # só na raiz do projeto
 
 
 def _pasta_skills(raiz: Path, pasta: str, rotulo: str | None = None) -> Path | None:
@@ -328,6 +329,10 @@ def _hash_pasta_skill(pasta: Path, item: str) -> str:
             caminho = Path(entrada.path)
             rel = caminho.relative_to(pasta).as_posix()
             try:
+                rel.encode("utf-8")
+            except UnicodeEncodeError:
+                raise PerfilInvalido(f"skills: {item}: pasta com nome de arquivo que não é UTF-8 válido") from None
+            try:
                 modo = os.lstat(caminho).st_mode
             except OSError:
                 raise PerfilInvalido(f"skills: {item}: {rel} ilegível") from None
@@ -382,10 +387,11 @@ def _checar_commands(dir_commands: Path, rotulo: str, catalogo: dict) -> None:
 
 
 def _varrer_projeto(raiz: Path, catalogo: dict) -> None:
-    """Varredura do projeto (M3): os.walk sem seguir links, podando .git, node_modules e .puck, até
-    PROFUNDIDADE_MAXIMA e LIMITE_DIRETORIOS (excesso recusa: L12). Checa `.claude/skills` e `.agents/skills`
-    aninhados (mesma identidade da raiz, sem isenção de sobrescrever, fora do hash) e `.claude/commands`
-    da raiz e aninhados."""
+    """Varredura do projeto (M3): os.walk sem seguir links. Poda `.git` e `.puck` só na raiz e
+    `node_modules` em qualquer nível. Não corta em silêncio: pasta além de PROFUNDIDADE_MAXIMA ou mais de
+    LIMITE_DIRETORIOS diretórios recusa (L12). Link de diretório cujo alvo tem `.claude` ou `.agents` é
+    recusado (M1). Checa `.claude/skills` e `.agents/skills` aninhados (mesma identidade da raiz, sem
+    isenção de sobrescrever, fora do hash) e `.claude/commands` da raiz e aninhados."""
     profundidade_maxima, limite = PROFUNDIDADE_MAXIMA, LIMITE_DIRETORIOS
     visitados = 0
     if not raiz.is_dir():
@@ -401,10 +407,20 @@ def _varrer_projeto(raiz: Path, catalogo: dict) -> None:
         base = Path(dirpath)
         rel = base.relative_to(raiz)
         profundidade = len(rel.parts)
-        dirnames[:] = sorted(d for d in dirnames if d not in PODADAS)
-        if profundidade >= profundidade_maxima:
-            dirnames[:] = []
+        if profundidade > profundidade_maxima:
+            raise PerfilInvalido(
+                f"varredura: projeto excede o limite de profundidade {profundidade_maxima} (L12)")
+        podadas = PODADAS_RAIZ | PODADAS if profundidade == 0 else PODADAS
+        dirnames[:] = sorted(d for d in dirnames if d not in podadas)
         prefixo = "" if profundidade == 0 else rel.as_posix() + "/"
+        for nome in dirnames:
+            filho = base / nome
+            try:
+                if filho.is_symlink() and any(os.path.exists(filho / marca) for marca in (".claude", ".agents")):
+                    raise PerfilInvalido(
+                        f"varredura: {prefixo}{nome} é link simbólico para pasta com .claude ou .agents")
+            except OSError:
+                raise PerfilInvalido(f"varredura: {prefixo}{nome} ilegível") from None
         if profundidade > 0:
             for pasta in PASTAS_SKILL:
                 rotulo = prefixo + pasta

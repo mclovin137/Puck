@@ -19,7 +19,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -138,8 +138,40 @@ def conferir_caminhos(destino: Path, rels: list[str]) -> None:
             pai = pai.parent
         if not pai.resolve().is_relative_to(base):
             raise SystemExit(f"{rel}: pasta fora do destino: recusado, nada foi escrito")
-    if (destino / ".gitignore").is_symlink():
+    gitignore = destino / ".gitignore"
+    if gitignore.is_symlink():
         raise SystemExit(".gitignore é link simbólico: recusado, nada foi escrito")
+    if os.path.lexists(gitignore) and not stat.S_ISREG(os.lstat(gitignore).st_mode):
+        raise SystemExit(".gitignore não é arquivo regular: recusado, nada foi escrito")
+
+
+SEM_SEGUIR = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+
+def _abrir_regular(caminho: Path, flags: int, modo: int = 0o644) -> int:
+    """Abre sem seguir link e sem travar em FIFO; confere por fstat que é arquivo regular."""
+    fd = os.open(caminho, flags | SEM_SEGUIR, modo)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise SystemExit(f"{caminho.name} não é arquivo regular: recusado")
+    return fd
+
+
+def _copiar(origem: Path, alvo: Path) -> None:
+    """Cria o alvo com O_CREAT|O_EXCL|O_NOFOLLOW (nunca segue link nem sobrescreve) e o modo da origem."""
+    modo = stat.S_IMODE(os.stat(origem).st_mode)
+    dados = origem.read_bytes()
+    fd = _abrir_regular(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, modo)
+    with os.fdopen(fd, "wb") as fh:
+        os.fchmod(fh.fileno(), modo)
+        fh.write(dados)
+
+
+def _ler_gitignore(caminho: Path) -> str | None:
+    if not os.path.lexists(caminho):
+        return None
+    with os.fdopen(_abrir_regular(caminho, os.O_RDONLY), "rb") as fh:
+        return fh.read().decode("utf-8")
 
 
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False) -> dict:
@@ -158,16 +190,18 @@ def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, co
         rel["criados"].append(alvo_rel)
         if not dry_run:
             alvo.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(origem, alvo)
+            _copiar(origem, alvo)
     gitignore = destino / ".gitignore"
-    existentes = set(gitignore.read_text(encoding="utf-8").splitlines()) if gitignore.is_file() else set()
+    atual = _ler_gitignore(gitignore)
+    existentes = set(atual.splitlines()) if atual is not None else set()
     novas = [l for l in (templates / "projeto/gitignore.append").read_text(encoding="utf-8").splitlines()
              if l.strip() and l not in existentes]
     rel["gitignore_acrescentadas"] = [l for l in novas if not l.startswith("#")]
     if novas and rel["gitignore_acrescentadas"] and not dry_run:
-        prefixo = "" if not existentes or gitignore.read_text(encoding="utf-8").endswith("\n") else "\n"
-        with gitignore.open("a", encoding="utf-8") as fh:
-            fh.write(prefixo + "\n".join(novas) + "\n")
+        prefixo = "" if not existentes or atual.endswith("\n") else "\n"
+        fd = _abrir_regular(gitignore, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write((prefixo + "\n".join(novas) + "\n").encode("utf-8"))
     return rel
 
 
