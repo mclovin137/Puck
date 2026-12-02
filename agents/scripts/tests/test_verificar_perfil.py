@@ -978,6 +978,20 @@ class VerificarPerfilTest(unittest.TestCase):
         self.assertIn("elo", msg)
         self.assertIn("fora da raiz", msg)
 
+    def test_s1_m1_residual_link_dentro_de_alvo_podado_e_recusado(self):
+        # caso 5 do Yoda: reprodução exata do M1 residual da issue #106. O alvo podado é varrido sem seguir
+        # links; o link node_modules/a/sub -> ../b dentro dele recusa.
+        nm = self.raiz / "node_modules"
+        (nm / "a").mkdir(parents=True)
+        (nm / "a/sub").symlink_to("../b", target_is_directory=True)
+        (nm / "b/.claude/skills/security-audit").mkdir(parents=True)
+        (nm / "b/.claude/skills/security-audit/SKILL.md").write_text("---\nname: security-audit\n---\n")
+        (self.raiz / "pkg").symlink_to("node_modules/a", target_is_directory=True)
+        msg = self.recusa_msg(self.valido())
+        self.assertIn("pkg", msg)
+        self.assertIn("link simbólico", msg)
+        self.assertEqual(self.cli().returncode, 1)
+
     def test_s1_link_para_node_modules_limpo_e_aceito(self):
         # caso 6 do Yoda
         (self.raiz / "node_modules/a/lib").mkdir(parents=True)
