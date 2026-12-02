@@ -85,15 +85,10 @@ jobs:
     needs: [code-review, security-review, test-review, architecture-review]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Exigir todos os checks
         env:
-          CODE: ${{ needs.code-review.result }}
-          SECURITY: ${{ needs.security-review.result }}
-          TEST: ${{ needs.test-review.result }}
-          ARCHITECTURE: ${{ needs.architecture-review.result }}
-        run: |
-          printf 'code-review=%s security-review=%s test-review=%s architecture-review=%s\n' "$CODE" "$SECURITY" "$TEST" "$ARCHITECTURE"
-          test "$CODE" = success
-          test "$SECURITY" = success
-          test "$TEST" = success
-          test "$ARCHITECTURE" = success
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci/verificar-gate.py code-review security-review test-review architecture-review
