@@ -3,7 +3,7 @@
 
 Uso: verificar-perfil.py [--raiz DIR] [--perfil ARQ] [--catalogo DIR] [--composicao]
 
-O perfil só desliga itens do catálogo ou adiciona skills locais do projeto; o núcleo protegido
+O perfil só desliga itens do catálogo ou adiciona ou sobrescreve skills locais do projeto (`.agents/skills/` ou `.claude/skills/`); o núcleo protegido
 (`perfil/nucleo-protegido.json`) não pode ser desligado. Perfil ausente equivale a perfil vazio.
 Somente leitura: não executa nada do projeto e não escreve arquivos.
 Saída: 0 válido, 1 perfil recusado, 2 erro de uso ou catálogo/núcleo malformado.
@@ -53,7 +53,9 @@ def _decodificar(texto: str, erro: type[Exception], rotulo: str) -> object:
 def _ler(caminho: Path, erro: type[Exception], rotulo: str) -> object:
     """Lê JSON sem seguir link simbólico, com limite de tamanho e uma só abertura."""
     try:
-        fd = os.open(caminho, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        if not stat.S_ISREG(os.lstat(caminho).st_mode):
+            raise erro(f"{rotulo}: não é arquivo regular")
+        fd = os.open(caminho, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     except OSError:
         raise erro(f"{rotulo}: ilegível ou link simbólico") from None
     if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -150,24 +152,148 @@ def _bloco(perfil: dict, nome: str, permitidas: tuple[str, ...], padrao: re.Patt
     return {c: _lista(bloco[c], f"{nome}.{c}", padrao) for c in bloco}
 
 
-def _confinado(raiz: Path, item: str) -> Path:
-    """Pasta da skill local, sem link simbólico em nenhum componente abaixo da raiz."""
+PASTAS_SKILL = (".agents/skills", ".claude/skills")
+LIMITE_SKILL = 1024 * 1024
+
+
+def _pasta_skills(raiz: Path, pasta: str) -> Path | None:
+    """Pasta de skills do projeto (None se ausente); recusa link simbólico em qualquer componente."""
     atual = raiz
-    for parte in ("agents", "skills", item):
+    for parte in pasta.split("/"):
         atual = atual / parte
         if atual.is_symlink():
-            raise PerfilInvalido(f"skills: {item} passa por link simbólico")
+            raise PerfilInvalido(f"skills: {pasta} passa por link simbólico")
+    if not atual.exists():
+        return None
+    if not atual.is_dir():
+        raise PerfilInvalido(f"skills: {pasta} não é diretório")
     return atual
+
+
+def _ler_skill(arq: Path, item: str) -> bytes:
+    """Bytes do SKILL.md sem seguir link e sem abrir FIFO; recusa não regular ou grande demais."""
+    try:
+        if not stat.S_ISREG(os.lstat(arq).st_mode):
+            raise PerfilInvalido(f"skills: {item}: SKILL.md não é arquivo regular")
+        fd = os.open(arq, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md ilegível ou link simbólico") from None
+    with os.fdopen(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise PerfilInvalido(f"skills: {item}: SKILL.md não é arquivo regular")
+        bruto = f.read(LIMITE_SKILL + 1)
+    if len(bruto) > LIMITE_SKILL:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md grande demais (limite 1 MB)")
+    return bruto
+
+
+NOME_PRIMEIRA = re.compile(r"^name:[ \t]+(\S.*?)[ \t]*$")
+CHAVE_NAME = re.compile(r"^[ \t]*(?:[?\-][ \t]+)?[{\[]?[ \t]*[\"']?name[\"']?[ \t]*(?::|$)")
+CHAVE_TOPO = re.compile(r"^([a-z][a-z0-9_-]*):(?:[ \t]|$)")
+QUEBRAS_NAO_LF = ("\r", "\x85", "\u2028", "\u2029")
+
+
+def _nome_cabecalho(bruto: bytes, item: str) -> str:
+    """`name` do cabeçalho do SKILL.md (UTF-8 estrito, BOM aceito, sem biblioteca YAML).
+
+    Forma estrita: o verificador e o parser YAML do runtime precisam ler o mesmo `name`, então
+    qualquer forma que os faça divergir é recusada (quebra de linha não-LF, fechamento não canônico,
+    `name` fora da primeira linha, chave `name` repetida em forma não canônica, valor aberto)."""
+    try:
+        texto = bruto.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md não é UTF-8 válido") from None
+    linhas = texto.replace("\r\n", "\n").split("\n")
+    if linhas[0] != "---" or "---" not in linhas[1:]:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md sem cabeçalho `---` (adicione `name: {item}`)")
+    cabecalho = linhas[1 : linhas.index("---", 1)]
+    if any(q in linha for linha in cabecalho for q in QUEBRAS_NAO_LF):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com quebra de linha não-LF (CR isolado, NEL, LS ou PS)")
+    if any(linha.startswith(("---", "...")) for linha in cabecalho):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com marcador de documento YAML (`---` não canônico ou `...`)")
+    primeira = NOME_PRIMEIRA.match(cabecalho[0]) if cabecalho else None
+    if not primeira:
+        raise PerfilInvalido(f"skills: {item}: cabeçalho sem `name` como primeira linha, na forma `name: {item}`")
+    if any(linha.startswith("\t") for linha in cabecalho):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com linha iniciada por tab")
+    chaves: list[str] = []
+    for linha in cabecalho:
+        if not linha or linha[0] in " #":
+            continue
+        topo = CHAVE_TOPO.match(linha)
+        if not topo:
+            raise PerfilInvalido(
+                f"skills: {item}: cabeçalho com linha de topo fora da forma `chave: valor` (tag, âncora, aspas, `?`, alias)")
+        chaves.append(topo.group(1))
+    if len(chaves) != len(set(chaves)) or any(CHAVE_NAME.match(linha) for linha in cabecalho[1:]):
+        raise PerfilInvalido(f"skills: {item}: cabeçalho com `name` repetido ou outra chave de topo duplicada")
+    nome = primeira.group(1)
+    if nome[0] in "|>" or (nome[0] in "\"'" and (len(nome) < 2 or nome[-1] != nome[0])):
+        raise PerfilInvalido(f"skills: {item}: valor de `name` vazio, de bloco ou com aspas sem fechar")
+    if nome[0] in "\"'":
+        nome = nome[1:-1]
+    return nome
+
+
+def _varrer_skills(raiz: Path, catalogo: dict, sobre: set[str], locais: set[str]) -> dict[str, dict[str, str]]:
+    """Percorre as pastas canônicas do projeto. Toda subpasta (declarada ou não) passa por: link
+    simbólico, núcleo, colisão com o catálogo (casefold), nome da pasta válido e `name` do cabeçalho
+    do SKILL.md igual ao da pasta. Devolve {id declarado: {pasta: hash do SKILL.md}}."""
+    nucleo = {s.casefold() for s in catalogo["nucleo"]["skills"]}
+    existentes = {s.casefold() for s in catalogo["skills"]}
+    conteudos: dict[str, dict[str, str]] = {}
+    for pasta in PASTAS_SKILL:
+        dir_skills = _pasta_skills(raiz, pasta)
+        if dir_skills is None:
+            continue
+        try:
+            entradas = sorted(dir_skills.iterdir(), key=lambda e: e.name)
+        except OSError:
+            raise PerfilInvalido(f"skills: {pasta} ilegível") from None
+        for entrada in entradas:
+            try:
+                if entrada.is_symlink():
+                    raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é link simbólico")
+                if not entrada.is_dir():
+                    continue
+            except OSError:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} ilegível") from None
+            chave = entrada.name.casefold()
+            if chave in nucleo:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é skill do núcleo protegido e não pode ser trocada")
+            if chave in existentes and entrada.name not in sobre:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} colide com o catálogo e não está em sobrescrever")
+            if not ID_SKILL_LOCAL.fullmatch(entrada.name):
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} tem nome fora de [a-z0-9-]")
+            arq = entrada / "SKILL.md"
+            try:
+                os.lstat(arq)
+            except FileNotFoundError:
+                continue
+            except OSError:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} ilegível") from None
+            if arq.is_symlink():
+                raise PerfilInvalido(f"skills: {entrada.name} passa por link simbólico")
+            bruto = _ler_skill(arq, entrada.name)
+            nome = _nome_cabecalho(bruto, entrada.name)
+            if nome != entrada.name:
+                raise PerfilInvalido(
+                    f"skills: {pasta}/{entrada.name}: `name: {nome}` difere do nome da pasta (use `name: {entrada.name}`)"
+                )
+            if entrada.name in sobre or entrada.name in locais:
+                conteudos.setdefault(entrada.name, {})[pasta] = hashlib.sha256(bruto).hexdigest()
+    return conteudos
 
 
 def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
     if type(perfil.get("versao_esquema")) is not int or perfil["versao_esquema"] != 1:
         raise PerfilInvalido("versao_esquema deve ser 1")
-    extras = set(perfil) - {"versao_esquema", "desligar", "adicionar"}
+    extras = set(perfil) - {"versao_esquema", "desligar", "adicionar", "sobrescrever"}
     if extras:
         raise PerfilInvalido(f"chave não permitida {sorted(extras)[0]!r}")
     desligar = _bloco(perfil, "desligar", CATEGORIAS)
     adicionar = _bloco(perfil, "adicionar", ("skills",), ID_SKILL_LOCAL)
+    sobrescrever = _bloco(perfil, "sobrescrever", ("skills",), ID_SKILL_LOCAL)
     for categoria, itens in desligar.items():
         for item in itens:
             if item in catalogo["nucleo"][categoria]:
@@ -175,23 +301,33 @@ def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
             if item not in catalogo[categoria]:
                 raise PerfilInvalido(f"{categoria}: {item} desconhecido no catálogo")
     existentes = {s.casefold() for s in catalogo["skills"]}
-    locais = []
-    for item in adicionar.get("skills", []):
+    locais_decl = adicionar.get("skills", [])
+    sobre_decl = sobrescrever.get("skills", [])
+    for item in locais_decl:
         if item.casefold() in existentes:
             raise PerfilInvalido(f"skills: {item} já existe no catálogo")
-        pasta = _confinado(raiz, item)
-        if (pasta / "SKILL.md").is_symlink():
-            raise PerfilInvalido(f"skills: {item} passa por link simbólico")
-        if not (pasta / "SKILL.md").is_file():
-            raise PerfilInvalido(f"skills: {item} não encontrada em agents/skills do projeto")
-        locais.append(item)
+    for item in sobre_decl:
+        if item in catalogo["nucleo"]["skills"]:
+            raise PerfilInvalido(f"skills: {item} está no núcleo protegido e não pode ser sobrescrita")
+        if item not in catalogo["skills"]:
+            raise PerfilInvalido(f"skills: {item} desconhecida no catálogo (use adicionar para skill nova)")
+        if item in desligar.get("skills", []):
+            raise PerfilInvalido(f"skills: {item} não pode estar em desligar e em sobrescrever")
+    conteudos = _varrer_skills(raiz, catalogo, set(sobre_decl), set(locais_decl))
+    for item in (*locais_decl, *sobre_decl):
+        if item not in conteudos:
+            raise PerfilInvalido(f"skills: {item} não encontrada em .agents/skills nem .claude/skills do projeto")
     comp = {c: sorted(catalogo[c] - set(desligar.get(c, []))) for c in CATEGORIAS}
-    comp["skills"] = sorted(set(comp["skills"]) | set(locais))
+    comp["skills"] = sorted(set(comp["skills"]) | set(locais_decl))
+    comp["sobrescritas"] = sorted(sobre_decl)
+    comp["conteudos"] = {i: conteudos[i] for i in sorted(conteudos)}
     return comp
 
 
 def hash_composicao(composicao: dict) -> str:
-    canonico = json.dumps({c: composicao[c] for c in CATEGORIAS}, sort_keys=True, separators=(",", ":"))
+    campos = {c: composicao[c] for c in (*CATEGORIAS, "sobrescritas")}
+    campos["conteudos"] = composicao.get("conteudos", {})
+    canonico = json.dumps(campos, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
 
 
