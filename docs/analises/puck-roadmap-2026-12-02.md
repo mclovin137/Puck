@@ -189,3 +189,14 @@ As quatro áreas abaixo são hipóteses de expansão. O primeiro piloto de cada 
 | Agentes de IA | GitHub para versionamento, memória com escopo por projeto e proxy MCP do Puck IA | Oráculo para roteamento, Yoda para arquitetura, Spock para custo, Neo para permissões | Avaliar agente | Comparar duas configurações com casos de regressão versionados e relatar qualidade, tokens, latência e uso autorizado de ferramentas |
 
 Em cada piloto, registrar a tarefa, o custo, o resultado e a lacuna observada. Usar esses dados para decidir se vale formalizar o perfil, propor uma skill ou manter o fluxo existente.
+
+### Agentes, MCPs e skills candidatos para Jogos e Marketing
+
+| Perfil | Agente candidato | Responsabilidade | Skills candidatas | MCPs candidatos |
+| --- | --- | --- | --- | --- |
+| Jogos | **Artista Técnico 3D** | Definir orçamento de polígonos e texturas, escolher níveis de detalhe e avaliar se o asset está pronto para a engine. Trabalha com Zima Blue na direção visual e com Severino na integração. | `revisar-asset-3d`, `validar-importacao-na-engine`, `otimizar-asset-3d` | MCP para a ferramenta de modelagem (por exemplo, Blender) para consultar geometria e materiais. MCP para o editor da engine escolhida para ler configurações de importação e verificar o asset no projeto. Avaliar a disponibilidade e o controle de permissões de cada integração. |
+| Marketing | **Estrategista de Marketing** | Definir público, posicionamento, canal e indicador de sucesso. Interpretar resultados e propor o próximo experimento. Trabalha com Tyrion no texto e com Zima Blue nos criativos. | `preparar-campanha`, `planejar-teste-ab`, `analisar-campanha` | MCP do Canva ou do Figma para prototipar e revisar criativos. MCP de analytics para consultar métricas agregadas em modo de leitura. |
+
+- **Piloto de Jogos.** Usar um asset representativo para medir polígonos, texturas e níveis de detalhe. Registrar a importação na engine e comparar as métricas antes e depois de uma otimização.
+- **Piloto de Marketing.** Produzir um briefing, duas variantes e um plano de teste A/B com métrica primária. Usar dados de exemplo ou métricas agregadas para demonstrar como os resultados orientariam o próximo experimento.
+- **Critério para formalizar um papel.** O piloto inicial reaproveita os agentes atuais. Considerar um agente próprio quando houver decisões recorrentes que precisem de um responsável claro e os resultados do piloto mostrarem ganho de qualidade, custo ou retrabalho. Registrar quais skills e MCPs foram de fato necessários.
