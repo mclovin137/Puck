@@ -16,6 +16,7 @@ import sys
 # Lista nominal: script (caminho sob .agents) -> argumentos aceitos. Hook novo do Puck entra aqui.
 SCRIPTS = {
     "hooks/marcar-memoria.sh": "",
+    "hooks/expor-composicao.py": "",
     "hooks/sincronizar-config.sh": "",
     "hooks/guarda-push-gitleaks.sh": "",
     "hooks/guarda-acionamento-pentest.sh": "",
