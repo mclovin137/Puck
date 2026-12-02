@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -102,6 +103,38 @@ class AplicarTemplateTests(unittest.TestCase):
             self.aplicar(tmp)
             r = subprocess.run(["bash", str(Path(tmp) / "scripts/ci/security-review.sh")], capture_output=True)
             self.assertEqual(r.returncode, 1)
+
+
+class LinkSimbolicoNoDestinoTests(unittest.TestCase):
+    """v1.9.0 bloco 2c, D4 (#101): componente link entre o destino e o alvo recusa a execução inteira."""
+
+    def executar(self, destino):
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), str(destino), "--templates", str(ROOT / "agents/templates"),
+                               "--versao", "v0.0.1"], capture_output=True, text=True)
+
+    def test_pasta_intermediaria_link_para_fora_e_recusada_sem_escrever(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destino, fora = Path(tmp) / "projeto", Path(tmp) / "fora"
+            destino.mkdir()
+            fora.mkdir()
+            (destino / "docs").symlink_to(fora, target_is_directory=True)
+            r = self.executar(destino)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertEqual(list(fora.iterdir()), [])
+            self.assertEqual(sorted(p.name for p in destino.iterdir()), ["docs"])  # nem .puck/versao
+
+    def test_gitignore_link_e_recusado_sem_escrever_no_alvo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destino, fora = Path(tmp) / "projeto", Path(tmp) / "fora"
+            destino.mkdir()
+            fora.mkdir()
+            alvo = fora / "alvo.txt"
+            alvo.write_text("original\n")
+            (destino / ".gitignore").symlink_to(alvo)
+            r = self.executar(destino)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertEqual(alvo.read_text(), "original\n")
+            self.assertEqual(sorted(p.name for p in destino.iterdir()), [".gitignore"])
 
 
 class GatilhosDeCiTests(unittest.TestCase):
