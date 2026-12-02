@@ -12,7 +12,18 @@ Este template é um ponto de partida que exige adaptação por projeto. Ele fech
 - `scripts/ci/code-review.sh`, `security-review.sh`, `test-review.sh` e `architecture-review.sh`: executáveis, revisados e implementados para a stack do consumidor. Code review verifica consistência entre manifests/lockfiles e `docs/lib.md`; arquitetura usa análise adequada à stack declarada e pode publicar métricas informativas. Cada script termina com código diferente de zero quando a verificação falhar ou não puder ser executada. Não use `|| true`, caminhos opcionais nem saída de sucesso em caso de ferramenta ausente.
 - `.gitleaks.toml`: configuração auditável (pode estender as regras padrão); Gitleaks roda sobre o histórico completo por imagem `ghcr.io/gitleaks/gitleaks:v8.30.1`. Não suprima alertas sem justificativa verificável.
 
-Adapte o branch de integração e os comandos antes de ativar. Mantenha permissões somente leitura, SHA imutável para Actions, `persist-credentials: false`, cancelamento apenas para execuções concorrentes da CI e o job `gate` como check obrigatório da proteção de branch. Falha, cancelamento e job ignorado não equivalem a sucesso.
+Adapte o branch de integração e os comandos antes de ativar. Mantenha permissões somente leitura, SHA imutável para Actions, `persist-credentials: false`, cancelamento apenas para execuções concorrentes da CI e o job de gate como check obrigatório da proteção de branch (`gate-rapida` em `dev`, `gate` em `main`; ver "Gate obrigatório"). Falha, cancelamento e job ignorado não equivalem a sucesso.
+
+## Gate obrigatório
+
+O job `gate` (nome fixo, `if: ${{ always() }}`, sem `permissions` próprio) existe em `ci.yml` (`code-review`, `security-review`, `test-review`, `architecture-review`); `ci-rapida.yml` tem o job `gate-rapida` (`testes-e-segredos`), com nome distinto para não colidir com o `gate` da CI completa. Ele roda `python3 scripts/ci/verificar-gate.py <jobs>`, instalado pelo template, com `NEEDS: ${{ toJSON(needs) }}` por `env` (nunca interpolado no `run`).
+
+- Aprova só quando todo job listado está em `needs` com resultado `success`. Recusa (saída 1) `NEEDS` ausente, vazio ou malformado, job ausente, `skipped`, `cancelled`, `failure`, resultado desconhecido e job em `needs` fora da lista (lista desatualizada). Argumentos inválidos ou duplicados saem com 2.
+- `needs` e os argumentos do script devem ser o mesmo conjunto; ao adicionar um job obrigatório, atualize os dois.
+- Exigir `gate-rapida` na proteção de `dev` e `gate` na de `main` é configuração do dono, fora do repositório. Recomenda-se CODEOWNERS para `.github/workflows/` e `scripts/ci/`, para que mudança no gate exija revisão do dono.
+- O script imprime nomes e resultados não `success` com `repr()`, sem quebra de linha crua nem comando de workflow interpretável.
+- Limite conhecido: remover um job e o argumento correspondente no mesmo PR passa no script; a defesa é a revisão (mudança em CI) e a proteção de branch.
+- Exclusões: os workflows do próprio Puck (`.github/workflows/`) não usam este script; `verificar_resultado_testes.py` (teste pulado/prova nomeada no JUnit) está fora deste bloco.
 
 ## Arquitetura
 

@@ -24,7 +24,7 @@ BASE = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/config.toml",
         ".gitleaks.toml", "scripts/ci/code-review.sh", "scripts/ci/security-review.sh", "scripts/ci/test-review.sh",
         "scripts/ci/architecture-review.sh", "docs/rules.md", "docs/lib.md", "docs/verificacao.md", "docs/roadmap.md", "CHANGELOG.md",
         ".github/workflows/ci.yml", ".github/workflows/ci-rapida.yml", ".github/workflows/metricas-fluxo.yml",
-        "scripts/ci/metricas-fluxo.py", "scripts/ci/sintaxe.sh", ".github/dependabot.yml",
+        "scripts/ci/metricas-fluxo.py", "scripts/ci/verificar-gate.py", "scripts/ci/sintaxe.sh", ".github/dependabot.yml",
         ".github/workflows/auditoria-dependencias.yml", "scripts/atualizar-dependencias.py"]
 
 
@@ -114,6 +114,8 @@ class GatilhosDeCiTests(unittest.TestCase):
             self.assertRegex(rapida, r"(?m)^  pull_request:\n    branches: \[dev\]$", base)
             self.assertIn("gitleaks", rapida)
             self.assertRegex(rapida, r"(?m)^permissions:\n  contents: read$")
+        # v1.9.0 bloco 2b: o job gate novo em ci-rapida.yml do template nao afeta estas asserções (gitleaks
+        # continua em testes-e-segredos, permissions e gatilhos intactos). .github/workflows/ do Puck nao muda.
 
 
 class MetricasFluxoTests(unittest.TestCase):
