@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 import unittest
@@ -60,7 +61,7 @@ class VersaoFixadaTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
 
     def test_recusa_formato_de_versao_invalido(self):
-        for ruim in ("1.9.0", "v1.9", "v1.9.0\nx", "../v1.9.0", "v1.9.0-rc1 ", ""):
+        for ruim in ("1.9.0", "v١.٢.٣", "v1.9", "v1.9.0\nx", "../v1.9.0", "v1.9.0-rc1 ", ""):
             r = instalar(self.dest, "--versao", ruim)
             self.assertEqual(r.returncode, 1, repr(ruim))
             self.assertFalse(self.versao.exists())
@@ -78,10 +79,50 @@ class VersaoFixadaTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertEqual(real.read_text(), "v1.9.0\n")
 
+    def test_atualizar_avisa_rebaixamento_e_escopo(self):
+        instalar(self.dest, "--versao", "v1.10.0")
+        r = instalar(self.dest, "--versao", "v1.9.0", "--atualizar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("rebaixamento", r.stderr)
+        self.assertIn("só troca a versão", r.stderr)
+        r = instalar(self.dest, "--versao", "v1.11.0", "--atualizar")
+        self.assertNotIn("rebaixamento", r.stderr)
+        self.assertIn("só troca a versão", r.stderr)
+
+    def test_gravar_versao_nao_segue_link_nem_trunca_hardlink(self):
+        instalar(self.dest, "--versao", "v1.9.0")
+        externo = self.dest / "externo.txt"
+        externo.write_text("intocado\n")
+        self.versao.unlink()
+        os.link(externo, self.versao)   # hardlink: escrita direta truncaria o externo
+        r = instalar(self.dest, "--versao", "v1.10.0", "--atualizar")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(externo.read_text(), "intocado\n")
+        self.assertEqual(self.versao.read_text(), "v1.10.0\n")
+        self.assertFalse(list((self.dest / ".puck").glob(".versao.*")))
+
+    def test_puck_arquivo_recusa_antes_de_escrever(self):
+        (self.dest / ".puck").write_text("x")
+        r = instalar(self.dest, "--versao", "v1.9.0")
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual({p.name for p in self.dest.iterdir()}, {".puck"})
+        self.assertEqual((self.dest / ".puck").read_text(), "x")
+
+    def test_versao_fifo_nao_trava(self):
+        (self.dest / ".puck").mkdir()
+        os.mkfifo(self.versao)
+        try:
+            r = subprocess.run(["python3", "-I", str(SCRIPT), str(self.dest), "--templates", str(TEMPLATES), "--versao", "v1.9.0"],
+                               capture_output=True, text=True, timeout=15)
+        except subprocess.TimeoutExpired:
+            self.fail("instalador travou com .puck/versao FIFO")
+        self.assertEqual(r.returncode, 1)
+
     def test_sem_versao_informada_usa_a_tag_do_template_ou_recusa(self):
         r = instalar(self.dest)
         if r.returncode == 0:
-            self.assertRegex(self.versao.read_text(), r"^v\d+\.\d+\.\d+\n$")
+            self.assertRegex(self.versao.read_text(), r"^v[0-9]+\.[0-9]+\.[0-9]+\n$")
         else:
             self.assertEqual(r.returncode, 1)
             self.assertIn("--versao", r.stderr)

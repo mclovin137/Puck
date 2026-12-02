@@ -3,7 +3,7 @@
 
 Uso: verificar-perfil.py [--raiz DIR] [--perfil ARQ] [--catalogo DIR] [--composicao]
 
-O perfil só desliga itens do catálogo ou adiciona skills locais do projeto; o núcleo protegido
+O perfil só desliga itens do catálogo ou adiciona ou sobrescreve skills locais do projeto (`.agents/skills/` ou `.claude/skills/`); o núcleo protegido
 (`perfil/nucleo-protegido.json`) não pode ser desligado. Perfil ausente equivale a perfil vazio.
 Somente leitura: não executa nada do projeto e não escreve arquivos.
 Saída: 0 válido, 1 perfil recusado, 2 erro de uso ou catálogo/núcleo malformado.
@@ -152,14 +152,68 @@ def _bloco(perfil: dict, nome: str, permitidas: tuple[str, ...], padrao: re.Patt
     return {c: _lista(bloco[c], f"{nome}.{c}", padrao) for c in bloco}
 
 
-def _confinado(raiz: Path, item: str) -> Path:
-    """Pasta da skill local, sem link simbólico em nenhum componente abaixo da raiz."""
+PASTAS_SKILL = (".agents/skills", ".claude/skills")
+LIMITE_SKILL = 1024 * 1024
+
+
+def _pasta_skills(raiz: Path, pasta: str) -> Path | None:
+    """Pasta de skills do projeto (None se ausente); recusa link simbólico em qualquer componente."""
     atual = raiz
-    for parte in ("agents", "skills", item):
+    for parte in pasta.split("/"):
         atual = atual / parte
         if atual.is_symlink():
-            raise PerfilInvalido(f"skills: {item} passa por link simbólico")
+            raise PerfilInvalido(f"skills: {pasta} passa por link simbólico")
+    if not atual.exists():
+        return None
+    if not atual.is_dir():
+        raise PerfilInvalido(f"skills: {pasta} não é diretório")
     return atual
+
+
+def _hash_skill(arq: Path, item: str) -> str:
+    """SHA-256 do SKILL.md sem seguir link e sem abrir FIFO; recusa não regular ou grande demais."""
+    try:
+        if not stat.S_ISREG(os.lstat(arq).st_mode):
+            raise PerfilInvalido(f"skills: {item}: SKILL.md não é arquivo regular")
+        fd = os.open(arq, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md ilegível ou link simbólico") from None
+    with os.fdopen(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise PerfilInvalido(f"skills: {item}: SKILL.md não é arquivo regular")
+        bruto = f.read(LIMITE_SKILL + 1)
+    if len(bruto) > LIMITE_SKILL:
+        raise PerfilInvalido(f"skills: {item}: SKILL.md grande demais (limite 1 MB)")
+    return hashlib.sha256(bruto).hexdigest()
+
+
+def _varrer_skills(raiz: Path, catalogo: dict, sobre: set[str], locais: set[str]) -> dict[str, dict[str, str]]:
+    """Percorre as pastas canônicas do projeto. Recusa link simbólico, skill do núcleo e skill do
+    catálogo (casefold) sem `sobrescrever`. Devolve {id declarado: {pasta: hash do SKILL.md}}."""
+    nucleo = {s.casefold() for s in catalogo["nucleo"]["skills"]}
+    existentes = {s.casefold() for s in catalogo["skills"]}
+    conteudos: dict[str, dict[str, str]] = {}
+    for pasta in PASTAS_SKILL:
+        dir_skills = _pasta_skills(raiz, pasta)
+        if dir_skills is None:
+            continue
+        for entrada in sorted(dir_skills.iterdir(), key=lambda e: e.name):
+            if entrada.is_symlink():
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é link simbólico")
+            if not entrada.is_dir():
+                continue
+            chave = entrada.name.casefold()
+            if chave in nucleo:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é skill do núcleo protegido e não pode ser trocada")
+            if chave in existentes and entrada.name not in sobre:
+                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} colide com o catálogo e não está em sobrescrever")
+            if entrada.name in sobre or entrada.name in locais:
+                arq = entrada / "SKILL.md"
+                if arq.is_symlink():
+                    raise PerfilInvalido(f"skills: {entrada.name} passa por link simbólico")
+                if os.path.lexists(arq):
+                    conteudos.setdefault(entrada.name, {})[pasta] = _hash_skill(arq, entrada.name)
+    return conteudos
 
 
 def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
@@ -178,38 +232,32 @@ def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
             if item not in catalogo[categoria]:
                 raise PerfilInvalido(f"{categoria}: {item} desconhecido no catálogo")
     existentes = {s.casefold() for s in catalogo["skills"]}
-    locais = []
-    for item in adicionar.get("skills", []):
+    locais_decl = adicionar.get("skills", [])
+    sobre_decl = sobrescrever.get("skills", [])
+    for item in locais_decl:
         if item.casefold() in existentes:
             raise PerfilInvalido(f"skills: {item} já existe no catálogo")
-        pasta = _confinado(raiz, item)
-        if (pasta / "SKILL.md").is_symlink():
-            raise PerfilInvalido(f"skills: {item} passa por link simbólico")
-        if not (pasta / "SKILL.md").is_file():
-            raise PerfilInvalido(f"skills: {item} não encontrada em agents/skills do projeto")
-        locais.append(item)
-    sobrescritas = []
-    for item in sobrescrever.get("skills", []):
+    for item in sobre_decl:
         if item in catalogo["nucleo"]["skills"]:
             raise PerfilInvalido(f"skills: {item} está no núcleo protegido e não pode ser sobrescrita")
         if item not in catalogo["skills"]:
             raise PerfilInvalido(f"skills: {item} desconhecida no catálogo (use adicionar para skill nova)")
         if item in desligar.get("skills", []):
             raise PerfilInvalido(f"skills: {item} não pode estar em desligar e em sobrescrever")
-        pasta = _confinado(raiz, item)
-        if (pasta / "SKILL.md").is_symlink():
-            raise PerfilInvalido(f"skills: {item} passa por link simbólico")
-        if not (pasta / "SKILL.md").is_file():
-            raise PerfilInvalido(f"skills: {item} não encontrada em agents/skills do projeto")
-        sobrescritas.append(item)
+    conteudos = _varrer_skills(raiz, catalogo, set(sobre_decl), set(locais_decl))
+    for item in (*locais_decl, *sobre_decl):
+        if item not in conteudos:
+            raise PerfilInvalido(f"skills: {item} não encontrada em .agents/skills nem .claude/skills do projeto")
     comp = {c: sorted(catalogo[c] - set(desligar.get(c, []))) for c in CATEGORIAS}
-    comp["skills"] = sorted(set(comp["skills"]) | set(locais))
-    comp["sobrescritas"] = sorted(sobrescritas)
+    comp["skills"] = sorted(set(comp["skills"]) | set(locais_decl))
+    comp["sobrescritas"] = sorted(sobre_decl)
+    comp["conteudos"] = {i: conteudos[i] for i in sorted(conteudos)}
     return comp
 
 
 def hash_composicao(composicao: dict) -> str:
     campos = {c: composicao[c] for c in (*CATEGORIAS, "sobrescritas")}
+    campos["conteudos"] = composicao.get("conteudos", {})
     canonico = json.dumps(campos, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
 

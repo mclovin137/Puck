@@ -42,8 +42,8 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 | RF13 | Validar em containers efêmeros com relatório determinístico | CI | template `ambiente-efemero` + skill `validar-estabilidade` | v1.10.0 |
 | RF14 | Suíte de evals que bloqueia regressão crítica | Ambos | `rodar-evals` em modo regressão com o executor e o validador trazidos do Puck IA; CI confere o dataset e a evidência | v1.10.0 |
 | RF15 | `task_id`, fase e resultado em toda execução | Ambos | fase já existe na telemetria (v1.5.0); `task_id` exigido pela ficha e pelo `delegar` | v1.7.0 |
-| RF16 | Template de agentes e skills fixado por versão | Puck | tag do Puck gravada no projeto (`.puck/versao`) e conferida pelo instalador | v1.9.0 |
-| RF17 | Perfil do projeto: desligar, adicionar, sobrescrever | Puck | `.puck/perfil.json` + `verificar-perfil.py` + instalador | v1.9.0 |
+| RF16 | Template de agentes e skills fixado por versão | Puck | tag do Puck gravada no projeto (`.puck/versao`) e conferida pelo instalador; `--atualizar` só troca a versão e avisa em rebaixamento | v1.9.0 |
+| RF17 | Perfil do projeto: desligar, adicionar, sobrescrever | Puck | `.puck/perfil.json` + `verificar-perfil.py` + instalador; skill local em `.agents/skills/` ou `.claude/skills/` | v1.9.0 |
 | RF18 | Mais de um fluxo, escolhido pelo tipo de tarefa | Puck | fluxos declarados em `agents/fluxos/*.yaml` + `fluxo.py` | v1.7.0 |
 | RF19 | Validar o perfil, mostrar a composição e gravar o hash | Puck | `verificar-perfil.py --composicao`; hash enviado ao `delegar` | v1.9.0 |
 | RF20 | Página de conversa | Proxy | existente, vira painel de traces e gates | — |

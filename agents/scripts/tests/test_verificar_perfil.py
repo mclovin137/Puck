@@ -1,5 +1,7 @@
 import importlib.util
 import json
+import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -64,6 +66,11 @@ class VerificarPerfilTest(unittest.TestCase):
             self.verificar(dados)
         self.assertIn(trecho, str(erro.exception))
 
+    def recusa_re(self, dados, padrao):
+        with self.assertRaises(self.m.PerfilInvalido) as erro:
+            self.verificar(dados)
+        self.assertRegex(str(erro.exception), padrao)
+
     def valido(self, **extra):
         base = {"versao_esquema": 1}
         base.update(extra)
@@ -104,7 +111,7 @@ class VerificarPerfilTest(unittest.TestCase):
         self.recusa("{", "JSON")
 
     def test_adiciona_skill_local_existente(self):
-        local = self.raiz / "agents" / "skills" / "minha-skill"
+        local = self.raiz / ".agents" / "skills" / "minha-skill"
         local.mkdir(parents=True)
         (local / "SKILL.md").write_text("x")
         comp = self.verificar(self.valido(adicionar={"skills": ["minha-skill"]}))
@@ -112,7 +119,7 @@ class VerificarPerfilTest(unittest.TestCase):
 
     def test_recusa_adicionar_inexistente_ou_colisao_com_catalogo(self):
         self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "não encontrada")
-        local = self.raiz / "agents" / "skills" / "padrao-visual"
+        local = self.raiz / ".agents" / "skills" / "padrao-visual"
         local.mkdir(parents=True)
         (local / "SKILL.md").write_text("x")
         self.recusa(self.valido(adicionar={"skills": ["padrao-visual"]}), "já existe")
@@ -121,7 +128,7 @@ class VerificarPerfilTest(unittest.TestCase):
         alvo = self.base / "fora"
         alvo.mkdir()
         (alvo / "SKILL.md").write_text("x")
-        pasta = self.raiz / "agents" / "skills"
+        pasta = self.raiz / ".agents" / "skills"
         pasta.mkdir(parents=True)
         (pasta / "minha-skill").symlink_to(alvo, target_is_directory=True)
         self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "link simbólico")
@@ -183,7 +190,7 @@ class VerificarPerfilTest(unittest.TestCase):
     def test_recusa_colisao_sem_distinguir_caixa(self):
         cat = self.m.carregar_catalogo(self.cat)
         cat["skills"].add("Outra-Skill")
-        local = self.raiz / "agents" / "skills" / "outra-skill"
+        local = self.raiz / ".agents" / "skills" / "outra-skill"
         local.mkdir(parents=True)
         (local / "SKILL.md").write_text("x")
         perfil = self.m.carregar_perfil(self.perfil(self.valido(adicionar={"skills": ["outra-skill"]})))
@@ -224,8 +231,8 @@ class VerificarPerfilTest(unittest.TestCase):
         fora = self.base / "fora"
         (fora / "minha-skill").mkdir(parents=True)
         (fora / "minha-skill" / "SKILL.md").write_text("x")
-        (self.raiz / "agents").mkdir()
-        (self.raiz / "agents" / "skills").symlink_to(fora, target_is_directory=True)
+        (self.raiz / ".agents").mkdir()
+        (self.raiz / ".agents" / "skills").symlink_to(fora, target_is_directory=True)
         self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "link simbólico")
         (self.base / "puck-fora").mkdir()
         (self.base / "puck-fora" / "perfil.json").write_text(json.dumps(self.valido()))
@@ -272,7 +279,7 @@ class VerificarPerfilTest(unittest.TestCase):
 
     # --- fatia 2a: sobrescrever e pendências baixas da fatia 1 ---
     def skill_local(self, nome):
-        pasta = self.raiz / "agents" / "skills" / nome
+        pasta = self.raiz / ".agents" / "skills" / nome
         pasta.mkdir(parents=True)
         (pasta / "SKILL.md").write_text("local")
 
@@ -283,14 +290,15 @@ class VerificarPerfilTest(unittest.TestCase):
         self.assertEqual(comp["sobrescritas"], ["padrao-visual"])
 
     def test_sobrescrever_muda_o_hash(self):
-        self.skill_local("padrao-visual")
         sem = self.verificar(self.valido())
+        self.skill_local("padrao-visual")
         com = self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
         self.assertNotEqual(self.m.hash_composicao(sem), self.m.hash_composicao(com))
 
     def test_recusa_sobrescrever_nucleo_inexistente_ou_sem_skill_local(self):
         self.skill_local("security-audit")
         self.recusa(self.valido(sobrescrever={"skills": ["security-audit"]}), "núcleo protegido")
+        shutil.rmtree(self.raiz / ".agents/skills/security-audit")
         self.recusa(self.valido(sobrescrever={"skills": ["nao-existe"]}), "desconhecid")
         self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "não encontrada")
 
@@ -305,7 +313,7 @@ class VerificarPerfilTest(unittest.TestCase):
         alvo = self.base / "fora"
         alvo.mkdir()
         (alvo / "SKILL.md").write_text("x")
-        pasta = self.raiz / "agents" / "skills"
+        pasta = self.raiz / ".agents" / "skills"
         pasta.mkdir(parents=True)
         (pasta / "padrao-visual").symlink_to(alvo, target_is_directory=True)
         self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "link simbólico")
@@ -322,6 +330,106 @@ class VerificarPerfilTest(unittest.TestCase):
             self.fail("verificador travou ao abrir perfil FIFO")
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertIn("regular", r.stderr)
+
+    # --- B1: pastas canônicas .agents/skills e .claude/skills ---
+    PASTAS = (".agents/skills", ".claude/skills")
+
+    def skill_em(self, pasta, nome, texto="local"):
+        d = self.raiz / pasta / nome
+        d.mkdir(parents=True)
+        (d / "SKILL.md").write_text(texto)
+        return d
+
+    def test_b1_catalogo_sem_declarar_e_caixa_recusados_nas_duas_pastas(self):
+        for pasta in self.PASTAS:
+            for nome in ("security-audit", "Security-Audit", "padrao-visual", "PADRAO-VISUAL"):
+                with self.subTest(pasta=pasta, nome=nome):
+                    self.skill_em(pasta, nome)
+                    self.recusa_re(self.valido(), "colide com o catálogo|núcleo")
+                    shutil.rmtree(self.raiz / pasta / nome)
+
+    def test_b1_caixa_diferente_do_declarado_e_recusada(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_em(pasta, "Padrao-Visual")
+                self.recusa_re(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "colide|não encontrada")
+                shutil.rmtree(self.raiz / pasta / "Padrao-Visual")
+
+    def test_b1_nucleo_presente_e_recusado_mesmo_declarado(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_em(pasta, "security-audit")
+                self.recusa(self.valido(sobrescrever={"skills": ["security-audit"]}), "núcleo protegido")
+                shutil.rmtree(self.raiz / pasta / "security-audit")
+
+    def test_b1_declarado_aparece_e_hash_difere_e_acompanha_conteudo(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                d = self.skill_em(pasta, "padrao-visual", "v1")
+                comp = self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+                self.assertEqual(comp["sobrescritas"], ["padrao-visual"])
+                h1 = self.m.hash_composicao(comp)
+                self.assertNotEqual(h1, limpo)
+                (d / "SKILL.md").write_text("v2")
+                h2 = self.m.hash_composicao(self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]})))
+                self.assertNotEqual(h1, h2)
+                shutil.rmtree(self.raiz / pasta / "padrao-visual")
+
+    def test_b1_hash_cobre_skill_nas_duas_pastas_e_adicionada(self):
+        self.skill_em(".agents/skills", "padrao-visual", "a")
+        so_agents = self.m.hash_composicao(self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]})))
+        self.skill_em(".claude/skills", "padrao-visual", "a")
+        ambas = self.m.hash_composicao(self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]})))
+        self.assertNotEqual(so_agents, ambas)
+        for pasta in self.PASTAS:
+            shutil.rmtree(self.raiz / pasta / "padrao-visual")
+        self.skill_em(".claude/skills", "minha-skill", "x")
+        antes = self.m.hash_composicao(self.verificar(self.valido(adicionar={"skills": ["minha-skill"]})))
+        (self.raiz / ".claude/skills/minha-skill/SKILL.md").write_text("y")
+        depois = self.m.hash_composicao(self.verificar(self.valido(adicionar={"skills": ["minha-skill"]})))
+        self.assertNotEqual(antes, depois)
+
+    def test_b1_link_simbolico_recusado_nas_duas_pastas(self):
+        alvo = self.base / "fora"
+        alvo.mkdir()
+        (alvo / "SKILL.md").write_text("x")
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                (self.raiz / pasta).mkdir(parents=True)
+                (self.raiz / pasta / "padrao-visual").symlink_to(alvo, target_is_directory=True)
+                self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "link simbólico")
+                self.recusa(self.valido(), "link simbólico")
+                (self.raiz / pasta / "padrao-visual").unlink()
+                d = self.skill_em(pasta, "padrao-visual")
+                (d / "SKILL.md").unlink()
+                (d / "SKILL.md").symlink_to(alvo / "SKILL.md")
+                self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "link simbólico")
+                shutil.rmtree(d)
+
+    def test_b1_skill_so_em_agents_skills_do_projeto_nao_conta(self):
+        for nome in ("padrao-visual", "minha-skill"):   # agents/skills/ deixou de ser aceita
+            self.skill_em("agents/skills", nome)
+        comp = self.verificar(self.valido())
+        self.assertEqual(comp["sobrescritas"], [])
+        self.assertNotIn("minha-skill", comp["skills"])
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "não encontrada")
+        self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "não encontrada")
+
+    def test_b1_cli_sai_com_1_e_skill_md_fifo_nao_trava(self):
+        self.skill_em(".claude/skills", "security-audit")
+        self.assertEqual(self.cli().returncode, 1)
+        shutil.rmtree(self.raiz / ".claude/skills/security-audit")
+        d = self.raiz / ".agents/skills/padrao-visual"
+        d.mkdir(parents=True)
+        os.mkfifo(d / "SKILL.md")
+        self.perfil(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        try:
+            r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--catalogo", str(self.cat), "--raiz", str(self.raiz)],
+                               capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            self.fail("verificador travou ao abrir SKILL.md FIFO")
+        self.assertEqual(r.returncode, 1, r.stderr)
 
     def test_nucleo_com_versao_esquema_booleana_e_recusado(self):
         (self.cat / "perfil" / "nucleo-protegido.json").write_text(json.dumps({
