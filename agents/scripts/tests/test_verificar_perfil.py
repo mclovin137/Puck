@@ -1,5 +1,7 @@
 import importlib.util
 import json
+import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -64,6 +66,11 @@ class VerificarPerfilTest(unittest.TestCase):
             self.verificar(dados)
         self.assertIn(trecho, str(erro.exception))
 
+    def recusa_re(self, dados, padrao):
+        with self.assertRaises(self.m.PerfilInvalido) as erro:
+            self.verificar(dados)
+        self.assertRegex(str(erro.exception), padrao)
+
     def valido(self, **extra):
         base = {"versao_esquema": 1}
         base.update(extra)
@@ -104,15 +111,15 @@ class VerificarPerfilTest(unittest.TestCase):
         self.recusa("{", "JSON")
 
     def test_adiciona_skill_local_existente(self):
-        local = self.raiz / "agents" / "skills" / "minha-skill"
+        local = self.raiz / ".agents" / "skills" / "minha-skill"
         local.mkdir(parents=True)
-        (local / "SKILL.md").write_text("x")
+        (local / "SKILL.md").write_text("---\nname: minha-skill\n---\nx")
         comp = self.verificar(self.valido(adicionar={"skills": ["minha-skill"]}))
         self.assertIn("minha-skill", comp["skills"])
 
     def test_recusa_adicionar_inexistente_ou_colisao_com_catalogo(self):
         self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "não encontrada")
-        local = self.raiz / "agents" / "skills" / "padrao-visual"
+        local = self.raiz / ".agents" / "skills" / "padrao-visual"
         local.mkdir(parents=True)
         (local / "SKILL.md").write_text("x")
         self.recusa(self.valido(adicionar={"skills": ["padrao-visual"]}), "já existe")
@@ -121,7 +128,7 @@ class VerificarPerfilTest(unittest.TestCase):
         alvo = self.base / "fora"
         alvo.mkdir()
         (alvo / "SKILL.md").write_text("x")
-        pasta = self.raiz / "agents" / "skills"
+        pasta = self.raiz / ".agents" / "skills"
         pasta.mkdir(parents=True)
         (pasta / "minha-skill").symlink_to(alvo, target_is_directory=True)
         self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "link simbólico")
@@ -183,7 +190,7 @@ class VerificarPerfilTest(unittest.TestCase):
     def test_recusa_colisao_sem_distinguir_caixa(self):
         cat = self.m.carregar_catalogo(self.cat)
         cat["skills"].add("Outra-Skill")
-        local = self.raiz / "agents" / "skills" / "outra-skill"
+        local = self.raiz / ".agents" / "skills" / "outra-skill"
         local.mkdir(parents=True)
         (local / "SKILL.md").write_text("x")
         perfil = self.m.carregar_perfil(self.perfil(self.valido(adicionar={"skills": ["outra-skill"]})))
@@ -224,8 +231,8 @@ class VerificarPerfilTest(unittest.TestCase):
         fora = self.base / "fora"
         (fora / "minha-skill").mkdir(parents=True)
         (fora / "minha-skill" / "SKILL.md").write_text("x")
-        (self.raiz / "agents").mkdir()
-        (self.raiz / "agents" / "skills").symlink_to(fora, target_is_directory=True)
+        (self.raiz / ".agents").mkdir()
+        (self.raiz / ".agents" / "skills").symlink_to(fora, target_is_directory=True)
         self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "link simbólico")
         (self.base / "puck-fora").mkdir()
         (self.base / "puck-fora" / "perfil.json").write_text(json.dumps(self.valido()))
@@ -269,6 +276,396 @@ class VerificarPerfilTest(unittest.TestCase):
     def test_cli_catalogo_malformado_sai_com_2(self):
         (self.cat / "perfil" / "nucleo-protegido.json").write_text("{}")
         self.assertEqual(self.cli().returncode, 2)
+
+    # --- fatia 2a: sobrescrever e pendências baixas da fatia 1 ---
+    def skill_local(self, nome):
+        pasta = self.raiz / ".agents" / "skills" / nome
+        pasta.mkdir(parents=True)
+        (pasta / "SKILL.md").write_text(f"---\nname: {nome}\n---\nlocal")
+
+    def test_sobrescreve_skill_do_catalogo_fora_do_nucleo(self):
+        self.skill_local("padrao-visual")
+        comp = self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        self.assertIn("padrao-visual", comp["skills"])
+        self.assertEqual(comp["sobrescritas"], ["padrao-visual"])
+
+    def test_sobrescrever_muda_o_hash(self):
+        sem = self.verificar(self.valido())
+        self.skill_local("padrao-visual")
+        com = self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        self.assertNotEqual(self.m.hash_composicao(sem), self.m.hash_composicao(com))
+
+    def test_recusa_sobrescrever_nucleo_inexistente_ou_sem_skill_local(self):
+        self.skill_local("security-audit")
+        self.recusa(self.valido(sobrescrever={"skills": ["security-audit"]}), "núcleo protegido")
+        shutil.rmtree(self.raiz / ".agents/skills/security-audit")
+        self.recusa(self.valido(sobrescrever={"skills": ["nao-existe"]}), "desconhecid")
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "não encontrada")
+
+    def test_recusa_sobrescrever_so_skills_e_sem_conflito(self):
+        self.skill_local("padrao-visual")
+        self.recusa(self.valido(sobrescrever={"hooks": ["guarda-gate.py"]}), "não permitida")
+        self.recusa(self.valido(sobrescrever="x"), "objeto")
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}, desligar={"skills": ["padrao-visual"]}), "desligar")
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}, adicionar={"skills": ["padrao-visual"]}), "já existe")
+
+    def test_recusa_sobrescrever_com_link_simbolico(self):
+        alvo = self.base / "fora"
+        alvo.mkdir()
+        (alvo / "SKILL.md").write_text("x")
+        pasta = self.raiz / ".agents" / "skills"
+        pasta.mkdir(parents=True)
+        (pasta / "padrao-visual").symlink_to(alvo, target_is_directory=True)
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "link simbólico")
+
+    def test_perfil_fifo_nao_trava(self):
+        import os
+        arq = self.raiz / ".puck" / "perfil.json"
+        os.mkfifo(arq)
+        # subprocesso com prazo: o código antigo ficava preso na abertura do FIFO
+        try:
+            r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--catalogo", str(self.cat), "--raiz", str(self.raiz)],
+                               capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            self.fail("verificador travou ao abrir perfil FIFO")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("regular", r.stderr)
+
+    # --- B1: pastas canônicas .agents/skills e .claude/skills ---
+    PASTAS = (".agents/skills", ".claude/skills")
+
+    def skill_em(self, pasta, nome, texto="local"):
+        d = self.raiz / pasta / nome
+        d.mkdir(parents=True)
+        (d / "SKILL.md").write_text(f"---\nname: {nome}\n---\n{texto}")
+        return d
+
+    def test_b1_catalogo_sem_declarar_e_caixa_recusados_nas_duas_pastas(self):
+        for pasta in self.PASTAS:
+            for nome in ("security-audit", "Security-Audit", "padrao-visual", "PADRAO-VISUAL"):
+                with self.subTest(pasta=pasta, nome=nome):
+                    self.skill_em(pasta, nome)
+                    self.recusa_re(self.valido(), "colide com o catálogo|núcleo")
+                    shutil.rmtree(self.raiz / pasta / nome)
+
+    def test_b1_caixa_diferente_do_declarado_e_recusada(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_em(pasta, "Padrao-Visual")
+                self.recusa_re(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "colide|não encontrada")
+                shutil.rmtree(self.raiz / pasta / "Padrao-Visual")
+
+    def test_b1_nucleo_presente_e_recusado_mesmo_declarado(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_em(pasta, "security-audit")
+                self.recusa(self.valido(sobrescrever={"skills": ["security-audit"]}), "núcleo protegido")
+                shutil.rmtree(self.raiz / pasta / "security-audit")
+
+    def test_b1_declarado_aparece_e_hash_difere_e_acompanha_conteudo(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                d = self.skill_em(pasta, "padrao-visual", "v1")
+                comp = self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+                self.assertEqual(comp["sobrescritas"], ["padrao-visual"])
+                h1 = self.m.hash_composicao(comp)
+                self.assertNotEqual(h1, limpo)
+                (d / "SKILL.md").write_text("---\nname: padrao-visual\n---\nv2")
+                h2 = self.m.hash_composicao(self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]})))
+                self.assertNotEqual(h1, h2)
+                shutil.rmtree(self.raiz / pasta / "padrao-visual")
+
+    def test_b1_hash_cobre_skill_nas_duas_pastas_e_adicionada(self):
+        self.skill_em(".agents/skills", "padrao-visual", "a")
+        so_agents = self.m.hash_composicao(self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]})))
+        self.skill_em(".claude/skills", "padrao-visual", "a")
+        ambas = self.m.hash_composicao(self.verificar(self.valido(sobrescrever={"skills": ["padrao-visual"]})))
+        self.assertNotEqual(so_agents, ambas)
+        for pasta in self.PASTAS:
+            shutil.rmtree(self.raiz / pasta / "padrao-visual")
+        self.skill_em(".claude/skills", "minha-skill", "x")
+        antes = self.m.hash_composicao(self.verificar(self.valido(adicionar={"skills": ["minha-skill"]})))
+        (self.raiz / ".claude/skills/minha-skill/SKILL.md").write_text("---\nname: minha-skill\n---\ny")
+        depois = self.m.hash_composicao(self.verificar(self.valido(adicionar={"skills": ["minha-skill"]})))
+        self.assertNotEqual(antes, depois)
+
+    def test_b1_link_simbolico_recusado_nas_duas_pastas(self):
+        alvo = self.base / "fora"
+        alvo.mkdir()
+        (alvo / "SKILL.md").write_text("x")
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                (self.raiz / pasta).mkdir(parents=True)
+                (self.raiz / pasta / "padrao-visual").symlink_to(alvo, target_is_directory=True)
+                self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "link simbólico")
+                self.recusa(self.valido(), "link simbólico")
+                (self.raiz / pasta / "padrao-visual").unlink()
+                d = self.skill_em(pasta, "padrao-visual")
+                (d / "SKILL.md").unlink()
+                (d / "SKILL.md").symlink_to(alvo / "SKILL.md")
+                self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "link simbólico")
+                shutil.rmtree(d)
+
+    def test_b1_skill_so_em_agents_skills_do_projeto_nao_conta(self):
+        for nome in ("padrao-visual", "minha-skill"):   # agents/skills/ deixou de ser aceita
+            self.skill_em("agents/skills", nome)
+        comp = self.verificar(self.valido())
+        self.assertEqual(comp["sobrescritas"], [])
+        self.assertNotIn("minha-skill", comp["skills"])
+        self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "não encontrada")
+        self.recusa(self.valido(adicionar={"skills": ["minha-skill"]}), "não encontrada")
+
+    def test_b1_cli_sai_com_1_e_skill_md_fifo_nao_trava(self):
+        self.skill_em(".claude/skills", "security-audit")
+        self.assertEqual(self.cli().returncode, 1)
+        shutil.rmtree(self.raiz / ".claude/skills/security-audit")
+        d = self.raiz / ".agents/skills/padrao-visual"
+        d.mkdir(parents=True)
+        os.mkfifo(d / "SKILL.md")
+        self.perfil(self.valido(sobrescrever={"skills": ["padrao-visual"]}))
+        try:
+            r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--catalogo", str(self.cat), "--raiz", str(self.raiz)],
+                               capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            self.fail("verificador travou ao abrir SKILL.md FIFO")
+        self.assertEqual(r.returncode, 1, r.stderr)
+
+    # --- B2/L7 (rodada 2 do Neo): identidade pelo `name` do cabeçalho e varredura de toda subpasta ---
+    def skill_bruta(self, pasta, nome, conteudo):
+        d = self.raiz / pasta / nome
+        d.mkdir(parents=True)
+        (d / "SKILL.md").write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode("utf-8"))
+        return d
+
+    def recusa_cli(self, trecho):
+        """Saída 1 pelo motivo certo: mensagem de recusa com o trecho, sem traceback (exceção não tratada também dá 1)."""
+        r = self.cli()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("perfil recusado", r.stderr)
+        self.assertIn(trecho, r.stderr)
+        self.assertNotIn("Traceback", r.stderr + r.stdout)
+
+    def test_b2_n1_pasta_nao_declarada_com_name_do_nucleo_e_recusada(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", "---\nname: security-audit\n---\n")
+                self.recusa(self.valido(), "difere do nome da pasta")
+                self.assertEqual(self.cli().returncode, 1)
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b2_n2_declarada_com_name_diferente_e_recusada(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "padrao-visual", "---\nname: security-audit\n---\n")
+                self.recusa(self.valido(sobrescrever={"skills": ["padrao-visual"]}), "difere do nome da pasta")
+                shutil.rmtree(self.raiz / pasta / "padrao-visual")
+
+    def test_b2_nome_de_pasta_fora_de_id_e_recusado(self):
+        for pasta in self.PASTAS:
+            for nome in ("security-audit.", "security-audit ", "security\u200b-audit", "\uff53ecurity-audit", "Utilitario"):
+                with self.subTest(pasta=pasta, nome=nome):
+                    self.skill_bruta(pasta, nome, f"---\nname: {nome}\n---\n")
+                    self.recusa_cli("fora de [a-z0-9-]")
+                    shutil.rmtree(self.raiz / pasta / nome)
+
+    def test_b2_cabecalho_invalido_e_recusado(self):
+        casos = {
+            "sem cabeçalho": ("corpo\n", "sem cabeçalho"),
+            "sem fechamento": ("---\nname: foo\n", "sem cabeçalho"),
+            "sem name": ("---\ndescription: x\n---\n", "sem `name`"),
+            "name repetido": ("---\nname: foo\nname: foo\n---\n", "repetido"),
+            "utf8 inválido": (b"---\nname: foo\n---\n\xff\xfe", "UTF-8"),
+        }
+        for pasta in self.PASTAS:
+            for rotulo, (conteudo, trecho) in casos.items():
+                with self.subTest(pasta=pasta, caso=rotulo):
+                    self.skill_bruta(pasta, "foo", conteudo)
+                    self.recusa(self.valido(), trecho)
+                    shutil.rmtree(self.raiz / pasta / "foo")
+
+    def test_b2_aceita_aspas_bom_e_crlf(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for conteudo in ('---\nname: "foo"\n---\n', "---\nname: 'foo'\n---\n",
+                         b"\xef\xbb\xbf---\r\nname: foo\r\n---\r\n"):
+            for pasta in self.PASTAS:
+                with self.subTest(pasta=pasta, conteudo=conteudo):
+                    self.skill_bruta(pasta, "foo", conteudo)
+                    self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                    shutil.rmtree(self.raiz / pasta / "foo")
+
+    # --- B3/L9 (rodada 3 do Neo): forma estrita do cabeçalho, sem divergência com o parser YAML ---
+    ISCA = 'description: "a\nname: utilitario\n  b"\n'
+
+    def test_b3_formas_divergentes_do_cabecalho_sao_recusadas(self):
+        # caso -> (conteúdo, trecho da mensagem de recusa esperada)
+        casos = {
+            "p10 chave entre aspas": (f"---\n{self.ISCA}\"name\": security-audit\n---\n", "sem `name` como primeira linha"),
+            "chave entre aspas simples": ("---\nname: utilitario\n'name': security-audit\n---\n", "fora da forma"),
+            "p11 espaço antes de dois-pontos": ("---\nname: utilitario\nname : security-audit\n---\n", "fora da forma"),
+            "p11 indentada": ("---\nname: utilitario\n  name: security-audit\n---\n", "repetido"),
+            "chave complexa": ("---\nname: utilitario\n? name\n: security-audit\n---\n", "fora da forma"),
+            "p12 valor na linha seguinte": ("---\nname:\n  security-audit\n---\n", "sem `name` como primeira linha"),
+            "name vazio": ("---\nname:\ndescription: x\n---\n", "sem `name` como primeira linha"),
+            "p13 fechamento com espaço": ("---\nname: utilitario\n--- \nname: security-audit\n---\n", "marcador de documento"),
+            "p13b abertura repetida com espaço": ("---\n--- \nname: security-audit\n---\n", "marcador de documento"),
+            "reticências": ("---\nname: utilitario\n...\nname: security-audit\n---\n", "marcador de documento"),
+            "p7 CR isolado": ("---\nname: utilitario\ndescription: x\rname: security-audit\n---\n", "não-LF"),
+            "p8 NEL": ("---\nname: utilitario\ndescription: x\u0085name: security-audit\n---\n", "não-LF"),
+            "p9 LS": ("---\nname: utilitario\ndescription: x\u2028name: security-audit\n---\n", "não-LF"),
+            "PS": ("---\nname: utilitario\ndescription: x\u2029name: security-audit\n---\n", "não-LF"),
+            "name fora da primeira linha": ("---\ndescription: x\nname: utilitario\n---\n", "sem `name` como primeira linha"),
+            "aspas sem fechar": ("---\nname: \"utilitario\ndescription: x\n---\n", "vazio, de bloco ou com aspas sem fechar"),
+            "indicador de bloco": ("---\nname: |\n  utilitario\n---\n", "vazio, de bloco ou com aspas sem fechar"),
+            "indicador dobrado": ("---\nname: >\n  utilitario\n---\n", "vazio, de bloco ou com aspas sem fechar"),
+            "name com isca em string": (f"---\nname: utilitario\n{self.ISCA}\"name\": x\n---\n", "fora da forma"),
+        }
+        for pasta in self.PASTAS:
+            for rotulo, (conteudo, trecho) in casos.items():
+                with self.subTest(pasta=pasta, caso=rotulo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.recusa_cli(trecho)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b3_p10_com_name_do_nucleo_na_primeira_linha_e_recusado(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", f"---\n{self.ISCA}\"name\": security-audit\n---\n")
+                self.recusa_cli("sem `name` como primeira linha")
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b3_formas_canonicas_continuam_aceitas(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for conteudo in ("---\nname: utilitario\ndescription: x\n---\ncorpo\rcom CR\n",
+                         "---\r\nname: utilitario\r\ndescription: x\r\n---\r\n",
+                         b"\xef\xbb\xbf---\nname: utilitario\n---\n",
+                         '---\nname: "utilitario"\n---\n', "---\nname: 'utilitario'\n---\n",
+                         "---\nname: utilitario\nmeta:\n  nome: x\ndescription: fala do name: aqui\n---\n"):
+            for pasta in self.PASTAS:
+                with self.subTest(pasta=pasta, conteudo=conteudo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b4_regra_positiva_recusa_chave_de_topo_fora_da_forma_simples(self):
+        base = "---\nname: utilitario\n"
+        casos = {
+            "r1 tag": (base + "!!str name: security-audit\n---\n", "fora da forma"),
+            "r2 ancora": (base + "&a name: security-audit\n---\n", "fora da forma"),
+            "r3 escape x": (base + '"n\\x61me": security-audit\n---\n', "fora da forma"),
+            "r4 aspas": (base + '"name": security-audit\n---\n', "fora da forma"),
+            "r5 alias como chave": (base + "description: &k name\n*k : security-audit\n---\n", "fora da forma"),
+            "r6 chave explicita com quebra escapada": (base + '? "na\\\n  me"\n: security-audit\n---\n', "fora da forma"),
+            "r7 tag verbatim": (base + "!<tag:yaml.org,2002:str> name: security-audit\n---\n", "fora da forma"),
+            "r8 chave explicita com tag": (base + "? !!str name\n: security-audit\n---\n", "fora da forma"),
+            # A recusa de tab é a primeira a agir (vem antes da regra positiva); sem ela, a regra positiva
+            # recusaria a mesma linha com "fora da forma" (redundância deliberada, não é lacuna do teste).
+            "linha iniciada por tab": (base + "\tdescription: x\n---\n", "iniciada por tab"),
+            "chave repetida": (base + "description: a\ndescription: b\n---\n", "repetido"),
+        }
+        for pasta in self.PASTAS:
+            for rotulo, (conteudo, trecho) in casos.items():
+                with self.subTest(pasta=pasta, caso=rotulo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.recusa_cli(trecho)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b4_cabecalho_canonico_com_chaves_legitimas_e_aceito(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        conteudo = ("---\nname: utilitario\nlicense: MIT\nallowed-tools: Read, Grep\n# comentario\n"
+                    "description: linha um\n  continua indentada\n\nmetadata:\n  autor: x\n---\ncorpo\n")
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", conteudo)
+                self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_l9_espaco_unicode_no_valor_nao_e_removido(self):
+        for pasta in self.PASTAS:
+            with self.subTest(pasta=pasta):
+                self.skill_bruta(pasta, "utilitario", "---\nname: utilitario\u3000\n---\n")
+                self.recusa_cli("difere do nome da pasta")
+                shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_b2_pasta_sem_skill_md_e_ignorada_se_nao_declarada(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for pasta in self.PASTAS:
+            (self.raiz / pasta / "vazia").mkdir(parents=True)
+            (self.raiz / pasta / "README.md").write_text("x")
+        self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+        self.recusa(self.valido(adicionar={"skills": ["vazia"]}), "não encontrada")
+
+    def test_b2_skill_local_valida_nao_declarada_mantem_hash(self):
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        self.skill_em(".agents/skills", "utilitario")
+        self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignora chmod")
+    def test_l7_pasta_ou_subpasta_ilegivel_recusa_sem_traceback(self):
+        for pasta in self.PASTAS:
+            for alvo in ("pasta", "subpasta"):
+                with self.subTest(pasta=pasta, alvo=alvo):
+                    d = self.skill_em(pasta, "utilitario")
+                    ilegivel = self.raiz / pasta if alvo == "pasta" else d
+                    ilegivel.chmod(0)
+                    try:
+                        r = self.cli()
+                    finally:
+                        ilegivel.chmod(0o755)
+                    self.assertEqual(r.returncode, 1, r.stderr)
+                    self.assertIn("perfil recusado", r.stderr)
+                    self.assertIn("ilegível", r.stderr + r.stdout)
+                    self.assertNotIn("Traceback", r.stderr)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_q3_mesma_skill_valida_numa_pasta_e_divergente_na_outra_e_recusada(self):
+        for valida, divergente in (self.PASTAS, self.PASTAS[::-1]):
+            with self.subTest(divergente=divergente):
+                self.skill_em(valida, "utilitario")
+                self.skill_bruta(divergente, "utilitario", "---\nname: security-audit\n---\n")
+                self.recusa_cli("difere do nome da pasta")
+                shutil.rmtree(self.raiz / valida / "utilitario")
+                shutil.rmtree(self.raiz / divergente / "utilitario")
+
+    def test_l10_continuacao_indentada_do_name_e_limite_aceito(self):
+        # Limite aceito (L10, README): o escalar simples continua na linha seguinte indentada e os parsers
+        # leem "utilitario security-audit" (ou "utilitario\nsecurity-audit" com linha vazia no meio). Não
+        # iguala nome do núcleo, então não há dano; se um dia for recusado, a mudança deve ser deliberada.
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for conteudo in ("---\nname: utilitario\n  security-audit\n---\n",
+                         "---\nname: utilitario\n\n  security-audit\n---\n"):
+            for pasta in self.PASTAS:
+                with self.subTest(pasta=pasta, conteudo=conteudo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.assertEqual(self.cli().returncode, 0)
+                    self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_q7_catalogo_real_passa_no_cabecalho_estrito(self):
+        arquivos = sorted((AGENTS / "skills").glob("*/SKILL.md"))
+        self.assertTrue(arquivos)
+        for arq in arquivos:
+            with self.subTest(skill=arq.parent.name):
+                self.assertEqual(self.m._nome_cabecalho(arq.read_bytes(), arq.parent.name), arq.parent.name)
+
+    def test_nucleo_com_versao_esquema_booleana_e_recusado(self):
+        (self.cat / "perfil" / "nucleo-protegido.json").write_text(json.dumps({
+            "versao_esquema": True, "skills": ["security-audit"], "hooks": ["guarda-gate.py"],
+            "gates": ["plano-valido"], "papeis": ["oraculo"]}))
+        with self.assertRaises(self.m.CatalogoInvalido):
+            self.m.carregar_catalogo(self.cat)
+
+    def test_fluxo_link_simbolico_ou_tipo_errado_no_catalogo(self):
+        real = self.base / "f-real.json"
+        real.write_text("{}")
+        (self.cat / "fluxos" / "g.json").symlink_to(real)
+        with self.assertRaises(self.m.CatalogoInvalido):
+            self.m.carregar_catalogo(self.cat)
+        (self.cat / "fluxos" / "g.json").unlink()
+        (self.cat / "fluxos" / "g.json").write_text(json.dumps({"etapas": [{"gates": "x"}, 3, {"gates": [1, "ok-gate"]}]}))
+        self.assertIn("ok-gate", self.m.carregar_catalogo(self.cat)["gates"])
+        (self.cat / "fluxos" / "g.json").write_text("[]")
+        self.m.carregar_catalogo(self.cat)
 
 if __name__ == "__main__":
     unittest.main()
