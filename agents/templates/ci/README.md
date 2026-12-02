@@ -16,11 +16,12 @@ Adapte o branch de integração e os comandos antes de ativar. Mantenha permiss�
 
 ## Gate obrigatório
 
-O job `gate` (nome fixo, `if: always()`) existe em `ci.yml` (`code-review`, `security-review`, `test-review`, `architecture-review`) e em `ci-rapida.yml` (`testes-e-segredos`). Ele roda `python3 scripts/ci/verificar-gate.py <jobs>`, instalado pelo template, com `NEEDS: ${{ toJSON(needs) }}` por `env` (nunca interpolado no `run`).
+O job `gate` (nome fixo, `if: ${{ always() }}`, sem `permissions` próprio) existe em `ci.yml` (`code-review`, `security-review`, `test-review`, `architecture-review`); `ci-rapida.yml` tem o job `gate-rapida` (`testes-e-segredos`), com nome distinto para não colidir com o `gate` da CI completa. Ele roda `python3 scripts/ci/verificar-gate.py <jobs>`, instalado pelo template, com `NEEDS: ${{ toJSON(needs) }}` por `env` (nunca interpolado no `run`).
 
 - Aprova só quando todo job listado está em `needs` com resultado `success`. Recusa (saída 1) `NEEDS` ausente, vazio ou malformado, job ausente, `skipped`, `cancelled`, `failure`, resultado desconhecido e job em `needs` fora da lista (lista desatualizada). Argumentos inválidos ou duplicados saem com 2.
 - `needs` e os argumentos do script devem ser o mesmo conjunto; ao adicionar um job obrigatório, atualize os dois.
-- Exigir o check `gate` na proteção de branch é configuração do dono, fora do repositório.
+- Exigir `gate-rapida` na proteção de `dev` e `gate` na de `main` é configuração do dono, fora do repositório. Recomenda-se CODEOWNERS para `.github/workflows/` e `scripts/ci/`, para que mudança no gate exija revisão do dono.
+- O script imprime nomes e resultados não `success` com `repr()`, sem quebra de linha crua nem comando de workflow interpretável.
 - Limite conhecido: remover um job e o argumento correspondente no mesmo PR passa no script; a defesa é a revisão (mudança em CI) e a proteção de branch.
 - Exclusões: os workflows do próprio Puck (`.github/workflows/`) não usam este script; `verificar_resultado_testes.py` (teste pulado/prova nomeada no JUnit) está fora deste bloco.
 

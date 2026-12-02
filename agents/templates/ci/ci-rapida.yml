@@ -42,8 +42,8 @@ jobs:
       - name: Testes automatizados obrigatórios
         run: scripts/ci/test-review.sh
 
-  gate:
-    name: gate
+  gate-rapida:
+    name: gate-rapida
     if: ${{ always() }}
     needs: [testes-e-segredos]
     runs-on: ubuntu-latest

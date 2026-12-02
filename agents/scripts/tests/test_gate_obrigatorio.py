@@ -23,7 +23,7 @@ def rodar(*args, needs=None):
     env = {k: v for k, v in os.environ.items() if k != "NEEDS"}
     if needs is not None:
         env["NEEDS"] = needs if isinstance(needs, str) else json.dumps(needs)
-    return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True,
+    return subprocess.run([sys.executable, "-I", "-B", str(SCRIPT), *args], capture_output=True, text=True,
                           env=env, timeout=PRAZO)
 
 
@@ -58,6 +58,21 @@ class GateScriptTests(unittest.TestCase):
     def test_failure(self):
         n = ok("a"); n["a"]["result"] = "failure"
         self.recusa(rodar("a", needs=n), "a", "failure")
+
+    def test_resultado_com_caixa_ou_espaco_diferente_de_success(self):
+        for valor in ("Success", "success ", " success", "SUCCESS"):
+            with self.subTest(valor=valor):
+                n = ok("a"); n["a"]["result"] = valor
+                self.recusa(rodar("a", needs=n), "a", repr(valor))
+
+    def test_saida_sem_quebra_de_linha_crua_nem_comando_de_workflow(self):
+        n = ok("a"); n["a"]["result"] = "x\n::error::pwn"
+        n["b\n::error::job"] = {"result": "success"}
+        r = rodar("a", needs=n)
+        self.assertEqual(r.returncode, 1)
+        for linha in (r.stdout + r.stderr).splitlines():
+            self.assertFalse(linha.lstrip().startswith("::"), linha)
+        self.assertEqual(len(r.stdout.splitlines()), 1)
 
     def test_resultado_desconhecido(self):
         n = ok("a"); n["a"]["result"] = "talvez"
@@ -105,17 +120,19 @@ class GateScriptTests(unittest.TestCase):
         self.assertNotIn("a=success", r.stdout)
 
 
-def bloco_gate(texto):
-    m = re.search(r"(?m)^  gate:\n(?P<corpo>(?:(?:    .*|)\n?)*)", texto)
+def bloco_gate(texto, job="gate"):
+    m = re.search(r"(?m)^  " + re.escape(job) + r":\n(?P<corpo>(?:(?:    .*|)\n?)*)", texto)
     return m.group("corpo") if m else None
 
 
 class GateTemplatesTests(unittest.TestCase):
-    def verificar(self, caminho, esperados):
+    def verificar(self, caminho, esperados, job="gate"):
         texto = caminho.read_text()
-        gate = bloco_gate(texto)
+        gate = bloco_gate(texto, job)
         self.assertIsNotNone(gate, f"{caminho.name}: job gate ausente")
-        self.assertIn("always()", gate)
+        self.assertRegex(gate, r"(?m)^    if: \$\{\{ always\(\) \}\}\s*$")
+        self.assertNotRegex(gate, r"(?m)^    permissions:")
+        self.assertRegex(gate, r"(?m)^    name: " + re.escape(job) + r"$")
         needs = re.search(r"(?m)^    needs:\s*\[([^\]]*)\]", gate)
         self.assertIsNotNone(needs, "needs em lista de linha unica")
         needs = [n.strip() for n in needs.group(1).split(",") if n.strip()]
@@ -138,10 +155,9 @@ class GateTemplatesTests(unittest.TestCase):
 
     def test_ci_completa_tem_gate_com_script(self):
         self.verificar(CI, JOBS_CI)
-        self.assertRegex(bloco_gate(CI.read_text()), r"(?m)^    name: gate$")
 
     def test_ci_rapida_tem_gate_com_script(self):
-        self.verificar(RAPIDA, ["testes-e-segredos"])
+        self.verificar(RAPIDA, ["testes-e-segredos"], "gate-rapida")
         self.assertIn("testes-e-segredos:", RAPIDA.read_text())  # job existente permanece
 
 

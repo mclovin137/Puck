@@ -41,19 +41,19 @@ def main(argv):
     for job in jobs:
         info = needs.get(job)
         if info is None:
-            falhas.append(f"{job}: ausente em needs")
+            falhas.append(f"{job!r}: ausente em needs")
             continue
         resultado = info.get("result") if isinstance(info, dict) else None
         if not isinstance(resultado, str):
-            falhas.append(f"{job}: resultado ausente ou malformado")
+            falhas.append(f"{job!r}: resultado ausente ou malformado")
             continue
-        print(f"{job}={resultado}")
+        print(f"{job}={resultado}" if resultado == "success" else f"{job}={resultado!r}")
         if resultado != "success":
-            falhas.append(f"{job}: resultado {resultado}")
+            falhas.append(f"{job!r}: resultado {resultado!r}")
     for extra in sorted(set(needs) - set(jobs)):
-        falhas.append(f"{extra}: está em needs mas não na lista obrigatória (lista desatualizada)")
+        falhas.append(f"{extra!r}: está em needs mas não na lista obrigatória (lista desatualizada)")
     for f in falhas:
-        print(f"gate: {f}", file=sys.stderr)
+        print("gate: " + f, file=sys.stderr)
     return 1 if falhas else 0
 
 
