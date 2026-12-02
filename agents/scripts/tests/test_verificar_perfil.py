@@ -438,6 +438,14 @@ class VerificarPerfilTest(unittest.TestCase):
         (d / "SKILL.md").write_bytes(conteudo if isinstance(conteudo, bytes) else conteudo.encode("utf-8"))
         return d
 
+    def recusa_cli(self, trecho):
+        """Saída 1 pelo motivo certo: mensagem de recusa com o trecho, sem traceback (exceção não tratada também dá 1)."""
+        r = self.cli()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("perfil recusado", r.stderr)
+        self.assertIn(trecho, r.stderr)
+        self.assertNotIn("Traceback", r.stderr + r.stdout)
+
     def test_b2_n1_pasta_nao_declarada_com_name_do_nucleo_e_recusada(self):
         for pasta in self.PASTAS:
             with self.subTest(pasta=pasta):
@@ -458,7 +466,7 @@ class VerificarPerfilTest(unittest.TestCase):
             for nome in ("security-audit.", "security-audit ", "security\u200b-audit", "\uff53ecurity-audit", "Utilitario"):
                 with self.subTest(pasta=pasta, nome=nome):
                     self.skill_bruta(pasta, nome, f"---\nname: {nome}\n---\n")
-                    self.assertEqual(self.cli().returncode, 1)
+                    self.recusa_cli("fora de [a-z0-9-]")
                     shutil.rmtree(self.raiz / pasta / nome)
 
     def test_b2_cabecalho_invalido_e_recusado(self):
@@ -490,38 +498,40 @@ class VerificarPerfilTest(unittest.TestCase):
     ISCA = 'description: "a\nname: utilitario\n  b"\n'
 
     def test_b3_formas_divergentes_do_cabecalho_sao_recusadas(self):
+        # caso -> (conteúdo, trecho da mensagem de recusa esperada)
         casos = {
-            "p10 chave entre aspas": f"---\n{self.ISCA}\"name\": security-audit\n---\n",
-            "chave entre aspas simples": "---\nname: utilitario\n'name': security-audit\n---\n",
-            "p11 espaço antes de dois-pontos": "---\nname: utilitario\nname : security-audit\n---\n",
-            "p11 indentada": "---\nname: utilitario\n  name: security-audit\n---\n",
-            "chave complexa": "---\nname: utilitario\n? name\n: security-audit\n---\n",
-            "p12 valor na linha seguinte": "---\nname:\n  security-audit\n---\n",
-            "name vazio": "---\nname:\ndescription: x\n---\n",
-            "p13 fechamento com espaço": "---\nname: utilitario\n--- \nname: security-audit\n---\n",
-            "reticências": "---\nname: utilitario\n...\nname: security-audit\n---\n",
-            "p7 CR isolado": "---\nname: utilitario\ndescription: x\rname: security-audit\n---\n",
-            "p8 NEL": "---\nname: utilitario\ndescription: x\u0085name: security-audit\n---\n",
-            "p9 LS": "---\nname: utilitario\ndescription: x\u2028name: security-audit\n---\n",
-            "PS": "---\nname: utilitario\ndescription: x\u2029name: security-audit\n---\n",
-            "name fora da primeira linha": "---\ndescription: x\nname: utilitario\n---\n",
-            "aspas sem fechar": "---\nname: \"utilitario\ndescription: x\n---\n",
-            "indicador de bloco": "---\nname: |\n  utilitario\n---\n",
-            "indicador dobrado": "---\nname: >\n  utilitario\n---\n",
-            "name com isca em string": f"---\nname: utilitario\n{self.ISCA}\"name\": x\n---\n",
+            "p10 chave entre aspas": (f"---\n{self.ISCA}\"name\": security-audit\n---\n", "sem `name` como primeira linha"),
+            "chave entre aspas simples": ("---\nname: utilitario\n'name': security-audit\n---\n", "fora da forma"),
+            "p11 espaço antes de dois-pontos": ("---\nname: utilitario\nname : security-audit\n---\n", "fora da forma"),
+            "p11 indentada": ("---\nname: utilitario\n  name: security-audit\n---\n", "repetido"),
+            "chave complexa": ("---\nname: utilitario\n? name\n: security-audit\n---\n", "fora da forma"),
+            "p12 valor na linha seguinte": ("---\nname:\n  security-audit\n---\n", "sem `name` como primeira linha"),
+            "name vazio": ("---\nname:\ndescription: x\n---\n", "sem `name` como primeira linha"),
+            "p13 fechamento com espaço": ("---\nname: utilitario\n--- \nname: security-audit\n---\n", "marcador de documento"),
+            "p13b abertura repetida com espaço": ("---\n--- \nname: security-audit\n---\n", "marcador de documento"),
+            "reticências": ("---\nname: utilitario\n...\nname: security-audit\n---\n", "marcador de documento"),
+            "p7 CR isolado": ("---\nname: utilitario\ndescription: x\rname: security-audit\n---\n", "não-LF"),
+            "p8 NEL": ("---\nname: utilitario\ndescription: x\u0085name: security-audit\n---\n", "não-LF"),
+            "p9 LS": ("---\nname: utilitario\ndescription: x\u2028name: security-audit\n---\n", "não-LF"),
+            "PS": ("---\nname: utilitario\ndescription: x\u2029name: security-audit\n---\n", "não-LF"),
+            "name fora da primeira linha": ("---\ndescription: x\nname: utilitario\n---\n", "sem `name` como primeira linha"),
+            "aspas sem fechar": ("---\nname: \"utilitario\ndescription: x\n---\n", "vazio, de bloco ou com aspas sem fechar"),
+            "indicador de bloco": ("---\nname: |\n  utilitario\n---\n", "vazio, de bloco ou com aspas sem fechar"),
+            "indicador dobrado": ("---\nname: >\n  utilitario\n---\n", "vazio, de bloco ou com aspas sem fechar"),
+            "name com isca em string": (f"---\nname: utilitario\n{self.ISCA}\"name\": x\n---\n", "fora da forma"),
         }
         for pasta in self.PASTAS:
-            for rotulo, conteudo in casos.items():
+            for rotulo, (conteudo, trecho) in casos.items():
                 with self.subTest(pasta=pasta, caso=rotulo):
                     self.skill_bruta(pasta, "utilitario", conteudo)
-                    self.assertEqual(self.cli().returncode, 1)
+                    self.recusa_cli(trecho)
                     shutil.rmtree(self.raiz / pasta / "utilitario")
 
     def test_b3_p10_com_name_do_nucleo_na_primeira_linha_e_recusado(self):
         for pasta in self.PASTAS:
             with self.subTest(pasta=pasta):
                 self.skill_bruta(pasta, "utilitario", f"---\n{self.ISCA}\"name\": security-audit\n---\n")
-                self.assertEqual(self.cli().returncode, 1)
+                self.recusa_cli("sem `name` como primeira linha")
                 shutil.rmtree(self.raiz / pasta / "utilitario")
 
     def test_b3_formas_canonicas_continuam_aceitas(self):
@@ -540,22 +550,24 @@ class VerificarPerfilTest(unittest.TestCase):
     def test_b4_regra_positiva_recusa_chave_de_topo_fora_da_forma_simples(self):
         base = "---\nname: utilitario\n"
         casos = {
-            "r1 tag": base + "!!str name: security-audit\n---\n",
-            "r2 ancora": base + "&a name: security-audit\n---\n",
-            "r3 escape x": base + '"n\\x61me": security-audit\n---\n',
-            "r4 aspas": base + '"name": security-audit\n---\n',
-            "r5 alias como chave": base + "description: &k name\n*k : security-audit\n---\n",
-            "r6 chave explicita com quebra escapada": base + '? "na\\\n  me"\n: security-audit\n---\n',
-            "r7 tag verbatim": base + "!<tag:yaml.org,2002:str> name: security-audit\n---\n",
-            "r8 chave explicita com tag": base + "? !!str name\n: security-audit\n---\n",
-            "linha iniciada por tab": base + "\tdescription: x\n---\n",
-            "chave repetida": base + "description: a\ndescription: b\n---\n",
+            "r1 tag": (base + "!!str name: security-audit\n---\n", "fora da forma"),
+            "r2 ancora": (base + "&a name: security-audit\n---\n", "fora da forma"),
+            "r3 escape x": (base + '"n\\x61me": security-audit\n---\n', "fora da forma"),
+            "r4 aspas": (base + '"name": security-audit\n---\n', "fora da forma"),
+            "r5 alias como chave": (base + "description: &k name\n*k : security-audit\n---\n", "fora da forma"),
+            "r6 chave explicita com quebra escapada": (base + '? "na\\\n  me"\n: security-audit\n---\n', "fora da forma"),
+            "r7 tag verbatim": (base + "!<tag:yaml.org,2002:str> name: security-audit\n---\n", "fora da forma"),
+            "r8 chave explicita com tag": (base + "? !!str name\n: security-audit\n---\n", "fora da forma"),
+            # A recusa de tab é a primeira a agir (vem antes da regra positiva); sem ela, a regra positiva
+            # recusaria a mesma linha com "fora da forma" (redundância deliberada, não é lacuna do teste).
+            "linha iniciada por tab": (base + "\tdescription: x\n---\n", "iniciada por tab"),
+            "chave repetida": (base + "description: a\ndescription: b\n---\n", "repetido"),
         }
         for pasta in self.PASTAS:
-            for rotulo, conteudo in casos.items():
+            for rotulo, (conteudo, trecho) in casos.items():
                 with self.subTest(pasta=pasta, caso=rotulo):
                     self.skill_bruta(pasta, "utilitario", conteudo)
-                    self.assertEqual(self.cli().returncode, 1)
+                    self.recusa_cli(trecho)
                     shutil.rmtree(self.raiz / pasta / "utilitario")
 
     def test_b4_cabecalho_canonico_com_chaves_legitimas_e_aceito(self):
@@ -572,7 +584,7 @@ class VerificarPerfilTest(unittest.TestCase):
         for pasta in self.PASTAS:
             with self.subTest(pasta=pasta):
                 self.skill_bruta(pasta, "utilitario", "---\nname: utilitario\u3000\n---\n")
-                self.assertEqual(self.cli().returncode, 1)
+                self.recusa_cli("difere do nome da pasta")
                 shutil.rmtree(self.raiz / pasta / "utilitario")
 
     def test_b2_pasta_sem_skill_md_e_ignorada_se_nao_declarada(self):
@@ -589,17 +601,52 @@ class VerificarPerfilTest(unittest.TestCase):
         self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignora chmod")
-    def test_l7_pasta_ilegivel_recusa_sem_traceback(self):
-        self.skill_em(".agents/skills", "utilitario")
-        pasta = self.raiz / ".agents/skills"
-        pasta.chmod(0)
-        try:
-            r = self.cli()
-        finally:
-            pasta.chmod(0o755)
-        self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertIn("ilegível", r.stderr + r.stdout)
-        self.assertNotIn("Traceback", r.stderr)
+    def test_l7_pasta_ou_subpasta_ilegivel_recusa_sem_traceback(self):
+        for pasta in self.PASTAS:
+            for alvo in ("pasta", "subpasta"):
+                with self.subTest(pasta=pasta, alvo=alvo):
+                    d = self.skill_em(pasta, "utilitario")
+                    ilegivel = self.raiz / pasta if alvo == "pasta" else d
+                    ilegivel.chmod(0)
+                    try:
+                        r = self.cli()
+                    finally:
+                        ilegivel.chmod(0o755)
+                    self.assertEqual(r.returncode, 1, r.stderr)
+                    self.assertIn("perfil recusado", r.stderr)
+                    self.assertIn("ilegível", r.stderr + r.stdout)
+                    self.assertNotIn("Traceback", r.stderr)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_q3_mesma_skill_valida_numa_pasta_e_divergente_na_outra_e_recusada(self):
+        for valida, divergente in (self.PASTAS, self.PASTAS[::-1]):
+            with self.subTest(divergente=divergente):
+                self.skill_em(valida, "utilitario")
+                self.skill_bruta(divergente, "utilitario", "---\nname: security-audit\n---\n")
+                self.recusa_cli("difere do nome da pasta")
+                shutil.rmtree(self.raiz / valida / "utilitario")
+                shutil.rmtree(self.raiz / divergente / "utilitario")
+
+    def test_l10_continuacao_indentada_do_name_e_limite_aceito(self):
+        # Limite aceito (L10, README): o escalar simples continua na linha seguinte indentada e os parsers
+        # leem "utilitario security-audit" (ou "utilitario\nsecurity-audit" com linha vazia no meio). Não
+        # iguala nome do núcleo, então não há dano; se um dia for recusado, a mudança deve ser deliberada.
+        limpo = self.m.hash_composicao(self.verificar(self.valido()))
+        for conteudo in ("---\nname: utilitario\n  security-audit\n---\n",
+                         "---\nname: utilitario\n\n  security-audit\n---\n"):
+            for pasta in self.PASTAS:
+                with self.subTest(pasta=pasta, conteudo=conteudo):
+                    self.skill_bruta(pasta, "utilitario", conteudo)
+                    self.assertEqual(self.cli().returncode, 0)
+                    self.assertEqual(self.m.hash_composicao(self.verificar(self.valido())), limpo)
+                    shutil.rmtree(self.raiz / pasta / "utilitario")
+
+    def test_q7_catalogo_real_passa_no_cabecalho_estrito(self):
+        arquivos = sorted((AGENTS / "skills").glob("*/SKILL.md"))
+        self.assertTrue(arquivos)
+        for arq in arquivos:
+            with self.subTest(skill=arq.parent.name):
+                self.assertEqual(self.m._nome_cabecalho(arq.read_bytes(), arq.parent.name), arq.parent.name)
 
     def test_nucleo_com_versao_esquema_booleana_e_recusado(self):
         (self.cat / "perfil" / "nucleo-protegido.json").write_text(json.dumps({
