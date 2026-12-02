@@ -124,6 +124,8 @@ A avaliação técnica identificou lacunas que complementam os blocos já planej
 - **INC-06/07 — estabilidade, ZAP e gate de evals:** manter no escopo já descrito para v1.10.0/RF13–RF14. No refinamento, acrescentar isolamento de rede e credenciais descartáveis ao ambiente efêmero, teardown garantido e baseline de supressão ZAP com justificativa, responsável e expiração. O gate deve distinguir regressão crítica de variação estatística e emitir diagnóstico com evidência, sem transformar ruído de scanner em bloqueio silencioso.
 - **INC-08 — rastreabilidade Plane → PR → trace (P1; candidato à v2.0.0):** propagar um identificador estável de card pelo fluxo e vincular gates, traces e evals à entrega. O vínculo pode ser automático quando as integrações permitirem; os dados exibidos no Plane devem ser um resumo sem conteúdo de conversa ou segredos.
 
+A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a avaliação de maturidade, os achados A1–A6, os entregáveis e critérios de aceite de INC-01 a INC-08 nos marcos propostos, a matriz de diagnóstico e os limites da inspeção. O mesmo documento registra propostas de perfis opcionais para jogos, marketing, mobile e agentes de IA, com MCPs a avaliar, papéis, skills e critérios de aceite para os pilotos.
+
 ### Decisões e provas necessárias no refinamento
 
 1. Confirmar quais campos cada cliente realmente fornece e como representar ausência sem coletar transcript.
