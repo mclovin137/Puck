@@ -37,6 +37,11 @@
             "type": "command",
             "command": "__HOME__/.agents/hooks/marcar-memoria.sh",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 -I __HOME__/.agents/hooks/expor-composicao.py",
+            "timeout": 15
           }
         ]
       },

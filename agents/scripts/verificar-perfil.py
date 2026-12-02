@@ -154,19 +154,29 @@ def _bloco(perfil: dict, nome: str, permitidas: tuple[str, ...], padrao: re.Patt
 
 PASTAS_SKILL = (".agents/skills", ".claude/skills")
 LIMITE_SKILL = 1024 * 1024
+# Lidas a cada chamada (nunca como valor padrão de argumento), para os testes poderem reduzi-las.
+PROFUNDIDADE_MAXIMA = 6            # profundidade da pasta que contém `.claude`/`.agents` (raiz = 0)
+LIMITE_DIRETORIOS = 20000          # diretórios visitados na varredura do projeto (L12)
+LIMITE_ARQUIVOS_SKILL = 256        # arquivos regulares na pasta de uma skill declarada
+LIMITE_TOTAL_SKILL = 8 * 1024 * 1024
+PODADAS = frozenset({".git", "node_modules", ".puck"})
 
 
-def _pasta_skills(raiz: Path, pasta: str) -> Path | None:
+def _pasta_skills(raiz: Path, pasta: str, rotulo: str | None = None) -> Path | None:
     """Pasta de skills do projeto (None se ausente); recusa link simbólico em qualquer componente."""
+    rotulo = rotulo or pasta
     atual = raiz
-    for parte in pasta.split("/"):
-        atual = atual / parte
-        if atual.is_symlink():
-            raise PerfilInvalido(f"skills: {pasta} passa por link simbólico")
-    if not atual.exists():
-        return None
-    if not atual.is_dir():
-        raise PerfilInvalido(f"skills: {pasta} não é diretório")
+    try:
+        for parte in pasta.split("/"):
+            atual = atual / parte
+            if atual.is_symlink():
+                raise PerfilInvalido(f"skills: {rotulo} passa por link simbólico")
+        if not atual.exists():
+            return None
+        if not atual.is_dir():
+            raise PerfilInvalido(f"skills: {rotulo} não é diretório")
+    except OSError:
+        raise PerfilInvalido(f"skills: {rotulo} ilegível") from None
     return atual
 
 
@@ -235,54 +245,176 @@ def _nome_cabecalho(bruto: bytes, item: str) -> str:
     return nome
 
 
-def _varrer_skills(raiz: Path, catalogo: dict, sobre: set[str], locais: set[str]) -> dict[str, dict[str, str]]:
-    """Percorre as pastas canônicas do projeto. Toda subpasta (declarada ou não) passa por: link
-    simbólico, núcleo, colisão com o catálogo (casefold), nome da pasta válido e `name` do cabeçalho
-    do SKILL.md igual ao da pasta. Devolve {id declarado: {pasta: hash do SKILL.md}}."""
+def _checar_pasta_skills(dir_skills: Path, rotulo: str, catalogo: dict, sobre: set[str]) -> list[Path]:
+    """Checa toda subpasta de uma pasta de skills (declarada ou não): link simbólico, núcleo, colisão
+    com o catálogo (casefold; `sobre` só isenta na raiz), nome da pasta válido e `name` do cabeçalho do
+    SKILL.md igual ao da pasta. Devolve as subpastas com SKILL.md válido."""
     nucleo = {s.casefold() for s in catalogo["nucleo"]["skills"]}
     existentes = {s.casefold() for s in catalogo["skills"]}
+    validas: list[Path] = []
+    try:
+        entradas = sorted(dir_skills.iterdir(), key=lambda e: e.name)
+    except OSError:
+        raise PerfilInvalido(f"skills: {rotulo} ilegível") from None
+    for entrada in entradas:
+        try:
+            if entrada.is_symlink():
+                raise PerfilInvalido(f"skills: {rotulo}/{entrada.name} é link simbólico")
+            if not entrada.is_dir():
+                continue
+        except OSError:
+            raise PerfilInvalido(f"skills: {rotulo}/{entrada.name} ilegível") from None
+        chave = entrada.name.casefold()
+        if chave in nucleo:
+            raise PerfilInvalido(f"skills: {rotulo}/{entrada.name} é skill do núcleo protegido e não pode ser trocada")
+        if chave in existentes and entrada.name not in sobre:
+            raise PerfilInvalido(f"skills: {rotulo}/{entrada.name} colide com o catálogo e não está em sobrescrever"
+                                 + (" (sobrescrever só vale nas pastas da raiz)" if entrada.name in existentes else ""))
+        if not ID_SKILL_LOCAL.fullmatch(entrada.name):
+            raise PerfilInvalido(f"skills: {rotulo}/{entrada.name} tem nome fora de [a-z0-9-]")
+        arq = entrada / "SKILL.md"
+        try:
+            os.lstat(arq)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            raise PerfilInvalido(f"skills: {rotulo}/{entrada.name} ilegível") from None
+        if arq.is_symlink():
+            raise PerfilInvalido(f"skills: {rotulo}/{entrada.name} passa por link simbólico")
+        nome = _nome_cabecalho(_ler_skill(arq, entrada.name), entrada.name)
+        if nome != entrada.name:
+            raise PerfilInvalido(
+                f"skills: {rotulo}/{entrada.name}: `name: {nome}` difere do nome da pasta (use `name: {entrada.name}`)"
+            )
+        validas.append(entrada)
+    return validas
+
+
+def _ler_regular(caminho: Path, item: str, rel: str) -> bytes:
+    """Bytes de um arquivo da pasta da skill: sem seguir link, sem abrir FIFO, até 1 MB."""
+    try:
+        if not stat.S_ISREG(os.lstat(caminho).st_mode):
+            raise PerfilInvalido(f"skills: {item}: {rel} não é arquivo regular")
+        fd = os.open(caminho, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        raise PerfilInvalido(f"skills: {item}: {rel} ilegível ou link simbólico") from None
+    with os.fdopen(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise PerfilInvalido(f"skills: {item}: {rel} não é arquivo regular")
+        bruto = f.read(LIMITE_SKILL + 1)
+    if len(bruto) > LIMITE_SKILL:
+        raise PerfilInvalido(f"skills: {item}: {rel} grande demais (limite 1 MB por arquivo)")
+    return bruto
+
+
+def _hash_pasta_skill(pasta: Path, item: str) -> str:
+    """SHA-256 da lista ordenada (caminho relativo POSIX, sha256) de todo arquivo regular da pasta (L8).
+    Recusa link simbólico ou arquivo não regular em qualquer nível e excesso de arquivos ou bytes."""
+    limite_arquivos, limite_total = LIMITE_ARQUIVOS_SKILL, LIMITE_TOTAL_SKILL
+    itens: list[tuple[str, str]] = []
+    total = 0
+    diretorios = 0
+    pendentes = [pasta]
+    while pendentes:
+        atual = pendentes.pop()
+        diretorios += 1
+        if diretorios > limite_arquivos:
+            raise PerfilInvalido(f"skills: {item}: pasta excede o limite de {limite_arquivos} subpastas")
+        try:
+            entradas = list(os.scandir(atual))
+        except OSError:
+            raise PerfilInvalido(f"skills: {item}: pasta ilegível") from None
+        for entrada in entradas:
+            caminho = Path(entrada.path)
+            rel = caminho.relative_to(pasta).as_posix()
+            try:
+                modo = os.lstat(caminho).st_mode
+            except OSError:
+                raise PerfilInvalido(f"skills: {item}: {rel} ilegível") from None
+            if stat.S_ISLNK(modo):
+                raise PerfilInvalido(f"skills: {item}: {rel} é link simbólico")
+            if stat.S_ISDIR(modo):
+                pendentes.append(caminho)
+                continue
+            if not stat.S_ISREG(modo):
+                raise PerfilInvalido(f"skills: {item}: {rel} não é arquivo regular")
+            if len(itens) >= limite_arquivos:
+                raise PerfilInvalido(f"skills: {item}: pasta excede o limite de {limite_arquivos} arquivos")
+            bruto = _ler_regular(caminho, item, rel)
+            total += len(bruto)
+            if total > limite_total:
+                raise PerfilInvalido(f"skills: {item}: pasta excede o limite de {limite_total} bytes no total")
+            itens.append((rel, hashlib.sha256(bruto).hexdigest()))
+    canonico = json.dumps(sorted(itens), separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
+
+
+def _varrer_skills(raiz: Path, catalogo: dict, sobre: set[str], locais: set[str]) -> dict[str, dict[str, str]]:
+    """Percorre as pastas canônicas da raiz. Devolve {id declarado: {pasta: hash da pasta da skill}}."""
     conteudos: dict[str, dict[str, str]] = {}
     for pasta in PASTAS_SKILL:
         dir_skills = _pasta_skills(raiz, pasta)
         if dir_skills is None:
             continue
-        try:
-            entradas = sorted(dir_skills.iterdir(), key=lambda e: e.name)
-        except OSError:
-            raise PerfilInvalido(f"skills: {pasta} ilegível") from None
-        for entrada in entradas:
-            try:
-                if entrada.is_symlink():
-                    raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é link simbólico")
-                if not entrada.is_dir():
-                    continue
-            except OSError:
-                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} ilegível") from None
-            chave = entrada.name.casefold()
-            if chave in nucleo:
-                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} é skill do núcleo protegido e não pode ser trocada")
-            if chave in existentes and entrada.name not in sobre:
-                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} colide com o catálogo e não está em sobrescrever")
-            if not ID_SKILL_LOCAL.fullmatch(entrada.name):
-                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} tem nome fora de [a-z0-9-]")
-            arq = entrada / "SKILL.md"
-            try:
-                os.lstat(arq)
-            except FileNotFoundError:
-                continue
-            except OSError:
-                raise PerfilInvalido(f"skills: {pasta}/{entrada.name} ilegível") from None
-            if arq.is_symlink():
-                raise PerfilInvalido(f"skills: {entrada.name} passa por link simbólico")
-            bruto = _ler_skill(arq, entrada.name)
-            nome = _nome_cabecalho(bruto, entrada.name)
-            if nome != entrada.name:
-                raise PerfilInvalido(
-                    f"skills: {pasta}/{entrada.name}: `name: {nome}` difere do nome da pasta (use `name: {entrada.name}`)"
-                )
+        for entrada in _checar_pasta_skills(dir_skills, pasta, catalogo, sobre):
             if entrada.name in sobre or entrada.name in locais:
-                conteudos.setdefault(entrada.name, {})[pasta] = hashlib.sha256(bruto).hexdigest()
+                conteudos.setdefault(entrada.name, {})[pasta] = _hash_pasta_skill(entrada, entrada.name)
     return conteudos
+
+
+def _checar_commands(dir_commands: Path, rotulo: str, catalogo: dict) -> None:
+    """`.claude/commands/<nome>.md` no primeiro nível com nome de skill do catálogo (casefold) é recusado;
+    subpastas (commands com namespace) são ignoradas."""
+    existentes = {s.casefold() for s in catalogo["skills"]}
+    try:
+        entradas = list(os.scandir(dir_commands))
+    except OSError:
+        raise PerfilInvalido(f"commands: {rotulo} ilegível") from None
+    for entrada in entradas:
+        try:
+            if entrada.is_dir(follow_symlinks=False):
+                continue
+        except OSError:
+            raise PerfilInvalido(f"commands: {rotulo}/{entrada.name} ilegível") from None
+        nome = entrada.name
+        if nome.casefold().endswith(".md") and nome[:-3].casefold() in existentes:
+            raise PerfilInvalido(f"commands: {rotulo}/{nome} tem nome de skill do catálogo e a sombrearia")
+
+
+def _varrer_projeto(raiz: Path, catalogo: dict) -> None:
+    """Varredura do projeto (M3): os.walk sem seguir links, podando .git, node_modules e .puck, até
+    PROFUNDIDADE_MAXIMA e LIMITE_DIRETORIOS (excesso recusa: L12). Checa `.claude/skills` e `.agents/skills`
+    aninhados (mesma identidade da raiz, sem isenção de sobrescrever, fora do hash) e `.claude/commands`
+    da raiz e aninhados."""
+    profundidade_maxima, limite = PROFUNDIDADE_MAXIMA, LIMITE_DIRETORIOS
+    visitados = 0
+    if not raiz.is_dir():
+        return
+
+    def erro(_causa: OSError) -> None:
+        raise PerfilInvalido("varredura: pasta do projeto ilegível")
+
+    for dirpath, dirnames, _ in os.walk(raiz, followlinks=False, onerror=erro):
+        visitados += 1
+        if visitados > limite:
+            raise PerfilInvalido(f"varredura: projeto excede o limite de {limite} diretórios (L12)")
+        base = Path(dirpath)
+        rel = base.relative_to(raiz)
+        profundidade = len(rel.parts)
+        dirnames[:] = sorted(d for d in dirnames if d not in PODADAS)
+        if profundidade >= profundidade_maxima:
+            dirnames[:] = []
+        prefixo = "" if profundidade == 0 else rel.as_posix() + "/"
+        if profundidade > 0:
+            for pasta in PASTAS_SKILL:
+                rotulo = prefixo + pasta
+                dir_skills = _pasta_skills(base, pasta, rotulo)
+                if dir_skills is not None:
+                    _checar_pasta_skills(dir_skills, rotulo, catalogo, set())
+        rotulo = prefixo + ".claude/commands"
+        dir_commands = _pasta_skills(base, ".claude/commands", rotulo)
+        if dir_commands is not None:
+            _checar_commands(dir_commands, rotulo, catalogo)
 
 
 def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
@@ -314,6 +446,7 @@ def verificar(perfil: dict, catalogo: dict, raiz: Path) -> dict:
         if item in desligar.get("skills", []):
             raise PerfilInvalido(f"skills: {item} não pode estar em desligar e em sobrescrever")
     conteudos = _varrer_skills(raiz, catalogo, set(sobre_decl), set(locais_decl))
+    _varrer_projeto(raiz, catalogo)
     for item in (*locais_decl, *sobre_decl):
         if item not in conteudos:
             raise PerfilInvalido(f"skills: {item} não encontrada em .agents/skills nem .claude/skills do projeto")

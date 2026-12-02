@@ -11,6 +11,8 @@ Versão fixada (RF16): grava a tag do Puck em `.puck/versao` (a de `--versao` ou
 repositório do template). Se o projeto já tem outra versão, recusa (saída 1, nada escrito) até
 `--atualizar` (que avisa em rebaixamento e só troca a versão; não atualiza arquivos existentes).
 Sem versão resolvível, recusa. `.puck` que não seja diretório é recusado antes de qualquer escrita.
+Pasta intermediária link simbólico (ex.: `docs` → fora), pasta fora do destino ou `.gitignore` link
+recusam a execução inteira antes de qualquer escrita (#101).
 """
 from __future__ import annotations
 
@@ -117,12 +119,36 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     return itens
 
 
+def conferir_caminhos(destino: Path, rels: list[str]) -> None:
+    """Antes de qualquer escrita (#101): nenhum componente entre o destino e o alvo pode ser link
+    simbólico, e o pai existente resolvido tem de ficar dentro do destino. `.gitignore` também não pode
+    ser link. Uma violação recusa a execução inteira (SystemExit, nada escrito)."""
+    base = destino.resolve()
+    for rel in rels:
+        partes = Path(rel).parts
+        atual = destino
+        for parte in partes[:-1]:
+            atual = atual / parte
+            if atual.is_symlink():
+                raise SystemExit(f"{atual.relative_to(destino).as_posix()} é link simbólico: recusado, nada foi escrito")
+            if not os.path.lexists(atual):
+                break
+        pai = (destino / rel).parent
+        while not os.path.lexists(pai):
+            pai = pai.parent
+        if not pai.resolve().is_relative_to(base):
+            raise SystemExit(f"{rel}: pasta fora do destino: recusado, nada foi escrito")
+    if (destino / ".gitignore").is_symlink():
+        raise SystemExit(".gitignore é link simbólico: recusado, nada foi escrito")
+
+
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
     faltando = [str(o) for o, _ in mapa(templates, com_pentest, com_design, com_cd) if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
+    conferir_caminhos(destino, [alvo for _, alvo in mapa(templates, com_pentest, com_design, com_cd)])
     rel = {"criados": [], "mantidos": [], "gitignore_acrescentadas": []}
     for origem, alvo_rel in mapa(templates, com_pentest, com_design, com_cd):
         alvo = destino / alvo_rel
