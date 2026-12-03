@@ -5,8 +5,9 @@
 set -euo pipefail
 pytest=pytest
 if [ -f requirements-dev.txt ]; then
-  venv="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/venv-testes"
-  python3 -m venv --clear "$venv"
+  venv=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/venv-testes.XXXXXX")
+  trap 'rm -rf "$venv"' EXIT
+  python3 -m venv "$venv"
   "$venv/bin/python" -m pip install -q --disable-pip-version-check --require-hashes --only-binary :all: -r requirements-dev.txt
   pytest="$venv/bin/pytest"
 fi
