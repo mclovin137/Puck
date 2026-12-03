@@ -41,7 +41,9 @@ LIMITE_RELATORIO = 50 * 1024 * 1024
 TIMEOUT_LIZARD = 900
 TOP = 5
 LIMITE_CELULA = 200
-CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+# C0, DEL, C1 e caracteres de formatação/bidi (zero-width, separadores de linha/parágrafo, embeddings,
+# overrides e isolates), que reordenam ou escondem texto no resumo do job.
+CONTROLE = re.compile("[\x00-\x1f\x7f-\x9f​-‏ -‮⁦-⁩]")
 MARKDOWN = re.compile(r"[|\[\]()`*_]")
 TAXA_DUP = re.compile(r"^Total duplicate rate:\s*([0-9]+(?:\.[0-9]+)?)%\s*$", re.MULTILINE)
 
