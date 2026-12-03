@@ -61,6 +61,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Só em projeto com .nvmrc (stack node): --test-coverage-lines exige Node >= 22.8 e o runner pode trazer menor.
+      - name: Node do projeto
+        if: hashFiles('.nvmrc') != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - name: Exigir testes do projeto
         run: |
           test -x scripts/ci/test-review.sh

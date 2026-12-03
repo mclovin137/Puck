@@ -39,6 +39,12 @@ jobs:
           n=$(git diff --name-only "$BASE...$HEAD" | wc -l)
           echo "arquivos alterados: $n"
           test "$n" -le 30 || { echo "PR com $n arquivos (limite 30): divida em PRs coesos" >&2; exit 1; }
+      # Só em projeto com .nvmrc (stack node): --test-coverage-lines exige Node >= 22.8 e o runner pode trazer menor.
+      - name: Node do projeto
+        if: hashFiles('.nvmrc') != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - name: Testes automatizados obrigatórios
         run: scripts/ci/test-review.sh
 

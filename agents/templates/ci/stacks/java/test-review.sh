@@ -3,4 +3,4 @@
 set -euo pipefail
 command -v mvn >/dev/null || { echo "mvn ausente" >&2; exit 1; }
 grep -q 'jacoco-maven-plugin' pom.xml || { echo "pom.xml sem jacoco-maven-plugin (regra de cobertura mínima)" >&2; exit 1; }
-mvn -B -ntp verify
+mvn -B -ntp -C verify
