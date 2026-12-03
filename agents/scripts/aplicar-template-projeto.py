@@ -2,7 +2,7 @@
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
-     [--com-cd] [--dry-run] [--templates DIR]
+     [--com-cd] [--com-detectivo] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -86,7 +86,8 @@ def gravar_versao(destino: Path, versao: str) -> None:
         raise
 
 
-def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False) -> list[tuple[Path, str]]:
+def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
+         com_detectivo: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto)."""
     proj = templates / "projeto"
     proprios = {proj / "README.md", proj / "gitignore.append"}  # documentação do template, não do projeto
@@ -116,6 +117,9 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
         itens += [(templates / "ci/cd/cd-production.yml", ".github/workflows/cd-production.yml"),
                   (templates / "ci/cd/rollback.yml", ".github/workflows/rollback.yml")]
         itens += [(templates / f"ci/cd/scripts/{n}.sh", f"scripts/cd/{n}.sh") for n in ("construir", "publicar", "migrar", "smoke", "rollback")]
+    if com_detectivo:
+        itens += [(templates / "ci/detectivo/historico-merges.yml", ".github/workflows/historico-merges.yml"),
+                  (templates / "ci/detectivo/verificar-merges-pr.py", "scripts/ci/verificar-merges-pr.py")]
     return itens
 
 
@@ -174,15 +178,16 @@ def _ler_gitignore(caminho: Path) -> str | None:
         return fh.read().decode("utf-8")
 
 
-def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False) -> dict:
+def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
+            com_detectivo: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
-    faltando = [str(o) for o, _ in mapa(templates, com_pentest, com_design, com_cd) if not o.is_file()]
+    faltando = [str(o) for o, _ in mapa(templates, com_pentest, com_design, com_cd, com_detectivo) if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
-    conferir_caminhos(destino, [alvo for _, alvo in mapa(templates, com_pentest, com_design, com_cd)])
+    conferir_caminhos(destino, [alvo for _, alvo in mapa(templates, com_pentest, com_design, com_cd, com_detectivo)])
     rel = {"criados": [], "mantidos": [], "gitignore_acrescentadas": []}
-    for origem, alvo_rel in mapa(templates, com_pentest, com_design, com_cd):
+    for origem, alvo_rel in mapa(templates, com_pentest, com_design, com_cd, com_detectivo):
         alvo = destino / alvo_rel
         if alvo.exists() or alvo.is_symlink():
             rel["mantidos"].append(alvo_rel)
@@ -210,6 +215,8 @@ def main() -> int:
     ap.add_argument("projeto", type=Path)
     ap.add_argument("--com-pentest", action="store_true", help="inclui pentest.yml, scripts de escopo/plano e escopo de exemplo")
     ap.add_argument("--com-cd", action="store_true", help="inclui cd-production.yml, rollback.yml e stubs scripts/cd/*.sh (falham até adaptar)")
+    ap.add_argument("--com-detectivo", action="store_true",
+                    help="inclui historico-merges.yml e scripts/ci/verificar-merges-pr.py (falha até existir .github/merges-base.json)")
     ap.add_argument("--com-design", action="store_true", help="inclui o padrão visual (tokens, componentes, animações) em design/")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
     ap.add_argument("--versao", help="tag do Puck a fixar em .puck/versao (padrão: última tag do repositório do template)")
@@ -223,7 +230,7 @@ def main() -> int:
     avisos = conferir_versao(destino, versao, a.atualizar)
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
-    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd)
+    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
@@ -237,6 +244,9 @@ def main() -> int:
     if rel["gitignore_acrescentadas"]:
         print(".gitignore: " + ", ".join(rel["gitignore_acrescentadas"]))
     print("Próximos passos: preencher <...> nos docs, adaptar scripts/ci/*-review.sh à stack (falham até lá) e abrir PR.")
+    if a.com_detectivo:
+        print("Detectivo: historico-merges.yml falha até existir .github/merges-base.json "
+              '({"desde": {"main": "<sha>", "dev": "<sha>"}}; o criar-projeto grava no primeiro PR).')
     return 0
 
 
