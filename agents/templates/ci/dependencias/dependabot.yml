@@ -30,7 +30,7 @@ updates:
 
   # Sempre ativo: renova lizard e dependências fixadas por hash em scripts/ci/requisitos-metricas.txt
   # (passo informativo de métricas do ci.yml). Cooldown: versão nova só entra 7 dias após publicada.
-  # ⚠️ DÍVIDA (fatia B): PR do Dependabot neste arquivo não é provado na ci-rapida; falta passo de instalação --require-hashes filtrado por paths.
+  # O PR do Dependabot neste arquivo é provado na ci-rapida (passo "Dependências das métricas").
   - package-ecosystem: pip
     directory: /scripts/ci
     target-branch: dev

@@ -52,6 +52,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # O teste do esqueleto node exige Node >= 22.8 e falha com CI=true se faltar; o runner pode trazer menor.
+      - name: Node para o esqueleto
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Executar testes da configuração
         run: python3 -B -m unittest discover -s agents/scripts/tests -v
 
