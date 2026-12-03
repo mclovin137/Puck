@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -97,6 +98,30 @@ class AplicarTemplateTests(unittest.TestCase):
             self.assertRegex(cd, r"(?m)^on:\n  push:\n    tags:")
             self.assertNotIn("workflow_dispatch", cd)
             self.assertNotRegex((Path(tmp) / ".github/workflows/rollback.yml").read_text(), r"run:.*\$\{\{ *inputs")
+
+    def test_detectivo_opcional(self):
+        detectivo = ("scripts/ci/verificar-merges-pr.py", ".github/workflows/historico-merges.yml")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            for rel in detectivo:
+                self.assertFalse((Path(tmp) / rel).exists(), rel)
+        with tempfile.TemporaryDirectory() as tmp:
+            saida = self.aplicar(tmp, "--com-detectivo")
+            for rel in detectivo:
+                self.assertTrue((Path(tmp) / rel).is_file(), rel)
+            self.assertIn(".github/merges-base.json", saida)
+            self.assertFalse((Path(tmp) / ".github/merges-base.json").exists())
+            self.assertEqual((Path(tmp) / "scripts/ci/verificar-merges-pr.py").read_bytes(),
+                             (ROOT / "agents/templates/ci/detectivo/verificar-merges-pr.py").read_bytes())
+            wf = (Path(tmp) / ".github/workflows/historico-merges.yml").read_text()
+            self.assertIn("persist-credentials: false", wf)
+            self.assertIn("python3 scripts/ci/verificar-merges-pr.py", wf)
+            self.assertNotRegex(wf, r":\s*write\b")
+            for uso in re.findall(r"uses:\s*(\S+)", wf):
+                self.assertRegex(uso, r"@[0-9a-f]{40}$", uso)
+        self.assertIn((ROOT / "agents/templates/ci/detectivo/historico-merges.yml",
+                       ".github/workflows/historico-merges.yml"),
+                      aplicador.mapa(ROOT / "agents/templates", False, com_detectivo=True))
 
     def test_stubs_de_ci_falham_ate_serem_adaptados(self):
         with tempfile.TemporaryDirectory() as tmp:

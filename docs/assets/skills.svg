@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1341" viewBox="0 0 1100 1341" role="img" aria-labelledby="title desc">
 <title id="title">Skills</title>
-<desc id="desc">45 skills agrupadas por objetivo; carregadas sob demanda.</desc>
+<desc id="desc">46 skills agrupadas por objetivo; carregadas sob demanda.</desc>
 <defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#61a1ff"/></marker></defs>
 <rect width="1100" height="1341" fill="#0a1425"/>
 <text x="55" y="48" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#61a1ff" text-anchor="start" letter-spacing="6">AGENTIC ENGINEERING</text>
 <text x="55" y="104" font-family="Arial,Helvetica,sans-serif" font-size="40" font-weight="700" fill="#f0f5fe" text-anchor="start">Skills</text>
-<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">45 skills · só a descrição fica no contexto · o corpo carrega sob demanda</text>
+<text x="55" y="140" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" fill="#aebddd" text-anchor="start">46 skills · só a descrição fica no contexto · o corpo carrega sob demanda</text>
 <text x="55" y="185" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#468fff" text-anchor="start">ENTENDER E DECIDIR · 8</text>
 <line x1="55" y1="197" x2="1045" y2="197" stroke="#468fff" stroke-opacity="0.35"/>
 <rect x="55" y="215" width="148.39999999999998" height="36" rx="18" stroke="#468fff" fill="#0f1e36" stroke-width="1.5"/>
@@ -86,16 +86,18 @@
 <line x1="55" y1="781" x2="1045" y2="781" stroke="#ff6b6b" stroke-opacity="0.35"/>
 <rect x="55" y="799" width="88.19999999999999" height="36" rx="18" stroke="#ff6b6b" fill="#0f1e36" stroke-width="1.5"/>
 <text x="99.1" y="823" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">pentest</text>
-<text x="55" y="869" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">PROJETO E MEMÓRIA · 6</text>
+<text x="55" y="869" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" fill="#61a1ff" text-anchor="start">PROJETO E MEMÓRIA · 7</text>
 <line x1="55" y1="881" x2="1045" y2="881" stroke="#61a1ff" stroke-opacity="0.35"/>
 <rect x="55" y="899" width="157.0" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
 <text x="133.5" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">adequar-projeto</text>
-<rect x="222.0" y="899" width="191.4" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="317.7" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-retrieval</text>
-<rect x="423.4" y="899" width="174.2" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="510.5" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-handoff</text>
-<rect x="607.5999999999999" y="899" width="225.79999999999998" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
-<text x="720.4999999999999" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-durable-pages</text>
+<rect x="222.0" y="899" width="139.8" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="291.9" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">criar-projeto</text>
+<rect x="371.8" y="899" width="191.4" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="467.5" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-retrieval</text>
+<rect x="573.2" y="899" width="174.2" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="660.3000000000001" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-handoff</text>
+<rect x="757.4000000000001" y="899" width="225.79999999999998" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
+<text x="870.3000000000001" y="923" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">ai-memory-durable-pages</text>
 <rect x="55" y="945" width="208.6" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
 <text x="159.3" y="969" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" fill="#f2f5fc" text-anchor="middle">paralelizar-agentes ⚙</text>
 <rect x="273.6" y="945" width="174.2" height="36" rx="18" stroke="#61a1ff" fill="#0f1e36" stroke-width="1.5"/>
