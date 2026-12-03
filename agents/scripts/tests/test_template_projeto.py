@@ -26,7 +26,8 @@ BASE = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/config.toml",
         ".gitleaks.toml", "scripts/ci/code-review.sh", "scripts/ci/security-review.sh", "scripts/ci/test-review.sh",
         "scripts/ci/architecture-review.sh", "docs/rules.md", "docs/lib.md", "docs/verificacao.md", "docs/roadmap.md", "CHANGELOG.md",
         ".github/workflows/ci.yml", ".github/workflows/ci-rapida.yml", ".github/workflows/metricas-fluxo.yml",
-        "scripts/ci/metricas-fluxo.py", "scripts/ci/verificar-gate.py", "scripts/ci/sintaxe.sh", ".github/dependabot.yml",
+        "scripts/ci/metricas-fluxo.py", "scripts/ci/metricas-qualidade.py", "scripts/ci/requisitos-metricas.txt",
+        "scripts/ci/verificar-gate.py", "scripts/ci/sintaxe.sh", ".github/dependabot.yml",
         ".github/workflows/auditoria-dependencias.yml", "scripts/atualizar-dependencias.py"]
 
 

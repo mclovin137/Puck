@@ -65,6 +65,14 @@ jobs:
         run: |
           test -x scripts/ci/test-review.sh
           scripts/ci/test-review.sh
+      # Informativo: imprime complexidade, duplicação e cobertura no resumo do job; não reprova o job nem o gate.
+      # Só roda com testes verdes (sem if:). Dependências fixadas por hash em scripts/ci/requisitos-metricas.txt.
+      - name: Métricas de qualidade (informativo)
+        continue-on-error: true
+        run: |
+          python3 -m venv "$RUNNER_TEMP/metricas"
+          "$RUNNER_TEMP/metricas/bin/pip" install --require-hashes --only-binary :all: -r scripts/ci/requisitos-metricas.txt
+          "$RUNNER_TEMP/metricas/bin/python" scripts/ci/metricas-qualidade.py
 
   architecture-review:
     name: architecture-review
