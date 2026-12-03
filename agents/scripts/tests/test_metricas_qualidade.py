@@ -17,6 +17,7 @@ Fixtures copiadas do formato medido do lizard 1.26.1 (ver .contexto/metricas-esq
 CSV sem cabeçalho `nloc,ccn,token,param,length,"nome@ini-fim@arquivo",arquivo,nome,assinatura,ini,fim`
 e texto do -Eduplicate com blocos `Duplicate block:` e a linha `Total duplicate rate: N.NN%`.
 """
+import glob
 import json
 import os
 import re
@@ -74,13 +75,13 @@ def linha_csv(raiz, rel, nome, ccn, ini, fim):
 def csv_padrao(raiz):
     # 7 funções; média 62/7 = 8.857 -> 8.9; máximo 20; top 5 com empate em CCN 12.
     return "".join([
-        linha_csv(raiz, "src/b.py", "fn_bravo_cinco", 12, 5, 10),
-        linha_csv(raiz, "src/a.py", "fn_alfa_trinta", 12, 30, 40),
-        linha_csv(raiz, "src/a.py", "fn_alfa_dez", 12, 10, 20),
-        linha_csv(raiz, "web/app.js", "fn_maior_vinte", 20, 1, 50),
-        linha_csv(raiz, "java/Main.java", "fn_tres", 3, 7, 9),
-        linha_csv(raiz, "src/c.py", "fn_fora_um", 1, 1, 2),
-        linha_csv(raiz, "src/c.py", "fn_fora_dois", 2, 4, 6),
+        linha_csv(raiz, "src/b.py", "fnBravoCinco", 12, 5, 10),
+        linha_csv(raiz, "src/a.py", "fnAlfaTrinta", 12, 30, 40),
+        linha_csv(raiz, "src/a.py", "fnAlfaDez", 12, 10, 20),
+        linha_csv(raiz, "web/app.js", "fnMaiorVinte", 20, 1, 50),
+        linha_csv(raiz, "java/Main.java", "fnTres", 3, 7, 9),
+        linha_csv(raiz, "src/c.py", "fnForaUm", 1, 1, 2),
+        linha_csv(raiz, "src/c.py", "fnForaDois", 2, 4, 6),
     ])
 
 
@@ -100,6 +101,15 @@ COBERTURA = '<?xml version="1.0" ?>\n<coverage version="7.6" line-rate="{rate}" 
 JACOCO = textwrap.dedent('''\
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?><!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd"><report name="exemplo"><sessioninfo id="s" start="1" dump="2"/><package name="ex"><class name="ex/Main" sourcefilename="Main.java"><counter type="LINE" missed="1" covered="1"/></class><counter type="LINE" missed="1" covered="1"/></package><counter type="INSTRUCTION" missed="90" covered="10"/><counter type="LINE" missed="25" covered="75"/><counter type="METHOD" missed="0" covered="4"/></report>
 ''')
+
+
+def valor(saida, rotulo):
+    """Valor da linha `| rotulo | valor |` da tabela de métricas (None se a linha não existir)."""
+    for linha in saida.splitlines():
+        m = re.match(r"^\| (.+?) \| (.*) \|$", linha)
+        if m and m.group(1) == rotulo:
+            return m.group(2)
+    return None
 
 
 def linha_com(saida, rotulo):
@@ -161,28 +171,70 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         r = self.rodar("--raiz", str(self.raiz))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         out = r.stdout
-        ordem = ["fn_maior_vinte", "fn_alfa_dez", "fn_alfa_trinta", "fn_bravo_cinco", "fn_tres"]
+        ordem = ["fnMaiorVinte", "fnAlfaDez", "fnAlfaTrinta", "fnBravoCinco", "fnTres"]
         posicoes = [out.find(n) for n in ordem]
         self.assertTrue(all(p >= 0 for p in posicoes), out)
         self.assertEqual(posicoes, sorted(posicoes), out)
-        self.assertNotIn("fn_fora_um", out)
-        self.assertNotIn("fn_fora_dois", out)
+        self.assertNotIn("fnForaUm", out)
+        self.assertNotIn("fnForaDois", out)
         self.assertIn("src/a.py:10", out)
         self.assertIn("web/app.js:1", out)
         self.assertNotIn(str(self.raiz), out)  # arquivos relativos à raiz
-        self.assertIn("8.9", linha_com(out, "médio"))
-        self.assertRegex(linha_com(out, "máximo"), r"\b20\b")
-        self.assertRegex(linha_com(out, "funções"), r"\b7\b")
+        self.assertEqual(valor(out, "CCN médio"), "8.9")
+        self.assertEqual(valor(out, "CCN máximo"), "20")
+        self.assertEqual(valor(out, "Funções analisadas"), "7")
 
-    def test_chama_lizard_sem_shell_com_exclusoes(self):
+    def test_chama_lizard_sem_shell_com_exclusoes_ancoradas_na_raiz(self):
+        # Exclusões ancoradas na raiz absoluta (com glob.escape): nome de pasta acima da raiz não exclui nada.
+        self.raiz = Path(self._tmp.name) / "build" / "a[b]" / "proj"
+        self.raiz.mkdir(parents=True)
         self.rodar("--raiz", str(self.raiz))
         chamadas = [json.loads(l) for l in self.registro.read_text().splitlines()]
-        self.assertTrue(any("--csv" in c for c in chamadas), chamadas)
-        self.assertTrue(any("-Eduplicate" in c for c in chamadas), chamadas)
+        self.assertEqual(sorted(c[0] for c in chamadas), ["--csv", "-Eduplicate"], chamadas)
+        base = glob.escape(str(self.raiz))
+        esperado = [a for d in IGNORADOS for a in ("-x", f"{base}/{d}/*", "-x", f"{base}/*/{d}/*")]
         for c in chamadas:
-            excl = [c[i + 1] for i, a in enumerate(c[:-1]) if a == "-x"]
-            for d in IGNORADOS:
-                self.assertIn(f"*/{d}/*", excl, (d, c))
+            self.assertEqual(c[1:], esperado + [str(self.raiz)], c)
+
+    def test_modulo_lizard_plantado_na_raiz_nao_e_importado(self):
+        marcador = Path(self._tmp.name) / "plantado-rodou"
+        plantado = f"open({str(marcador)!r}, 'w').write('x')\nprint('1,99,1,1,1,\"x@1-1@x\",\"x\",\"plantado\",\"p()\",1,1')\n"
+        (self.raiz / "lizard.py").write_text(plantado)
+        (self.raiz / "lizard").mkdir()
+        (self.raiz / "lizard/__init__.py").write_text("")
+        (self.raiz / "lizard/__main__.py").write_text(plantado)
+        r = self.rodar("--raiz", str(self.raiz), cwd=str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(marcador.exists(), "módulo da raiz analisada foi importado no lugar do lizard")
+        self.assertNotIn("plantado", r.stdout)
+        self.assertEqual(valor(r.stdout, "CCN máximo"), "20")  # veio do falso do PYTHONPATH
+
+    def test_complexidade_sem_funcoes(self):
+        self.csv.write_text("")
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(valor(r.stdout, "Funções analisadas"), "0")
+        self.assertEqual(valor(r.stdout, "CCN médio"), "-")
+        self.assertEqual(valor(r.stdout, "CCN máximo"), "-")
+
+    def test_complexidade_erros_ficam_indisponiveis_sem_numero_parcial(self):
+        validas = csv_padrao(self.raiz).splitlines(keepends=True)
+        casos = {
+            "colunas": ("".join(validas[:3]) + "1,2,3,4,5,6,7,8,9,10\n" + "".join(validas[3:]), {}),
+            "ccn": ("".join(validas[:3]) + linha_csv(self.raiz, "src/z.py", "fnZ", 1, 1, 2).replace(",1,40,", ",x,40,", 1) + "".join(validas[3:]), {}),
+            "codigo2": ("".join(validas), {"LIZARD_FALSO_COD_CSV": "2"}),
+            "codigo1_vazio": ("", {"LIZARD_FALSO_COD_CSV": "1"}),
+        }
+        for nome, (conteudo, extra) in casos.items():
+            with self.subTest(nome):
+                self.csv.write_text(conteudo)
+                r = self.rodar("--raiz", str(self.raiz), env_extra=extra)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertTrue(valor(r.stdout, "Complexidade").startswith("indisponível ("), r.stdout)
+                self.assertIsNone(valor(r.stdout, "Funções analisadas"))
+                self.assertIsNone(valor(r.stdout, "CCN médio"))
+                self.assertNotIn("fnMaiorVinte", r.stdout)
+                self.assertEqual(valor(r.stdout, "Duplicação (taxa total)"), "12.4%")
 
     # --- duplicação --------------------------------------------------------------------------------
     def test_duplicacao_taxa_arredondada_e_blocos(self):
@@ -190,7 +242,8 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("12.4", r.stdout)
         self.assertNotIn("12.36", r.stdout)
-        self.assertRegex(linha_com(r.stdout, "blocos"), r"\b2\b")
+        self.assertEqual(valor(r.stdout, "Duplicação (taxa total)"), "12.4%")
+        self.assertEqual(valor(r.stdout, "Blocos duplicados"), "2")
 
     def test_duplicacao_aceita_codigo_1_do_lizard(self):
         r = self.rodar("--raiz", str(self.raiz), env_extra={"LIZARD_FALSO_COD_DUP": "1"})
@@ -203,7 +256,7 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("indisponível", linha_com(r.stdout, "duplica"))
         self.assertNotIn("12.4", r.stdout)
-        self.assertIn("fn_maior_vinte", r.stdout)  # as outras métricas seguem impressas
+        self.assertIn("fnMaiorVinte", r.stdout)  # as outras métricas seguem impressas
 
     def test_duplicacao_sem_linha_de_taxa_sai_1(self):
         self.dup.write_text(dup_padrao(self.raiz).replace("Total duplicate rate: 12.36%\n", ""))
@@ -216,9 +269,9 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         r = self.rodar("--raiz", str(self.raiz), env_extra={"LIZARD_FALSO_MODO": "ausente"})
         self.assertEqual(r.returncode, 1)
         self.assertIn("lizard", (r.stdout + r.stderr).lower())
-        self.assertIn("indisponível", linha_com(r.stdout, "complexidade") or r.stdout)
-        self.assertIn("indisponível", linha_com(r.stdout, "duplica"))
-        self.assertIn("sem relatório", linha_com(r.stdout, "cobertura"))
+        self.assertEqual(valor(r.stdout, "Complexidade"), "indisponível (lizard ausente)")
+        self.assertEqual(valor(r.stdout, "Duplicação (taxa total)"), "indisponível (lizard ausente)")
+        self.assertEqual(valor(r.stdout, "Cobertura de linhas"), "sem relatório")
 
     # --- cobertura ---------------------------------------------------------------------------------
     def test_cobertura_sem_relatorio_nao_e_erro(self):
@@ -248,7 +301,8 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         (self.raiz / "target/site/jacoco").mkdir(parents=True)
         (self.raiz / "target/site/jacoco/jacoco.xml").write_text(JACOCO)
         r = self.rodar("--raiz", str(self.raiz))
-        self.assertIn("85.7", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(valor(r.stdout, "Cobertura de linhas"), "85.7% (coverage.xml)")
         self.assertNotIn("50.0", r.stdout)
         self.assertNotIn("75.0", r.stdout)
 
@@ -257,9 +311,70 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         (self.raiz / "target/site/jacoco/jacoco.xml").write_text(JACOCO)
         r = self.rodar("--raiz", str(self.raiz))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("75.0", linha_com(r.stdout, "cobertura") + r.stdout)
-        self.assertIn("target/site/jacoco/jacoco.xml", r.stdout)
+        self.assertEqual(valor(r.stdout, "Cobertura de linhas"), "75.0% (target/site/jacoco/jacoco.xml)")
         self.assertNotIn("50.0", r.stdout)  # contador de pacote/classe não vale
+
+    def test_cobertura_jacoco_sem_linhas_e_zero(self):
+        (self.raiz / "target/site/jacoco").mkdir(parents=True)
+        (self.raiz / "target/site/jacoco/jacoco.xml").write_text(JACOCO.replace('missed="25" covered="75"', 'missed="0" covered="0"'))
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(valor(r.stdout, "Cobertura de linhas"), "0.0% (target/site/jacoco/jacoco.xml)")
+
+    def test_cobertura_xml_invalidos_ficam_indisponiveis(self):
+        casos = {
+            "coverage.xml": ['<coverage version="1"/>', '<coverage line-rate="1.5"/>', '<coverage line-rate="nan"/>',
+                             '<report line-rate="0.9"/>'],
+            "target/site/jacoco/jacoco.xml": ['<report name="x"><counter type="INSTRUCTION" missed="1" covered="9"/></report>',
+                                              '<coverage line-rate="0.9"/>'],
+        }
+        for rel, conteudos in casos.items():
+            for conteudo in conteudos:
+                with self.subTest(rel=rel, xml=conteudo):
+                    alvo = self.raiz / rel
+                    alvo.parent.mkdir(parents=True, exist_ok=True)
+                    alvo.write_text(conteudo)
+                    r = self.rodar("--raiz", str(self.raiz))
+                    self.assertEqual(r.returncode, 1, r.stdout)
+                    self.assertTrue(valor(r.stdout, "Cobertura de linhas").startswith("indisponível ("), r.stdout)
+                    alvo.unlink()
+
+    def test_cobertura_link_simbolico_intermediario_indisponivel(self):
+        fora = Path(self._tmp.name) / "fora-jacoco"
+        (fora / "site/jacoco").mkdir(parents=True)
+        (fora / "site/jacoco/jacoco.xml").write_text(JACOCO)
+        (self.raiz / "target").symlink_to(fora, target_is_directory=True)
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertTrue(valor(r.stdout, "Cobertura de linhas").startswith("indisponível ("), r.stdout)
+        self.assertNotIn("75.0", r.stdout)
+
+    def test_cobertura_nao_regular_indisponivel(self):
+        (self.raiz / "coverage.xml").mkdir()
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertTrue(valor(r.stdout, "Cobertura de linhas").startswith("indisponível ("), r.stdout)
+        os.rmdir(self.raiz / "coverage.xml")
+        os.mkfifo(self.raiz / "coverage.xml")  # sem lstat, o open travaria aqui
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertTrue(valor(r.stdout, "Cobertura de linhas").startswith("indisponível ("), r.stdout)
+
+    def test_celulas_neutralizam_markdown_html_e_controle(self):
+        nome = "<img src=x onerror=1>[l](https://e)`*_\\" + "\x01\x1f" + "N" * 400
+        self.csv.write_text(linha_csv(self.raiz, "src/a.py", nome, 30, 1, 2))
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        linha = next(l for l in r.stdout.splitlines() if l.startswith("| src/a.py:1 |"))
+        celula = linha.split(" | ")[1]
+        self.assertNotIn("<img", celula)
+        self.assertIn("&lt;img", celula)
+        for ch in "[]()`*_":
+            self.assertIn("\\" + ch, celula)
+            self.assertNotRegex(celula, r"(?<!\\)" + re.escape(ch))
+        self.assertIn("\\\\", celula)
+        self.assertNotRegex(celula, r"[\x00-\x1f]")
+        self.assertLess(len(celula), 400)
 
     def test_cobertura_malformada_indisponivel(self):
         (self.raiz / "coverage.xml").write_text("<coverage line-rate='0.9'")
@@ -296,7 +411,7 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         texto = resumo.read_text()
         self.assertTrue(texto.startswith("anterior\n"), texto)  # anexa, não sobrescreve
         self.assertRegex(texto, r"(?m)^\|.*\|\s*$")
-        self.assertIn("fn_maior_vinte", texto)
+        self.assertIn("fnMaiorVinte", texto)
         self.assertIn("12.4", texto)
         self.assertIn("|", r.stdout)
 
@@ -338,8 +453,11 @@ class ContratoTemplateTests(unittest.TestCase):
         self.assertIn("--require-hashes", passo)
         self.assertIn("--only-binary :all:", passo)
         self.assertRegex(passo, r"python3 -m venv \"?\$RUNNER_TEMP")
-        self.assertIn("scripts/ci/requisitos-metricas.txt", passo)
-        self.assertIn("scripts/ci/metricas-qualidade.py", passo)
+        self.assertRegex(passo, r"(?m)^\s+timeout-minutes:\s*40\s*$")
+        self.assertIn('"$RUNNER_TEMP/metricas/bin/pip" install --require-hashes --only-binary :all: '
+                      "-r scripts/ci/requisitos-metricas.txt", passo)
+        self.assertIn('"$RUNNER_TEMP/metricas/bin/python" scripts/ci/metricas-qualidade.py', passo)
+        self.assertIn('|| { echo "::warning::métricas de qualidade indisponíveis (ver log do passo)"; exit 1; }', passo)
         self.assertNotIn("uses:", passo)
 
     def test_requisitos_fixados_por_hash(self):
@@ -370,6 +488,7 @@ class ContratoTemplateTests(unittest.TestCase):
         bloco = "\n".join(linhas[i:fim])
         self.assertRegex(bloco, r"(?m)^\s+directory:\s*/scripts/ci\s*$")
         self.assertRegex(bloco, r"(?m)^\s+target-branch:\s*dev\s*$")
+        self.assertRegex(bloco, r"(?m)^\s+cooldown:\s*\n\s+default-days:\s*7\s*$")
 
     def test_python_test_review_gera_xml(self):
         texto = PY_TEST_REVIEW.read_text(encoding="utf-8")
