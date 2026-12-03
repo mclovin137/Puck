@@ -37,6 +37,18 @@ class EstruturaTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"contents: write", t)), 1)
         self.assertLess(t.index("corrigir:"), t.index("contents: write"))
 
+    def test_pip_audit_instalado_com_interpretador_isolado(self):
+        t = (BASE / "auditoria-dependencias.yml").read_text()
+        self.assertIn('python3 -I -m pip install --quiet "pip-audit==2.9.0"', t)
+        self.assertNotRegex(t, r"python3? -m ")
+
+    def test_job_auditoria_sem_segredo_e_so_leitura(self):
+        t = (BASE / "auditoria-dependencias.yml").read_text()
+        auditoria = t.split("\n  auditoria:\n", 1)[1].split("\n  corrigir:\n", 1)[0]
+        self.assertNotIn("secrets.", auditoria)
+        self.assertRegex(auditoria, r"(?m)^    permissions:\s*\n      contents: read\s*$")
+        self.assertNotRegex(auditoria, r":\s*write\b")
+
 
 class BaseTests(unittest.TestCase):
     def test_escolha_da_base(self):
