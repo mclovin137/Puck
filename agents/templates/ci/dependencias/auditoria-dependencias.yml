@@ -55,7 +55,7 @@ jobs:
       - name: pip-audit
         run: |
           if [ -f requirements.txt ]; then
-            python3 -m pip install --quiet "pip-audit==2.9.0"
+            python3 -I -m pip install --quiet "pip-audit==2.9.0"
             rc=0
             pip-audit -r requirements.txt -f json -o "$RUNNER_TEMP/aud/pip.json" || rc=$?
             [ "$rc" -le 1 ] || { echo "pip-audit falhou (rc=$rc)"; exit "$rc"; }
