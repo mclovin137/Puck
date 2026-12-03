@@ -17,6 +17,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Situação | Skill |
 |---|---|
 | Adotar/migrar o fluxo num projeto | `adequar-projeto` |
+| Criar repositório novo do zero (após autorização do dono) | `criar-projeto` |
 | Repositório desconhecido ou refatoração ampla | `mapear-codebase` |
 | Mudança crítica, ambígua, com dependências ou 3+ passos | `refinar-tarefa` (inclui planejar) |
 | Intenção ou aceite ambíguo; estressar plano ou decisão ("grill") | `explorar-ideia` |
