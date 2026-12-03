@@ -1,7 +1,9 @@
 """Contrato do criar-projeto.py (v1.9.0 bloco 2d): validar, plano e verificar, sem rede nem subprocess."""
 import ast
 import copy
+import hashlib
 import json
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -65,12 +67,19 @@ class Base(unittest.TestCase):
 
     def provas_ok(self, passos):
         provas = []
+        nomes_labels = [p["comando"][-1] for p in passos if p["comando"][1:3] == ["label", "create"]]
         for p in passos:
             esp = p["esperado"]
             if p["captura"] == "sha_main":
                 saida = SHA + "\n"
             elif esp["contem"] is not None:
-                saida = esp["contem"] + "\n"
+                saida = "GraphQL: " + esp["contem"] + " with the name 'x'.\n"
+            elif p["comando"][1:3] == ["label", "list"]:
+                saida = "".join(f"{n}\n" for n in ["bug", *nomes_labels, "wontfix"])
+            elif p["comando"][-1] == ".defaultBranchRef.name":
+                saida = "dev\n"
+            elif p["comando"][-1].endswith("/branches/main/protection"):
+                saida = "gh: Branch not protected (HTTP 404)\n"
             elif esp["regex"] is not None:
                 saida = "1\n"
             else:
@@ -80,9 +89,16 @@ class Base(unittest.TestCase):
                            "codigo": 0 if esp["codigo"] == "zero" else 1, "saida": saida})
         return {"versao_esquema": 1, "provas": provas}
 
-    def verificar(self, provas, m=None):
-        return self.rodar("verificar", "--manifesto", self.gravar("m.json", BASE if m is None else m),
+    def verificar(self, provas, m=None, sha256=None):
+        caminho = self.gravar("m.json", BASE if m is None else m)
+        sha = hashlib.sha256(caminho.read_bytes()).hexdigest() if sha256 is None else sha256
+        return self.rodar("verificar", "--manifesto", caminho, "--manifesto-sha256", sha,
                           "--provas", self.gravar("p.json", provas))
+
+    def linhas(self, stdout):
+        """id -> (texto da última coluna) das linhas de passo da tabela."""
+        return {l.split("|")[1].strip(): l.rstrip(" |").rsplit("|", 1)[-1].strip()
+                for l in stdout.splitlines() if l.startswith("| P")}
 
 
 class ValidarTests(Base):
@@ -167,6 +183,23 @@ class ValidarTests(Base):
             "codeowner_espaco": manifesto(codeowners=["@a/b c"]),
             "codeowner_nao_str": manifesto(codeowners=[1]),
             "protecao": manifesto(protecao="nenhuma"),
+            # Neo 1/4: metacaracteres de shell e chaves do marcador em texto livre.
+            "descricao_subshell": manifesto(descricao="$(touch x)"),
+            "descricao_aspas_simples": manifesto(descricao="'; id #"),
+            "descricao_aspas_duplas": manifesto(descricao='a"b'),
+            "descricao_crase": manifesto(descricao="a`id`b"),
+            "descricao_barra_invertida": manifesto(descricao="a\\b"),
+            "descricao_marcador": manifesto(descricao="{sha_main}"),
+            "label_descricao_subshell": label(descricao="$(touch x)"),
+            "label_descricao_marcador": label(descricao="x{y}"),
+            # Neo 2 / PJ 4: nome de label não pode virar opção do gh.
+            "label_opcao_curta": label(nome="-c"),
+            "label_opcao_repo": label(nome="--repo"),
+            "label_opcao_help": label(nome="--help"),
+            # PJ 6: labels padrão do GitHub em repositório novo.
+            "label_padrao_bug": label(nome="bug"),
+            "label_padrao_caixa": label(nome="Good First Issue"),
+            "label_padrao_wontfix": label(nome="wontfix"),
         }
         for nome, m in casos.items():
             with self.subTest(caso=nome):
@@ -188,7 +221,8 @@ class ValidarTests(Base):
 class PlanoTests(Base):
     def test_plano_base_detectiva_exato(self):
         saida = self.plano()
-        self.assertEqual(set(saida), {"passos", "arquivos"})
+        self.assertEqual(set(saida), {"manifesto_sha256", "passos", "arquivos"})
+        self.assertEqual(saida["manifesto_sha256"], hashlib.sha256((self.dir / "m.json").read_bytes()).hexdigest())
         passos = saida["passos"]
         cmd = [p["comando"] for p in passos]
         self.assertEqual(cmd, [
@@ -199,22 +233,26 @@ class PlanoTests(Base):
             ["gh", "api", "-X", "POST", f"repos/{R}/git/refs", "-f", "ref=refs/heads/dev", "-f", "sha={sha_main}"],
             ["gh", "repo", "edit", R, "--default-branch", "dev"],
             ["gh", "repo", "view", R, "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"],
-            ["gh", "label", "create", "tipo:bug", "--repo", R, "--color", "d73a4a", "--description", "Defeito"],
+            ["gh", "label", "create", "--repo", R, "--color", "d73a4a", "--description", "Defeito", "--", "tipo:bug"],
             ["gh", "label", "list", "--repo", R, "--limit", "100", "--json", "name", "--jq", ".[].name"],
             ["gh", "api", f"repos/{R}/branches/main/protection"],
         ])
         self.assertEqual([p["id"] for p in passos], [f"P{i}" for i in range(1, 11)])
         self.assertEqual([p["esperado"] for p in passos], [
-            esperado("nao_zero"), esperado("zero"), esperado("zero", contem="PRIVATE"),
+            esperado("nao_zero", contem="Could not resolve to a Repository"), esperado("zero"),
+            esperado("zero", contem="PRIVATE"),
             esperado("zero", regex=r"^[0-9a-f]{40}\s*$"), esperado("zero"), esperado("zero"),
-            esperado("zero", contem="dev"), esperado("zero"), esperado("zero", contem="tipo:bug"),
-            esperado("nao_zero"),
+            esperado("zero", regex=r"^dev\s*$"), esperado("zero"), esperado("zero", regex=r"(?m)^tipo:bug$"),
+            esperado("nao_zero", regex="Branch not protected|Upgrade to GitHub Pro"),
         ])
         self.assertEqual([p["negativa"] for p in passos], [True] + [False] * 8 + [True])
         self.assertEqual([p["captura"] for p in passos], [None, None, None, "sha_main"] + [None] * 6)
         for p in passos:
-            self.assertEqual(set(p), {"id", "afirmacao", "comando", "esperado", "negativa", "captura"})
+            self.assertEqual(set(p), {"id", "afirmacao", "comando", "esperado", "negativa", "captura", "shell"})
             self.assertTrue(isinstance(p["afirmacao"], str) and p["afirmacao"].strip())
+            self.assertEqual(p["shell"], shlex.join(p["comando"]))
+            self.assertEqual(shlex.split(p["shell"]), p["comando"])
+        self.assertIn("'sha={sha_main}'", passos[4]["shell"])
 
     def test_arquivos_detectiva(self):
         arquivos = self.plano(manifesto(codeowners=["@exemplo", "@org/time"]))["arquivos"]
@@ -249,9 +287,10 @@ class PlanoTests(Base):
         labels = [{"nome": "a b", "cor": "111111", "descricao": "x"}, {"nome": "c", "cor": "222222", "descricao": "y"}]
         passos = self.plano(manifesto(labels=labels))["passos"]
         self.assertEqual([p["id"] for p in passos], [f"P{i}" for i in range(1, 13)])
-        self.assertEqual([p["comando"][:4] for p in passos[7:9]],
-                         [["gh", "label", "create", "a b"], ["gh", "label", "create", "c"]])
-        self.assertEqual([p["esperado"]["contem"] for p in passos[9:11]], ["a b", "c"])
+        self.assertEqual([p["comando"][:3] + p["comando"][-2:] for p in passos[7:9]],
+                         [["gh", "label", "create", "--", "a b"], ["gh", "label", "create", "--", "c"]])
+        self.assertEqual([p["esperado"]["contem"] for p in passos[9:11]], [None, None])
+        self.assertEqual([p["esperado"]["regex"] for p in passos[9:11]], [r"(?m)^a\ b$", r"(?m)^c$"])
         self.assertEqual(passos[11]["comando"], ["gh", "api", f"repos/{R}/branches/main/protection"])
 
     def test_sem_labels_nao_gera_passos_de_label(self):
@@ -265,13 +304,14 @@ class PlanoTests(Base):
 
     def test_argv_sem_shell_e_placeholder_unico(self):
         import re
-        hostil = "a; rm -rf / $(id) `x` && {outro} > /tmp/y"
+        hostil = "a; rm -rf / && id > /tmp/y | cat & -x --repo o/r #c (z) *"
         saida = self.plano(manifesto(descricao=hostil, labels=[{"nome": "x", "cor": "ffffff", "descricao": hostil}]))
         for p in saida["passos"]:
             with self.subTest(passo=p["id"]):
                 self.assertIsInstance(p["comando"], list)
                 self.assertTrue(all(isinstance(a, str) for a in p["comando"]))
                 self.assertEqual(p["comando"][0], "gh")
+                self.assertEqual(shlex.split(p["shell"]), p["comando"])
         self.assertIn(hostil, saida["passos"][1]["comando"])
         placeholders = {m for p in saida["passos"] for a in p["comando"] if a != hostil
                         for m in re.findall(r"\{[^}]*\}", a)}
@@ -314,57 +354,75 @@ class VerificarTests(Base):
         self.prova(provas, "P6")["saida"] = "x" * 20000
         self.assertEqual(self.verificar(provas).returncode, 0)
 
-    def test_divergencias_retornam_1(self):
-        def falta(p):
-            p["provas"] = [x for x in p["provas"] if x["id"] != "P6"]
+    def test_divergencias_retornam_1_com_linha_e_motivo(self):
+        sem_prova, cmd, cod, texto, padrao, cap = ("sem prova", "comando diverge do plano", "código de saída divergente",
+                                                   "saída sem o texto esperado", "saída fora do padrão",
+                                                   "captura sha_main ausente ou inválida")
 
-        def comando(p):
-            self.prova(p, "P2")["comando"][4] = "--public"
+        def p5_com(p, sha):
+            self.prova(p, "P5")["comando"] = [a.replace(SHA, sha) for a in self.prova(p, "P5")["comando"]]
 
-        def codigo(p):
-            self.prova(p, "P1")["codigo"] = 0
-
-        def codigo_negativa_protecao(p):
-            self.prova(p, "P10")["codigo"] = 0
-
-        def contem(p):
-            self.prova(p, "P3")["saida"] = "PUBLIC"
-
-        def contem_caixa(p):
-            self.prova(p, "P7")["saida"] = "DEV"
-
-        def captura_invalida(p):
-            self.prova(p, "P4")["saida"] = "xyz"
-
-        def captura_maiuscula(p):
-            self.prova(p, "P4")["saida"] = SHA.upper()
-            self.prova(p, "P5")["comando"] = [a.replace(SHA, SHA.upper()) for a in self.prova(p, "P5")["comando"]]
-
-        def sha_diferente(p):
-            self.prova(p, "P5")["comando"] = [a.replace(SHA, "f" * 40) for a in self.prova(p, "P5")["comando"]]
-
-        def placeholder_literal(p):
-            self.prova(p, "P5")["comando"] = [a.replace(SHA, "{sha_main}") for a in self.prova(p, "P5")["comando"]]
-
-        def label_ausente(p):
-            self.prova(p, "P9")["saida"] = "outra\n"
-
-        for fn in (falta, comando, codigo, codigo_negativa_protecao, contem, contem_caixa, captura_invalida,
-                   captura_maiuscula, sha_diferente, placeholder_literal, label_ausente):
-            with self.subTest(caso=fn.__name__):
+        casos = {
+            "falta": (lambda p: p.update(provas=[x for x in p["provas"] if x["id"] != "P6"]), {"P6": sem_prova}),
+            "comando": (lambda p: self.prova(p, "P2")["comando"].__setitem__(4, "--public"), {"P2": cmd}),
+            "codigo": (lambda p: self.prova(p, "P1").update(codigo=0), {"P1": cod}),
+            # Neo 6: negativa exige o texto da resposta, não só código != 0.
+            "negativa_sem_texto": (lambda p: self.prova(p, "P1").update(saida="HTTP 401: Bad credentials"),
+                                   {"P1": texto}),
+            "codigo_negativa_protecao": (lambda p: self.prova(p, "P10").update(codigo=0), {"P10": cod}),
+            "protecao_sem_texto": (lambda p: self.prova(p, "P10").update(saida="HTTP 403: Forbidden"),
+                                   {"P10": padrao}),
+            "contem": (lambda p: self.prova(p, "P3").update(saida="PUBLIC"), {"P3": texto}),
+            "padrao_caixa": (lambda p: self.prova(p, "P7").update(saida="DEV"), {"P7": padrao}),
+            # Neo 7 / PJ 3: conferência exata, não substring.
+            "padrao_develop": (lambda p: self.prova(p, "P7").update(saida="develop\n"), {"P7": padrao}),
+            "label_ausente": (lambda p: self.prova(p, "P9").update(saida="outra\n"), {"P9": padrao}),
+            "label_so_prefixada": (lambda p: self.prova(p, "P9").update(saida="bug\nmeu-tipo:bug\ntipo:bugs\n"),
+                                   {"P9": padrao}),
+            # PJ 2: P5 coerente com a captura inválida reprova pelo motivo de captura.
+            "captura_invalida": (lambda p: (self.prova(p, "P4").update(saida="nao-e-sha"), p5_com(p, "nao-e-sha")),
+                                 {"P4": padrao, "P5": cap}),
+            "captura_maiuscula": (lambda p: (self.prova(p, "P4").update(saida=SHA.upper()), p5_com(p, SHA.upper())),
+                                  {"P4": padrao, "P5": cap}),
+            "sha_diferente": (lambda p: p5_com(p, "f" * 40), {"P5": cmd}),
+            "placeholder_literal": (lambda p: p5_com(p, "{sha_main}"), {"P5": cmd}),
+        }
+        for nome, (fn, esperados) in casos.items():
+            with self.subTest(caso=nome):
                 provas = self.provas()
                 fn(provas)
                 r = self.verificar(provas)
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn(CABECALHO, r.stdout)
+                reprovadas = {pid: ok for pid, ok in self.linhas(r.stdout).items() if ok != "sim"}
+                self.assertEqual(reprovadas, {pid: f"NÃO ({m})" for pid, m in esperados.items()})
 
-    def test_captura_invalida_reprova_p4_e_p5(self):
-        provas = self.provas()
-        self.prova(provas, "P4")["saida"] = "nao-e-sha"
-        linhas = {l.split("|")[1].strip(): l for l in self.verificar(provas).stdout.splitlines() if l.startswith("| P")}
-        ok = linhas["P6"].rstrip(" |").rsplit("|", 1)[-1].strip()
-        for pid in ("P4", "P5"):
-            self.assertNotEqual(linhas[pid].rstrip(" |").rsplit("|", 1)[-1].strip(), ok, pid)
+    def test_label_exata_fix_contra_tipo_fix(self):
+        m = manifesto(labels=[{"nome": "fix", "cor": "ffffff", "descricao": ""}])
+        provas = self.provas_ok(self.plano(m)["passos"])
+        self.prova(provas, "P9")["saida"] = "tipo:fix\nfixes\n"
+        r = self.verificar(provas, m)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(self.linhas(r.stdout)["P9"], "NÃO (saída fora do padrão)")
+
+    def test_regras_p11_sem_ruleset_reprova(self):
+        m = manifesto(protecao="regras")
+        for saida in ("0", "0\n", ""):
+            with self.subTest(saida=saida):
+                provas = self.provas_ok(self.plano(m)["passos"])
+                self.prova(provas, "P11")["saida"] = saida
+                r = self.verificar(provas, m)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                reprovadas = {pid: ok for pid, ok in self.linhas(r.stdout).items() if ok != "sim"}
+                self.assertEqual(reprovadas, {"P11": "NÃO (saída fora do padrão)"})
+
+    def test_manifesto_diferente_do_autorizado_retorna_2(self):
+        for nome, sha in {"divergente": "0" * 64, "maiusculo": "A" * 64, "curto": "abc"}.items():
+            with self.subTest(caso=nome):
+                r = self.verificar(self.provas(), sha256=sha)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertNotIn(CABECALHO, r.stdout)
+                self.assertIn("ERRO:", r.stderr)
 
     def test_entrada_invalida_retorna_2_sem_tabela(self):
         def duplicado(p):
@@ -379,6 +437,9 @@ class VerificarTests(Base):
         def versao(p):
             p["versao_esquema"] = 2
 
+        def versao_float(p):
+            p["versao_esquema"] = 1.0
+
         def codigo_bool(p):
             self.prova(p, "P2")["codigo"] = True
 
@@ -388,7 +449,20 @@ class VerificarTests(Base):
         def provas_nao_lista(p):
             p["provas"] = {}
 
-        for fn in (duplicado, desconhecido, saida_grande, versao, codigo_bool, comando_str, provas_nao_lista):
+        def prova_chave_extra(p):
+            self.prova(p, "P2")["extra"] = 1
+
+        def prova_chave_faltando(p):
+            del self.prova(p, "P2")["saida"]
+
+        def raiz_chave_extra(p):
+            p["extra"] = 1
+
+        def id_nao_str(p):
+            self.prova(p, "P2")["id"] = 2
+
+        for fn in (duplicado, desconhecido, saida_grande, versao, versao_float, codigo_bool, comando_str,
+                   provas_nao_lista, prova_chave_extra, prova_chave_faltando, raiz_chave_extra, id_nao_str):
             with self.subTest(caso=fn.__name__):
                 provas = self.provas()
                 fn(provas)
@@ -396,14 +470,17 @@ class VerificarTests(Base):
                 self.assertEqual(r.returncode, 2, r.stdout)
                 self.assertNotIn(CABECALHO, r.stdout)
                 self.assertIn("ERRO:", r.stderr)
+        caminho = self.gravar("m.json", BASE)
+        sha = hashlib.sha256(caminho.read_bytes()).hexdigest()
         for nome, args in {
             "json_invalido": ("--provas", self.gravar("ruim.json", "{x")),
             "provas_ausentes": ("--provas", self.dir / "nao-existe.json"),
         }.items():
             with self.subTest(caso=nome):
-                r = self.rodar("verificar", "--manifesto", self.gravar("m.json", BASE), *args)
+                r = self.rodar("verificar", "--manifesto", caminho, "--manifesto-sha256", sha, *args)
                 self.assertEqual(r.returncode, 2)
                 self.assertNotIn(CABECALHO, r.stdout)
+                self.assertIn("ERRO:", r.stderr)
         with self.subTest(caso="manifesto_invalido"):
             r = self.verificar(self.provas(), manifesto(protecao="x"))
             self.assertEqual(r.returncode, 2)
@@ -424,6 +501,20 @@ class VerificarTests(Base):
         p6 = next(l for l in linhas if l.startswith("| P6 "))
         self.assertIn("y" * 200, p6)
         self.assertNotIn("y" * 201, p6)
+
+    def test_tabela_escapa_barra_invertida_formato_e_crase(self):
+        # Neo 5 / PJ 8: `\` antes de `|` não reabre a célula; bidi (Cf) visível; saída entre crases.
+        provas = self.provas()
+        self.prova(provas, "P6")["saida"] = "a\\|b‮c`d<img>![x](y)"
+        r = self.verificar(provas)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("‮", r.stdout)
+        p6 = next(l for l in r.stdout.splitlines() if l.startswith("| P6 "))
+        self.assertIn("saída `a\\\\\\|b\\u202ec\\x60d<img>![x](y)`", p6)
+        # Removidas as barras invertidas escapadas, toda `|` sem `\` antes é separador: 6 células, 7 barras.
+        import re
+        self.assertEqual(len(re.findall(r"(?<!\\)\|", p6.replace("\\\\", ""))), 7)
+        self.assertIn("auto-registradas", r.stdout)
 
 
 class FontePuraTests(unittest.TestCase):

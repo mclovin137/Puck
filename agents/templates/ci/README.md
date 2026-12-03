@@ -41,6 +41,8 @@ Template opcional em [`detectivo/`](detectivo/) (`aplicar-template-projeto.py --
 
 Contrato do consumidor: `.github/merges-base.json` = `{"desde": {"main": "<sha>", "dev": "<sha>"}}`, com o sha a partir do qual o histórico é conferido. Sem ele o workflow falha (saída 2), como os `*-review.sh` até serem adaptados; a skill `criar-projeto` grava o arquivo no primeiro PR. Limite: merge por rebase com vários commits gera falso vermelho; use merge commit ou squash.
 
+Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a execução agendada parte da branch padrão (`dev`), então um push direto em `dev` que altere `scripts/ci/verificar-merges-pr.py`, `.github/merges-base.json` ou o próprio workflow (ou o apague) passa a rodar o código alterado ou elimina as execuções, sem alerta. Monitore fora do repositório: falha do workflow e ausência de execução (nenhuma rodada na última semana) contam como alerta; mudança nesses três arquivos só por PR revisado.
+
 ## Pentest (`pentest.yml`)
 
 Pipeline de segurança pesado, separado da CI de toda PR: roda **somente** por `workflow_dispatch` (perfil `baseline` ou `completo`) ou ao aplicar a label `pentest` numa PR. Etapas: `preflight` (escopo, scripts, imagem DAST por digest, alvos só locais salvo `autorizacao_externa`) → `gates-estaticos` (security-review do projeto e Gitleaks) → `pentest` (ambiente efêmero, seed, testes de segurança pela tela com Playwright, ZAP baseline e, no perfil completo, varredura ativa; gate de achados; artefatos com retenção de 7 dias; teardown sempre) → `gate-pentest`. Procedimento e checklist na skill `pentest`; dono: agente Mr. Robot, com mapa de superfície e triagem do Neo.

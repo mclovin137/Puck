@@ -4,38 +4,48 @@
 Uso:
   criar-projeto.py validar   --manifesto M.json
   criar-projeto.py plano     --manifesto M.json
-  criar-projeto.py verificar --manifesto M.json --provas P.json
+  criar-projeto.py verificar --manifesto M.json --manifesto-sha256 HASH --provas P.json
 
 Puro: só lê os arquivos indicados e escreve em stdout/stderr. Não executa comandos, não abre rede
 nem chama o GitHub; quem executa os passos (`gh`) é a skill, depois da autorização do dono.
 
 - `validar`: 0 manifesto válido; 2 inválido (`ERRO: ...` em stderr).
-- `plano`: imprime JSON `{"passos": [...], "arquivos": {...}}`; cada passo traz o comando como lista
-  de argumentos (nunca string de shell), o resultado esperado e se é prova negativa. O único
-  marcador é `{sha_main}`, preenchido com a saída do passo que tem `captura: "sha_main"`.
-- `verificar`: confere as provas registradas contra o plano e imprime tabela Markdown;
-  0 todos conformes, 1 algum diverge ou falta, 2 entrada inválida (sem tabela).
+- `plano`: imprime JSON `{"manifesto_sha256": ..., "passos": [...], "arquivos": {...}}`; cada passo
+  traz o comando como lista de argumentos e em `shell` a mesma lista citada por `shlex.join` (a única
+  forma a executar num shell), o resultado esperado e se é prova negativa. O único marcador é
+  `{sha_main}`, preenchido com a saída conferida do passo que tem `captura: "sha_main"`.
+- `verificar`: exige o sha256 do manifesto autorizado, confere as provas registradas contra o plano
+  e imprime tabela Markdown; 0 todos conformes, 1 algum diverge ou falta, 2 entrada inválida ou
+  manifesto diferente do autorizado (sem tabela).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
+import shlex
 import sys
 import unicodedata
 from pathlib import Path
 
 DONO = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", re.ASCII)
 NOME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}", re.ASCII)
-LABEL = re.compile(r"[\w .:/-]{1,50}", re.ASCII)
+LABEL = re.compile(r"[\w.:/][\w .:/-]{0,49}", re.ASCII)
 COR = re.compile(r"[0-9a-f]{6}", re.ASCII)
 CODEOWNER = re.compile(r"@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:/[A-Za-z0-9._-]{1,100})?", re.ASCII)
 SHA = re.compile(r"[0-9a-f]{40}", re.ASCII)
+SHA256 = re.compile(r"[0-9a-f]{64}", re.ASCII)
 PID = re.compile(r"P[1-9][0-9]{0,3}", re.ASCII)
 
 CHAVES = {"versao_esquema", "dono", "nome", "visibilidade", "descricao", "labels", "codeowners", "protecao"}
 CHAVES_LABEL = {"nome", "cor", "descricao"}
 CHAVES_PROVA = {"id", "comando", "codigo", "saida"}
+# Labels criadas pelo GitHub em repositório novo: repeti-las faria o `gh label create` falhar no meio.
+LABELS_PADRAO = {"bug", "documentation", "duplicate", "enhancement", "good first issue", "help wanted",
+                 "invalid", "question", "wontfix"}
+# Proibidos em texto livre: metacaracteres de citação/expansão de shell e as chaves do marcador.
+PROIBIDOS = set("$`\\'\"{}")
 MARCADOR = "{sha_main}"
 MAX_SAIDA = 20000
 MAX_REAL = 200
@@ -56,13 +66,11 @@ class Invalido(Exception):
     """Manifesto ou provas fora do contrato."""
 
 
-def _tem_controle(texto: str) -> bool:
-    return any(unicodedata.category(c) == "Cc" for c in texto)
-
-
 def _texto(valor: object, campo: str, maximo: int) -> str:
-    if not isinstance(valor, str) or len(valor) > maximo or _tem_controle(valor):
-        raise Invalido(f"{campo}: texto de até {maximo} caracteres, sem caractere de controle")
+    if (not isinstance(valor, str) or len(valor) > maximo
+            or any(unicodedata.category(c) == "Cc" or c in PROIBIDOS for c in valor)):
+        raise Invalido(f"{campo}: texto de até {maximo} caracteres, sem caractere de controle "
+                       "nem $ ` \\ ' \" { }")
     return valor
 
 
@@ -70,10 +78,17 @@ def _inteiro(valor: object) -> bool:
     return isinstance(valor, int) and not isinstance(valor, bool)
 
 
-def _ler_json(caminho: Path, rotulo: str) -> object:
+def _ler_bytes(caminho: Path, rotulo: str) -> bytes:
     try:
-        return json.loads(caminho.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        return caminho.read_bytes()
+    except OSError as exc:
+        raise Invalido(f"{rotulo} ilegível: {exc}") from exc
+
+
+def _json(dados: bytes, rotulo: str) -> object:
+    try:
+        return json.loads(dados.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
         raise Invalido(f"{rotulo} ilegível: {exc}") from exc
 
 
@@ -101,8 +116,10 @@ def validar(m: object) -> dict:
         if not isinstance(lab, dict) or set(lab) != CHAVES_LABEL:
             raise Invalido(f"labels[{i}]: chaves exatas {sorted(CHAVES_LABEL)}")
         ln = lab["nome"]
-        if not isinstance(ln, str) or not LABEL.fullmatch(ln) or ln != ln.strip(" "):
-            raise Invalido(f"labels[{i}].nome inválido")
+        if not isinstance(ln, str) or not LABEL.fullmatch(ln) or ln != ln.rstrip(" "):
+            raise Invalido(f"labels[{i}].nome inválido (não começa com '-' nem espaço)")
+        if ln.lower() in LABELS_PADRAO:
+            raise Invalido(f"labels[{i}].nome coincide com label padrão do GitHub: {ln}")
         if ln.lower() in vistos:
             raise Invalido(f"labels[{i}].nome repetido: {ln}")
         vistos.add(ln.lower())
@@ -129,7 +146,7 @@ def _passo(afirmacao: str, comando: list[str], codigo: str = "zero", contem: str
             "negativa": negativa, "captura": captura}
 
 
-def plano(m: dict) -> dict:
+def plano(m: dict, manifesto_sha256: str) -> dict:
     r = f"{m['dono']}/{m['nome']}"
     vis = m["visibilidade"]
     criar = ["gh", "repo", "create", r, f"--{vis}"]
@@ -137,7 +154,8 @@ def plano(m: dict) -> dict:
         criar += ["--description", m["descricao"]]
     criar.append("--add-readme")
     passos = [
-        _passo(f"{r} ainda não existe", ["gh", "repo", "view", r, "--json", "name"], "nao_zero", negativa=True),
+        _passo(f"{r} ainda não existe", ["gh", "repo", "view", r, "--json", "name"], "nao_zero",
+               contem="Could not resolve to a Repository", negativa=True),
         _passo(f"{r} criado ({vis}) com README", criar),
         _passo(f"visibilidade é {vis}", ["gh", "repo", "view", r, "--json", "visibility", "--jq", ".visibility"],
                contem=vis.upper()),
@@ -147,20 +165,23 @@ def plano(m: dict) -> dict:
                ["gh", "api", "-X", "POST", f"repos/{r}/git/refs", "-f", "ref=refs/heads/dev", "-f", f"sha={MARCADOR}"]),
         _passo("dev definida como branch padrão", ["gh", "repo", "edit", r, "--default-branch", "dev"]),
         _passo("branch padrão é dev",
-               ["gh", "repo", "view", r, "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"], contem="dev"),
+               ["gh", "repo", "view", r, "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"],
+               regex=r"^dev\s*$"),
     ]
     for lab in m["labels"]:
+        # `--` antes do nome: o posicional nunca é lido como opção do gh.
         passos.append(_passo(f"label {lab['nome']} criada",
-                             ["gh", "label", "create", lab["nome"], "--repo", r, "--color", lab["cor"],
-                              "--description", lab["descricao"]]))
+                             ["gh", "label", "create", "--repo", r, "--color", lab["cor"],
+                              "--description", lab["descricao"], "--", lab["nome"]]))
     for lab in m["labels"]:
         passos.append(_passo(f"label {lab['nome']} presente",
                              ["gh", "label", "list", "--repo", r, "--limit", "100", "--json", "name", "--jq", ".[].name"],
-                             contem=lab["nome"]))
+                             regex=f"(?m)^{re.escape(lab['nome'])}$"))
     arquivos: dict[str, object] = {".github/CODEOWNERS": "* " + " ".join(m["codeowners"]) + "\n"}
     if m["protecao"] == "detectiva":
         passos.append(_passo("main sem proteção aplicável (controle é o workflow detectivo)",
-                             ["gh", "api", f"repos/{r}/branches/main/protection"], "nao_zero", negativa=True))
+                             ["gh", "api", f"repos/{r}/branches/main/protection"], "nao_zero",
+                             regex="Branch not protected|Upgrade to GitHub Pro", negativa=True))
         arquivos[".github/merges-base.json"] = json.dumps({"desde": {"main": MARCADOR, "dev": MARCADOR}}) + "\n"
     else:
         passos.append(_passo("ruleset de main e dev criado",
@@ -171,13 +192,13 @@ def plano(m: dict) -> dict:
         arquivos["ruleset"] = RULESET
     saida = []
     for i, p in enumerate(passos, 1):
-        saida.append({"id": f"P{i}", **p})
-    return {"passos": saida, "arquivos": arquivos}
+        saida.append({"id": f"P{i}", **p, "shell": shlex.join(p["comando"])})
+    return {"manifesto_sha256": manifesto_sha256, "passos": saida, "arquivos": arquivos}
 
 
 def validar_provas(dados: object, ids_plano: set[str]) -> dict[str, dict]:
     if not isinstance(dados, dict) or set(dados) != {"versao_esquema", "provas"}:
-        raise Invalido("provas: objeto com versao_esquema e provas")
+        raise Invalido("provas: objeto com exatamente versao_esquema e provas")
     if not _inteiro(dados["versao_esquema"]) or dados["versao_esquema"] != 1:
         raise Invalido("provas: versao_esquema precisa ser 1")
     if not isinstance(dados["provas"], list):
@@ -202,15 +223,25 @@ def validar_provas(dados: object, ids_plano: set[str]) -> dict[str, dict]:
 
 
 def _escapar(texto: str) -> str:
+    """Neutraliza a célula: `\\` e `|` escapados; toda categoria Unicode C* (controle, formato/bidi,
+    privada, substituta, não atribuída) vira escape visível."""
     partes = []
     for c in texto:
-        if c == "|":
+        if c == "\\":
+            partes.append("\\\\")
+        elif c == "|":
             partes.append("\\|")
-        elif unicodedata.category(c) == "Cc":
-            partes.append({"\n": "\\n", "\r": "\\r", "\t": "\\t"}.get(c, f"\\x{ord(c):02x}"))
+        elif unicodedata.category(c).startswith("C"):
+            simples = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}.get(c)
+            partes.append(simples or (f"\\x{ord(c):02x}" if ord(c) <= 0xFF else f"\\u{ord(c):04x}"))
         else:
             partes.append(c)
     return "".join(partes)
+
+
+def _codigo(texto: str) -> str:
+    """Saída não confiável entre crases: crase vira `\\x60` (não fecha o trecho de código)."""
+    return "`" + _escapar(texto).replace("`", "\\x60") + "`"
 
 
 def _conforme(passo: dict, prova: dict | None, captura: str | None) -> tuple[bool, str]:
@@ -236,8 +267,8 @@ def _conforme(passo: dict, prova: dict | None, captura: str | None) -> tuple[boo
     return True, ""
 
 
-def verificar(m: dict, dados: object) -> tuple[int, str]:
-    passos = plano(m)["passos"]
+def verificar(m: dict, manifesto_sha256: str, dados: object) -> tuple[int, str]:
+    passos = plano(m, manifesto_sha256)["passos"]
     provas = validar_provas(dados, {p["id"] for p in passos})
     captura = None
     for p in passos:
@@ -256,10 +287,11 @@ def verificar(m: dict, dados: object) -> tuple[int, str]:
             esperado_txt += f"; contém {esp['contem']}"
         if esp["regex"] is not None:
             esperado_txt += f"; regex {esp['regex']}"
-        real = "-" if prova is None else f"código {prova['codigo']}; saída {prova['saida'][:MAX_REAL]}"
+        real = "-" if prova is None else f"código {prova['codigo']}; saída {_codigo(prova['saida'][:MAX_REAL])}"
         ok_txt = "sim" if ok else f"NÃO ({motivo})"
-        celulas = [p["id"], p["afirmacao"], " ".join(p["comando"]), esperado_txt, real, ok_txt]
-        linhas.append("| " + " | ".join(_escapar(c) for c in celulas) + " |")
+        celulas = [_escapar(p["id"]), _escapar(p["afirmacao"]), _escapar(p["shell"]), _escapar(esperado_txt),
+                   real, ok_txt]
+        linhas.append("| " + " | ".join(celulas) + " |")
     return (1 if falhou else 0), "\n".join(linhas)
 
 
@@ -270,23 +302,31 @@ def main(argv: list[str] | None = None) -> int:
         sp = sub.add_parser(nome)
         sp.add_argument("--manifesto", type=Path, required=True)
         if nome == "verificar":
+            sp.add_argument("--manifesto-sha256", required=True, help="sha256 do manifesto autorizado pelo dono")
             sp.add_argument("--provas", type=Path, required=True)
     a = ap.parse_args(argv)
     for fluxo in (sys.stdout, sys.stderr):
         if hasattr(fluxo, "reconfigure"):
             fluxo.reconfigure(encoding="utf-8")
     try:
-        m = validar(_ler_json(a.manifesto, "manifesto"))
+        bruto = _ler_bytes(a.manifesto, "manifesto")
+        sha256 = hashlib.sha256(bruto).hexdigest()
+        m = validar(_json(bruto, "manifesto"))
         if a.cmd == "validar":
-            print("manifesto válido")
+            print(f"manifesto válido (sha256 {sha256})")
             return 0
         if a.cmd == "plano":
-            print(json.dumps(plano(m), ensure_ascii=False, indent=2))
+            print(json.dumps(plano(m, sha256), ensure_ascii=False, indent=2))
             return 0
-        codigo, tabela = verificar(m, _ler_json(a.provas, "provas"))
+        if not SHA256.fullmatch(a.manifesto_sha256):
+            raise Invalido("--manifesto-sha256 precisa ter 64 hex minúsculos")
+        if a.manifesto_sha256 != sha256:
+            raise Invalido("manifesto diferente do autorizado (sha256 divergente)")
+        codigo, tabela = verificar(m, sha256, _json(_ler_bytes(a.provas, "provas"), "provas"))
     except Invalido as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 2
+    print("Provas auto-registradas pela skill (não comprovam execução por si só).")
     print(tabela)
     print("Todos os passos conformes." if codigo == 0 else "Há passo divergente ou sem prova.")
     return codigo
