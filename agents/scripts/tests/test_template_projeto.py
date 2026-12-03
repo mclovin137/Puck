@@ -454,6 +454,56 @@ def _versao_node():
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
+def _node_indisponivel():
+    """Motivo pelo qual o teste do esqueleto node não roda aqui, ou None."""
+    if not (shutil.which("node") and shutil.which("npm")):
+        return "node e npm ausentes"
+    if _versao_node() < (22, 8):
+        return "node < 22.8"
+    return None
+
+
+def exigir_ou_pular(caso, motivo, env=None):
+    """Na CI (CI=true) ferramenta ausente é falha, não pulo silencioso (PJ r2 da B1)."""
+    if motivo is None:
+        return
+    if (os.environ if env is None else env).get("CI") == "true":
+        caso.fail(f"CI=true e {motivo}")
+    caso.skipTest(motivo)
+
+
+class ExigirOuPularTests(unittest.TestCase):
+    def test_ci_true_falha(self):
+        with self.assertRaises(self.failureException):
+            exigir_ou_pular(self, "node < 22.8", {"CI": "true"})
+
+    def test_fora_da_ci_pula(self):
+        with self.assertRaises(unittest.SkipTest):
+            exigir_ou_pular(self, "node < 22.8", {})
+
+    def test_sem_motivo_segue(self):
+        self.assertIsNone(exigir_ou_pular(self, None, {"CI": "true"}))
+
+
+class WorkflowsDoPuckTests(unittest.TestCase):
+    """O próprio Puck roda o esqueleto node na CI: precisa de Node >= 22.8 fixado antes da suíte."""
+
+    def test_setup_node_antes_da_suite(self):
+        sha_template = re.search(r"actions/setup-node@([0-9a-f]{40})",
+                                 (TEMPLATES / "ci/ci-rapida.yml").read_text(encoding="utf-8")).group(1)
+        for nome in ("ci-rapida.yml", "ci.yml"):
+            with self.subTest(workflow=nome):
+                texto = (ROOT / ".github/workflows" / nome).read_text(encoding="utf-8")
+                m = re.search(r"uses:\s*actions/setup-node@([0-9a-f]{40}) # v[0-9]", texto)
+                self.assertIsNotNone(m, f"{nome}: sem setup-node fixado por SHA")
+                self.assertEqual(m.group(1), sha_template, f"{nome}: SHA diferente do template")
+                fim = texto.find("\n      - ", m.end())
+                passo = texto[m.start():fim if fim != -1 else len(texto)]
+                self.assertRegex(passo, r"(?m)^\s+node-version:\s*['\"]?24['\"]?\s*$")
+                self.assertRegex(passo, r"(?m)^\s+package-manager-cache: false$")
+                self.assertLess(m.start(), texto.index("unittest discover -s agents/scripts/tests"))
+
+
 class ContratoCiDaStackTests(unittest.TestCase):
     SETUP_NODE = re.compile(r"uses:\s*actions/setup-node@([0-9a-f]+)")
 
@@ -505,9 +555,8 @@ class ContratoCiDaStackTests(unittest.TestCase):
         self.assertNotIn("--cov=.", texto)
         self.assertIn("--cov-fail-under=\"${COBERTURA_MIN:-70}\"", texto)
 
-    @unittest.skipUnless(shutil.which("node") and shutil.which("npm") and _versao_node() >= (22, 8),
-                         "node >= 22.8 e npm ausentes")
     def test_esqueleto_node_roda_npm_test(self):
+        exigir_ou_pular(self, _node_indisponivel())
         with tempfile.TemporaryDirectory() as tmp:
             destino = Path(tmp) / "app"
             shutil.copytree(STACKS / "node/esqueleto", destino)

@@ -33,7 +33,7 @@ Este adaptador foi desenvolvido para a configuração Python deste repositório.
 
 ## Métricas de qualidade
 
-O job `test-review` do `ci.yml` tem, depois dos testes, o passo `Métricas de qualidade (informativo)` com `continue-on-error: true`. Ele instala `scripts/ci/requisitos-metricas.txt` por hash num venv em `$RUNNER_TEMP` e imprime complexidade, duplicação e cobertura no resumo do job. É só informação: não entra no `gate` nem reprova o job. `ci-rapida.yml` não roda métricas. Detalhes em `metricas/README.md`.
+O job `test-review` do `ci.yml` tem, depois dos testes, o passo `Métricas de qualidade (informativo)` com `continue-on-error: true`. Ele instala `scripts/ci/requisitos-metricas.txt` por hash num venv em `$RUNNER_TEMP` e imprime complexidade, duplicação e cobertura no resumo do job. É só informação: não entra no `gate` nem reprova o job. `ci-rapida.yml` não roda métricas; só quando o PR altera `scripts/ci/requisitos-metricas.txt` (por exemplo, PR do Dependabot) o passo `Dependências das métricas (só se alteradas)` instala o arquivo por hash e reprova se a instalação falhar. Detalhes em `metricas/README.md`.
 
 ## CD
 

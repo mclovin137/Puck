@@ -436,7 +436,117 @@ GATE_ATUAL = """    name: gate
         run: python3 scripts/ci/verificar-gate.py code-review security-review test-review architecture-review"""
 
 
+def carregar_script():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("metricas_qualidade", SCRIPT)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+CI_RAPIDA = ROOT / "agents/templates/ci/ci-rapida.yml"
+PASSO_DEPS = "Dependências das métricas (só se alteradas)"
+
+
+class NeutralizacaoEExclusoesTests(unittest.TestCase):
+    """B2: Neo N1 (C1, formatação e bidi) e PJ 7 (padrões de exclusão casados com fnmatch)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = carregar_script()
+
+    def test_celula_remove_c1_formatacao_e_bidi(self):
+        faixas = [(0x80, 0x9F), (0x200B, 0x200F), (0x2028, 0x202E), (0x2066, 0x2069)]
+        avulsos = [0x00AD, 0x061C, 0x2060, 0x2064, 0x206A, 0xFEFF, 0xFFF9, 0xFFFB, 0xE0001, 0xE0041, 0xE007F]
+        pontos = [cp for ini, fim in faixas for cp in sorted({ini, ini + 1, (ini + fim) // 2, fim})] + avulsos
+        for cp in pontos:
+            with self.subTest(cp=hex(cp)):
+                self.assertEqual(self.m._celula(f"a{chr(cp)}b"), "ab")
+
+    def test_fonte_sem_caracteres_invisiveis_gravados(self):
+        import unicodedata
+        for n, linha in enumerate(SCRIPT.read_text(encoding="utf-8").splitlines(), 1):
+            ocultos = [hex(ord(c)) for c in linha if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp")]
+            self.assertEqual(ocultos, [], f"linha {n}")
+
+    def test_celula_preserva_texto_comum(self):
+        for texto in ("ação", "函数", "🙂", "naïve", "x\u00a0y", "\u2010", "\u200a", "\u2027", "\u202f"):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.m._celula(texto), texto)
+
+    def test_exclusoes_casadas_com_fnmatch_em_raiz_com_build_e_colchetes(self):
+        import fnmatch
+        raiz = Path(tempfile.gettempdir()) / "build" / "a[b]" / "proj"
+        args = self.m.exclusoes(raiz)
+        padroes = [args[i + 1] for i in range(0, len(args), 2) if args[i] == "-x"]
+        self.assertTrue(padroes)
+
+        def excluido(rel):
+            return any(fnmatch.fnmatch(f"{raiz}/{rel}", p) for p in padroes)
+
+        for rel in ("src/q.py", "buildx/y.py", "src/distro/e.py"):
+            self.assertFalse(excluido(rel), rel)
+        for rel in ("build/z.py", "src/vendor/v.py", "node_modules/x/q.py"):
+            self.assertTrue(excluido(rel), rel)
+
+
 class ContratoTemplateTests(unittest.TestCase):
+    def test_ci_rapida_instala_requisitos_metricas_quando_alterados(self):
+        jobs = jobs_do_workflow(CI_RAPIDA.read_text(encoding="utf-8"))
+        passos = re.split(r"(?m)^      - ", jobs["testes-e-segredos"])[1:]
+        nomes = [re.match(r"name:\s*(.+)", p).group(1).strip() if p.startswith("name:") else "" for p in passos]
+        self.assertIn(PASSO_DEPS, nomes)
+        i = nomes.index(PASSO_DEPS)
+        self.assertLess(i, nomes.index("Testes automatizados obrigatórios"))
+        passo = passos[i]
+        self.assertNotIn("continue-on-error", passo)
+        self.assertNotIn("uses:", passo)
+        self.assertRegex(passo, r"(?m)^\s+BASE:\s*\$\{\{ github\.event\.pull_request\.base\.sha \}\}\s*$")
+        self.assertRegex(passo, r"(?m)^\s+HEAD:\s*\$\{\{ github\.event\.pull_request\.head\.sha \}\}\s*$")
+        run = passo.split("run:", 1)[1]
+        self.assertNotIn("${{", run)
+        self.assertIn('git diff --name-only "$BASE...$HEAD" -- scripts/ci/requisitos-metricas.txt', run)
+        self.assertIn("--require-hashes --only-binary :all: -r scripts/ci/requisitos-metricas.txt", run)
+        self.assertIn('python3 -I -m venv "$RUNNER_TEMP/metricas-rapida"', run)
+        self.assertIn('"$RUNNER_TEMP/metricas-rapida/bin/pip" install --require-hashes', run)
+        self.assertIn('"$RUNNER_TEMP/metricas-rapida/bin/python" -I -m lizard --version', run)
+
+    def rodar_passo_deps(self, base_valida):
+        """Executa o run: do passo com bash -e (shell padrão do runner) num repositório temporário."""
+        import shutil
+        bloco = CI_RAPIDA.read_text(encoding="utf-8").split(f"- name: {PASSO_DEPS}", 1)[1].split("\n      - ", 1)[0]
+        corpo = bloco.split("run: |\n", 1)[1]
+        script = "\n".join(l[10:] for l in corpo.splitlines() if l.startswith(" " * 10))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "r"
+            (repo / "scripts/ci").mkdir(parents=True)
+            (repo / "scripts/ci/requisitos-metricas.txt").write_text("x\n")
+            (repo / "a.txt").write_text("1")
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run([*git, "add", "."], cwd=repo, check=True)
+            subprocess.run([*git, "commit", "-qm", "base"], cwd=repo, check=True)
+            base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+            (repo / "a.txt").write_text("2")
+            subprocess.run([*git, "commit", "-qam", "head"], cwd=repo, check=True)
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+            env = dict(os.environ, BASE=base if base_valida else "0" * 40, HEAD=head, RUNNER_TEMP=tmp)
+            self.assertTrue(shutil.which("bash"))
+            return subprocess.run(["bash", "-e", "-c", script], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
+
+    def test_passo_deps_inalterado_sai_0_sem_instalar(self):
+        r = self.rodar_passo_deps(base_valida=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("requisitos-metricas.txt inalterado", r.stdout)
+
+    def test_passo_deps_falha_do_git_diff_reprova(self):
+        r = self.rodar_passo_deps(base_valida=False)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("inalterado", r.stdout)
+
+    def test_dependabot_sem_divida_da_ci_rapida(self):
+        self.assertNotIn("DÍVIDA", DEPENDABOT.read_text(encoding="utf-8"))
+
     def test_ci_yml_passo_de_metricas_no_test_review(self):
         jobs = jobs_do_workflow(CI_YML.read_text(encoding="utf-8"))
         self.assertEqual(set(jobs), {"code-review", "security-review", "test-review", "architecture-review", "gate"})

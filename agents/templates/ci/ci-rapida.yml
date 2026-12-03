@@ -39,6 +39,23 @@ jobs:
           n=$(git diff --name-only "$BASE...$HEAD" | wc -l)
           echo "arquivos alterados: $n"
           test "$n" -le 30 || { echo "PR com $n arquivos (limite 30): divida em PRs coesos" >&2; exit 1; }
+      # Só quando o PR altera requisitos-metricas.txt (ex.: PR do Dependabot): prova que a instalação por
+      # hash ainda funciona antes do merge, já que a CI completa só roda na promoção para main.
+      - name: Dependências das métricas (só se alteradas)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Atribuição separada: com bash -e, falha do git diff reprova o passo em vez de virar "inalterado".
+          alterado=$(git diff --name-only "$BASE...$HEAD" -- scripts/ci/requisitos-metricas.txt)
+          if [ -z "$alterado" ]; then
+            echo "requisitos-metricas.txt inalterado"
+            exit 0
+          fi
+          python3 -I -m venv "$RUNNER_TEMP/metricas-rapida"
+          "$RUNNER_TEMP/metricas-rapida/bin/pip" install --require-hashes --only-binary :all: -r scripts/ci/requisitos-metricas.txt
+          # -I: sem a raiz do repositório no sys.path (um lizard.py do PR não toma o lugar da ferramenta).
+          "$RUNNER_TEMP/metricas-rapida/bin/python" -I -m lizard --version
       # Só em projeto com .nvmrc (stack node): --test-coverage-lines exige Node >= 22.8 e o runner pode trazer menor.
       - name: Node do projeto
         if: hashFiles('.nvmrc') != ''
