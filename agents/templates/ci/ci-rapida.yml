@@ -41,3 +41,17 @@ jobs:
           test "$n" -le 30 || { echo "PR com $n arquivos (limite 30): divida em PRs coesos" >&2; exit 1; }
       - name: Testes automatizados obrigatórios
         run: scripts/ci/test-review.sh
+
+  gate-rapida:
+    name: gate-rapida
+    if: ${{ always() }}
+    needs: [testes-e-segredos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Exigir todos os checks
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci/verificar-gate.py testes-e-segredos

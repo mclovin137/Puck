@@ -23,6 +23,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
 - **Pendências da v1.8.0:** PR3 integrado no #93 e PR4 no #94; piloto Rastro e integração real com o MCP continuam pendentes.
 
+## Incluído nesta branch — v1.9.0 bloco 2d · criar-projeto e controle detectivo
+
+- **Mudou:** skill `criar-projeto` (40 skills globais) cria repositório novo do zero após autorização explícita do dono: `criar-projeto.py` valida o manifesto, gera o plano de comandos `gh` (argv, com prova por passo, inclusive negativas) e confere as provas registradas, sem rede nem subprocess. `aplicar-template-projeto.py --com-detectivo` instala o controle detectivo de merges portado do Puck IA (ADR 014): `historico-merges.yml` e `scripts/ci/verificar-merges-pr.py`. Contrato em `agents/scripts/README.md#criar-projeto`.
+- **Limites:** sem prova real contra o GitHub (criar repositório exige autorização do dono); o script confere o que a skill registrou, não que os comandos rodaram. O detectivo não impede push direto, reprova depois; falha até existir `.github/merges-base.json`; merge por rebase com vários commits dá falso vermelho. Registro na proxy (RF04) fica para a v2.0.0.
+- **Recuperação:** reverter o PR (arquivos novos e flag opcional, sem migração nem efeito externo). Repositório já criado pela skill não é apagado automaticamente.
+
 ## Incluído nesta branch — B2 · orçamento do guarda-gate
 
 - **Mudou:** o `guarda-gate` compartilha limites e caches dentro de cada decisão, deduplica expansões e verifica manutenção sem materializar todos os alvos. Análise necessária incompleta por complexidade passa a negar com código 2, inclusive sem ativação confirmada, conforme autorização do dono em 29/11/2026. Comandos completos sem alvo protegido continuam passando.

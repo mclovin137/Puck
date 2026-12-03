@@ -2,7 +2,7 @@
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
-     [--com-cd] [--dry-run] [--templates DIR]
+     [--com-cd] [--com-detectivo] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -11,13 +11,15 @@ Versão fixada (RF16): grava a tag do Puck em `.puck/versao` (a de `--versao` ou
 repositório do template). Se o projeto já tem outra versão, recusa (saída 1, nada escrito) até
 `--atualizar` (que avisa em rebaixamento e só troca a versão; não atualiza arquivos existentes).
 Sem versão resolvível, recusa. `.puck` que não seja diretório é recusado antes de qualquer escrita.
+Pasta intermediária link simbólico (ex.: `docs` → fora), pasta fora do destino ou `.gitignore` link
+recusam a execução inteira antes de qualquer escrita (#101).
 """
 from __future__ import annotations
 
 import argparse
 import os
 import re
-import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -84,7 +86,8 @@ def gravar_versao(destino: Path, versao: str) -> None:
         raise
 
 
-def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False) -> list[tuple[Path, str]]:
+def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
+         com_detectivo: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto)."""
     proj = templates / "projeto"
     proprios = {proj / "README.md", proj / "gitignore.append"}  # documentação do template, não do projeto
@@ -95,7 +98,8 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     itens += [(templates / "ci/ci.yml", ".github/workflows/ci.yml"),
               (templates / "ci/ci-rapida.yml", ".github/workflows/ci-rapida.yml"),
               (templates / "ci/metricas-fluxo.yml", ".github/workflows/metricas-fluxo.yml"),
-              (templates / "ci/metricas/metricas-fluxo.py", "scripts/ci/metricas-fluxo.py")]
+              (templates / "ci/metricas/metricas-fluxo.py", "scripts/ci/metricas-fluxo.py"),
+              (templates / "ci/gate/verificar-gate.py", "scripts/ci/verificar-gate.py")]
     dep = templates / "ci/dependencias"
     itens += [(dep / "dependabot.yml", ".github/dependabot.yml"),
               (dep / "auditoria-dependencias.yml", ".github/workflows/auditoria-dependencias.yml"),
@@ -113,17 +117,77 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
         itens += [(templates / "ci/cd/cd-production.yml", ".github/workflows/cd-production.yml"),
                   (templates / "ci/cd/rollback.yml", ".github/workflows/rollback.yml")]
         itens += [(templates / f"ci/cd/scripts/{n}.sh", f"scripts/cd/{n}.sh") for n in ("construir", "publicar", "migrar", "smoke", "rollback")]
+    if com_detectivo:
+        itens += [(templates / "ci/detectivo/historico-merges.yml", ".github/workflows/historico-merges.yml"),
+                  (templates / "ci/detectivo/verificar-merges-pr.py", "scripts/ci/verificar-merges-pr.py")]
     return itens
 
 
-def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False) -> dict:
+def conferir_caminhos(destino: Path, rels: list[str]) -> None:
+    """Antes de qualquer escrita (#101): nenhum componente entre o destino e o alvo pode ser link
+    simbólico, e o pai existente resolvido tem de ficar dentro do destino. `.gitignore` também não pode
+    ser link. Uma violação recusa a execução inteira (SystemExit, nada escrito)."""
+    base = destino.resolve()
+    for rel in rels:
+        partes = Path(rel).parts
+        atual = destino
+        for parte in partes[:-1]:
+            atual = atual / parte
+            if atual.is_symlink():
+                raise SystemExit(f"{atual.relative_to(destino).as_posix()} é link simbólico: recusado, nada foi escrito")
+            if not os.path.lexists(atual):
+                break
+        pai = (destino / rel).parent
+        while not os.path.lexists(pai):
+            pai = pai.parent
+        if not pai.resolve().is_relative_to(base):
+            raise SystemExit(f"{rel}: pasta fora do destino: recusado, nada foi escrito")
+    gitignore = destino / ".gitignore"
+    if gitignore.is_symlink():
+        raise SystemExit(".gitignore é link simbólico: recusado, nada foi escrito")
+    if os.path.lexists(gitignore) and not stat.S_ISREG(os.lstat(gitignore).st_mode):
+        raise SystemExit(".gitignore não é arquivo regular: recusado, nada foi escrito")
+
+
+SEM_SEGUIR = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+
+def _abrir_regular(caminho: Path, flags: int, modo: int = 0o644) -> int:
+    """Abre sem seguir link e sem travar em FIFO; confere por fstat que é arquivo regular."""
+    fd = os.open(caminho, flags | SEM_SEGUIR, modo)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise SystemExit(f"{caminho.name} não é arquivo regular: recusado")
+    return fd
+
+
+def _copiar(origem: Path, alvo: Path) -> None:
+    """Cria o alvo com O_CREAT|O_EXCL|O_NOFOLLOW (nunca segue link nem sobrescreve) e o modo da origem."""
+    modo = stat.S_IMODE(os.stat(origem).st_mode)
+    dados = origem.read_bytes()
+    fd = _abrir_regular(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, modo)
+    with os.fdopen(fd, "wb") as fh:
+        os.fchmod(fh.fileno(), modo)
+        fh.write(dados)
+
+
+def _ler_gitignore(caminho: Path) -> str | None:
+    if not os.path.lexists(caminho):
+        return None
+    with os.fdopen(_abrir_regular(caminho, os.O_RDONLY), "rb") as fh:
+        return fh.read().decode("utf-8")
+
+
+def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
+            com_detectivo: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
-    faltando = [str(o) for o, _ in mapa(templates, com_pentest, com_design, com_cd) if not o.is_file()]
+    faltando = [str(o) for o, _ in mapa(templates, com_pentest, com_design, com_cd, com_detectivo) if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
+    conferir_caminhos(destino, [alvo for _, alvo in mapa(templates, com_pentest, com_design, com_cd, com_detectivo)])
     rel = {"criados": [], "mantidos": [], "gitignore_acrescentadas": []}
-    for origem, alvo_rel in mapa(templates, com_pentest, com_design, com_cd):
+    for origem, alvo_rel in mapa(templates, com_pentest, com_design, com_cd, com_detectivo):
         alvo = destino / alvo_rel
         if alvo.exists() or alvo.is_symlink():
             rel["mantidos"].append(alvo_rel)
@@ -131,16 +195,18 @@ def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, co
         rel["criados"].append(alvo_rel)
         if not dry_run:
             alvo.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(origem, alvo)
+            _copiar(origem, alvo)
     gitignore = destino / ".gitignore"
-    existentes = set(gitignore.read_text(encoding="utf-8").splitlines()) if gitignore.is_file() else set()
+    atual = _ler_gitignore(gitignore)
+    existentes = set(atual.splitlines()) if atual is not None else set()
     novas = [l for l in (templates / "projeto/gitignore.append").read_text(encoding="utf-8").splitlines()
              if l.strip() and l not in existentes]
     rel["gitignore_acrescentadas"] = [l for l in novas if not l.startswith("#")]
     if novas and rel["gitignore_acrescentadas"] and not dry_run:
-        prefixo = "" if not existentes or gitignore.read_text(encoding="utf-8").endswith("\n") else "\n"
-        with gitignore.open("a", encoding="utf-8") as fh:
-            fh.write(prefixo + "\n".join(novas) + "\n")
+        prefixo = "" if not existentes or atual.endswith("\n") else "\n"
+        fd = _abrir_regular(gitignore, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write((prefixo + "\n".join(novas) + "\n").encode("utf-8"))
     return rel
 
 
@@ -149,6 +215,8 @@ def main() -> int:
     ap.add_argument("projeto", type=Path)
     ap.add_argument("--com-pentest", action="store_true", help="inclui pentest.yml, scripts de escopo/plano e escopo de exemplo")
     ap.add_argument("--com-cd", action="store_true", help="inclui cd-production.yml, rollback.yml e stubs scripts/cd/*.sh (falham até adaptar)")
+    ap.add_argument("--com-detectivo", action="store_true",
+                    help="inclui historico-merges.yml e scripts/ci/verificar-merges-pr.py (falha até existir .github/merges-base.json)")
     ap.add_argument("--com-design", action="store_true", help="inclui o padrão visual (tokens, componentes, animações) em design/")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
     ap.add_argument("--versao", help="tag do Puck a fixar em .puck/versao (padrão: última tag do repositório do template)")
@@ -162,7 +230,7 @@ def main() -> int:
     avisos = conferir_versao(destino, versao, a.atualizar)
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
-    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd)
+    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
@@ -176,6 +244,9 @@ def main() -> int:
     if rel["gitignore_acrescentadas"]:
         print(".gitignore: " + ", ".join(rel["gitignore_acrescentadas"]))
     print("Próximos passos: preencher <...> nos docs, adaptar scripts/ci/*-review.sh à stack (falham até lá) e abrir PR.")
+    if a.com_detectivo:
+        print("Detectivo: historico-merges.yml falha até existir .github/merges-base.json "
+              '({"desde": {"main": "<sha>", "dev": "<sha>"}}; o criar-projeto grava no primeiro PR).')
     return 0
 
 
