@@ -2,7 +2,7 @@
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
-     [--com-cd] [--com-detectivo] [--dry-run] [--templates DIR]
+     [--com-cd] [--com-detectivo] [--stack {python,node,java}] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -13,6 +13,10 @@ repositório do template). Se o projeto já tem outra versão, recusa (saída 1,
 Sem versão resolvível, recusa. `.puck` que não seja diretório é recusado antes de qualquer escrita.
 Pasta intermediária link simbólico (ex.: `docs` → fora), pasta fora do destino ou `.gitignore` link
 recusam a execução inteira antes de qualquer escrita (#101).
+
+`--stack` (opcional): troca `scripts/ci/{code,test,security}-review.sh` pelos de `ci/stacks/<stack>/` e
+copia o esqueleto mínimo de `ci/stacks/<stack>/esqueleto/` para a raiz do projeto (mesmas regras: nunca
+sobrescreve e confere links antes de escrever). `architecture-review.sh` continua o placeholder que falha.
 """
 from __future__ import annotations
 
@@ -26,6 +30,8 @@ from pathlib import Path
 
 PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+STACKS = ("python", "node", "java")
+SCRIPTS_STACK = ("code-review.sh", "test-review.sh", "security-review.sh")
 
 
 def resolver_versao(informada: str | None, templates: Path) -> str:
@@ -87,12 +93,21 @@ def gravar_versao(destino: Path, versao: str) -> None:
 
 
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
-         com_detectivo: bool = False) -> list[tuple[Path, str]]:
-    """(origem, destino relativo no projeto)."""
+         com_detectivo: bool = False, stack: str | None = None) -> list[tuple[Path, str]]:
+    """(origem, destino relativo no projeto). Com `stack`, os scripts de review da stack substituem os
+    placeholders (um destino nunca aparece duas vezes) e o esqueleto entra na raiz."""
     proj = templates / "projeto"
     proprios = {proj / "README.md", proj / "gitignore.append"}  # documentação do template, não do projeto
     itens = [(f, f.relative_to(proj).as_posix()) for f in sorted(proj.rglob("*"))
              if f.is_file() and f not in proprios]
+    if stack is not None:
+        if stack not in STACKS:
+            raise SystemExit(f"stack inválida {stack!r}: use {', '.join(STACKS)}")
+        pasta = templates / "ci/stacks" / stack
+        trocas = {f"scripts/ci/{n}": pasta / n for n in SCRIPTS_STACK}
+        itens = [(trocas.get(d, o), d) for o, d in itens]
+        esqueleto = pasta / "esqueleto"
+        itens += [(f, f.relative_to(esqueleto).as_posix()) for f in sorted(esqueleto.rglob("*")) if f.is_file()]
     itens += [(templates / "docs" / n, f"docs/{n}") for n in ("rules.md", "lib.md", "verificacao.md", "roadmap.md")]
     itens += [(templates / "docs/CHANGELOG.md", "CHANGELOG.md")]
     itens += [(templates / "ci/ci.yml", ".github/workflows/ci.yml"),
@@ -181,15 +196,16 @@ def _ler_gitignore(caminho: Path) -> str | None:
 
 
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
-            com_detectivo: bool = False) -> dict:
+            com_detectivo: bool = False, stack: str | None = None) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
-    faltando = [str(o) for o, _ in mapa(templates, com_pentest, com_design, com_cd, com_detectivo) if not o.is_file()]
+    itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack)
+    faltando = [str(o) for o, _ in itens if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
-    conferir_caminhos(destino, [alvo for _, alvo in mapa(templates, com_pentest, com_design, com_cd, com_detectivo)])
+    conferir_caminhos(destino, [alvo for _, alvo in itens])
     rel = {"criados": [], "mantidos": [], "gitignore_acrescentadas": []}
-    for origem, alvo_rel in mapa(templates, com_pentest, com_design, com_cd, com_detectivo):
+    for origem, alvo_rel in itens:
         alvo = destino / alvo_rel
         if alvo.exists() or alvo.is_symlink():
             rel["mantidos"].append(alvo_rel)
@@ -220,6 +236,8 @@ def main() -> int:
     ap.add_argument("--com-detectivo", action="store_true",
                     help="inclui historico-merges.yml e scripts/ci/verificar-merges-pr.py (falha até existir .github/merges-base.json)")
     ap.add_argument("--com-design", action="store_true", help="inclui o padrão visual (tokens, componentes, animações) em design/")
+    ap.add_argument("--stack", choices=STACKS,
+                    help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
     ap.add_argument("--versao", help="tag do Puck a fixar em .puck/versao (padrão: última tag do repositório do template)")
     ap.add_argument("--atualizar", action="store_true", help="permite trocar a versão já fixada no projeto")
@@ -232,7 +250,7 @@ def main() -> int:
     avisos = conferir_versao(destino, versao, a.atualizar)
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
-    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo)
+    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
@@ -245,7 +263,11 @@ def main() -> int:
         print(f"  = {m}")
     if rel["gitignore_acrescentadas"]:
         print(".gitignore: " + ", ".join(rel["gitignore_acrescentadas"]))
-    print("Próximos passos: preencher <...> nos docs, adaptar scripts/ci/*-review.sh à stack (falham até lá) e abrir PR.")
+    if a.stack:
+        print(f"Próximos passos: preencher <...> nos docs, adaptar só scripts/ci/architecture-review.sh (falha até lá) e abrir PR. "
+              f"code-review.sh e security-review.sh da stack {a.stack} exigem as ferramentas da stack na CI completa.")
+    else:
+        print("Próximos passos: preencher <...> nos docs, adaptar scripts/ci/*-review.sh à stack (falham até lá) e abrir PR.")
     if a.com_detectivo:
         print("Detectivo: historico-merges.yml falha até existir .github/merges-base.json "
               '({"desde": {"main": "<sha>", "dev": "<sha>"}}; o criar-projeto grava no primeiro PR).')

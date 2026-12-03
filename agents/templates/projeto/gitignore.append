@@ -4,3 +4,10 @@
 !.env.example
 relatorio/
 .contexto/
+# Puck: artefatos de build e cobertura do esqueleto por stack
+coverage.xml
+.coverage
+coverage/
+target/
+node_modules/
+.venv/
