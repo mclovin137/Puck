@@ -511,8 +511,12 @@ class ContratoTemplateTests(unittest.TestCase):
         self.assertIn('"$RUNNER_TEMP/metricas-rapida/bin/pip" install --require-hashes', run)
         self.assertIn('"$RUNNER_TEMP/metricas-rapida/bin/python" -I -m lizard --version', run)
 
-    def rodar_passo_deps(self, base_valida):
-        """Executa o run: do passo com bash -e (shell padrão do runner) num repositório temporário."""
+    def rodar_passo_deps(self, base_valida, alterar_requisitos=False):
+        """Executa o run: do passo com bash -e (shell padrão do runner) num repositório temporário.
+
+        Com alterar_requisitos, o commit de HEAD muda requisitos-metricas.txt e um python3 falso
+        no início do PATH imprime um marcador com os argumentos e sai 1: nada é baixado da rede.
+        """
         import shutil
         bloco = CI_RAPIDA.read_text(encoding="utf-8").split(f"- name: {PASSO_DEPS}", 1)[1].split("\n      - ", 1)[0]
         corpo = bloco.split("run: |\n", 1)[1]
@@ -528,9 +532,18 @@ class ContratoTemplateTests(unittest.TestCase):
             subprocess.run([*git, "commit", "-qm", "base"], cwd=repo, check=True)
             base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
             (repo / "a.txt").write_text("2")
+            if alterar_requisitos:
+                (repo / "scripts/ci/requisitos-metricas.txt").write_text("y\n")
             subprocess.run([*git, "commit", "-qam", "head"], cwd=repo, check=True)
             head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
             env = dict(os.environ, BASE=base if base_valida else "0" * 40, HEAD=head, RUNNER_TEMP=tmp)
+            if alterar_requisitos:
+                falsos = Path(tmp) / "bin-falso"
+                falsos.mkdir()
+                falso = falsos / "python3"
+                falso.write_text('#!/bin/sh\necho "PYTHON3-FALSO $*"\nexit 1\n')
+                falso.chmod(0o755)
+                env["PATH"] = f"{falsos}{os.pathsep}{env.get('PATH', '')}"
             self.assertTrue(shutil.which("bash"))
             return subprocess.run(["bash", "-e", "-c", script], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
 
@@ -543,6 +556,13 @@ class ContratoTemplateTests(unittest.TestCase):
         r = self.rodar_passo_deps(base_valida=False)
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("inalterado", r.stdout)
+
+    def test_passo_deps_alterado_cria_venv_isolado_e_falha_propaga(self):
+        r = self.rodar_passo_deps(base_valida=True, alterar_requisitos=True)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("inalterado", r.stdout)
+        self.assertIn("PYTHON3-FALSO -I -m venv ", r.stdout)
+        self.assertTrue(r.stdout.rstrip().endswith("/metricas-rapida"), r.stdout)
 
     def test_dependabot_sem_divida_da_ci_rapida(self):
         self.assertNotIn("DÍVIDA", DEPENDABOT.read_text(encoding="utf-8"))
@@ -562,7 +582,7 @@ class ContratoTemplateTests(unittest.TestCase):
         self.assertNotRegex(passo, r"(?m)^\s+if:")
         self.assertIn("--require-hashes", passo)
         self.assertIn("--only-binary :all:", passo)
-        self.assertRegex(passo, r"python3 -m venv \"?\$RUNNER_TEMP")
+        self.assertIn('python3 -I -m venv "$RUNNER_TEMP/metricas"', passo)
         self.assertRegex(passo, r"(?m)^\s+timeout-minutes:\s*40\s*$")
         self.assertIn('"$RUNNER_TEMP/metricas/bin/pip" install --require-hashes --only-binary :all: '
                       "-r scripts/ci/requisitos-metricas.txt", passo)

@@ -78,7 +78,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 40
         run: |
-          python3 -m venv "$RUNNER_TEMP/metricas" \
+          python3 -I -m venv "$RUNNER_TEMP/metricas" \
             && "$RUNNER_TEMP/metricas/bin/pip" install --require-hashes --only-binary :all: -r scripts/ci/requisitos-metricas.txt \
             && "$RUNNER_TEMP/metricas/bin/python" scripts/ci/metricas-qualidade.py \
             || { echo "::warning::métricas de qualidade indisponíveis (ver log do passo)"; exit 1; }
