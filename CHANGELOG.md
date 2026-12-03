@@ -35,6 +35,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** prova local do passo novo com `bash -e` e CPython do `uv`; não rodou no runner do GitHub de um projeto consumidor.
 - **Recuperação:** reverter o PR.
 
+## Incluído nesta branch — v1.9.0 · pendências da revisão r2 da fatia B2
+
+- **Mudou:** o venv do passo `Métricas de qualidade (informativo)` no `ci.yml` do template passa a ser criado com `python3 -I -m venv`, como já acontecia na `ci-rapida.yml`. Ganha teste, sem rede, o caso em que o PR altera `requisitos-metricas.txt`: um `python3` falso no `PATH` prova que o passo cria o venv isolado e reprova quando a criação falha.
+- **Limites:** nenhum dos dois passos rodou no runner de um projeto consumidor.
+- **Recuperação:** reverter o PR.
+
 ## Incluído nesta branch — v1.9.0 · esqueleto mínimo por stack (fatia B1)
 
 - **Mudou:** `aplicar-template-projeto.py --stack python|node|java` usa os `code/test/security-review.sh` de `templates/ci/stacks/<stack>/` e copia um esqueleto mínimo (manifesto, uma função e um teste que a cobre) para a raiz do projeto; sem `--stack`, nada muda. Python: `pyproject.toml` e `requirements-dev.txt` com pytest 9.2.0 e pytest-cov 7.1.0 fixados por hash; o `test-review.sh` instala por hash num venv fora da árvore. Node: `package.json` sem dependências, lock vazio e `.nvmrc` 24; cobertura pelo `node --test`. Java: `pom.xml` com JUnit 6.1.3, surefire 3.6.1, compiler 3.16.0 e JaCoCo 0.8.16 (`check` de linhas ≥ 0,70); o `test-review.sh` roda `mvn -C` (checksums estritos). `ci-rapida.yml` e o job `test-review` do `ci.yml` ganham `actions/setup-node` v7.2.0 fixado por SHA, só quando existe `.nvmrc`. O `.gitignore` do template passa a ignorar `coverage.xml`, `.coverage`, `coverage/`, `target/`, `node_modules/` e `.venv/`. O `criar-projeto` pergunta a stack no passo 7.
