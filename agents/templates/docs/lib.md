@@ -13,6 +13,7 @@ Inventário conferido nos manifests/lockfiles. Manifest e lockfile são a fonte 
 | Ferramenta | Versão/fonte | Finalidade | Estado |
 | --- | --- | --- | --- |
 | `<ferramenta>` | `<versão ou arquivo de workflow>` | <para que serve> | Em uso |
+| `lizard` (+ `pathspec`, `pygments`) | `1.26.1` por hash em `scripts/ci/requisitos-metricas.txt` | Complexidade e duplicação no passo informativo de métricas do `ci.yml` | Em uso só na CI completa; renovação pelo Dependabot (`pip`, `/scripts/ci`) |
 
 ## Referências
 
