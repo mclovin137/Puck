@@ -6,7 +6,10 @@ Uso:
 
 Imprime uma tabela Markdown em stdout e, se GITHUB_STEP_SUMMARY existir, anexa a mesma tabela ao resumo
 do job. Não decide gate: só números. O lizard (complexidade e duplicação) roda como subprocesso
-`python -m lizard` com o mesmo interpretador, sem shell; ele só lê texto, não executa o código analisado.
+`python -m lizard` com o mesmo interpretador, sem shell e com cwd num diretório temporário vazio, para que
+nenhum módulo da raiz analisada seja importado no lugar do lizard; o lizard só lê texto, não executa o
+código analisado. Exclusões (-x) ancoradas na raiz absoluta. Nomes vindos do repositório são escapados
+(HTML, Markdown, controle) e truncados antes de entrar na tabela.
 Cobertura: primeiro relatório existente entre coverage.xml, coverage/cobertura-coverage.xml (Cobertura)
 e target/site/jacoco/jacoco.xml (JaCoCo). Relatório que é (ou passa por) link simbólico ou maior que
 50 MB fica indisponível. O XML é lido com ElementTree (expat da stdlib, que não busca DTD externa e
@@ -19,12 +22,15 @@ from __future__ import annotations
 
 import argparse
 import csv
+import glob
+import html
 import io
 import os
 import re
 import stat
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -34,6 +40,9 @@ RELATORIOS = (("coverage.xml", "cobertura"), ("coverage/cobertura-coverage.xml",
 LIMITE_RELATORIO = 50 * 1024 * 1024
 TIMEOUT_LIZARD = 900
 TOP = 5
+LIMITE_CELULA = 200
+CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+MARKDOWN = re.compile(r"[|\[\]()`*_]")
 TAXA_DUP = re.compile(r"^Total duplicate rate:\s*([0-9]+(?:\.[0-9]+)?)%\s*$", re.MULTILINE)
 
 
@@ -41,11 +50,20 @@ class Indisponivel(Exception):
     pass
 
 
+def exclusoes(raiz: Path) -> list[str]:
+    """-x ancorados na raiz absoluta: o lizard casa com fnmatch o caminho inteiro, então um padrão solto
+    como */build/* excluiria tudo quando a própria raiz estivesse sob uma pasta build/."""
+    base = glob.escape(str(raiz).rstrip("/"))
+    return [a for d in IGNORADOS for a in ("-x", f"{base}/{d}/*", "-x", f"{base}/*/{d}/*")]
+
+
 def lizard(raiz: Path, *args: str) -> subprocess.CompletedProcess:
-    excl = [a for d in IGNORADOS for a in ("-x", f"*/{d}/*")]
+    # cwd vazio: com -m, o diretório atual entra em sys.path[0]; na CI ele seria a raiz analisada, e um
+    # lizard.py (ou pacote lizard/) do repositório tomaria o lugar da ferramenta.
     try:
-        return subprocess.run([sys.executable, "-m", "lizard", *args, *excl, str(raiz)], capture_output=True,
-                              text=True, timeout=TIMEOUT_LIZARD, check=False)
+        with tempfile.TemporaryDirectory(prefix="metricas-cwd-") as vazio:
+            return subprocess.run([sys.executable, "-m", "lizard", *args, *exclusoes(raiz), str(raiz)],
+                                  capture_output=True, text=True, timeout=TIMEOUT_LIZARD, check=False, cwd=vazio)
     except subprocess.TimeoutExpired as exc:
         raise Indisponivel(f"lizard excedeu {TIMEOUT_LIZARD}s") from exc
     except OSError as exc:
@@ -167,7 +185,13 @@ def medir(nome: str, funcao, raiz: Path, falhas: list) -> object:
 
 
 def _celula(texto: str) -> str:
-    return texto.replace("|", "\\|").replace("\n", " ")
+    """Neutraliza texto vindo do repositório analisado (nomes de arquivo e de função) para o resumo do job:
+    sem controle, truncado, HTML escapado e Markdown literal."""
+    texto = CONTROLE.sub("", texto)
+    if len(texto) > LIMITE_CELULA:
+        texto = texto[:LIMITE_CELULA] + "…"
+    texto = html.escape(texto).replace("\\", "\\\\")
+    return MARKDOWN.sub(r"\\\g<0>", texto)
 
 
 def tabela(comp, dup, cob) -> str:
