@@ -31,6 +31,10 @@ O gate inclui `architecture-review` e exige um adaptador declarado em cada consu
 
 Este adaptador foi desenvolvido para a configuração Python deste repositório. A avaliação somente leitura do projeto `jonatasfernandespimenta/arch-fitness-review` (commit `a07ea4184b431308d6379ec5df2f5245b8590c63`, licença MIT) identificou análise estática acoplada a TypeScript/JavaScript e um interpretador LLM; o pacote não foi instalado nem executado e nenhum código foi copiado. O repositório de origem descrevia caminhos que poderiam converter erro de configuração/analisador em saída vazia, então não foi usado diretamente como gate. Consumidores Java, TypeScript e outras stacks precisam implementar e declarar um adaptador próprio; o template falha sem ele.
 
+## Métricas de qualidade
+
+O job `test-review` do `ci.yml` tem, depois dos testes, o passo `Métricas de qualidade (informativo)` com `continue-on-error: true`. Ele instala `scripts/ci/requisitos-metricas.txt` por hash num venv em `$RUNNER_TEMP` e imprime complexidade, duplicação e cobertura no resumo do job. É só informação: não entra no `gate` nem reprova o job. `ci-rapida.yml` não roda métricas. Detalhes em `metricas/README.md`.
+
 ## CD
 
 Template opcional em [`cd/`](cd/README.md) (`aplicar-template-projeto.py --com-cd`): `cd-production.yml` por tag, `rollback.yml` manual e scripts `scripts/cd/*.sh` que falham até serem adaptados; referência Cloud Run em `cd/adaptadores/`. Não copie publicação fictícia: sem alvo, processo de recuperação, ambiente protegido e SHA imutável, não há CD. A configuração deste repositório não instala nem ativa publicação.

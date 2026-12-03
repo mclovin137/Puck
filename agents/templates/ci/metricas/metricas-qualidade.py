@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Métricas de qualidade informativas: complexidade, duplicação e cobertura de linhas (stdlib + lizard).
+
+Uso:
+  metricas-qualidade.py [--raiz DIR]
+
+Imprime uma tabela Markdown em stdout e, se GITHUB_STEP_SUMMARY existir, anexa a mesma tabela ao resumo
+do job. Não decide gate: só números. O lizard (complexidade e duplicação) roda como subprocesso
+`python -m lizard` com o mesmo interpretador, sem shell; ele só lê texto, não executa o código analisado.
+Cobertura: primeiro relatório existente entre coverage.xml, coverage/cobertura-coverage.xml (Cobertura)
+e target/site/jacoco/jacoco.xml (JaCoCo). Relatório que é (ou passa por) link simbólico ou maior que
+50 MB fica indisponível. O XML é lido com ElementTree (expat da stdlib, que não busca DTD externa e
+limita expansão de entidades).
+
+Saídas: 0 todas as métricas impressas (cobertura "sem relatório" conta como impressa); 1 alguma métrica
+indisponível (lizard ausente ou com falha, formato não reconhecido, relatório recusado); 2 uso inválido.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import os
+import re
+import stat
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+IGNORADOS = (".git", "node_modules", ".venv", "venv", "target", "build", "dist", "vendor", "__pycache__")
+RELATORIOS = (("coverage.xml", "cobertura"), ("coverage/cobertura-coverage.xml", "cobertura"),
+              ("target/site/jacoco/jacoco.xml", "jacoco"))
+LIMITE_RELATORIO = 50 * 1024 * 1024
+TIMEOUT_LIZARD = 900
+TOP = 5
+TAXA_DUP = re.compile(r"^Total duplicate rate:\s*([0-9]+(?:\.[0-9]+)?)%\s*$", re.MULTILINE)
+
+
+class Indisponivel(Exception):
+    pass
+
+
+def lizard(raiz: Path, *args: str) -> subprocess.CompletedProcess:
+    excl = [a for d in IGNORADOS for a in ("-x", f"*/{d}/*")]
+    try:
+        return subprocess.run([sys.executable, "-m", "lizard", *args, *excl, str(raiz)], capture_output=True,
+                              text=True, timeout=TIMEOUT_LIZARD, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise Indisponivel(f"lizard excedeu {TIMEOUT_LIZARD}s") from exc
+    except OSError as exc:
+        raise Indisponivel(f"falha ao executar o lizard: {exc.strerror}") from exc
+
+
+def checar_execucao(r: subprocess.CompletedProcess) -> None:
+    if "No module named lizard" in r.stderr:
+        raise Indisponivel("lizard ausente")
+    if r.returncode not in (0, 1):
+        raise Indisponivel(f"lizard saiu com código {r.returncode}")
+
+
+def relativo(arquivo: str, raiz: Path) -> str:
+    p = Path(arquivo)
+    if p.is_absolute():
+        for base in (raiz, raiz.resolve()):
+            try:
+                return p.relative_to(base).as_posix()
+            except ValueError:
+                continue
+        return p.as_posix()
+    return p.as_posix().removeprefix("./")
+
+
+def complexidade(raiz: Path) -> dict:
+    r = lizard(raiz, "--csv")
+    checar_execucao(r)
+    if r.returncode != 0 and not r.stdout.strip():
+        raise Indisponivel(f"lizard saiu com código {r.returncode} sem saída")
+    funcoes = []
+    try:
+        for linha in csv.reader(io.StringIO(r.stdout)):
+            if not linha:
+                continue
+            if len(linha) != 11:
+                raise ValueError
+            funcoes.append((int(linha[1]), relativo(linha[6], raiz), int(linha[9]), linha[7]))
+    except ValueError as exc:
+        raise Indisponivel("formato não reconhecido") from exc
+    ccns = [f[0] for f in funcoes]
+    top = sorted(funcoes, key=lambda f: (-f[0], f[1], f[2]))[:TOP]
+    return {"n": len(funcoes), "media": sum(ccns) / len(ccns) if ccns else None,
+            "max": max(ccns) if ccns else None, "top": top}
+
+
+def duplicacao(raiz: Path) -> dict:
+    r = lizard(raiz, "-Eduplicate")
+    checar_execucao(r)
+    m = TAXA_DUP.search(r.stdout)
+    if not m:
+        raise Indisponivel("formato não reconhecido")
+    blocos = sum(1 for l in r.stdout.splitlines() if l.strip() == "Duplicate block:")
+    return {"taxa": float(m.group(1)), "blocos": blocos}
+
+
+def _sem_link(raiz: Path, rel: str) -> bool:
+    """True se o caminho existe; Indisponivel se algum componente for link simbólico ou não regular."""
+    atual = raiz
+    partes = rel.split("/")
+    for i, parte in enumerate(partes):
+        atual = atual / parte
+        try:
+            st = os.lstat(atual)
+        except FileNotFoundError:
+            return False
+        if stat.S_ISLNK(st.st_mode):
+            raise Indisponivel(f"{rel}: link simbólico recusado")
+        ultimo = i == len(partes) - 1
+        if ultimo and not stat.S_ISREG(st.st_mode):
+            raise Indisponivel(f"{rel}: não é arquivo regular")
+        if not ultimo and not stat.S_ISDIR(st.st_mode):
+            return False
+    return True
+
+
+def ler_relatorio(caminho: Path, rel: str) -> bytes:
+    fd = os.open(caminho, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(fd, "rb") as fh:
+        if os.fstat(fh.fileno()).st_size > LIMITE_RELATORIO:
+            raise Indisponivel(f"{rel}: maior que 50 MB")
+        dados = fh.read(LIMITE_RELATORIO + 1)
+    if len(dados) > LIMITE_RELATORIO:
+        raise Indisponivel(f"{rel}: maior que 50 MB")
+    return dados
+
+
+def cobertura(raiz: Path) -> dict | None:
+    for rel, formato in RELATORIOS:
+        if not _sem_link(raiz, rel):
+            continue
+        dados = ler_relatorio(raiz / rel, rel)
+        try:
+            xml = ET.fromstring(dados)
+            if formato == "cobertura":
+                if xml.tag != "coverage":
+                    raise ValueError
+                pct = float(xml.attrib["line-rate"]) * 100
+            else:
+                if xml.tag != "report":
+                    raise ValueError
+                linha = next(c for c in xml.findall("counter") if c.get("type") == "LINE")
+                cob, perd = int(linha.attrib["covered"]), int(linha.attrib["missed"])
+                pct = 100 * cob / (cob + perd) if cob + perd else 0.0
+        except (ET.ParseError, ValueError, KeyError, StopIteration) as exc:
+            raise Indisponivel(f"{rel}: formato não reconhecido") from exc
+        if not 0 <= pct <= 100:
+            raise Indisponivel(f"{rel}: valor fora de 0–100%")
+        return {"pct": pct, "arquivo": rel}
+    return None
+
+
+def medir(nome: str, funcao, raiz: Path, falhas: list) -> object:
+    try:
+        return funcao(raiz)
+    except Indisponivel as exc:
+        falhas.append(f"{nome}: {exc}")
+        return exc
+
+
+def _celula(texto: str) -> str:
+    return texto.replace("|", "\\|").replace("\n", " ")
+
+
+def tabela(comp, dup, cob) -> str:
+    linhas = ["## Métricas de qualidade (informativo)", "", "| Métrica | Valor |", "|---|---|"]
+    if isinstance(comp, Indisponivel):
+        linhas.append(f"| Complexidade | indisponível ({_celula(str(comp))}) |")
+    else:
+        media = "-" if comp["media"] is None else format(comp["media"], ".1f")
+        maximo = "-" if comp["max"] is None else comp["max"]
+        linhas += [f"| Funções analisadas | {comp['n']} |", f"| CCN médio | {media} |", f"| CCN máximo | {maximo} |"]
+    if isinstance(dup, Indisponivel):
+        linhas += [f"| Duplicação (taxa total) | indisponível ({_celula(str(dup))}) |",
+                   "| Blocos duplicados | indisponível |"]
+    else:
+        linhas += [f"| Duplicação (taxa total) | {dup['taxa']:.1f}% |", f"| Blocos duplicados | {dup['blocos']} |"]
+    if isinstance(cob, Indisponivel):
+        linhas.append(f"| Cobertura de linhas | indisponível ({_celula(str(cob))}) |")
+    elif cob is None:
+        linhas.append("| Cobertura de linhas | sem relatório |")
+    else:
+        linhas.append(f"| Cobertura de linhas | {cob['pct']:.1f}% ({_celula(cob['arquivo'])}) |")
+    if not isinstance(comp, Indisponivel) and comp["top"]:
+        linhas += ["", f"### {TOP} funções de maior CCN", "", "| Arquivo:linha | Função | CCN |", "|---|---|---|"]
+        linhas += [f"| {_celula(f'{arq}:{ini}')} | {_celula(nome)} | {ccn} |" for ccn, arq, ini, nome in comp["top"]]
+    return "\n".join(linhas) + "\n"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--raiz", default=".", help="diretório analisado (padrão: diretório atual)")
+    a = ap.parse_args()
+    raiz = Path(os.path.abspath(a.raiz))
+    if not raiz.is_dir():
+        print(f"raiz inexistente: {a.raiz}", file=sys.stderr)
+        return 2
+    falhas: list[str] = []
+    comp = medir("complexidade", complexidade, raiz, falhas)
+    dup = medir("duplicação", duplicacao, raiz, falhas)
+    cob = medir("cobertura", cobertura, raiz, falhas)
+    saida = tabela(comp, dup, cob)
+    sys.stdout.write(saida)
+    resumo = os.environ.get("GITHUB_STEP_SUMMARY")
+    if resumo:
+        with open(resumo, "a", encoding="utf-8") as fh:
+            fh.write(saida)
+    for f in falhas:
+        print(f"métrica indisponível — {f}", file=sys.stderr)
+    return 1 if falhas else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

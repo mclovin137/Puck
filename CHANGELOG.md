@@ -23,6 +23,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
 - **Pendências da v1.8.0:** PR3 integrado no #93 e PR4 no #94; piloto Rastro e integração real com o MCP continuam pendentes.
 
+## Incluído nesta branch — v1.9.0 · métricas de qualidade no template de CI (fatia A)
+
+- **Mudou:** o `ci.yml` do template ganha, no job `test-review` e depois dos testes, o passo `Métricas de qualidade (informativo)` (`continue-on-error: true`). Ele instala `lizard` 1.26.1 (com `pathspec` e `pygments`) por hash num venv em `$RUNNER_TEMP` e roda `scripts/ci/metricas-qualidade.py`, que imprime no resumo do job complexidade (funções, CCN médio e máximo, 5 maiores), duplicação (taxa e blocos) e cobertura de linhas (Cobertura ou JaCoCo). O aplicador copia `metricas-qualidade.py` e `requisitos-metricas.txt` para `scripts/ci/`; o Dependabot do template ganha o bloco `pip` para `/scripts/ci`; o `test-review.sh` de Python passa a gerar `coverage.xml`.
+- **Limites:** só números, sem limiar nem efeito no `gate`; `ci-rapida.yml` não muda. A instalação por hash foi provada localmente com `uv`; o `python3 -m venv` + `pip` do runner só é provado na CI real do consumidor. Node e Java precisam configurar o reporter de cobertura (ver `agents/templates/ci/stacks/README.md`). Esqueleto por stack fica para a fatia B.
+- **Recuperação:** reverter o PR. Projetos já aplicados não mudam (o aplicador não sobrescreve arquivos existentes); para adotar, copiar os dois arquivos e o passo à mão.
+
 ## Incluído nesta branch — v1.9.0 bloco 2d · criar-projeto e controle detectivo
 
 - **Mudou:** skill `criar-projeto` (40 skills globais) cria repositório novo do zero após autorização explícita do dono: `criar-projeto.py` valida o manifesto, gera o plano de comandos `gh` (argv, com prova por passo, inclusive negativas) e confere as provas registradas, sem rede nem subprocess. `aplicar-template-projeto.py --com-detectivo` instala o controle detectivo de merges portado do Puck IA (ADR 014): `historico-merges.yml` e `scripts/ci/verificar-merges-pr.py`. Contrato em `agents/scripts/README.md#criar-projeto`.

@@ -23,6 +23,7 @@ Inventário do repositório de configuração. Os scripts Python próprios usam 
 | `fluxo` | 1.2.1; manifestos .claude-plugin/.codex-plugin | Skills compartilhadas | Plugin local; herda conteúdo obra/superpowers e licença indicada no plugin |
 | GitHub Actions | `actions/checkout@11bd719…` (v4.2.2), `actions/upload-artifact@ea165f8…` (v4.6.2), por SHA nos workflows | Jobs determinísticos e artefatos | Fonte de versão: arquivos .github/workflows; renovação diária por `.github/dependabot.yml` (github-actions) |
 | Imagem `gitleaks` | `ghcr.io/gitleaks/gitleaks:v8.30.1` (tag; ci.yml e ci-rapida.yml) | Varredura de segredos na CI | Em uso |
+| `lizard` (+ `pathspec`, `pygments`) | 1.26.1 / 1.1.1 / 2.21.0 por hash em agents/templates/ci/metricas/requisitos-metricas.txt | Métricas informativas de complexidade e duplicação no `ci.yml` dos consumidores | Template; não roda nos workflows do próprio Puck; renovação pelo Dependabot do consumidor |
 | `agent-browser` | CLI do host; skill de descoberta | Conferência visual do SVG quando solicitada | Ferramenta opcional, não dependência dos coletores/CI |
 
 ## Conteúdo de referência

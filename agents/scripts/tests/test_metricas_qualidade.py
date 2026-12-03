@@ -1,0 +1,401 @@
+"""Testes das métricas de qualidade do template de CI (v1.9.0, fatia A).
+
+Mecanismo do lizard falso (a implementação deve ser compatível com ele, sem gancho de teste):
+- metricas-qualidade.py chama o lizard como subprocesso `[sys.executable, "-m", "lizard", ...]`, sem shell,
+  herdando o ambiente (não usar `-I`, `-E` nem limpar PYTHONPATH no processo filho).
+- Os testes põem na frente do PYTHONPATH uma pasta temporária com o pacote `lizard/` falso
+  (`__init__.py` vazio e `__main__.py` abaixo). Só o falso lê as variáveis LIZARD_FALSO_*; o script real
+  não conhece nenhuma delas.
+- O falso distingue a chamada pelo argumento: `--csv` (complexidade) ou `-Eduplicate` (duplicação).
+  Imprime em stdout o conteúdo do arquivo em LIZARD_FALSO_CSV / LIZARD_FALSO_DUP e sai com o código de
+  LIZARD_FALSO_COD_CSV / LIZARD_FALSO_COD_DUP (padrão 0). Grava os argv recebidos (JSON por linha) em
+  LIZARD_FALSO_REGISTRO.
+- "Lizard ausente": LIZARD_FALSO_MODO=ausente faz o falso reproduzir o que o interpretador faz quando o
+  módulo não existe: stderr "<python>: No module named lizard", stdout vazio e saída 1, nas duas chamadas.
+
+Fixtures copiadas do formato medido do lizard 1.26.1 (ver .contexto/metricas-esqueleto-v1-9.md):
+CSV sem cabeçalho `nloc,ccn,token,param,length,"nome@ini-fim@arquivo",arquivo,nome,assinatura,ini,fim`
+e texto do -Eduplicate com blocos `Duplicate block:` e a linha `Total duplicate rate: N.NN%`.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+METRICAS_DIR = ROOT / "agents/templates/ci/metricas"
+SCRIPT = METRICAS_DIR / "metricas-qualidade.py"
+REQUISITOS = METRICAS_DIR / "requisitos-metricas.txt"
+CI_YML = ROOT / "agents/templates/ci/ci.yml"
+DEPENDABOT = ROOT / "agents/templates/ci/dependencias/dependabot.yml"
+PY_TEST_REVIEW = ROOT / "agents/templates/ci/stacks/python/test-review.sh"
+APLICADOR = ROOT / "agents/scripts/aplicar-template-projeto.py"
+
+IGNORADOS = [".git", "node_modules", ".venv", "venv", "target", "build", "dist", "vendor", "__pycache__"]
+
+LIZARD_FALSO = textwrap.dedent('''\
+    import json
+    import os
+    import sys
+
+    args = sys.argv[1:]
+    registro = os.environ.get("LIZARD_FALSO_REGISTRO")
+    if registro:
+        with open(registro, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(args) + "\\n")
+    if os.environ.get("LIZARD_FALSO_MODO") == "ausente":
+        sys.stderr.write(sys.executable + ": No module named lizard\\n")
+        sys.exit(1)
+    if "--csv" in args:
+        tipo = "CSV"
+    elif "-Eduplicate" in args:
+        tipo = "DUP"
+    else:
+        sys.stderr.write("lizard falso: chamada inesperada %r\\n" % (args,))
+        sys.exit(3)
+    caminho = os.environ.get("LIZARD_FALSO_" + tipo)
+    if caminho:
+        with open(caminho, encoding="utf-8") as fh:
+            sys.stdout.write(fh.read())
+    sys.exit(int(os.environ.get("LIZARD_FALSO_COD_" + tipo, "0")))
+''')
+
+
+def linha_csv(raiz, rel, nome, ccn, ini, fim):
+    arq = f"{raiz}/{rel}"
+    return f'{fim - ini + 1},{ccn},40,1,{fim - ini + 1},"{nome}@{ini}-{fim}@{arq}","{arq}","{nome}","{nome}( x )",{ini},{fim}\n'
+
+
+def csv_padrao(raiz):
+    # 7 funções; média 62/7 = 8.857 -> 8.9; máximo 20; top 5 com empate em CCN 12.
+    return "".join([
+        linha_csv(raiz, "src/b.py", "fn_bravo_cinco", 12, 5, 10),
+        linha_csv(raiz, "src/a.py", "fn_alfa_trinta", 12, 30, 40),
+        linha_csv(raiz, "src/a.py", "fn_alfa_dez", 12, 10, 20),
+        linha_csv(raiz, "web/app.js", "fn_maior_vinte", 20, 1, 50),
+        linha_csv(raiz, "java/Main.java", "fn_tres", 3, 7, 9),
+        linha_csv(raiz, "src/c.py", "fn_fora_um", 1, 1, 2),
+        linha_csv(raiz, "src/c.py", "fn_fora_dois", 2, 4, 6),
+    ])
+
+
+def dup_padrao(raiz, taxa="12.36"):
+    return (
+        "Duplicates\n===================================\n"
+        "Duplicate block:\n--------------------------\n"
+        f"{raiz}/src/a.py:1 ~ 10\n{raiz}/src/b.py:1 ~ 10\n^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n"
+        "Duplicate block:\n--------------------------\n"
+        f"{raiz}/web/app.js:3 ~ 15\n{raiz}/web/util.js:8 ~ 20\n^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n"
+        f"Total duplicate rate: {taxa}%\nTotal unique rate: {100 - float(taxa):.2f}%\n"
+    )
+
+
+COBERTURA = '<?xml version="1.0" ?>\n<coverage version="7.6" line-rate="{rate}" branch-rate="0" timestamp="1"><packages/></coverage>\n'
+
+JACOCO = textwrap.dedent('''\
+    <?xml version="1.0" encoding="UTF-8" standalone="yes"?><!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd"><report name="exemplo"><sessioninfo id="s" start="1" dump="2"/><package name="ex"><class name="ex/Main" sourcefilename="Main.java"><counter type="LINE" missed="1" covered="1"/></class><counter type="LINE" missed="1" covered="1"/></package><counter type="INSTRUCTION" missed="90" covered="10"/><counter type="LINE" missed="25" covered="75"/><counter type="METHOD" missed="0" covered="4"/></report>
+''')
+
+
+def linha_com(saida, rotulo):
+    """Primeira linha que contém o rótulo (sem diferenciar maiúsculas)."""
+    for linha in saida.splitlines():
+        if rotulo.lower() in linha.lower():
+            return linha
+    return ""
+
+
+class MetricasQualidadeScriptTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.raiz = base / "projeto"
+        self.raiz.mkdir()
+        self.falso = base / "falso"
+        (self.falso / "lizard").mkdir(parents=True)
+        (self.falso / "lizard/__init__.py").write_text("")
+        (self.falso / "lizard/__main__.py").write_text(LIZARD_FALSO)
+        self.csv = base / "saida.csv"
+        self.dup = base / "saida-dup.txt"
+        self.registro = base / "registro.jsonl"
+        self.csv.write_text(csv_padrao(self.raiz))
+        self.dup.write_text(dup_padrao(self.raiz))
+        self.env_extra = {}
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def rodar(self, *args, cwd=None, env_extra=None):
+        self.assertTrue(SCRIPT.is_file(), f"implementação ausente: {SCRIPT}")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("LIZARD_FALSO_") and k != "GITHUB_STEP_SUMMARY"}
+        env["PYTHONPATH"] = os.pathsep.join([str(self.falso)] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
+        env.update({"LIZARD_FALSO_CSV": str(self.csv), "LIZARD_FALSO_DUP": str(self.dup),
+                    "LIZARD_FALSO_REGISTRO": str(self.registro)})
+        env.update(self.env_extra)
+        env.update(env_extra or {})
+        r = subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True,
+                           cwd=cwd or str(self.raiz), env=env, timeout=60)
+        self.assertNotIn("Traceback", r.stderr)
+        return r
+
+    # --- CLI ---------------------------------------------------------------------------------------
+    def test_argumento_desconhecido_sai_2(self):
+        self.assertEqual(self.rodar("--nao-existe").returncode, 2)
+
+    def test_raiz_inexistente_sai_2(self):
+        self.assertEqual(self.rodar("--raiz", str(self.raiz / "nao-existe")).returncode, 2)
+
+    def test_raiz_padrao_e_diretorio_atual(self):
+        (self.raiz / "coverage.xml").write_text(COBERTURA.format(rate="0.4"))
+        r = self.rodar(cwd=str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("40.0", linha_com(r.stdout, "cobertura"))
+
+    # --- complexidade ------------------------------------------------------------------------------
+    def test_complexidade_top5_desempate_media_e_maximo(self):
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        out = r.stdout
+        ordem = ["fn_maior_vinte", "fn_alfa_dez", "fn_alfa_trinta", "fn_bravo_cinco", "fn_tres"]
+        posicoes = [out.find(n) for n in ordem]
+        self.assertTrue(all(p >= 0 for p in posicoes), out)
+        self.assertEqual(posicoes, sorted(posicoes), out)
+        self.assertNotIn("fn_fora_um", out)
+        self.assertNotIn("fn_fora_dois", out)
+        self.assertIn("src/a.py:10", out)
+        self.assertIn("web/app.js:1", out)
+        self.assertNotIn(str(self.raiz), out)  # arquivos relativos à raiz
+        self.assertIn("8.9", linha_com(out, "médio"))
+        self.assertRegex(linha_com(out, "máximo"), r"\b20\b")
+        self.assertRegex(linha_com(out, "funções"), r"\b7\b")
+
+    def test_chama_lizard_sem_shell_com_exclusoes(self):
+        self.rodar("--raiz", str(self.raiz))
+        chamadas = [json.loads(l) for l in self.registro.read_text().splitlines()]
+        self.assertTrue(any("--csv" in c for c in chamadas), chamadas)
+        self.assertTrue(any("-Eduplicate" in c for c in chamadas), chamadas)
+        for c in chamadas:
+            excl = [c[i + 1] for i, a in enumerate(c[:-1]) if a == "-x"]
+            for d in IGNORADOS:
+                self.assertIn(f"*/{d}/*", excl, (d, c))
+
+    # --- duplicação --------------------------------------------------------------------------------
+    def test_duplicacao_taxa_arredondada_e_blocos(self):
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("12.4", r.stdout)
+        self.assertNotIn("12.36", r.stdout)
+        self.assertRegex(linha_com(r.stdout, "blocos"), r"\b2\b")
+
+    def test_duplicacao_aceita_codigo_1_do_lizard(self):
+        r = self.rodar("--raiz", str(self.raiz), env_extra={"LIZARD_FALSO_COD_DUP": "1"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("12.4", r.stdout)
+        self.assertNotIn("indisponível", r.stdout)
+
+    def test_duplicacao_codigo_2_fica_indisponivel_e_sai_1(self):
+        r = self.rodar("--raiz", str(self.raiz), env_extra={"LIZARD_FALSO_COD_DUP": "2"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("indisponível", linha_com(r.stdout, "duplica"))
+        self.assertNotIn("12.4", r.stdout)
+        self.assertIn("fn_maior_vinte", r.stdout)  # as outras métricas seguem impressas
+
+    def test_duplicacao_sem_linha_de_taxa_sai_1(self):
+        self.dup.write_text(dup_padrao(self.raiz).replace("Total duplicate rate: 12.36%\n", ""))
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("indisponível", linha_com(r.stdout, "duplica"))
+        self.assertIn("8.9", r.stdout)
+
+    def test_lizard_ausente_sai_1_com_mensagem(self):
+        r = self.rodar("--raiz", str(self.raiz), env_extra={"LIZARD_FALSO_MODO": "ausente"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("lizard", (r.stdout + r.stderr).lower())
+        self.assertIn("indisponível", linha_com(r.stdout, "complexidade") or r.stdout)
+        self.assertIn("indisponível", linha_com(r.stdout, "duplica"))
+        self.assertIn("sem relatório", linha_com(r.stdout, "cobertura"))
+
+    # --- cobertura ---------------------------------------------------------------------------------
+    def test_cobertura_sem_relatorio_nao_e_erro(self):
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("sem relatório", linha_com(r.stdout, "cobertura"))
+
+    def test_cobertura_coverage_xml(self):
+        (self.raiz / "coverage.xml").write_text(COBERTURA.format(rate="0.8567"))
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("85.7", r.stdout)
+        self.assertIn("coverage.xml", r.stdout)
+
+    def test_cobertura_istanbul(self):
+        (self.raiz / "coverage").mkdir()
+        (self.raiz / "coverage/cobertura-coverage.xml").write_text(COBERTURA.format(rate="0.5"))
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("50.0", r.stdout)
+        self.assertIn("coverage/cobertura-coverage.xml", r.stdout)
+
+    def test_cobertura_precedencia(self):
+        (self.raiz / "coverage.xml").write_text(COBERTURA.format(rate="0.8567"))
+        (self.raiz / "coverage").mkdir()
+        (self.raiz / "coverage/cobertura-coverage.xml").write_text(COBERTURA.format(rate="0.5"))
+        (self.raiz / "target/site/jacoco").mkdir(parents=True)
+        (self.raiz / "target/site/jacoco/jacoco.xml").write_text(JACOCO)
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertIn("85.7", r.stdout)
+        self.assertNotIn("50.0", r.stdout)
+        self.assertNotIn("75.0", r.stdout)
+
+    def test_cobertura_jacoco_contador_line_do_report(self):
+        (self.raiz / "target/site/jacoco").mkdir(parents=True)
+        (self.raiz / "target/site/jacoco/jacoco.xml").write_text(JACOCO)
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("75.0", linha_com(r.stdout, "cobertura") + r.stdout)
+        self.assertIn("target/site/jacoco/jacoco.xml", r.stdout)
+        self.assertNotIn("50.0", r.stdout)  # contador de pacote/classe não vale
+
+    def test_cobertura_malformada_indisponivel(self):
+        (self.raiz / "coverage.xml").write_text("<coverage line-rate='0.9'")
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("indisponível", linha_com(r.stdout, "cobertura"))
+        self.assertNotIn("90.0", r.stdout)
+
+    def test_cobertura_link_simbolico_indisponivel(self):
+        real = Path(self._tmp.name) / "fora.xml"
+        real.write_text(COBERTURA.format(rate="0.8567"))
+        (self.raiz / "coverage.xml").symlink_to(real)
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("indisponível", linha_com(r.stdout, "cobertura"))
+        self.assertNotIn("85.7", r.stdout)
+
+    def test_cobertura_maior_que_50mb_indisponivel(self):
+        grande = self.raiz / "coverage.xml"
+        with open(grande, "w") as fh:
+            fh.write(COBERTURA.format(rate="0.8567"))
+        os.truncate(grande, 50 * 1024 * 1024 + 1)  # esparso: não ocupa disco
+        r = self.rodar("--raiz", str(self.raiz))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("indisponível", linha_com(r.stdout, "cobertura"))
+        self.assertNotIn("85.7", r.stdout)
+
+    # --- resumo do job -----------------------------------------------------------------------------
+    def test_step_summary_recebe_tabela(self):
+        resumo = Path(self._tmp.name) / "resumo.md"
+        resumo.write_text("anterior\n")
+        r = self.rodar("--raiz", str(self.raiz), env_extra={"GITHUB_STEP_SUMMARY": str(resumo)})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        texto = resumo.read_text()
+        self.assertTrue(texto.startswith("anterior\n"), texto)  # anexa, não sobrescreve
+        self.assertRegex(texto, r"(?m)^\|.*\|\s*$")
+        self.assertIn("fn_maior_vinte", texto)
+        self.assertIn("12.4", texto)
+        self.assertIn("|", r.stdout)
+
+
+def jobs_do_workflow(texto):
+    corpo = texto.split("\njobs:\n", 1)[1]
+    partes = re.split(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", corpo)
+    return {partes[i]: partes[i + 1] for i in range(1, len(partes), 2)}
+
+
+GATE_ATUAL = """    name: gate
+    if: ${{ always() }}
+    needs: [code-review, security-review, test-review, architecture-review]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Exigir todos os checks
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci/verificar-gate.py code-review security-review test-review architecture-review"""
+
+
+class ContratoTemplateTests(unittest.TestCase):
+    def test_ci_yml_passo_de_metricas_no_test_review(self):
+        jobs = jobs_do_workflow(CI_YML.read_text(encoding="utf-8"))
+        self.assertEqual(set(jobs), {"code-review", "security-review", "test-review", "architecture-review", "gate"})
+        self.assertEqual(jobs["gate"].strip("\n").rstrip(), GATE_ATUAL)
+        passos = re.split(r"(?m)^      - ", jobs["test-review"])[1:]
+        nomes = [re.match(r"name:\s*(.+)", p).group(1).strip() if p.startswith("name:") else "" for p in passos]
+        self.assertIn("Métricas de qualidade (informativo)", nomes)
+        i_met = nomes.index("Métricas de qualidade (informativo)")
+        i_testes = nomes.index("Exigir testes do projeto")
+        self.assertGreater(i_met, i_testes)
+        passo = passos[i_met]
+        self.assertRegex(passo, r"(?m)^\s+continue-on-error:\s*true\s*$")
+        self.assertNotRegex(passo, r"(?m)^\s+if:")
+        self.assertIn("--require-hashes", passo)
+        self.assertIn("--only-binary :all:", passo)
+        self.assertRegex(passo, r"python3 -m venv \"?\$RUNNER_TEMP")
+        self.assertIn("scripts/ci/requisitos-metricas.txt", passo)
+        self.assertIn("scripts/ci/metricas-qualidade.py", passo)
+        self.assertNotIn("uses:", passo)
+
+    def test_requisitos_fixados_por_hash(self):
+        self.assertTrue(REQUISITOS.is_file(), f"ausente: {REQUISITOS}")
+        texto = REQUISITOS.read_text(encoding="utf-8")
+        for linha in texto.splitlines():
+            if linha.lstrip().startswith("#"):
+                self.assertNotRegex(linha, r"(/home/|/tmp/|/mnt/|/Users/|[A-Za-z]:\\)", linha)
+        logicas = [l.split("#", 1)[0].strip() for l in texto.replace("\\\n", " ").splitlines()]
+        pacotes = [l for l in logicas if l]
+        self.assertTrue(pacotes)
+        nomes = {}
+        for p in pacotes:
+            m = re.match(r"^([A-Za-z0-9_.-]+)==(\S+)", p)
+            self.assertIsNotNone(m, p)
+            self.assertRegex(p, r"--hash=sha256:[0-9a-f]{64}", p)
+            nomes[m.group(1).lower()] = m.group(2)
+        self.assertEqual(nomes.get("lizard"), "1.26.1")
+        self.assertIn("pathspec", nomes)
+        self.assertIn("pygments", nomes)
+
+    def test_dependabot_bloco_pip_ativo(self):
+        linhas = DEPENDABOT.read_text(encoding="utf-8").splitlines()
+        inicio = [i for i, l in enumerate(linhas) if re.match(r"^\s*- package-ecosystem:\s*pip\b", l)]
+        self.assertTrue(inicio, "bloco pip ativo ausente")
+        i = inicio[0]
+        fim = next((j for j in range(i + 1, len(linhas)) if re.match(r"^\s*(#\s*)?- package-ecosystem:", linhas[j])), len(linhas))
+        bloco = "\n".join(linhas[i:fim])
+        self.assertRegex(bloco, r"(?m)^\s+directory:\s*/scripts/ci\s*$")
+        self.assertRegex(bloco, r"(?m)^\s+target-branch:\s*dev\s*$")
+
+    def test_python_test_review_gera_xml(self):
+        texto = PY_TEST_REVIEW.read_text(encoding="utf-8")
+        self.assertIn("--cov-report=term", texto)
+        self.assertIn("--cov-report=xml", texto)
+
+
+class AplicadorMetricasTests(unittest.TestCase):
+    NOVOS = ["scripts/ci/metricas-qualidade.py", "scripts/ci/requisitos-metricas.txt"]
+
+    def aplicar(self, destino, *extra):
+        return subprocess.run([sys.executable, str(APLICADOR), str(destino), "--templates", str(ROOT / "agents/templates"),
+                               "--versao", "v0.0.1", *extra], capture_output=True, text=True, check=True).stdout
+
+    def test_dry_run_lista_arquivos_de_metricas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            saida = self.aplicar(tmp, "--dry-run")
+            for rel in self.NOVOS:
+                self.assertIn(f"+ {rel}", saida)
+
+    def test_aplicacao_copia_arquivos_de_metricas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            self.assertEqual((Path(tmp) / self.NOVOS[0]).read_bytes(), SCRIPT.read_bytes())
+            self.assertEqual((Path(tmp) / self.NOVOS[1]).read_bytes(), REQUISITOS.read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()

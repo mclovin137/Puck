@@ -99,6 +99,8 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
               (templates / "ci/ci-rapida.yml", ".github/workflows/ci-rapida.yml"),
               (templates / "ci/metricas-fluxo.yml", ".github/workflows/metricas-fluxo.yml"),
               (templates / "ci/metricas/metricas-fluxo.py", "scripts/ci/metricas-fluxo.py"),
+              (templates / "ci/metricas/metricas-qualidade.py", "scripts/ci/metricas-qualidade.py"),
+              (templates / "ci/metricas/requisitos-metricas.txt", "scripts/ci/requisitos-metricas.txt"),
               (templates / "ci/gate/verificar-gate.py", "scripts/ci/verificar-gate.py")]
     dep = templates / "ci/dependencias"
     itens += [(dep / "dependabot.yml", ".github/dependabot.yml"),
