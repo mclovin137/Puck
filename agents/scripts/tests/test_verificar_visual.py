@@ -73,6 +73,11 @@ class VerificarVisualTest(unittest.TestCase):
         r = self.rodar()
         self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_fragmento_em_url_nao_conta(self):
+        self.escrever("web/app.css", ".a { fill: url(#abc); mask: url('icone.svg#fff'); }\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_comentario_nao_conta_e_linhas_preservadas(self):
         self.escrever("web/app.css", "/* antiga: #ff0000\n   rgb(1,2,3) */\n.a {\n  color: #00ff00;\n}\n")
         r = self.rodar()

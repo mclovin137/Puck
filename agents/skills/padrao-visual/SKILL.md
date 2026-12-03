@@ -15,7 +15,7 @@ Base local: `~/.agents/templates/design/` (copiado para o projeto na adoção; n
 2. Montar a tela com os componentes existentes (`exemplo/index.html` mostra cada um). Só tokens: nada de cor, espaço ou duração soltos.
 3. Aplicar os princípios: ação principal visível, rótulos descritivos, defaults sensatos, só o necessário no formulário, desfazer em vez de confirmar, feedback imediato.
 4. Movimento 120–300 ms, só `transform`/`opacity`; respeitar `prefers-reduced-motion`.
-5. Mudou cor? Rodar `python3 <pasta>/contraste.py` (WCAG AA em todos os temas e modos).
+5. Rodar `python3 <pasta>/verificar-visual.py` na raiz do projeto: aponta cor e fonte fora dos tokens (CSS e `<style>`/`style=` em HTML, Vue e Svelte) e valida o contraste WCAG AA dos tokens pelo `contraste.py`. Exceção só com `verificar-visual: permitir` na linha e motivo na tarefa/PR.
 6. Fechar com o checklist de tela nova (final de `PADRAO-VISUAL.md`, 10 itens) e registrar na tarefa/PR só o que não passou.
 
 ## Limites
