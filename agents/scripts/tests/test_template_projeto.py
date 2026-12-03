@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -441,6 +442,18 @@ class ContratoEsqueletoTests(unittest.TestCase):
             self.assertNotIn(v.upper(), ("LATEST", "RELEASE"))
 
 
+def _versao_node():
+    node = shutil.which("node")
+    if not node:
+        return (0, 0)
+    try:
+        saida = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return (0, 0)
+    m = re.match(r"v(\d+)\.(\d+)", saida.strip())
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
 class ContratoCiDaStackTests(unittest.TestCase):
     SETUP_NODE = re.compile(r"uses:\s*actions/setup-node@([0-9a-f]+)")
 
@@ -459,9 +472,13 @@ class ContratoCiDaStackTests(unittest.TestCase):
         passo = corpo[inicio:fim if fim != -1 else len(corpo)]
         self.assertIn("if: hashFiles('.nvmrc') != ''", passo, onde)
         self.assertIn("node-version-file: .nvmrc", passo, onde)
-        self.assertNotIn("cache:", passo, onde)
+        self.assertNotRegex(passo, r"(?m)^\s+cache:", onde)
+        self.assertRegex(passo, r"(?m)^\s+package-manager-cache: false$", onde)
         self.assertRegex(passo, r"setup-node@[0-9a-f]{40} # v[0-9]", onde)
         self.assertLess(m.start(), corpo.index("scripts/ci/test-review.sh"), f"{onde}: setup-node depois dos testes")
+        checkout = re.search(r"uses:\s*actions/checkout@", corpo)
+        self.assertIsNotNone(checkout, f"{onde}: sem checkout")
+        self.assertLess(checkout.start(), m.start(), f"{onde}: setup-node antes do checkout (.nvmrc ainda ausente)")
 
     def test_setup_node_na_ci_rapida(self):
         texto = (TEMPLATES / "ci/ci-rapida.yml").read_text(encoding="utf-8")
@@ -482,13 +499,26 @@ class ContratoCiDaStackTests(unittest.TestCase):
         self.assertNotIn("DÍVIDA", texto)
         self.assertIn("--require-hashes --only-binary :all:", texto)
         self.assertIn("requirements-dev.txt", texto)
-        self.assertIn("${RUNNER_TEMP:-${TMPDIR:-/tmp}}/venv-testes", texto)
+        self.assertRegex(texto, r'mktemp -d "\$\{RUNNER_TEMP:-\$\{TMPDIR:-/tmp\}\}/venv-testes\.XXXXXX"')
+        self.assertRegex(texto, r"trap 'rm -rf \"\$[A-Za-z_]+\"' EXIT")
+        self.assertNotIn("--clear", texto)
         self.assertNotIn("--cov=.", texto)
         self.assertIn("--cov-fail-under=\"${COBERTURA_MIN:-70}\"", texto)
+
+    @unittest.skipUnless(shutil.which("node") and shutil.which("npm") and _versao_node() >= (22, 8),
+                         "node >= 22.8 e npm ausentes")
+    def test_esqueleto_node_roda_npm_test(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destino = Path(tmp) / "app"
+            shutil.copytree(STACKS / "node/esqueleto", destino)
+            r = subprocess.run(["npm", "test"], cwd=destino, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
 
     def test_java_test_review_com_checksums_estritos(self):
         texto = (STACKS / "java/test-review.sh").read_text(encoding="utf-8")
         self.assertRegex(texto, r"(?m)^mvn -B -ntp -C verify\b")
+        readme = (STACKS / "README.md").read_text(encoding="utf-8")
+        self.assertRegex(readme, r"`-C`[^\n]*checksum publicado[^\n]*risco aceito")
 
 
 if __name__ == "__main__":
