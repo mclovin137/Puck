@@ -141,6 +141,24 @@
         "seguranca",
         "revisao-politica"
       ]
+    },
+    {
+      "padrao": "agents/scripts/criar-projeto.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/templates/ci/detectivo/**",
+      "nivel": "critica",
+      "area": "controles",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
     }
   ]
 }
