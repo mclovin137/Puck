@@ -31,6 +31,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -41,9 +42,9 @@ LIMITE_RELATORIO = 50 * 1024 * 1024
 TIMEOUT_LIZARD = 900
 TOP = 5
 LIMITE_CELULA = 200
-# C0, DEL, C1 e caracteres de formatação/bidi (zero-width, separadores de linha/parágrafo, embeddings,
-# overrides e isolates), que reordenam ou escondem texto no resumo do job.
-CONTROLE = re.compile("[\x00-\x1f\x7f-\x9f​-‏ -‮⁦-⁩]")
+# Categorias removidas: Cc (C0, DEL, C1), Cf (formatação: bidi, zero-width, ALM, BOM, tags), Zl e Zp
+# (separadores de linha/parágrafo). Reordenam ou escondem texto no resumo do job.
+CATEGORIAS_REMOVIDAS = frozenset({"Cc", "Cf", "Zl", "Zp"})
 MARKDOWN = re.compile(r"[|\[\]()`*_]")
 TAXA_DUP = re.compile(r"^Total duplicate rate:\s*([0-9]+(?:\.[0-9]+)?)%\s*$", re.MULTILINE)
 
@@ -189,7 +190,7 @@ def medir(nome: str, funcao, raiz: Path, falhas: list) -> object:
 def _celula(texto: str) -> str:
     """Neutraliza texto vindo do repositório analisado (nomes de arquivo e de função) para o resumo do job:
     sem controle, truncado, HTML escapado e Markdown literal."""
-    texto = CONTROLE.sub("", texto)
+    texto = "".join(c for c in texto if unicodedata.category(c) not in CATEGORIAS_REMOVIDAS)
     if len(texto) > LIMITE_CELULA:
         texto = texto[:LIMITE_CELULA] + "…"
     texto = html.escape(texto).replace("\\", "\\\\")

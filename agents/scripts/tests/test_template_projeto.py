@@ -489,11 +489,14 @@ class WorkflowsDoPuckTests(unittest.TestCase):
     """O próprio Puck roda o esqueleto node na CI: precisa de Node >= 22.8 fixado antes da suíte."""
 
     def test_setup_node_antes_da_suite(self):
+        sha_template = re.search(r"actions/setup-node@([0-9a-f]{40})",
+                                 (TEMPLATES / "ci/ci-rapida.yml").read_text(encoding="utf-8")).group(1)
         for nome in ("ci-rapida.yml", "ci.yml"):
             with self.subTest(workflow=nome):
                 texto = (ROOT / ".github/workflows" / nome).read_text(encoding="utf-8")
                 m = re.search(r"uses:\s*actions/setup-node@([0-9a-f]{40}) # v[0-9]", texto)
                 self.assertIsNotNone(m, f"{nome}: sem setup-node fixado por SHA")
+                self.assertEqual(m.group(1), sha_template, f"{nome}: SHA diferente do template")
                 fim = texto.find("\n      - ", m.end())
                 passo = texto[m.start():fim if fim != -1 else len(texto)]
                 self.assertRegex(passo, r"(?m)^\s+node-version:\s*['\"]?24['\"]?\s*$")

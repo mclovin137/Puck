@@ -52,7 +52,7 @@ jobs:
             echo "requisitos-metricas.txt inalterado"
             exit 0
           fi
-          python3 -m venv "$RUNNER_TEMP/metricas-rapida"
+          python3 -I -m venv "$RUNNER_TEMP/metricas-rapida"
           "$RUNNER_TEMP/metricas-rapida/bin/pip" install --require-hashes --only-binary :all: -r scripts/ci/requisitos-metricas.txt
           # -I: sem a raiz do repositório no sys.path (um lizard.py do PR não toma o lugar da ferramenta).
           "$RUNNER_TEMP/metricas-rapida/bin/python" -I -m lizard --version
