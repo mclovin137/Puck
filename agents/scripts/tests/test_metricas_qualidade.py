@@ -436,7 +436,76 @@ GATE_ATUAL = """    name: gate
         run: python3 scripts/ci/verificar-gate.py code-review security-review test-review architecture-review"""
 
 
+def carregar_script():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("metricas_qualidade", SCRIPT)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+CI_RAPIDA = ROOT / "agents/templates/ci/ci-rapida.yml"
+PASSO_DEPS = "Dependências das métricas (só se alteradas)"
+
+
+class NeutralizacaoEExclusoesTests(unittest.TestCase):
+    """B2: Neo N1 (C1, formatação e bidi) e PJ 7 (padrões de exclusão casados com fnmatch)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = carregar_script()
+
+    def test_celula_remove_c1_formatacao_e_bidi(self):
+        faixas = [(0x80, 0x9F), (0x200B, 0x200F), (0x2028, 0x202E), (0x2066, 0x2069)]
+        for ini, fim in faixas:
+            for cp in sorted({ini, ini + 1, (ini + fim) // 2, fim}):
+                with self.subTest(cp=hex(cp)):
+                    self.assertEqual(self.m._celula(f"a{chr(cp)}b"), "ab")
+
+    def test_celula_preserva_texto_comum(self):
+        for texto in ("ação", "函数", "🙂", "naïve", "x y", "‐"):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.m._celula(texto), texto)
+
+    def test_exclusoes_casadas_com_fnmatch_em_raiz_com_build_e_colchetes(self):
+        import fnmatch
+        raiz = Path(tempfile.gettempdir()) / "build" / "a[b]" / "proj"
+        args = self.m.exclusoes(raiz)
+        padroes = [args[i + 1] for i in range(0, len(args), 2) if args[i] == "-x"]
+        self.assertTrue(padroes)
+
+        def excluido(rel):
+            return any(fnmatch.fnmatch(f"{raiz}/{rel}", p) for p in padroes)
+
+        for rel in ("src/q.py", "buildx/y.py", "src/distro/e.py"):
+            self.assertFalse(excluido(rel), rel)
+        for rel in ("build/z.py", "src/vendor/v.py", "node_modules/x/q.py"):
+            self.assertTrue(excluido(rel), rel)
+
+
 class ContratoTemplateTests(unittest.TestCase):
+    def test_ci_rapida_instala_requisitos_metricas_quando_alterados(self):
+        jobs = jobs_do_workflow(CI_RAPIDA.read_text(encoding="utf-8"))
+        passos = re.split(r"(?m)^      - ", jobs["testes-e-segredos"])[1:]
+        nomes = [re.match(r"name:\s*(.+)", p).group(1).strip() if p.startswith("name:") else "" for p in passos]
+        self.assertIn(PASSO_DEPS, nomes)
+        i = nomes.index(PASSO_DEPS)
+        self.assertLess(i, nomes.index("Testes automatizados obrigatórios"))
+        passo = passos[i]
+        self.assertNotIn("continue-on-error", passo)
+        self.assertNotIn("uses:", passo)
+        self.assertRegex(passo, r"(?m)^\s+BASE:\s*\$\{\{ github\.event\.pull_request\.base\.sha \}\}\s*$")
+        self.assertRegex(passo, r"(?m)^\s+HEAD:\s*\$\{\{ github\.event\.pull_request\.head\.sha \}\}\s*$")
+        run = passo.split("run:", 1)[1]
+        self.assertNotIn("${{", run)
+        self.assertIn('git diff --name-only "$BASE...$HEAD" -- scripts/ci/requisitos-metricas.txt', run)
+        self.assertIn("--require-hashes --only-binary :all: -r scripts/ci/requisitos-metricas.txt", run)
+        self.assertRegex(run, r"python3 -m venv \"\$RUNNER_TEMP/")
+        self.assertIn("-m lizard --version", run)
+
+    def test_dependabot_sem_divida_da_ci_rapida(self):
+        self.assertNotIn("DÍVIDA", DEPENDABOT.read_text(encoding="utf-8"))
+
     def test_ci_yml_passo_de_metricas_no_test_review(self):
         jobs = jobs_do_workflow(CI_YML.read_text(encoding="utf-8"))
         self.assertEqual(set(jobs), {"code-review", "security-review", "test-review", "architecture-review", "gate"})
