@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -262,6 +263,262 @@ class MetricasFluxoTests(unittest.TestCase):
                             "--resumo", str(resumo)], check=True, capture_output=True)
             self.assertIn("Métricas do fluxo", resumo.read_text())
             self.assertEqual(json.loads((Path(tmp) / "m.json").read_text())["resumo"]["amostras"], 1)
+
+
+TEMPLATES = ROOT / "agents/templates"
+STACKS = TEMPLATES / "ci/stacks"
+SCRIPTS_STACK = ("code-review.sh", "test-review.sh", "security-review.sh")
+ESQUELETOS = {
+    "python": ("pyproject.toml", "requirements-dev.txt", "src/app/__init__.py", "tests/test_app.py"),
+    "node": ("package.json", "package-lock.json", ".nvmrc", "src/index.js", "test/index.test.js"),
+    "java": ("pom.xml", "src/main/java/app/App.java", "src/test/java/app/AppTest.java"),
+}
+
+
+class StackNoAplicadorTests(unittest.TestCase):
+    """v1.9.0 fatia B1 (esqueleto-stack-v1-9): --stack troca os scripts de review e copia o esqueleto."""
+
+    def executar(self, destino, *extra):
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), str(destino), "--templates", str(TEMPLATES),
+                               "--versao", "v0.0.1", *extra], capture_output=True, text=True, timeout=60)
+
+    def test_stack_invalida_sai_2_sem_escrever(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.executar(tmp, "--stack", "ruby")
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("invalid choice", r.stderr)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_sem_stack_mapa_identico_ao_atual(self):
+        atual = aplicador.mapa(TEMPLATES, False)
+        self.assertEqual(aplicador.mapa(TEMPLATES, False, stack=None), atual)
+        origens = dict((d, o) for o, d in atual)
+        for nome in SCRIPTS_STACK:
+            self.assertEqual(origens[f"scripts/ci/{nome}"], TEMPLATES / "projeto/scripts/ci" / nome)
+        for arquivos in ESQUELETOS.values():
+            for rel in arquivos:
+                self.assertNotIn(rel, origens)
+
+    def test_mapa_por_stack_sem_duplicata_com_scripts_e_esqueleto(self):
+        for stack, arquivos in ESQUELETOS.items():
+            with self.subTest(stack=stack):
+                itens = aplicador.mapa(TEMPLATES, False, stack=stack)
+                destinos = [d for _, d in itens]
+                self.assertEqual(len(destinos), len(set(destinos)), "destino duplicado no mapa")
+                origens = dict((d, o) for o, d in itens)
+                for nome in SCRIPTS_STACK:
+                    self.assertEqual(origens[f"scripts/ci/{nome}"], STACKS / stack / nome)
+                self.assertEqual(origens["scripts/ci/architecture-review.sh"],
+                                 TEMPLATES / "projeto/scripts/ci/architecture-review.sh")
+                esqueleto = STACKS / stack / "esqueleto"
+                no_template = {f.relative_to(esqueleto).as_posix() for f in esqueleto.rglob("*") if f.is_file()}
+                self.assertEqual(no_template, set(arquivos))
+                for rel in arquivos:
+                    self.assertEqual(origens[rel], esqueleto / rel)
+                # o restante do mapa não muda com --stack
+                base = {d for _, d in aplicador.mapa(TEMPLATES, False)}
+                self.assertEqual(set(destinos) - set(arquivos), base)
+
+    def test_aplica_scripts_da_stack_e_esqueleto(self):
+        for stack, arquivos in ESQUELETOS.items():
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as tmp:
+                r = self.executar(tmp, "--stack", stack)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                for nome in SCRIPTS_STACK:
+                    alvo = Path(tmp) / "scripts/ci" / nome
+                    self.assertEqual(alvo.read_bytes(), (STACKS / stack / nome).read_bytes(), nome)
+                    self.assertTrue(os.access(alvo, os.X_OK), nome)
+                self.assertEqual((Path(tmp) / "scripts/ci/architecture-review.sh").read_bytes(),
+                                 (TEMPLATES / "projeto/scripts/ci/architecture-review.sh").read_bytes())
+                for rel in arquivos:
+                    self.assertEqual((Path(tmp) / rel).read_bytes(),
+                                     (STACKS / stack / "esqueleto" / rel).read_bytes(), rel)
+                    self.assertIn(f"+ {rel}", r.stdout)
+
+    def test_aplicar_aceita_stack_por_importacao(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rel = aplicador.aplicar(Path(tmp), TEMPLATES, False, True, stack="node")
+            self.assertIn("package.json", rel["criados"])
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_dry_run_lista_esqueleto_e_scripts_sem_escrever(self):
+        for stack, arquivos in ESQUELETOS.items():
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as tmp:
+                r = self.executar(tmp, "--stack", stack, "--dry-run")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("(dry-run)", r.stdout)
+                for rel in (*arquivos, *(f"scripts/ci/{n}" for n in SCRIPTS_STACK)):
+                    self.assertIn(f"+ {rel}", r.stdout)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_arquivo_existente_do_esqueleto_e_mantido(self):
+        for stack, arquivos in ESQUELETOS.items():
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as tmp:
+                local = Path(tmp) / arquivos[0]
+                local.write_text("conteudo local\n")
+                r = self.executar(tmp, "--stack", stack)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(local.read_text(), "conteudo local\n")
+                self.assertIn(f"= {arquivos[0]}", r.stdout)
+
+    def test_link_em_pasta_do_esqueleto_recusa_antes_de_escrever(self):
+        for stack in ESQUELETOS:
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as tmp:
+                destino, fora = Path(tmp) / "projeto", Path(tmp) / "fora"
+                destino.mkdir()
+                fora.mkdir()
+                (destino / "src").symlink_to(fora, target_is_directory=True)
+                r = self.executar(destino, "--stack", stack)
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+                self.assertIn("link simbólico", r.stderr)
+                self.assertNotIn("invalid choice", r.stderr)
+                self.assertNotIn("unrecognized", r.stderr)
+                self.assertEqual(list(fora.iterdir()), [])
+                self.assertEqual(sorted(p.name for p in destino.iterdir()), ["src"])
+
+
+class ContratoEsqueletoTests(unittest.TestCase):
+    def esq(self, stack, rel):
+        return (STACKS / stack / "esqueleto" / rel).read_text(encoding="utf-8")
+
+    def test_python_requirements_fixados_com_hash(self):
+        texto = self.esq("python", "requirements-dev.txt")
+        self.assertNotRegex(texto, r"(/home/|/mnt/|/Users/|[A-Za-z]:\\)", "caminho local no arquivo")
+        logicas = re.sub(r"\\\n", " ", texto).splitlines()
+        pacotes = [l.strip() for l in logicas if l.strip() and not l.strip().startswith(("#", "-"))]
+        self.assertTrue(pacotes)
+        nomes = set()
+        for linha in pacotes:
+            self.assertRegex(linha, r"^[A-Za-z0-9][A-Za-z0-9._-]*(\[[^\]]+\])?==[^\s;#]+", linha)
+            self.assertIn("--hash=sha256:", linha, linha)
+            nomes.add(re.split(r"[\[=]", linha, maxsplit=1)[0].lower().replace("_", "-"))
+        self.assertTrue({"pytest", "pytest-cov"} <= nomes, nomes)
+
+    def test_python_pyproject(self):
+        import tomllib
+        dados = tomllib.loads(self.esq("python", "pyproject.toml"))
+        self.assertEqual(dados["project"]["name"], "app")
+        self.assertEqual(dados["project"]["requires-python"], ">=3.10")
+        self.assertIn("pytest", dados["tool"])
+        self.assertEqual(dados["tool"]["coverage"]["run"]["source"], ["src"])
+
+    def test_node_package_sem_dependencias_nem_ciclo_de_vida(self):
+        pkg = json.loads(self.esq("node", "package.json"))
+        for chave in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "bundleDependencies"):
+            self.assertNotIn(chave, pkg)
+        scripts = pkg.get("scripts", {})
+        for ciclo in ("preinstall", "install", "postinstall", "prepare", "prepublish", "preprepare", "postprepare"):
+            self.assertNotIn(ciclo, scripts)
+        self.assertEqual(scripts["test"], "node --test --experimental-test-coverage --test-coverage-lines=70")
+        self.assertIs(pkg["private"], True)
+        self.assertEqual(pkg["engines"]["node"], ">=22.8")
+        self.assertEqual(self.esq("node", ".nvmrc").strip(), "24")
+
+    def test_node_lock_sem_pacotes_alem_da_raiz(self):
+        lock = json.loads(self.esq("node", "package-lock.json"))
+        self.assertEqual(lock["lockfileVersion"], 3)
+        self.assertEqual(set(lock.get("packages", {})), {""})
+        raiz = lock["packages"][""]
+        for chave in ("dependencies", "devDependencies", "optionalDependencies"):
+            self.assertNotIn(chave, raiz)
+
+    def test_java_pom_jacoco_check_e_versoes_literais(self):
+        pom = self.esq("java", "pom.xml")
+        self.assertRegex(pom, r"<groupId>app</groupId>")
+        self.assertRegex(pom, r"<maven\.compiler\.release>17</maven\.compiler\.release>")
+        self.assertIn("junit-jupiter", pom)
+        self.assertIn("maven-surefire-plugin", pom)
+        self.assertIn("jacoco-maven-plugin", pom)
+        for goal in ("prepare-agent", "report", "check"):
+            self.assertRegex(pom, rf"<goal>{goal}</goal>", goal)
+        self.assertRegex(pom, r"<phase>verify</phase>")
+        self.assertRegex(pom, r"<counter>LINE</counter>")
+        self.assertRegex(pom, r"<value>COVEREDRATIO</value>")
+        self.assertRegex(pom, r"<minimum>0\.70</minimum>")
+        versoes = re.findall(r"<version>([^<]*)</version>", pom)
+        self.assertTrue(versoes)
+        for v in versoes:
+            self.assertRegex(v, r"^[0-9]+(\.[0-9]+)*([.-][A-Za-z0-9]+)*$", v)
+            self.assertNotIn(v.upper(), ("LATEST", "RELEASE"))
+
+
+def _versao_node():
+    node = shutil.which("node")
+    if not node:
+        return (0, 0)
+    try:
+        saida = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return (0, 0)
+    m = re.match(r"v(\d+)\.(\d+)", saida.strip())
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
+class ContratoCiDaStackTests(unittest.TestCase):
+    SETUP_NODE = re.compile(r"uses:\s*actions/setup-node@([0-9a-f]+)")
+
+    def job(self, workflow, nome):
+        texto = (TEMPLATES / "ci" / workflow).read_text(encoding="utf-8")
+        m = re.search(rf"(?ms)^  {re.escape(nome)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", texto)
+        self.assertIsNotNone(m, f"job {nome} ausente em {workflow}")
+        return m.group(1)
+
+    def conferir_setup_node(self, corpo, onde):
+        m = self.SETUP_NODE.search(corpo)
+        self.assertIsNotNone(m, f"{onde}: sem actions/setup-node")
+        self.assertRegex(m.group(1), r"^[0-9a-f]{40}$", onde)
+        inicio = corpo.rfind("\n      - ", 0, m.start())
+        fim = corpo.find("\n      - ", m.end())
+        passo = corpo[inicio:fim if fim != -1 else len(corpo)]
+        self.assertIn("if: hashFiles('.nvmrc') != ''", passo, onde)
+        self.assertIn("node-version-file: .nvmrc", passo, onde)
+        self.assertNotRegex(passo, r"(?m)^\s+cache:", onde)
+        self.assertRegex(passo, r"(?m)^\s+package-manager-cache: false$", onde)
+        self.assertRegex(passo, r"setup-node@[0-9a-f]{40} # v[0-9]", onde)
+        self.assertLess(m.start(), corpo.index("scripts/ci/test-review.sh"), f"{onde}: setup-node depois dos testes")
+        checkout = re.search(r"uses:\s*actions/checkout@", corpo)
+        self.assertIsNotNone(checkout, f"{onde}: sem checkout")
+        self.assertLess(checkout.start(), m.start(), f"{onde}: setup-node antes do checkout (.nvmrc ainda ausente)")
+
+    def test_setup_node_na_ci_rapida(self):
+        texto = (TEMPLATES / "ci/ci-rapida.yml").read_text(encoding="utf-8")
+        jobs = re.split(r"(?m)^  (?=[A-Za-z0-9_-]+:\n)", texto)
+        corpo = next(j for j in jobs if "scripts/ci/test-review.sh" in j)
+        self.conferir_setup_node(corpo, "ci-rapida.yml")
+
+    def test_setup_node_no_job_test_review_da_ci(self):
+        self.conferir_setup_node(self.job("ci.yml", "test-review"), "ci.yml/test-review")
+
+    def test_gitignore_append_com_artefatos_de_build_e_cobertura(self):
+        linhas = (TEMPLATES / "projeto/gitignore.append").read_text(encoding="utf-8").splitlines()
+        for entrada in ("coverage.xml", ".coverage", "coverage/", "target/", "node_modules/", ".venv/"):
+            self.assertIn(entrada, linhas)
+
+    def test_python_test_review_instala_com_hash_e_sem_divida(self):
+        texto = (STACKS / "python/test-review.sh").read_text(encoding="utf-8")
+        self.assertNotIn("DÍVIDA", texto)
+        self.assertIn("--require-hashes --only-binary :all:", texto)
+        self.assertIn("requirements-dev.txt", texto)
+        self.assertRegex(texto, r'mktemp -d "\$\{RUNNER_TEMP:-\$\{TMPDIR:-/tmp\}\}/venv-testes\.XXXXXX"')
+        self.assertRegex(texto, r"trap 'rm -rf \"\$[A-Za-z_]+\"' EXIT")
+        self.assertNotIn("--clear", texto)
+        self.assertNotIn("--cov=.", texto)
+        self.assertIn("--cov-fail-under=\"${COBERTURA_MIN:-70}\"", texto)
+
+    @unittest.skipUnless(shutil.which("node") and shutil.which("npm") and _versao_node() >= (22, 8),
+                         "node >= 22.8 e npm ausentes")
+    def test_esqueleto_node_roda_npm_test(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destino = Path(tmp) / "app"
+            shutil.copytree(STACKS / "node/esqueleto", destino)
+            r = subprocess.run(["npm", "test"], cwd=destino, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+
+    def test_java_test_review_com_checksums_estritos(self):
+        texto = (STACKS / "java/test-review.sh").read_text(encoding="utf-8")
+        self.assertRegex(texto, r"(?m)^mvn -B -ntp -C verify\b")
+        readme = (STACKS / "README.md").read_text(encoding="utf-8")
+        self.assertRegex(readme, r"`-C`[^\n]*checksum publicado[^\n]*risco aceito")
 
 
 if __name__ == "__main__":
