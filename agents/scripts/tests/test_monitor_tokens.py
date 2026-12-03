@@ -702,6 +702,51 @@ class OrcamentoMedicaoBackupTests(unittest.TestCase):
             self.assertEqual(item["respostas_da_invocacao"], 1)
             self.assertEqual(item["tokens_respostas_da_invocacao"]["saida"], 7)
 
+    def test_resultados_explicitos_por_skill_associam_cliente_sessao_e_janela_sem_multiplicar_invocacoes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self._db(tmp)
+            now = datetime.now(timezone.utc)
+            recent = now.isoformat()
+            old = (now - timedelta(days=10)).isoformat()
+            db.executemany(
+                "INSERT INTO skill_events (client,session_id,event_id,skill,timestamp,status,provenance,confidence) VALUES (?,?,?,?,?,?,?,?)",
+                [("claude", "shared", "inv-1", "skill-a", recent, "desconhecido", "session", "media"),
+                 ("claude", "shared", "inv-2", "skill-a", recent, "desconhecido", "session", "media"),
+                 ("claude", "shared", "inv-3", "skill-b", recent, "desconhecido", "session", "media"),
+                 ("codex", "shared", "inv-4", "skill-a", recent, "desconhecido", "session", "media"),
+                 ("claude", "old-session", "inv-5", "skill-old", old, "desconhecido", "session", "media")])
+            db.executemany(
+                "INSERT INTO quality_events (client,session_id,task_id,result,evidence_hash,agent,tests_passed,tests_failed,review,timestamp) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                [("claude", "shared", "T1", "aceito", "h1", "severino", None, None, "nao-informada", recent),
+                 ("claude", "shared", "T2", "retrabalho", "h2", "severino", None, None, "nao-informada", recent),
+                 ("claude", "other", "T3", "bloqueado", "h3", "severino", None, None, "nao-informada", recent),
+                 ("codex", "shared", "T4", "bloqueado", "h4", "severino", None, None, "nao-informada", recent),
+                 ("claude", "shared", "T5", "bloqueado", "h5", "severino", None, None, "nao-informada", old)])
+            db.commit()
+            rows = {(row["cliente"], row["skill"]): row for row in monitor.json_report(db, 7)["por_skill"]}
+            expected = {"amostras": 2, "aceito": 1, "retrabalho": 1, "bloqueado": 0,
+                        "sessoes_com_resultado": 1, "sessoes_sem_resultado": 0}
+            self.assertEqual(rows[("claude", "skill-a")]["qualidade_sessoes_associadas"], expected)
+            self.assertEqual(rows[("claude", "skill-b")]["qualidade_sessoes_associadas"], expected)
+            self.assertEqual(rows[("codex", "skill-a")]["qualidade_sessoes_associadas"],
+                             {"amostras": 1, "aceito": 0, "retrabalho": 0, "bloqueado": 1,
+                              "sessoes_com_resultado": 1, "sessoes_sem_resultado": 0})
+            self.assertNotIn(("claude", "skill-old"), rows)
+
+    def test_skill_sem_sessao_com_resultado_distingue_ausencia_de_contagens_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = self._db(tmp)
+            now = datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT INTO skill_events (client,session_id,event_id,skill,timestamp,status,provenance,confidence) VALUES ('claude','sem-resultado','i1','skill-a',?,'desconhecido','session','media')", (now,))
+            db.execute("INSERT INTO skill_events (client,session_id,event_id,skill,timestamp,status,provenance,confidence) VALUES ('claude','sessao-b','i2','skill-b',?,'desconhecido','session','media')", (now,))
+            db.execute("INSERT INTO quality_events (client,session_id,task_id,result,evidence_hash,review,timestamp) VALUES ('claude','','T1','aceito','h','nao-informada',?)", (now,))
+            db.commit()
+            rows = {row["skill"]: row["qualidade_sessoes_associadas"] for row in monitor.json_report(db, 7)["por_skill"]}
+            self.assertEqual(rows["skill-a"], {"amostras": 0, "aceito": None, "retrabalho": None,
+                "bloqueado": None, "sessoes_com_resultado": 0, "sessoes_sem_resultado": 1})
+            self.assertEqual(rows["skill-b"]["amostras"], 0)
+            self.assertEqual(rows["skill-b"]["aceito"], None)
+
     def test_registrar_fluxo_overhead_valida_categoria_e_duracao(self):
         with tempfile.TemporaryDirectory() as tmp:
             dbp = Path(tmp) / "u.sqlite3"

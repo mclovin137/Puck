@@ -44,6 +44,39 @@ def aggregate(days=7):
 
 
 class AuditarTokensSemanalTests(unittest.TestCase):
+    def test_qualidade_por_skill_sanitiza_contagens_e_mantem_compatibilidade_antiga(self):
+        legacy = routine.validate_collector(aggregate(), 7)
+        self.assertNotIn("qualidade_sessoes_associadas", legacy["por_skill"][0])
+
+        data = aggregate()
+        data["por_skill"][0]["qualidade_sessoes_associadas"] = {
+            "amostras": 3, "aceito": 1, "retrabalho": 1, "bloqueado": 1,
+            "sessoes_com_resultado": 2, "sessoes_sem_resultado": 4,
+        }
+        cleaned = routine.validate_collector(data, 7)["por_skill"][0]["qualidade_sessoes_associadas"]
+        self.assertEqual(cleaned, data["por_skill"][0]["qualidade_sessoes_associadas"])
+
+        data["por_skill"][0]["qualidade_sessoes_associadas"] = {
+            "amostras": 0, "aceito": None, "retrabalho": None, "bloqueado": None,
+            "sessoes_com_resultado": 0, "sessoes_sem_resultado": 1,
+        }
+        self.assertIsNone(routine.validate_collector(data, 7)["por_skill"][0]["qualidade_sessoes_associadas"]["aceito"])
+        data["por_skill"][0]["qualidade_sessoes_associadas"]["aceito"] = "prompt privado"
+        with self.assertRaises(routine.RoutineError):
+            routine.validate_collector(data, 7)
+
+    def test_relatorio_renderiza_resultados_por_skill_e_ressalva_de_sobreposicao(self):
+        data = aggregate()
+        data["por_skill"][0]["qualidade_sessoes_associadas"] = {
+            "amostras": 2, "aceito": 1, "retrabalho": 0, "bloqueado": 1,
+            "sessoes_com_resultado": 1, "sessoes_sem_resultado": 0,
+        }
+        clean = routine.validate_collector(data, 7)
+        report = routine.report_markdown("2026-11-09", "2026-W46", {"ultimas_7_dias": clean}, [])
+        self.assertIn("| Cliente | Skill | Invocações | Sessões | Amostras | Aceitos | Retrabalho | Bloqueados | Sessões com resultado | Sessões sem resultado |", report)
+        self.assertIn("| codex | tdd-workflow | 2 | 1 | 2 | 1 | 0 | 1 | 1 | 0 |", report)
+        self.assertIn("resultados associados às sessões também podem se sobrepor entre skills", report)
+
     def test_atividade_sanitizada_semana_anterior_e_relatorio(self):
         def rows(doc_resp, doc_out, extra=0):
             tk = lambda out: {"entrada": out * 10, "cache_lida": 0, "cache_escrita": 0, "saida": out, "raciocinio": None}
