@@ -33,7 +33,7 @@ Este adaptador foi desenvolvido para a configuração Python deste repositório.
 
 ### Fronteiras de import (`verificar-arquitetura.py`)
 
-O aplicador copia `scripts/ci/verificar-arquitetura.py` (cópia idêntica de `agents/scripts/`, com teste de paridade) e a `ci-rapida.yml` roda, no job `testes-e-segredos` e antes dos testes, `python3 -I scripts/ci/verificar-arquitetura.py --raiz . --se-existir`. Com `docs/arquitetura/restricoes.json`, o passo é bloqueante: violação sai com 1 e erro de entrada ou arquivo não analisável sai com 2. Sem o arquivo, passa com "sem restrições declaradas". Regras e limites da v1 estão na skill `verificar-arquitetura`.
+O aplicador copia `scripts/ci/verificar-arquitetura.py` (cópia idêntica de `agents/scripts/`, com teste de paridade) e a `ci-rapida.yml` o executa antes dos testes. O passo exige `docs/arquitetura/restricoes.json` quando o arquivo existe no commit base do PR. Para projetos que ainda não declararam restrições, `--se-existir` permite a ausência do arquivo e exibe um aviso. Violações saem com código 1. Erros de entrada, arquivos não analisáveis e regras sem origens ou destinos correspondentes saem com código 2. Regras e limites da v1 estão na skill `verificar-arquitetura`.
 
 Limite conhecido: um PR que apague `restricoes.json` desliga a verificação, e a CI não detecta a remoção. A defesa é revisão, CODEOWNERS em `docs/arquitetura/` e o gate `fronteiras` do fluxo `arquitetura`.
 
