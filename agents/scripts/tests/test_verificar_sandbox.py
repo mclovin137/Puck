@@ -1,13 +1,15 @@
 """Contrato de agents/templates/sandbox/verificar-sandbox.py (RNF03, v1.9.0).
 
-Regras D8, complemento L1–L7 do brief sandbox-orquestrador-v1-9 e correções da r1 (Neo N1–N5,
-Patrick Jane B1/N1/E1).
+Regras D8, complemento L1–L7 do brief sandbox-orquestrador-v1-9, correções da r1 (Neo N1–N5,
+Patrick Jane B1/N1/E1) e da r2 (Neo N2, N5–N8; Patrick Jane B2). Os casos `isolado` reprovam só pela
+regra citada: removida a regra, a entrada passa (conferido por mutação).
 """
 import copy
 import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,7 +36,9 @@ DOCKERFILE_OK = (
     "USER dev\n"
 )
 ALLOWLIST_OK = "# comentário\napi.github.com\n\nregistry.npmjs.org   # npm, comentário no fim da linha\n"
-POST_START = "sudo /usr/local/bin/iniciar-firewall.sh && /usr/local/bin/conferir-canais-host.sh"
+POST_START = "/usr/bin/sudo /usr/local/bin/iniciar-firewall.sh && /usr/local/bin/conferir-canais-host.sh"
+REMOTE_ENV_OK = {"SSH_AUTH_SOCK": "", "BROWSER": "", "GIT_ASKPASS": "", "VSCODE_GIT_IPC_HANDLE": ""}
+MOUNT_CLAUDE = "source=puck-sandbox-claude-${devcontainerId},target=/home/dev/.claude,type=volume"
 CONFIG_OK = {
     "name": "puck-sandbox",
     "build": {
@@ -46,12 +50,13 @@ CONFIG_OK = {
     "remoteUser": "dev",
     "containerUser": "dev",
     "mounts": [
-        "source=puck-sandbox-claude-${devcontainerId},target=/home/dev/.claude,type=volume",
+        MOUNT_CLAUDE,
         "source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.codex,type=volume",
     ],
     "containerEnv": {"PUCK_SANDBOX": "1"},
-    "remoteEnv": {"SSH_AUTH_SOCK": "", "BROWSER": ""},
+    "remoteEnv": REMOTE_ENV_OK,
     "postStartCommand": POST_START,
+    "waitFor": "postStartCommand",
 }
 
 
@@ -109,6 +114,14 @@ class VerificarSandboxTest(unittest.TestCase):
         r = self.rodar_pasta()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn(f"{arquivo}: ", r.stdout)
+        return r
+
+    def assertIsolado(self, motivo):
+        """Reprova com um único achado, que contém `motivo`: nenhuma outra regra mascara a testada."""
+        r = self.assertReprova("devcontainer.json")
+        linhas = [l for l in r.stdout.splitlines() if l.strip()]
+        self.assertEqual(len(linhas), 1, r.stdout)
+        self.assertIn(motivo, linhas[0])
         return r
 
     def assertErro(self, *args):
@@ -249,12 +262,41 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.alterar(**campos)
                 self.assertReprova("devcontainer.json")
 
-    def test_l1_propriedades_aceitas(self):
-        for campos in ({"privileged": False}, {"capAdd": ["NET_ADMIN", "cap_net_raw"]},
-                       {"securityOpt": ["no-new-privileges:true"]}):
+    # N7: allowlist de chaves de topo; cada chave fora do template reprova sozinha.
+
+    def test_n7_chaves_de_topo_fora_do_template_reprovam_isolado(self):
+        for campos in ({"privileged": False}, {"capAdd": ["NET_ADMIN"]}, {"securityOpt": ["no-new-privileges:true"]},
+                       {"onCreateCommand": "curl -s https://x &"}, {"updateContentCommand": "echo oi"},
+                       {"postCreateCommand": "echo oi"}, {"postAttachCommand": "echo oi"},
+                       {"userEnvProbe": "none"}, {"overrideCommand": False}, {"customizations": {"vscode": {}}},
+                       {"features": {}}, {"initializeCommand": "echo oi"}, {"workspaceFolder": "/workspaces/x"},
+                       {"forwardPorts": [3000]}, {"hostRequirements": {"cpus": 2}}):
             with self.subTest(campos=campos):
                 self.alterar(**campos)
-                self.assertPassa()
+                self.assertIsolado(f"chave {next(iter(campos))!r} não aceita")
+
+    def test_n7_chaves_de_topo_do_template_aceitas(self):
+        self.alterar(**{"$schema": "https://example.invalid/schema.json", "name": "outro",
+                        "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/p,type=bind"})
+        self.assertPassa()
+        self.alterar(waitFor=None)
+        self.assertPassa()
+
+    def test_n7_wait_for_reprova_isolado(self):
+        for valor in ("onCreateCommand", "postCreateCommand", "", "none"):
+            with self.subTest(valor=valor):
+                self.alterar(waitFor=valor)
+                self.assertIsolado("waitFor deve ser postStartCommand")
+
+    def test_n7_env_so_com_chaves_do_template_isolado(self):
+        casos = ({"containerEnv": {"PUCK_SANDBOX": "1", "PATH": "/workspaces/p/.bin:/usr/bin"}},
+                 {"containerEnv": {"LD_PRELOAD": "/workspaces/p/x.so"}},
+                 {"remoteEnv": dict(REMOTE_ENV_OK, PATH="/workspaces/p/.bin:/usr/bin")},
+                 {"remoteEnv": dict(REMOTE_ENV_OK, GH_TOKEN="x")})
+        for campos in casos:
+            with self.subTest(campos=campos):
+                self.alterar(**campos)
+                self.assertIsolado("não aceita (só as chaves do template")
 
     # L2: initializeCommand
 
@@ -264,11 +306,6 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.alterar(initializeCommand=valor)
                 self.assertReprova("devcontainer.json")
 
-    def test_l2_comandos_do_conteiner_aceitos(self):
-        for chave in ("onCreateCommand", "postCreateCommand", "updateContentCommand", "postAttachCommand"):
-            with self.subTest(chave=chave):
-                self.alterar(**{chave: "echo oi"})
-                self.assertPassa()
 
     # L3 + r1 (N3): build, image, dockerComposeFile
 
@@ -317,17 +354,48 @@ class VerificarSandboxTest(unittest.TestCase):
         self.assertReprova("devcontainer.json")
 
     def test_r3_mounts_aceitos(self):
-        for item in ({"source": "puck-x", "target": "/home/dev/.claude", "type": "volume"},
-                     "src=puck-x,dst=/x,type=VOLUME,readonly", "source=puck-x,destination=/x,type=volume,ro=1"):
+        for item in ({"source": "puck-x", "target": "/home/dev/.codex", "type": "volume"},
+                     "src=puck-x,dst=/home/dev/.codex,type=VOLUME,readonly",
+                     "source=puck-x,destination=/home/dev/.codex,type=volume,ro=1"):
             with self.subTest(item=item):
-                self.alterar(mounts=[item])
+                self.alterar(mounts=[MOUNT_CLAUDE, item])
                 self.assertPassa()
+
+    def test_b2_mounts_isolados(self):
+        # B2 (r2): cada entrada reprova só pela regra citada; o alvo é válido para não mascarar a regra.
+        casos = [
+            ('source="x",target=/home/dev/.codex,type=volume', "aspas ou caractere de controle"),
+            ("source='x',target=/home/dev/.codex,type=volume", "aspas ou caractere de controle"),
+            ("source=x,target=/home/dev/.codex,type=volume\n", "aspas ou caractere de controle"),
+            ("source=x,target=/usr/local/bin,type=volume,dst=/home/dev/.codex", "chave repetida (target)"),
+            ({"source": "x", "target": "/home/dev/.codex", "type": "volume", "readonly": "true"},
+             "chave não aceita (readonly)"),
+        ]
+        for item, motivo in casos:
+            with self.subTest(item=item):
+                self.alterar(mounts=[MOUNT_CLAUDE, item])
+                self.assertIsolado(motivo)
+
+    def test_n6_alvo_de_mount_por_allowlist_isolado(self):
+        for item in ("source=puck-x,target=/usr/local/bin,type=volume",
+                     "source=puck-x,target=/home/dev,type=volume",
+                     "source=puck-x,dst=/home/dev/.claude/../.bashrc,type=volume",
+                     {"source": "puck-x", "target": "/etc/sudoers.d", "type": "volume"},
+                     "source=puck-x,type=volume"):
+            with self.subTest(item=item):
+                self.alterar(mounts=[MOUNT_CLAUDE, item])
+                self.assertIsolado("target fora da allowlist")
+
+    def test_n6_source_repetido_entre_mounts_isolado(self):
+        self.alterar(mounts=[MOUNT_CLAUDE, MOUNT_CLAUDE.replace("/home/dev/.claude", "/home/dev/.codex")])
+        self.assertIsolado("source repetido entre mounts")
 
     # Regra 4 + L5: workspaceMount
 
     def test_r4_workspace_mount_valido_aceito(self):
         for valor in ("source=${localWorkspaceFolder},target=/workspaces/proj,type=bind",
-                      "type=bind,source=${localWorkspaceFolder},target=/w,consistency=cached"):
+                      "type=bind,source=${localWorkspaceFolder},target=/workspaces/w,consistency=cached",
+                      "source=${localWorkspaceFolder},target=/workspaces/${localWorkspaceFolderBasename},type=bind"):
             with self.subTest(valor=valor):
                 self.alterar(workspaceMount=valor)
                 self.assertPassa()
@@ -346,6 +414,19 @@ class VerificarSandboxTest(unittest.TestCase):
             with self.subTest(valor=valor):
                 self.alterar(workspaceMount=valor)
                 self.assertReprova("devcontainer.json")
+
+    def test_b2_workspace_mount_aspas_isolado(self):
+        self.alterar(workspaceMount='type=bind,source=${localWorkspaceFolder},target=/workspaces/"w"')
+        self.assertIsolado("workspaceMount: aspas ou caractere de controle")
+
+    def test_n6_workspace_mount_alvo_sob_workspaces_isolado(self):
+        for alvo in ("/usr/local/bin", "/workspaces/../usr/local/bin", "/workspaces/", "/workspacesx/p",
+                     "/home/dev/.claude"):
+            with self.subTest(alvo=alvo):
+                self.alterar(workspaceMount=f"source=${{localWorkspaceFolder}},target={alvo},type=bind")
+                self.assertIsolado("target deve ficar sob /workspaces/")
+        self.alterar(workspaceMount="source=${localWorkspaceFolder},type=bind")
+        self.assertIsolado("target deve ficar sob /workspaces/")
 
     def test_r4_b1_repeticao_reprova_pela_regra_de_repeticao(self):
         self.alterar(workspaceMount="source=/,target=/w,type=bind,source=${localWorkspaceFolder}")
@@ -366,6 +447,30 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.alterar(**campos)
                 self.assertReprova("devcontainer.json")
 
+    def test_n8_variaveis_fora_da_allowlist_isolado(self):
+        build = CONFIG_OK["build"]
+        casos = ({"containerEnv": {"PUCK_SANDBOX": "${env:GH_TOKEN}"}},
+                 {"containerEnv": {"PUCK_SANDBOX": "${localEnv:GH_TOKEN}"}},
+                 {"containerEnv": {"PUCK_SANDBOX": "${containerEnv:PATH}"}},
+                 {"containerEnv": {"PUCK_SANDBOX": "${localEnv:X:padrao}"}},
+                 {"containerEnv": {"PUCK_SANDBOX": "${devcontainerId"}},
+                 {"containerEnv": {"PUCK_SANDBOX": "${desconhecida}"}},
+                 {"mounts": [MOUNT_CLAUDE, "source=p-${localEnv:HOME},target=/home/dev/.codex,type=volume"]},
+                 {"mounts": [MOUNT_CLAUDE, "source=p-${env:HOME},target=/home/dev/.codex,type=volume"]},
+                 {"build": dict(build, args=dict(build["args"], X="${env:X}"))},
+                 # B2: variável numa chave (build.args aceita chaves livres).
+                 {"build": dict(build, args=dict(build["args"], **{"${localEnv:HOME}": "1"}))},
+                 {"name": "${env:USER}"})
+        for campos in casos:
+            with self.subTest(campos=campos):
+                self.alterar(**campos)
+                self.assertIsolado("variável fora da allowlist")
+
+    def test_n8_variaveis_da_allowlist_aceitas(self):
+        self.alterar(name="p-${localWorkspaceFolderBasename}-${devcontainerId}",
+                     containerEnv={"PUCK_SANDBOX": "${containerWorkspaceFolder}"})
+        self.assertPassa()
+
     def test_r5_env_tipo_errado(self):
         for campos in ({"containerEnv": ["A=1"]}, {"remoteEnv": ["SSH_AUTH_SOCK="]}):
             with self.subTest(campos=campos):
@@ -380,6 +485,15 @@ class VerificarSandboxTest(unittest.TestCase):
             with self.subTest(remote=remote):
                 self.alterar(remoteEnv=remote)
                 self.assertReprova("devcontainer.json")
+        # N2 (r2): askpass e IPC da extensão Git, cada um isolado.
+        for nome in ("GIT_ASKPASS", "VSCODE_GIT_IPC_HANDLE"):
+            for valor in ("/x", None):
+                with self.subTest(nome=nome, valor=valor):
+                    remote = dict(REMOTE_ENV_OK, **{nome: valor})
+                    if valor is None:
+                        del remote[nome]
+                    self.alterar(remoteEnv=remote)
+                    self.assertIsolado(f'remoteEnv.{nome} deve ser ""')
 
     # Regra 6 + r1 (N2): postStartCommand exato (firewall e depois conferência dos canais)
 
@@ -387,7 +501,9 @@ class VerificarSandboxTest(unittest.TestCase):
         for valor in (None, "echo oi", ["echo", "oi"], "sudo /usr/local/bin/iniciar-firewall.sh",
                       ["sudo", "/usr/local/bin/iniciar-firewall.sh"],
                       "/usr/local/bin/conferir-canais-host.sh && sudo /usr/local/bin/iniciar-firewall.sh",
-                      POST_START + " || true", "sudo /usr/local/bin/iniciar-firewall.sh; /usr/local/bin/conferir-canais-host.sh"):
+                      POST_START + " || true", "sudo /usr/local/bin/iniciar-firewall.sh; /usr/local/bin/conferir-canais-host.sh",
+                      # N7: sudo resolvido pelo PATH (forma da r2).
+                      "sudo /usr/local/bin/iniciar-firewall.sh && /usr/local/bin/conferir-canais-host.sh"):
             with self.subTest(valor=valor):
                 self.alterar(postStartCommand=valor)
                 self.assertReprova("devcontainer.json")
@@ -397,10 +513,10 @@ class VerificarSandboxTest(unittest.TestCase):
     # Regra 7: features
 
     def test_r7_features(self):
-        self.alterar(features={"ghcr.io/devcontainers/features/docker-in-docker:2": {}})
-        self.assertReprova("devcontainer.json")
-        self.alterar(features={})
-        self.assertPassa()
+        for valor in ({"ghcr.io/devcontainers/features/docker-in-docker:2": {}}, {}):
+            with self.subTest(valor=valor):
+                self.alterar(features=valor)
+                self.assertReprova("devcontainer.json")
 
     # Regra 8: versões exatas
 
@@ -492,6 +608,24 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.escrever("Dockerfile", texto)
                 self.assertReprova("Dockerfile")
 
+    def test_b2_dockerfile_isolados(self):
+        # B2 (r2): o corpo do heredoc usa só instruções válidas, então só a regra citada reprova.
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = [
+            (f"{base}RUN <<ENV\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
+            (f"{base}COPY <<ENV /x\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
+            (f"{base}ADD <<ENV /x\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
+            (f"# check=skip=all\n{base}USER dev\n", "diretiva de parser proibida"),
+            (f"# syntax=docker/dockerfile:1\n{base}USER dev\n", "diretiva de parser proibida"),
+        ]
+        for texto, motivo in casos:
+            with self.subTest(texto=texto):
+                self.escrever("Dockerfile", texto)
+                r = self.assertReprova("Dockerfile")
+                linhas = [l for l in r.stdout.splitlines() if l.strip()]
+                self.assertEqual(len(linhas), 1, r.stdout)
+                self.assertIn(motivo, linhas[0])
+
     def test_n3_dockerfile_trechos_do_template_aceitos(self):
         self.escrever("Dockerfile", DOCKERFILE_REAL.read_text(encoding="utf-8"))
         self.assertPassa()
@@ -575,6 +709,24 @@ class TemplateRealTest(unittest.TestCase):
         self.assertLess(drop, texto.index('done < "$LISTA"'))
         self.assertLess(drop, texto.index("dig +short"))
         self.assertLess(texto.index("ip6tables -P OUTPUT DROP"), texto.index('done < "$LISTA"'))
+        # N5 (r2): IPv6 também fecha no passo 1, antes de ler o resolv.conf.
+        self.assertLess(texto.index("ip6tables -P OUTPUT DROP"), texto.index("done < /etc/resolv.conf"))
+
+    def test_firewall_zera_conntrack_depois_das_regras(self):
+        # N7 (r2): conexões abertas antes do firewall perdem o ESTABLISHED.
+        texto = FIREWALL_REAL.read_text(encoding="utf-8")
+        comando = re.search(r"(?m)^\s*conntrack -F\b", texto)  # comando, não a mensagem de aviso
+        self.assertIsNotNone(comando)
+        flush = comando.start()
+        self.assertLess(texto.index("iptables -A OUTPUT -j REJECT"), flush)
+        self.assertLess(flush, texto.index("# 8. Autoverificação"))
+        self.assertIn("conntrack", DOCKERFILE_REAL.read_text(encoding="utf-8").split("--no-install-recommends")[1]
+                      .split("&&")[0].split())
+
+    def test_template_devcontainer_fecha_canais_e_usa_sudo_absoluto(self):
+        dados = json.loads((SANDBOX / "devcontainer.json").read_text(encoding="utf-8"))
+        self.assertEqual(dados["remoteEnv"], REMOTE_ENV_OK)
+        self.assertEqual(dados["postStartCommand"], POST_START)
 
     def test_scripts_sintaxe_bash(self):
         for caminho in (FIREWALL_REAL, CANAIS_REAL):
@@ -589,7 +741,9 @@ class TemplateRealTest(unittest.TestCase):
             gitconfig.write_text("", encoding="utf-8")
             base = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": tmp,
                     "GIT_CONFIG_GLOBAL": str(gitconfig), "GIT_CONFIG_NOSYSTEM": "1"}
-            casos = [({}, 0), ({"SSH_AUTH_SOCK": ""}, 0), ({"SSH_AUTH_SOCK": "/x"}, 1), ({"BROWSER": "/bin/x"}, 1)]
+            casos = [({}, 0), ({"SSH_AUTH_SOCK": ""}, 0), ({"SSH_AUTH_SOCK": "/x"}, 1), ({"BROWSER": "/bin/x"}, 1),
+                     ({"GIT_ASKPASS": "", "VSCODE_GIT_IPC_HANDLE": ""}, 0), ({"GIT_ASKPASS": "/x/askpass.sh"}, 1),
+                     ({"VSCODE_GIT_IPC_HANDLE": "/tmp/vscode-git.sock"}, 1)]
             for extra, esperado in casos:
                 with self.subTest(extra=extra):
                     r = subprocess.run(["bash", str(CANAIS_REAL)], capture_output=True, text=True, timeout=60,
