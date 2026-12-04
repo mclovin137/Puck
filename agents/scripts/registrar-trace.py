@@ -75,7 +75,7 @@ def caminho_valido(caminho):
     partes = caminho.split("/")
     exigir(all(PARTE.match(p) for p in partes) and not any(p in (".", "..") for p in partes),
            "arquivos: caminho fora do escopo")
-    exigir(partes[0] not in PREFIXOS_FORA, "arquivos: caminho fora do escopo")
+    exigir(not any(p.casefold() in PREFIXOS_FORA for p in partes), "arquivos: caminho fora do escopo")
     exigir(not NOMES_SEGREDO.match(partes[-1]), "arquivos: caminho de segredo")
     sem_segredo(caminho, "arquivos")
 
@@ -152,9 +152,10 @@ def pasta_traces(principal, criar=False):
 
 def _abrir(caminho, flags):
     fd = os.open(caminho, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600)
-    if not stat.S_ISREG(os.fstat(fd).st_mode):
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         os.close(fd)
-        raise TraceInvalido("trace não é arquivo regular")
+        raise TraceInvalido("trace não é arquivo regular com um único vínculo")
     return fd
 
 
@@ -209,9 +210,9 @@ def gravar(pasta, ev):
     except OSError as erro:
         raise TraceInvalido(f"trace não abriu: {erro.strerror}") from erro
     with os.fdopen(fd, "r+b") as arquivo:
-        os.fchmod(arquivo.fileno(), 0o600)
         arquivo.seek(0)
         anteriores = interpretar(arquivo.read(LIMITE_ARQUIVO + 1), task)
+        os.fchmod(arquivo.fileno(), 0o600)  # só depois de confirmar que o conteúdo é um trace
         novo = dict(ev, seq=len(anteriores) + 1)
         if anteriores and novo["ts"] < anteriores[-1]["ts"]:
             novo["ts"] = anteriores[-1]["ts"]

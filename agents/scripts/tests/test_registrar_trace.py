@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import sys
@@ -71,7 +72,8 @@ class EsquemaTest(unittest.TestCase):
     def test_caminho_fora_do_escopo_recusado(self):
         for caminho in ("/etc/passwd", "../fora.py", "src/../../x", "~/.ssh/config", ".git/config",
                         ".puck/estado/T-1.json", "C:/Users/x", "src\\a.py", ".env", "infra/.env.prod",
-                        "chaves/id_rsa", "certs/servidor.pem", "src/a.py\n", ""):
+                        "chaves/id_rsa", "certs/servidor.pem", "src/a.py\n", "", ".GIT/config",
+                        ".Puck/estado/T-1.json", "sub/.git/config", "vendor/.puck/x"):
             with self.subTest(caminho=caminho):
                 self.recusa(evento(arquivos=[caminho]))
 
@@ -123,6 +125,32 @@ class GravacaoTest(unittest.TestCase):
             self.t.gravar(pasta, evento(seq=None))
         self.assertEqual(alvo.read_text(encoding="utf-8"), "")
 
+    def test_hardlink_recusado_sem_mudar_o_alvo(self):
+        # Neo N2: hardlink plantado não recebe evento nem tem o modo alterado.
+        pasta = self.t.pasta_traces(self.raiz, criar=True)
+        for conteudo in (b"", b"nao jsonl\n"):
+            with self.subTest(conteudo=conteudo):
+                alvo = self.raiz / "alvo.txt"
+                alvo.write_bytes(conteudo)
+                alvo.chmod(0o755)
+                link = pasta / "T-1.jsonl"
+                if os.path.lexists(link):
+                    link.unlink()
+                os.link(alvo, link)
+                with self.assertRaises(self.t.TraceInvalido):
+                    self.t.gravar(pasta, evento(seq=None))
+                with self.assertRaises(self.t.TraceInvalido):
+                    self.t.ler(link, "T-1")
+                self.assertEqual(alvo.read_bytes(), conteudo)
+                self.assertEqual(stat.S_IMODE(alvo.stat().st_mode), 0o755)
+
+    def test_chave_duplicada_recusada(self):
+        pasta = self.t.pasta_traces(self.raiz, criar=True)
+        arquivo = pasta / "T-1.jsonl"
+        arquivo.write_text(json.dumps(evento())[:-1] + ", \"seq\": 1}\n", encoding="utf-8")
+        with self.assertRaises(self.t.TraceInvalido):
+            self.t.ler(arquivo, "T-1")
+
     def test_pasta_symlink_recusada(self):
         (self.raiz / ".puck").mkdir()
         fora = self.raiz / "fora"
@@ -166,6 +194,10 @@ class GravacaoTest(unittest.TestCase):
 
 
 class FluxoTraceTest(base.Repo):
+    reprovar_tres = base.DecidirTest.reprovar_tres
+    com_tty = base.DecidirTest.com_tty
+    ate_integrar = base.ConcluirTest.ate_integrar
+
     def arquivo_trace(self, task="T-1"):
         return self.repo / ".puck" / "traces" / f"{task}.jsonl"
 
@@ -219,6 +251,81 @@ class FluxoTraceTest(base.Repo):
         self.assertIn("gate", r.stderr)
         self.arquivo_trace().unlink()
         self.fluxo("trace", codigo=1)
+
+    def test_exclude_garantido_em_tarefa_anterior_a_atualizacao(self):
+        # Neo N1: tarefa iniciada com exclude só do estado ganha o trace ignorado no primeiro evento.
+        self.iniciar()
+        self.escrever(".git/info/exclude", ".contexto/\n.puck/estado/\n")
+        shutil.rmtree(self.repo / ".puck" / "traces")
+        self.plano()
+        self.gate("plano-valido")
+        self.git("check-ignore", "-q", "--", ".puck/traces/T-1.jsonl")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_pasta_de_traces_invalida_recusa_com_saida_1(self):
+        self.iniciar()
+        shutil.rmtree(self.repo / ".puck" / "traces")
+        (self.repo / ".puck" / "traces").write_text("", encoding="utf-8")
+        self.fluxo("trace", codigo=1)
+
+    def test_conferencia_exige_iniciar_primeiro_e_etapa_das_decisoes(self):
+        self.iniciar()
+        self.plano()
+        self.gate("plano-valido")
+        self.avancar()
+        linhas = self.eventos()
+        casos = {"etapa": [linhas[0], linhas[1], dict(linhas[2], etapa="integrar")],
+                 "papel": [linhas[0], linhas[1], dict(linhas[2], papel="neo")],
+                 "ordem": [linhas[1], linhas[0], linhas[2]]}
+        for nome, eventos in casos.items():
+            with self.subTest(caso=nome):
+                for seq, ev in enumerate(eventos, 1):
+                    ev["seq"] = seq
+                    ev["ts"] = linhas[0]["ts"]
+                self.arquivo_trace().write_text("".join(json.dumps(e) + "\n" for e in eventos),
+                                                encoding="utf-8")
+                self.fluxo("trace", codigo=1)
+
+    def test_decidir_conceder_e_abandonar(self):
+        self.reprovar_tres()
+        self.assertEqual(self.estado()["status"], "needs_decision")
+        codigo, saida = self.com_tty("T-1", "--conceder", "1", "--motivo", "MOTIVO-CONCEDER")
+        self.assertEqual(codigo, 0, saida)
+        self.gate("testes-passam", codigo=1)
+        codigo, saida = self.com_tty("T-1", "--abandonar", "--motivo", "MOTIVO-ABANDONAR")
+        self.assertEqual(codigo, 0, saida)
+        decididos = [(e["etapa"], e["papel"]) for e in self.eventos() if e["evento"] == "decidir"]
+        self.assertEqual(decididos, [("implementar", "dono"), ("implementar", "dono")])
+        self.assertNotIn("MOTIVO-", self.arquivo_trace().read_text(encoding="utf-8"))
+        self.assertIn("conferido", self.fluxo("trace", "--task", "T-1").stdout)
+
+    def test_concluir_grava_head_do_ci(self):
+        self.ate_integrar()
+        self.gh(state="MERGED")
+        self.git("switch", "-q", "dev")
+        self.fluxo("concluir", "--task", "T-1")
+        ultimo = self.eventos()[-1]
+        ci = [e for e in self.eventos() if e["gate"] == "ci-rapida"][-1]
+        self.assertEqual((ultimo["evento"], ultimo["etapa"]), ("concluir", "integrar"))
+        self.assertEqual(ultimo["head"], ci["head"])
+        self.fluxo("trace", "--task", "T-1")
+
+    def test_ci_pendente_e_parecer_com_revisor(self):
+        self.implementado()
+        self.gate("testes-passam")
+        self.gate("escopo-do-plano")
+        self.avancar()
+        self.gh(checks=("pending",))
+        self.gate("ci-rapida", codigo=3)
+        self.gh()
+        self.gate("ci-rapida")
+        self.avancar()
+        self.parecer()
+        self.gate("parecer-sem-bloqueante", "--relatorio", ".contexto/relatorios/neo.md")
+        gates = [(e["gate"], e["gate_resultado"], e["papel"]) for e in self.eventos() if e["evento"] == "gate"]
+        self.assertEqual(gates[-3:], [("ci-rapida", "pendente", None), ("ci-rapida", "ok", None),
+                                      ("parecer-sem-bloqueante", "ok", "neo")])
+        self.fluxo("trace")
 
     def test_falha_do_trace_nao_desfaz_o_estado(self):
         self.iniciar()

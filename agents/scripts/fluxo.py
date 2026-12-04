@@ -385,7 +385,9 @@ def emitir(principal, estado, evento, etapa=None, **campos):
         skill = etapa_de(estado, ident).get("skill")
         ev = trace_mod.montar(estado["task_id"], estado["fluxo"], ident, evento,
                               skills=[skill] if isinstance(skill, str) else None, **campos)
-        trace_mod.gravar(trace_mod.pasta_traces(principal, criar=True), ev)
+        pasta = trace_mod.pasta_traces(principal, criar=True)
+        ignorar_estado(principal)  # tarefa iniciada antes desta versão também fica fora do Git
+        trace_mod.gravar(pasta, ev)
     except (trace_mod.TraceInvalido, OSError, ErroFluxo, StopIteration) as erro:
         print(f"aviso: trace não gravado ({erro}); confira com fluxo.py trace", file=sys.stderr)
 
@@ -834,9 +836,12 @@ def divergencias_do_trace(estado, eventos):
 
     tipos = [e["evento"] for e in eventos]
     conferir("iniciar", 1, tipos.count("iniciar"))
+    if tipos[:1] != ["iniciar"]:
+        faltas.append("ordem: o primeiro evento não é iniciar")
     conferir("gate", [(g["gate"], resultado_do_gate(g)) for g in estado["gates"]],
              [(e["gate"], e["gate_resultado"]) for e in eventos if e["evento"] == "gate"])
-    conferir("decisões", len(estado["decisoes"]), tipos.count("avancar") + tipos.count("decidir"))
+    conferir("decisões", [(d["etapa"], d["papel"]) for d in estado["decisoes"]],
+             [(e["etapa"], e["papel"]) for e in eventos if e["evento"] in ("avancar", "decidir")])
     conferir("concluir", int(estado["status"] == "concluida"), tipos.count("concluir"))
     if any(e["fluxo"] != estado["fluxo"] for e in eventos):
         faltas.append("fluxo: evento de outro fluxo")
@@ -847,11 +852,11 @@ def trace(args):
     raiz, principal = raizes()
     with trava(principal) as pasta:
         estado = tarefa_pedida(pasta, args.task, raiz)
-        traces = trace_mod.pasta_traces(principal)
-        arquivo = traces / f"{estado['task_id']}.jsonl" if traces else None
-        if arquivo is None or not os.path.lexists(arquivo):
-            raise Recusa(f"sem trace para {estado['task_id']}")
         try:
+            traces = trace_mod.pasta_traces(principal)
+            arquivo = traces / f"{estado['task_id']}.jsonl" if traces else None
+            if arquivo is None or not os.path.lexists(arquivo):
+                raise Recusa(f"sem trace para {estado['task_id']}")
             eventos = trace_mod.ler(arquivo, estado["task_id"])
         except trace_mod.TraceInvalido as erro:
             raise Recusa(f"trace inválido: {erro}") from erro
