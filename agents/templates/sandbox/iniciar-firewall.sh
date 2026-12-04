@@ -3,8 +3,8 @@
 # Política DROP em INPUT/OUTPUT/FORWARD (IPv4 e IPv6); libera loopback, conexões estabelecidas,
 # DNS só para os resolvedores de /etc/resolv.conf e tcp 443 para os IPv4 dos domínios da allowlist
 # fixa da imagem. Zera só a tabela filter e o ipset próprio; a tabela nat fica (DNS embutido do Docker).
-# Falha fechada: as políticas DROP entram antes de ler a lista e resolver DNS; se o script parar no
-# meio, a rede fica fechada (só loopback e DNS). Idempotente: pode rodar de novo para atualizar os IPs
+# Falha fechada: as políticas DROP (IPv4 e IPv6) entram antes de ler a lista e resolver DNS; se o
+# script parar depois do passo 1, a rede fica fechada (só loopback e DNS). Idempotente: pode rodar de novo para atualizar os IPs
 # resolvidos. Termina com autoverificação.
 set -euo pipefail
 
@@ -26,10 +26,25 @@ avisar() {
 [[ $EUID -eq 0 ]] || falhar "precisa rodar como root (sudo /usr/local/bin/iniciar-firewall.sh)"
 [[ $# -eq 0 ]] || falhar "não aceita argumentos"
 
-# 1. Fecha a saída IPv4 antes de qualquer leitura ou resolução (falha fechada).
+# 1. Fecha a saída IPv4 e IPv6 antes de qualquer leitura ou resolução (falha fechada). Falha do
+# ip6tables só é tolerada sem endereço IPv6 global.
 iptables -P INPUT DROP
 iptables -P FORWARD DROP
 iptables -P OUTPUT DROP
+ipv6_ok=1
+fechar_ipv6() {
+    ip6tables -P INPUT DROP || return 1
+    ip6tables -P FORWARD DROP || return 1
+    ip6tables -P OUTPUT DROP || return 1
+}
+sem_ipv6_global() {
+    [[ -z $(ip -6 addr show scope global 2>/dev/null) ]]
+}
+if ! fechar_ipv6; then
+    sem_ipv6_global || falhar "ip6tables falhou e há endereço IPv6 global: saída IPv6 sem bloqueio"
+    avisar "ip6tables indisponível; sem endereço IPv6 global, seguindo só com IPv4"
+    ipv6_ok=0
+fi
 
 # 2. Resolvedores DNS do contêiner.
 resolvedores4=()
@@ -74,11 +89,9 @@ aplicar_ipv6() {
         ip6tables -A OUTPUT -d "$r" -p tcp --dport 53 -j ACCEPT || return 1
     done
 }
-if ! aplicar_ipv6; then
-    if [[ -n $(ip -6 addr show scope global 2>/dev/null) ]]; then
-        falhar "ip6tables falhou e há endereço IPv6 global: saída IPv6 sem bloqueio"
-    fi
-    avisar "ip6tables indisponível; sem endereço IPv6 global, seguindo só com IPv4"
+if [[ $ipv6_ok -eq 1 ]] && ! aplicar_ipv6; then
+    sem_ipv6_global || falhar "ip6tables falhou e há endereço IPv6 global: saída IPv6 sem bloqueio"
+    avisar "ip6tables falhou; sem endereço IPv6 global, seguindo só com IPv4"
 fi
 
 # 5. Allowlist: descarta comentário e espaços; cada linha útil tem de ser hostname em minúsculas.
@@ -115,6 +128,13 @@ ipset destroy "$NOVO"
 # 7. IPv4: tcp 443 só para os IPs da allowlist; o resto recebe REJECT.
 iptables -A OUTPUT -p tcp --dport 443 -m set --match-set "$CONJUNTO" dst -j ACCEPT
 iptables -A OUTPUT -j REJECT --reject-with icmp-admin-prohibited
+
+# 7b. Derruba o rastreio de conexões abertas antes das regras (ESTABLISHED não vale para elas).
+if command -v conntrack >/dev/null 2>&1; then
+    conntrack -F >/dev/null 2>&1 || avisar "conntrack -F falhou; conexões anteriores ao firewall podem seguir"
+else
+    avisar "conntrack ausente; conexões anteriores ao firewall podem seguir"
+fi
 
 # 8. Autoverificação: fora da lista bloqueado, GitHub liberado.
 if curl --silent --output /dev/null --max-time 5 https://example.com; then

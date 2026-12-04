@@ -8,9 +8,11 @@ conferir-canais-host.sh e dominios-permitidos.txt. Saída: 0 sem achados; 1 com 
 `arquivo: motivo`); 2 em erro de uso, de leitura, link simbólico ou JSON inválido (o devcontainer.json é
 JSON estrito, sem comentário). Erro prevalece sobre achados. `--se-existir`: pasta ausente sai 0 com aviso.
 
-Trabalha por allowlist onde dá: runArgs só aceita --cap-add NET_ADMIN/NET_RAW; mounts só volume com
-chaves conhecidas; os dois scripts têm SHA-256 fixado; as linhas de chown/chmod/sudoers do Dockerfile são
-as do template. Configuração alternativa (`../.devcontainer.json`, `<sub>/devcontainer.json`) reprova.
+Trabalha por allowlist onde dá: chaves de topo do devcontainer.json e de containerEnv/remoteEnv são as
+do template; runArgs só aceita --cap-add NET_ADMIN/NET_RAW; mounts só volume com chaves conhecidas e alvo
+em ~/.claude ou ~/.codex; `${...}` só com as variáveis do template; os dois scripts têm SHA-256 fixado; as
+linhas de chown/chmod/sudoers do Dockerfile são as do template. Configuração alternativa
+(`../.devcontainer.json`, `<sub>/devcontainer.json`) reprova.
 
 Limite: conferência textual da configuração; não executa a imagem nem prova o firewall em uso. Um
 Dockerfile ofuscado (glob, variável, outro mecanismo de privilégio) pode escapar: mudanças em
@@ -34,13 +36,24 @@ CANAIS = "conferir-canais-host.sh"
 LISTA = "dominios-permitidos.txt"
 SCRIPT_FIREWALL = "/usr/local/bin/iniciar-firewall.sh"
 SCRIPT_CANAIS = "/usr/local/bin/conferir-canais-host.sh"
-POST_START = f"sudo {SCRIPT_FIREWALL} && {SCRIPT_CANAIS}"
-REMOTE_ENV_VAZIAS = ("SSH_AUTH_SOCK", "BROWSER")
+POST_START = f"/usr/bin/sudo {SCRIPT_FIREWALL} && {SCRIPT_CANAIS}"
+# Canais do host que o cliente pode repassar ao contêiner: todos zerados no remoteEnv.
+REMOTE_ENV_VAZIAS = ("SSH_AUTH_SOCK", "BROWSER", "GIT_ASKPASS", "VSCODE_GIT_IPC_HANDLE")
+CONTAINER_ENV_CHAVES = {"PUCK_SANDBOX"}
+# Chaves de topo aceitas: as do template (mais $schema e workspaceMount, conferido abaixo). Qualquer outra
+# reprova: comandos de ciclo de vida que rodam antes do firewall, userEnvProbe, overrideCommand, privileged,
+# capAdd, securityOpt, initializeCommand, image, dockerComposeFile, features, customizations etc.
+CHAVES_TOPO = {"$schema", "name", "build", "runArgs", "remoteUser", "containerUser", "mounts", "containerEnv",
+               "remoteEnv", "postStartCommand", "waitFor", "workspaceMount"}
+ALVOS_MOUNT = {"/home/dev/.claude", "/home/dev/.codex"}
+PREFIXO_WORKSPACE = "/workspaces/"
+# Variáveis `${...}` aceitas em qualquer string do JSON; localEnv/env/containerEnv levam dado do host ou PATH.
+VARIAVEIS = {"devcontainerId", "localWorkspaceFolder", "localWorkspaceFolderBasename", "containerWorkspaceFolder"}
 
 # Mudou um dos scripts? Revise a mudança e só então atualize o hash (sha256sum <arquivo>).
 SHA256_SCRIPTS = {
-    FIREWALL: "c3852883d0ee6803652e74117d01d6251dc875f6651b01f7a693093971cbde9f",
-    CANAIS: "ab4be8a8fba2a15c5440e2f774ad6c6c120d63d0d271b978df25f641eb1ea433",
+    FIREWALL: "6b46f35127f98faa989a1446979f7d2fe9013175832d7375624204835e26f101",
+    CANAIS: "828365bd67fcc569f5fc7e596c818bfb252117ee620a2d5f74e3d8d15ec802ed",
 }
 
 CAPS_PERMITIDAS = {"NET_ADMIN", "NET_RAW"}
@@ -50,7 +63,6 @@ CHAVES_MOUNT = {"type": "type", "source": "source", "src": "source", "target": "
 CHAVES_MOUNT_OBJETO = {"type", "source", "target"}
 CHAVES_WORKSPACE = {"type", "source", "target", "consistency"}
 BUILD_PROIBIDAS = ("options", "target", "cacheFrom")
-LOCAL_ENV = "${localEnv:"
 
 # Trechos exatos do Dockerfile do template que podem citar sudoers ou mudar dono/modo dos scripts.
 TRECHOS_DOCKERFILE = (
@@ -77,6 +89,7 @@ RE_DIRETIVA = re.compile(r"^\s*#\s*(syntax|escape|check)\s*=", re.IGNORECASE)
 RE_HEREDOC = re.compile(r"<<-?\s*[\"']?[A-Za-z_]")
 RE_DONO_MODO = re.compile(r"\bch(own|mod)\b|--ch(own|mod)", re.IGNORECASE)
 RE_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+RE_VARIAVEL = re.compile(r"\$\{([A-Za-z]+)\}")
 
 
 class ErroLeitura(Exception):
@@ -106,11 +119,6 @@ def normalizar_cap(valor: str) -> str:
 
 def caps_invalidas(valor: str) -> list[str]:
     return [c for c in (normalizar_cap(v) for v in valor.split(",")) if c not in CAPS_PERMITIDAS]
-
-
-def security_opt_ruim(valor: str) -> bool:
-    v = valor.strip().lower().replace("=", ":")
-    return "unconfined" in v or v == "no-new-privileges:false"
 
 
 def verificar_run_args(run_args, achados: list[str]) -> None:
@@ -184,6 +192,7 @@ def verificar_mounts(mounts, achados: list[str]) -> None:
     if not isinstance(mounts, list):
         achados.append("mounts deve ser lista")
         return
+    fontes: set[str] = set()
     for item in mounts:
         if "docker.sock" in json.dumps(item):
             achados.append(f"mounts: socket do Docker proibido: {item}")
@@ -200,6 +209,12 @@ def verificar_mounts(mounts, achados: list[str]) -> None:
         tipo = dados.get("type")
         if not isinstance(tipo, str) or tipo.strip().lower() != "volume":
             achados.append(f"mounts: só type=volume é aceito (bind ou tipo ausente reprova): {item}")
+        if dados.get("target") not in ALVOS_MOUNT:
+            achados.append(f"mounts: target fora da allowlist {sorted(ALVOS_MOUNT)}: {item}")
+        fonte = dados.get("source")
+        if fonte in fontes:
+            achados.append(f"mounts: source repetido entre mounts ({fonte})")
+        fontes.add(fonte)
 
 
 def verificar_workspace_mount(valor, achados: list[str]) -> None:
@@ -220,19 +235,34 @@ def verificar_workspace_mount(valor, achados: list[str]) -> None:
         achados.append("workspaceMount: type=bind obrigatório")
     if dados.get("source") != "${localWorkspaceFolder}":
         achados.append("workspaceMount: source deve ser exatamente ${localWorkspaceFolder}")
-    if not dados.get("target"):
-        achados.append("workspaceMount: target obrigatório")
+    alvo = dados.get("target", "")
+    if not alvo.startswith(PREFIXO_WORKSPACE) or alvo == PREFIXO_WORKSPACE or ".." in alvo:
+        achados.append(f"workspaceMount: target deve ficar sob {PREFIXO_WORKSPACE}, sem ..")
 
 
-def contem_texto(valor, texto: str) -> bool:
-    """Procura `texto` em qualquer string do JSON (valores e chaves, recursivo)."""
+def textos_json(valor):
+    """Todas as strings do JSON (chaves e valores, recursivo)."""
     if isinstance(valor, str):
-        return texto in valor
-    if isinstance(valor, list):
-        return any(contem_texto(v, texto) for v in valor)
-    if isinstance(valor, dict):
-        return any(texto in str(k) or contem_texto(v, texto) for k, v in valor.items())
-    return False
+        yield valor
+    elif isinstance(valor, list):
+        for v in valor:
+            yield from textos_json(v)
+    elif isinstance(valor, dict):
+        for k, v in valor.items():
+            yield str(k)
+            yield from textos_json(v)
+
+
+def variaveis_proibidas(texto: str) -> list[str]:
+    """Cada `${` tem de abrir uma variável da allowlist; `${localEnv:X}`, `${env:X}`, `${containerEnv:X}`,
+    variável desconhecida ou `${` sem fechamento reprovam."""
+    ruins, inicio = [], texto.find("${")
+    while inicio != -1:
+        m = RE_VARIAVEL.match(texto, inicio)
+        if not m or m.group(1) not in VARIAVEIS:
+            ruins.append(texto[inicio:inicio + 40])
+        inicio = texto.find("${", inicio + 2)
+    return ruins
 
 
 def verificar_build(build, achados: list[str]) -> None:
@@ -259,6 +289,8 @@ def verificar_config(dados) -> list[str]:
     achados: list[str] = []
     if not isinstance(dados, dict):
         return ["não é objeto JSON"]
+    for chave in sorted(set(dados) - CHAVES_TOPO):
+        achados.append(f"chave {chave!r} não aceita (allowlist de chaves de topo do template)")
     for chave in ("remoteUser", "containerUser"):
         usuario = dados.get(chave)
         if not isinstance(usuario, str) or not usuario.strip():
@@ -267,47 +299,30 @@ def verificar_config(dados) -> list[str]:
             achados.append(f"{chave} não pode ser root")
     if "runArgs" in dados:
         verificar_run_args(dados["runArgs"], achados)
-    if dados.get("privileged", False) is not False:
-        achados.append("privileged deve estar ausente ou false")
-    if "capAdd" in dados:
-        caps = dados["capAdd"]
-        if not isinstance(caps, list) or not all(isinstance(c, str) for c in caps):
-            achados.append("capAdd deve ser lista de strings")
-        else:
-            ruins = [r for c in caps for r in caps_invalidas(c)]
-            if ruins:
-                achados.append(f"capAdd fora da allowlist NET_ADMIN/NET_RAW: {', '.join(ruins)}")
-    if "securityOpt" in dados:
-        opts = dados["securityOpt"]
-        if not isinstance(opts, list) or not all(isinstance(o, str) for o in opts):
-            achados.append("securityOpt deve ser lista de strings")
-        else:
-            for opt in opts:
-                if security_opt_ruim(opt):
-                    achados.append(f"securityOpt {opt} enfraquece o isolamento")
-    if "initializeCommand" in dados:
-        achados.append("initializeCommand proibido (roda no host)")
-    for chave in ("image", "dockerComposeFile"):
-        if chave in dados:
-            achados.append(f"{chave} proibido: a imagem vem do Dockerfile do sandbox")
     verificar_build(dados.get("build"), achados)
     if "mounts" in dados:
         verificar_mounts(dados["mounts"], achados)
     if "workspaceMount" in dados:
         verificar_workspace_mount(dados["workspaceMount"], achados)
-    for chave in ("containerEnv", "remoteEnv"):
-        if chave in dados and not isinstance(dados[chave], dict):
+    for chave, aceitas in (("containerEnv", CONTAINER_ENV_CHAVES), ("remoteEnv", set(REMOTE_ENV_VAZIAS))):
+        if chave not in dados:
+            continue
+        if not isinstance(dados[chave], dict):
             achados.append(f"{chave} deve ser objeto")
+            continue
+        for nome in sorted(set(dados[chave]) - aceitas):
+            achados.append(f"{chave}.{nome} não aceita (só as chaves do template: {', '.join(sorted(aceitas))})")
     remote_env = dados.get("remoteEnv")
     for nome in REMOTE_ENV_VAZIAS:
         if not isinstance(remote_env, dict) or remote_env.get(nome) != "":
             achados.append(f'remoteEnv.{nome} deve ser "" (canal do host)')
-    if contem_texto(dados, LOCAL_ENV):
-        achados.append("${localEnv:...} proibido em qualquer valor (leva dado do host)")
+    for texto in textos_json(dados):
+        for trecho in variaveis_proibidas(texto):
+            achados.append(f"variável fora da allowlist {sorted(VARIAVEIS)}: {trecho!r}")
     if dados.get("postStartCommand") != POST_START:
         achados.append(f"postStartCommand deve ser exatamente {POST_START!r}")
-    if dados.get("features") not in (None, {}):
-        achados.append("features proibido (instala código fora do Dockerfile)")
+    if dados.get("waitFor", "postStartCommand") != "postStartCommand":
+        achados.append("waitFor deve ser postStartCommand (a sessão só começa depois do firewall)")
     return achados
 
 

@@ -8,7 +8,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl git iptables ipset dnsutils iproute2 jq python3 sudo nodejs npm \
+        ca-certificates conntrack curl git iptables ipset dnsutils iproute2 jq python3 sudo nodejs npm \
     && rm -rf /var/lib/apt/lists/*
 
 RUN test -n "$CLAUDE_CODE_VERSION" \
