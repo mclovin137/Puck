@@ -8,6 +8,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Compatibilidade:** também recusa links externos legítimos, como `.env` e atalhos para a pasta-mãe; laços agora recusam. Exige árvore estável durante a conferência. O carregamento real de skills em pastas ignoradas pelos clientes permanece sem prova; a poda não é sandbox do runtime.
 - **Recuperação:** reverter o PR; nenhuma instalação automática. Prazo do hook e limites de varredura mantidos; árvores grandes em `/mnt/c` podem esgotar o prazo.
 
+## Em desenvolvimento — v1.9.0 · sandbox da sessão orquestradora (RNF03)
+
+- **Mudou:** `aplicar-template-projeto.py --com-sandbox` copia um devcontainer opcional para `.devcontainer/` (usuário `dev`, firewall de saída por allowlist com autoverificação na partida, credenciais das CLIs em volumes nomeados) e `scripts/ci/verificar-sandbox.py`, que reprova configuração que quebre o isolamento (sai 0, 1 ou 2). Sem a opção, nada muda.
+- **Riscos e limites:** o código alvo executado na mesma sessão lê as credenciais das CLIs nos volumes (isolamento completo só com o sandbox da proxy, v2.0.0); DNS liberado permite exfiltração; IPs de CDN mudam e exigem rodar o script de novo; o verificador é estático e não prova o firewall ativo. Sem passo na CI do template.
+- **Recuperação:** reverter o PR; projetos que aplicaram a opção removem `.devcontainer/` e `scripts/ci/verificar-sandbox.py`.
+
 ## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
 
 - **Também vai nesta versão:** o aviso de sessão longa passa a pedir handoff e mensagem de continuação; os PRs 1 e 2 da v1.8.0 (validadores de PRD, card e rastreabilidade; fluxos `descoberta` e `planejamento` com gates documentais). Descritos abaixo.
