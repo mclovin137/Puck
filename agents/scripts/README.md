@@ -16,6 +16,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `testar-afetados.py` | Escolhe testes pelo diff (`--rodar` chama o resumido) |
 | `fluxo.py` | Estado das etapas de um fluxo (`agents/fluxos/*.json`) e registro de decisão |
 | `registrar-gate.py` | Roda o gate da etapa e registra o resultado pelo código de saída |
+| `registrar-trace.py` | Esquema e gravação do trace do fluxo (`.puck/traces/<T>.jsonl`); contrato abaixo |
 | `validar-plano.py` | Confere o plano da sessão (`.contexto/<T>-plano.json`) |
 | `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
@@ -23,6 +24,16 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
 | `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
+
+## Trace do fluxo (`registrar-trace.py`, INC-01)
+
+- **Onde e quem grava:** `fluxo.py` (`iniciar`, `avancar`, `concluir`, `decidir`) e `registrar-gate.py` (cada gate) acrescentam um evento por linha em `<raiz principal>/.puck/traces/<T>.jsonl`, depois de gravar o estado e sob a mesma trava. Pasta 0700 e arquivo 0600, sem symlink, com `O_APPEND`; `.puck/traces/` entra no `.git/info/exclude`, como o estado.
+- **Esquema 1, campos fechados:** `versao_esquema`, `seq` (1, 2, 3...), `ts` (UTC), `task_id`, `card_id`, `fluxo`, `etapa`, `evento` (`iniciar`, `avancar`, `gate`, `concluir`, `decidir`), `papel`, `cliente`, `modelo`, `esforco`, `skills`, `arquivos`, `tokens_in`, `tokens_out`, `gate`, `gate_resultado` (`ok`, `reprovado`, `pendente`), `head`. Os textos são identificadores (`[A-Za-z0-9._-]`), enums, inteiros ou caminhos relativos; não há campo de texto livre, então decisão, motivo, prompt e resposta não entram. Valor com forma de segredo e caminho absoluto, com `..`, em `.git`/`.puck` ou de arquivo de segredo (`.env`, `*.pem`, `id_rsa`...) são recusados.
+- **Nulo é ausência:** nesta fatia os pontos de gravação observam tarefa, fluxo, etapa, skill declarada da etapa, papel da decisão ou revisor do parecer, gate, resultado e HEAD. `card_id`, `cliente`, `modelo`, `esforco`, `arquivos` e tokens ficam nulos até haver fonte observável (hooks de cliente e INC-08); nunca são inferidos.
+- **Falha:** se o trace não grava, o comando avisa `trace não gravado` em stderr e mantém o estado. `fluxo.py trace [--task T]` valida o arquivo (esquema, `seq` sem lacuna, mesma tarefa, horário não decrescente) e confere contra o estado: um `iniciar`, gates na mesma ordem e resultado, uma entrada `avancar`/`decidir` por decisão e `concluir` só em tarefa concluída. Saída 0 conferido, 1 ausente, inválido ou divergente.
+- **Cópias:** `registrar-trace.py validar --arquivo <cópia> [--task T]` valida um arquivo fora de `.puck` (o `guarda-gate` só deixa `fluxo.py` e `registrar-gate.py` tocarem `.puck`).
+- **Retenção:** local e fora do Git; não há expiração automática. Apagar o arquivo exclui o trace, e `fluxo.py trace` passa a acusar a ausência.
+- **Fora desta fatia:** classificação causal (`CTX_MISSING` etc.), que será um registro separado com origem explícita; captura por hooks de cliente (modelo, esforço, tokens, arquivos lidos); exportação para evals.
 
 ## Dataset de evals (`validar-evals.py`)
 

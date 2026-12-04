@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Máquina de estados do fluxo, sem modelo. Estado em <raiz principal>/.puck/estado/ (fora do Git).
 
-Subcomandos: iniciar, etapa-atual, avancar, resumo, concluir, decidir, validar-fluxos.
+Subcomandos: iniciar, etapa-atual, avancar, resumo, concluir, decidir, trace, validar-fluxos.
+Cada mudança de estado acrescenta um evento a <raiz principal>/.puck/traces/<task>.jsonl (registrar-trace.py).
 Sem --task, usa a tarefa ativa da branch atual. Saída: 0 ok, 1 recusado, 2 erro.
 """
 
@@ -37,6 +38,7 @@ def _carregar(nome, arquivo):
 
 plano_mod = _carregar("validar_plano", "validar-plano.py")
 classificador = _carregar("classificar_mudanca", "classificar-mudanca.py")
+trace_mod = _carregar("registrar_trace", "registrar-trace.py")
 
 # Instalado: ~/.agents/fluxos/<nome>.json (a pasta ao lado de scripts/).
 PASTA_FLUXOS = AQUI.parent / "fluxos"
@@ -366,11 +368,26 @@ def ignorar_estado(principal):
     exclude = principal / ".git" / "info" / "exclude"
     exigir(not exclude.is_symlink() and not exclude.parent.is_symlink(), "info/exclude é symlink")
     exclude.parent.mkdir(exist_ok=True)
-    atual = exclude.read_bytes() if exclude.exists() else b""
-    if b".puck/estado/" not in atual.splitlines():
-        with exclude.open("ab") as destino:
-            destino.write((b"" if not atual or atual.endswith(b"\n") else b"\n") + b".puck/estado/\n")
+    for linha in (b".puck/estado/", b".puck/traces/"):
+        atual = exclude.read_bytes() if exclude.exists() else b""
+        if linha not in atual.splitlines():
+            with exclude.open("ab") as destino:
+                destino.write((b"" if not atual or atual.endswith(b"\n") else b"\n") + linha + b"\n")
     git(principal, "check-ignore", "-q", "--", ".puck/estado/sonda.json")
+    git(principal, "check-ignore", "-q", "--", ".puck/traces/sonda.jsonl")
+
+
+def emitir(principal, estado, evento, etapa=None, **campos):
+    """Acrescenta um evento ao trace depois de gravar o estado. Falha avisa e não desfaz o estado;
+    `fluxo.py trace` aponta a divergência. Só fatos observados aqui; o resto do esquema fica nulo."""
+    try:
+        ident = etapa or estado["etapa_atual"]
+        skill = etapa_de(estado, ident).get("skill")
+        ev = trace_mod.montar(estado["task_id"], estado["fluxo"], ident, evento,
+                              skills=[skill] if isinstance(skill, str) else None, **campos)
+        trace_mod.gravar(trace_mod.pasta_traces(principal, criar=True), ev)
+    except (trace_mod.TraceInvalido, OSError, ErroFluxo, StopIteration) as erro:
+        print(f"aviso: trace não gravado ({erro}); confira com fluxo.py trace", file=sys.stderr)
 
 
 @contextmanager
@@ -635,6 +652,7 @@ def iniciar(args):
         if os.path.lexists(pasta / f"{args.task}.json"):
             raise Recusa(f"já existe estado para {args.task}; nada foi sobrescrito")
         gravar(pasta, estado)
+        emitir(principal, estado, "iniciar")
     print(f"tarefa {args.task} iniciada em {estado['etapa_atual']} (base {args.base} @ {base_sha[:12]})")
 
 
@@ -686,6 +704,7 @@ def avancar(args):
         estado["decisoes"].append(registro)
         estado["etapa_atual"] = estado["fluxo_def"]["etapas"][posicao(estado, etapa) + 1]["id"]
         gravar(pasta, estado)
+        emitir(principal, estado, "avancar", etapa=etapa, papel=args.papel)
     print(f"{etapa} -> {estado['etapa_atual']}")
 
 
@@ -754,6 +773,7 @@ def concluir(args):
             raise Recusa(f"o PR {estado['pr']} não está MERGED em {estado['base']} no commit {head[:12]}")
         estado["status"] = "concluida"
         gravar(pasta, estado)
+        emitir(principal, estado, "concluir", head=head)
     print(f"tarefa {estado['task_id']} concluída")
 
 
@@ -795,7 +815,50 @@ def decidir(args):
         elif all(n < limite(atual, e) for e, n in atual["tentativas"].items()):
             atual["status"] = "em_andamento"
         gravar(pasta, atual)
+        emitir(principal, atual, "decidir", etapa=etapa, papel="dono")
     print(f"{texto}: status {atual['status']}")
+
+
+def resultado_do_gate(registro):
+    return "pendente" if registro["pendente"] else "ok" if registro["ok"] else "reprovado"
+
+
+def divergencias_do_trace(estado, eventos):
+    """Confere o trace contra o estado: um iniciar, gates na mesma ordem e resultado, uma entrada por
+    decisão (avancar ou decidir) e concluir só em tarefa concluída."""
+    faltas = []
+
+    def conferir(rotulo, no_estado, no_trace):
+        if no_estado != no_trace:
+            faltas.append(f"{rotulo}: estado {no_estado}, trace {no_trace}")
+
+    tipos = [e["evento"] for e in eventos]
+    conferir("iniciar", 1, tipos.count("iniciar"))
+    conferir("gate", [(g["gate"], resultado_do_gate(g)) for g in estado["gates"]],
+             [(e["gate"], e["gate_resultado"]) for e in eventos if e["evento"] == "gate"])
+    conferir("decisões", len(estado["decisoes"]), tipos.count("avancar") + tipos.count("decidir"))
+    conferir("concluir", int(estado["status"] == "concluida"), tipos.count("concluir"))
+    if any(e["fluxo"] != estado["fluxo"] for e in eventos):
+        faltas.append("fluxo: evento de outro fluxo")
+    return faltas
+
+
+def trace(args):
+    raiz, principal = raizes()
+    with trava(principal) as pasta:
+        estado = tarefa_pedida(pasta, args.task, raiz)
+        traces = trace_mod.pasta_traces(principal)
+        arquivo = traces / f"{estado['task_id']}.jsonl" if traces else None
+        if arquivo is None or not os.path.lexists(arquivo):
+            raise Recusa(f"sem trace para {estado['task_id']}")
+        try:
+            eventos = trace_mod.ler(arquivo, estado["task_id"])
+        except trace_mod.TraceInvalido as erro:
+            raise Recusa(f"trace inválido: {erro}") from erro
+    faltas = divergencias_do_trace(estado, eventos)
+    if faltas:
+        raise Recusa("trace diverge do estado:\n  " + "\n  ".join(faltas))
+    print(f"trace conferido: {len(eventos)} eventos de {estado['task_id']}")
 
 
 def validar_fluxos(args):
@@ -831,6 +894,7 @@ def main(argv=None):
     grupo.add_argument("--conceder", type=int, choices=(1, 2, 3))
     grupo.add_argument("--abandonar", action="store_true")
     p.add_argument("--motivo", required=True)
+    novo("trace", trace)
     novo("validar-fluxos", validar_fluxos, task=False)
     args = parser.parse_args(argv)
     return executar(args.funcao, args)
