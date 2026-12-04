@@ -28,11 +28,11 @@ NOME_SEGREDO = re.compile(r"(?:^|[._-])(?:secrets?|segredos?|credentials?)(?:[._
                           r"\.(?:ya?ml|json|toml|ini|cfg|conf|properties|txt|env)\Z")
 NOMES_INFRA = {"vagrantfile", "kustomization.yaml", "kustomization.yml", "chart.yaml", "helmfile.yaml"}
 SUFIXOS_INFRA = (".tf", ".tf.json", ".tfvars", ".tfvars.json", ".hcl", ".tfstate", ".tfstate.backup")
-COMPOSE = re.compile(r"(?:docker-)?compose(?:[._-][^/]*)?\.ya?ml\Z")
+COMPOSE = re.compile(r"(?:docker-)?compose(?:[._-][^/]*)?\.ya?ml(?:\.[a-z]+)?\Z")
 PASTAS_INFRA = {"infra", "infraestrutura", "terraform", "k8s", "kubernetes", "helm", "charts", ".devcontainer",
                 "ansible"}
 DOCUMENTOS = (".md", ".rst", ".txt")
-NOMES_CI = {".gitlab-ci.yml", "jenkinsfile", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml",
+NOMES_CI = {".gitlab-ci.yml", ".gitlab-ci.yaml", "jenkinsfile", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml",
             ".drone.yml", "cloudbuild.yaml"}
 NOMES_GUARDA = {"gitleaks.toml", ".gitleaks.toml", ".gitleaksignore", ".pre-commit-config.yaml", "lefthook.yml",
                 "lefthook.yaml", ".lefthook.yml"}
@@ -135,7 +135,7 @@ def regras_padrao(caminho):
         regras.append(("critica", "controles", {"revisao-politica", "seguranca"}))
     if partes & {"auth", "authentication", "authorization", "autenticacao", "autorizacao"}:
         regras.append(("critica", "autorizacao", {"seguranca", "integracao-afetada"}))
-    if (nome.startswith(".env") or nome in NOMES_SEGREDO or nome.endswith(SUFIXOS_SEGREDO)
+    if (nome in {".env", ".envrc"} or nome.startswith(".env.") or nome in NOMES_SEGREDO or nome.endswith(SUFIXOS_SEGREDO)
             or NOME_SEGREDO.search(nome) or partes & PASTAS_SEGREDO):
         regras.append(("critica", "segredos", {"seguranca", "segredos"}))
     # Documentação dentro de pasta de infraestrutura não muda a infraestrutura; nome de arquivo sim.

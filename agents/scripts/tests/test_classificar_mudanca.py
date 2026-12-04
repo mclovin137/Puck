@@ -290,12 +290,12 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
             "segredos": (".envrc", "prod.env", "config/secrets.yaml", "client-secret.json", "kubeconfig",
                          ".kube/config", ".git-credentials", "id_ecdsa", ".ENV", "SECRETS/x.txt",
                          "terraform.tfstate", ".htpasswd", ".ssh/known_hosts", ".docker/config.json",
-                         "AuthKey.p8", "cofre.kdbx"),
+                         "AuthKey.p8", "cofre.kdbx", ".env.example", "templates/.env.example"),
             "infraestrutura": ("docker-compose.override.yml", "docker-compose.prod.yml", "compose.override.yaml",
                                "api.dockerfile", "dev.Dockerfile", "api.Dockerfile", "Dockerfile-dev",
                                "Dockerfile.dev", "main.tf.json", "Infra/main.TF", "charts/app/values.yaml",
-                               "kustomization.yaml", "terraform.tfstate"),
-            "controles": ("Jenkinsfile", ".circleci/config.yml", "azure-pipelines.yml",
+                               "kustomization.yaml", "terraform.tfstate", "docker-compose.yml.dist"),
+            "controles": ("Jenkinsfile", ".gitlab-ci.yaml", ".circleci/config.yml", "azure-pipelines.yml",
                           ".github/actions/x/action.yml", ".claude/settings.json", ".codex/config.toml",
                           ".mcp.json", "clientes/codex/hooks.json", "agents/templates/projeto/.gitleaks.toml",
                           "manutencao/mesclar-hooks.py", "manutencao/filtrar-hooks.py", ".pre-commit-config.yaml",
@@ -320,7 +320,8 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
                 self.assertEqual(resultado["revisores_minimos"], [])
 
     def test_codigo_comum_com_token_parecido_nao_e_segredo(self):
-        for caminho in ("src/secrets_manager.py", "docs/segredos.md", "agents/scripts/guarda-segredos.sh"):
+        for caminho in ("src/secrets_manager.py", "docs/segredos.md", "agents/scripts/guarda-segredos.sh",
+                        "src/.environment.ts"):
             with self.subTest(caminho):
                 self.assertNotIn("segredos", MODULO.classificar([caminho], "leve", [])["areas"])
 
