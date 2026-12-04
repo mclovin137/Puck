@@ -35,6 +35,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** prova local do passo novo com `bash -e` e CPython do `uv`; não rodou no runner do GitHub de um projeto consumidor.
 - **Recuperação:** reverter o PR.
 
+## Incluído nesta branch — v1.9.0 · `-I` no test-review Python e no pip-audit
+
+- **Mudou:** o `test-review.sh` da stack Python cria o venv com `python3 -I -m venv` e instala com `"$venv/bin/python" -I -m pip install`; a auditoria de dependências instala o `pip-audit` num venv em `$RUNNER_TEMP` (`python3 -I -m venv`, depois `-I -m pip install`) e o executa de lá, porque com `-I` o pip do `python3` do sistema perde o recurso de instalar no user site (parecer r1 do Neo no #117). Com `-I`, um `pip/` ou `venv.py` plantado na raiz do projeto não é importado no lugar do módulo. Testes: contrato de texto dos dois arquivos, `test-review.sh` com um `python3` falso no `PATH` (sem rede) e conferência de que o job `auditoria` só lê e não usa segredo. Pendência do Neo r1 do #115.
+- **Limites:** não rodou no runner de um projeto consumidor. O `pip-audit` segue fixado só por versão, sem hash.
+- **Recuperação:** reverter o PR.
+
 ## Incluído nesta branch — v1.9.0 · pendências da revisão r2 da fatia B2
 
 - **Mudou:** o venv do passo `Métricas de qualidade (informativo)` no `ci.yml` do template passa a ser criado com `python3 -I -m venv`, como já acontecia na `ci-rapida.yml`. Ganha teste, sem rede, o caso em que o PR altera `requisitos-metricas.txt`: um `python3` falso no `PATH` prova que o passo cria o venv isolado e reprova quando a criação falha.

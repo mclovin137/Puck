@@ -555,6 +555,30 @@ class ContratoCiDaStackTests(unittest.TestCase):
         self.assertNotIn("--cov=.", texto)
         self.assertIn("--cov-fail-under=\"${COBERTURA_MIN:-70}\"", texto)
 
+    def test_python_test_review_isola_o_interpretador(self):
+        texto = (STACKS / "python/test-review.sh").read_text(encoding="utf-8")
+        self.assertIn('python3 -I -m venv "$venv"', texto)
+        self.assertIn('"$venv/bin/python" -I -m pip install', texto)
+        self.assertNotRegex(texto, r"python3? -m ")
+
+    def test_python_test_review_cria_venv_isolado_e_falha_propaga(self):
+        """Um python3 falso no PATH registra os argumentos e sai 1: nada é baixado da rede."""
+        with tempfile.TemporaryDirectory() as tmp:
+            projeto = Path(tmp) / "app"
+            projeto.mkdir()
+            (projeto / "requirements-dev.txt").write_text("x==1 --hash=sha256:" + "0" * 64 + "\n")
+            falsos = Path(tmp) / "bin-falso"
+            falsos.mkdir()
+            falso = falsos / "python3"
+            falso.write_text('#!/bin/sh\necho "PYTHON3-FALSO $*"\nexit 1\n')
+            falso.chmod(0o755)
+            env = dict(os.environ, RUNNER_TEMP=tmp, PATH=f"{falsos}{os.pathsep}{os.environ.get('PATH', '')}")
+            r = subprocess.run(["bash", str(STACKS / "python/test-review.sh")], cwd=projeto, env=env,
+                               capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"PYTHON3-FALSO -I -m venv \S+/venv-testes\.\w+")
+        self.assertNotIn("pytest", r.stdout)
+
     def test_esqueleto_node_roda_npm_test(self):
         exigir_ou_pular(self, _node_indisponivel())
         with tempfile.TemporaryDirectory() as tmp:
