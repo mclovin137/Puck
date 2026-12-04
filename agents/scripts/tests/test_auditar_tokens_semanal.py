@@ -47,8 +47,11 @@ class AuditarTokensSemanalTests(unittest.TestCase):
     def test_qualidade_por_skill_sanitiza_contagens_e_mantem_compatibilidade_antiga(self):
         legacy = routine.validate_collector(aggregate(), 7)
         self.assertNotIn("qualidade_sessoes_associadas", legacy["por_skill"][0])
+        legacy_report = routine.report_markdown("2026-11-09", "2026-W46", {"ultimas_7_dias": legacy}, [])
+        self.assertIn("| codex | tdd-workflow | 2 | 1 | n/d | n/d | n/d | n/d | n/d | n/d |", legacy_report)
 
         data = aggregate()
+        data["por_skill"][0]["sessoes_associadas"] = 6
         data["por_skill"][0]["qualidade_sessoes_associadas"] = {
             "amostras": 3, "aceito": 1, "retrabalho": 1, "bloqueado": 1,
             "sessoes_com_resultado": 2, "sessoes_sem_resultado": 4,
@@ -60,8 +63,36 @@ class AuditarTokensSemanalTests(unittest.TestCase):
             "amostras": 0, "aceito": None, "retrabalho": None, "bloqueado": None,
             "sessoes_com_resultado": 0, "sessoes_sem_resultado": 1,
         }
+        data["por_skill"][0]["sessoes_associadas"] = 1
         self.assertIsNone(routine.validate_collector(data, 7)["por_skill"][0]["qualidade_sessoes_associadas"]["aceito"])
         data["por_skill"][0]["qualidade_sessoes_associadas"]["aceito"] = "prompt privado"
+        with self.assertRaises(routine.RoutineError):
+            routine.validate_collector(data, 7)
+
+        data = aggregate()
+        data["por_skill"][0]["qualidade_sessoes_associadas"] = {
+            "amostras": 1, "aceito": 1, "retrabalho": 0, "bloqueado": 0,
+            "sessoes_com_resultado": 0, "sessoes_sem_resultado": 1,
+        }
+        with self.assertRaises(routine.RoutineError):
+            routine.validate_collector(data, 7)
+
+        for invalid in (True, -1, "prompt"):
+            data = aggregate()
+            data["por_skill"][0]["qualidade_sessoes_associadas"] = {
+                "amostras": invalid, "aceito": 1, "retrabalho": 1, "bloqueado": 1,
+                "sessoes_com_resultado": 2, "sessoes_sem_resultado": 4,
+            }
+            data["por_skill"][0]["sessoes_associadas"] = 6
+            with self.assertRaises(routine.RoutineError):
+                routine.validate_collector(data, 7)
+
+        data = aggregate()
+        data["por_skill"][0]["sessoes_associadas"] = 6
+        data["por_skill"][0]["qualidade_sessoes_associadas"] = {
+            "amostras": 3, "aceito": 1, "retrabalho": 1, "bloqueado": 1,
+            "sessoes_com_resultado": 2, "sessoes_sem_resultado": 3,
+        }
         with self.assertRaises(routine.RoutineError):
             routine.validate_collector(data, 7)
 

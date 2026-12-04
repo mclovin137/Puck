@@ -948,11 +948,14 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
                         for row in db.execute("SELECT client,session_id,task_id,result,agent,tests_passed,tests_failed,review FROM quality_events WHERE timestamp>=?", (cutoff,))]
     quality_by_agent: dict[tuple[str, str], list[dict[str, Any]]] = {}
     quality_by_task: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    quality_by_session: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in quality_rows:
         agent = canonical_name(row.get("agent")) or "desconhecido"
         category = "identificada" if safe_id(row.get("task_id")) else "desconhecida"
         quality_by_agent.setdefault((row["client"], agent), []).append(row)
         quality_by_task.setdefault((row["client"], category), []).append(row)
+        if row.get("session_id"):
+            quality_by_session.setdefault((row["client"], row["session_id"]), []).append(row)
     for key in set(agents) | set(quality_by_agent):
         client, agent = key
         rows = agents.get(key, [])
@@ -995,11 +998,21 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
     for (client, skill), rows in skill_groups.items():
         sessions = {row["session_id"] for row in rows if row.get("session_id")}
         associated = [row for row in client_usage.get(client, []) if row.get("session_id") in sessions]
+        qrows = [q for session in sessions for q in quality_by_session.get((client, session), [])]
+        samples = len(qrows)
+        result_counts = {name: sum(q["result"] == name for q in qrows) for name in ("aceito", "retrabalho", "bloqueado")}
+        sessions_with_result = sum(bool(quality_by_session.get((client, session))) for session in sessions)
         message_ids = {row["message_id"] for row in rows if row.get("message_id")}
         invoking = [row for row in client_usage.get(client, []) if row.get("event_id") in message_ids]
         report["por_skill"].append({"cliente": client, "skill": skill, "invocacoes": len(rows),
             "respostas_da_invocacao": len(invoking), "tokens_respostas_da_invocacao": token_summary(invoking),
             "sessoes_associadas": len(sessions), "tokens_sessoes_associadas": token_summary(associated),
+            "qualidade_sessoes_associadas": {"amostras": samples,
+                "aceito": result_counts["aceito"] if samples else None,
+                "retrabalho": result_counts["retrabalho"] if samples else None,
+                "bloqueado": result_counts["bloqueado"] if samples else None,
+                "sessoes_com_resultado": sessions_with_result,
+                "sessoes_sem_resultado": len(sessions) - sessions_with_result},
             "tokens_aditivos": False, "proveniencia": sorted({row["provenance"] for row in rows}),
             "confianca": sorted({row["confidence"] for row in rows}),
             "metodo": "tokens da resposta que invocou a skill (message.id da ferramenta Skill) e agregado da sessão; atribuição à skill é contextual"})
