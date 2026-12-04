@@ -1,0 +1,26 @@
+# Domínios liberados na saída (tcp 443) do sandbox da sessão orquestradora.
+# Um hostname por linha, em minúsculas; "#" comenta. Sem curinga, IP ou CIDR.
+# Esta lista é copiada para /etc/sandbox/ na imagem: mudar exige rebuild (ação do dono).
+
+# Claude Code
+api.anthropic.com
+claude.ai
+console.anthropic.com
+statsig.anthropic.com
+
+# Codex
+api.openai.com
+auth.openai.com
+chatgpt.com
+
+# GitHub
+github.com
+api.github.com
+codeload.github.com
+objects.githubusercontent.com
+uploads.github.com
+
+# Registros de pacotes
+registry.npmjs.org
+pypi.org
+files.pythonhosted.org
