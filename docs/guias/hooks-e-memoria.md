@@ -4,6 +4,8 @@ Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras n
 
 ## Hooks
 
+Em árvores grandes sob `/mnt/c`, a composição pode exceder o prazo de 9 s; prefira o sistema de arquivos do WSL. O aviso de prazo esgotado não aprova o perfil. [Medição e limites](../../agents/hooks/README.md#prazo-da-composição-em-árvores-grandes).
+
 | Hook | Eventos | Claude | Codex | O que faz |
 |---|---|---|---|---|
 | ai-memory | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreCompact, Stop, SessionEnd (+ SubagentStart/Stop no Claude) | ✅ binário fixado em `3.1.0` | ✅ binário fixado em `3.1.0` | Captura observações sanitizadas e entrega o handoff pendente ao iniciar |
