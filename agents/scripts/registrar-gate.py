@@ -509,6 +509,8 @@ def registrar(args):
                 print(falta)
                 codigo = 3
         fluxo.gravar(pasta, atual)
+        fluxo.emitir(principal, atual, "gate", etapa=dona, gate=gate, head=head,
+                     gate_resultado=fluxo.resultado_do_gate(registro), papel=registro["revisor"])
     print(f"{gate}: " + {0: "ok", 1: "reprovado", 3: "pendente"}[codigo])
     if atual["status"] == "needs_decision":
         print(f"needs_decision: o dono decide com `fluxo.py decidir --task {args.task}`")
