@@ -235,5 +235,71 @@ class ClassificadorTest(unittest.TestCase):
         self.assertIn("produtores-consumidores", dados["checks_minimos"])
 
 
+class MatrizRevisoresTest(unittest.TestCase):  # INC-03
+    def revisores(self, caminhos, nivel="leve", politica=()):
+        return MODULO.classificar(list(caminhos), nivel, list(politica))["revisores_minimos"]
+
+    def test_leve_sem_superficie_sensivel_nao_exige_revisor(self):
+        self.assertEqual(self.revisores(["README.md"]), [])
+        self.assertEqual(self.revisores(["src/app.py"]), [])
+
+    def test_area_sensivel_exige_neo(self):
+        for caminho in ("src/auth/login.py", ".github/workflows/ci.yml", "agents/hooks/x.py",
+                        "package-lock.json", "requirements.txt", ".env", "config/secrets/db.yml",
+                        "Dockerfile", "infra/main.tf"):
+            with self.subTest(caminho):
+                self.assertIn("neo", self.revisores([caminho]))
+
+    def test_critica_exige_patrick_jane_tambem_quando_o_agente_eleva(self):
+        self.assertEqual(self.revisores(["db/migrations/001.sql"]), ["patrick-jane"])
+        self.assertEqual(self.revisores(["README.md"], "critica"), ["patrick-jane"])
+        self.assertEqual(self.revisores(["src/auth/login.py"]), ["neo", "patrick-jane"])
+
+    def test_contratos_exigem_yoda(self):
+        self.assertEqual(self.revisores(["contratos/v2/evento.json"]), ["patrick-jane", "yoda"])
+
+    def test_normal_sem_area_sensivel_fica_sem_revisor_nomeado(self):
+        resultado = MODULO.classificar(["agents/skills/x/SKILL.md"], "leve", [])
+        self.assertEqual(resultado["nivel_efetivo"], "normal")
+        self.assertEqual(resultado["revisores_minimos"], [])
+        self.assertIn("revisao-independente", resultado["checks_minimos"])
+
+    def test_politica_com_check_de_seguranca_exige_neo(self):
+        politica = [{"padrao": "pagamentos/**", "nivel": "normal", "area": "financeiro",
+                     "checks": ["seguranca"]}]
+        self.assertEqual(self.revisores(["pagamentos/cobranca.py"], politica=politica), ["neo"])
+
+    def test_politica_nao_remove_revisor(self):
+        politica = [{"padrao": "**", "nivel": "leve", "area": "qualquer", "checks": ["x"]}]
+        self.assertEqual(self.revisores(["src/auth/login.py"], politica=politica), ["neo", "patrick-jane"])
+
+    def test_segredos_e_infraestrutura_sao_criticos(self):
+        for caminho, area in ((".env", "segredos"), (".env.local", "segredos"), ("certs/servidor.pem", "segredos"),
+                              ("chaves/deploy.key", "segredos"), ("segredos/token.txt", "segredos"),
+                              ("Dockerfile", "infraestrutura"), ("docker-compose.yml", "infraestrutura"),
+                              ("compose.yaml", "infraestrutura"), ("infra/rede.tf", "infraestrutura"),
+                              ("k8s/deploy.yaml", "infraestrutura"), ("charts/helm/values.yaml", "infraestrutura"),
+                              (".devcontainer/devcontainer.json", "infraestrutura")):
+            with self.subTest(caminho):
+                resultado = MODULO.classificar([caminho], "leve", [])
+                self.assertEqual(resultado["nivel_efetivo"], "critica")
+                self.assertIn(area, resultado["areas"])
+                self.assertIn("seguranca", resultado["checks_minimos"])
+
+    def test_tabela_do_rules_em_paridade_com_a_matriz(self):
+        texto = (SCRIPT.parents[1] / "rules.md").read_text(encoding="utf-8")
+        inicio = texto.index("<!-- matriz-revisores:inicio -->")
+        fim = texto.index("<!-- matriz-revisores:fim -->")
+        linhas = [l for l in texto[inicio:fim].splitlines() if l.startswith("| `")]
+        tabela = {}
+        for linha in linhas:
+            gatilho, revisor = [c.strip().strip("`") for c in linha.strip("|").split("|")[:2]]
+            tabela[gatilho] = revisor
+        esperado = {f"area:{a}": r for a, r in MODULO.REVISORES_POR_AREA.items()}
+        esperado.update({f"check:{c}": r for c, r in MODULO.REVISORES_POR_CHECK.items()})
+        esperado["nivel:critica"] = MODULO.REVISOR_CRITICA
+        self.assertEqual(tabela, esperado)
+
+
 if __name__ == "__main__":
     unittest.main()
