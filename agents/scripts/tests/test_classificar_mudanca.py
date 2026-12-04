@@ -251,7 +251,6 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
                 self.assertIn("neo", self.revisores([caminho]))
 
     def test_critica_exige_patrick_jane_tambem_quando_o_agente_eleva(self):
-        self.assertEqual(self.revisores(["db/migrations/001.sql"]), ["patrick-jane"])
         self.assertEqual(self.revisores(["README.md"], "critica"), ["patrick-jane"])
         self.assertEqual(self.revisores(["src/auth/login.py"]), ["neo", "patrick-jane"])
 
@@ -286,14 +285,69 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
                 self.assertIn(area, resultado["areas"])
                 self.assertIn("seguranca", resultado["checks_minimos"])
 
+    def test_variantes_dos_pareceres_sao_criticas_com_neo(self):  # Neo N1, Patrick Jane B1/A1/A2
+        casos = {
+            "segredos": (".envrc", "prod.env", "config/secrets.yaml", "client-secret.json", "kubeconfig",
+                         ".kube/config", ".git-credentials", "id_ecdsa", ".ENV", "SECRETS/x.txt",
+                         "terraform.tfstate"),
+            "infraestrutura": ("docker-compose.override.yml", "docker-compose.prod.yml", "compose.override.yaml",
+                               "api.dockerfile", "dev.Dockerfile", "api.Dockerfile", "Dockerfile-dev",
+                               "Dockerfile.dev", "main.tf.json", "Infra/main.TF", "charts/app/values.yaml",
+                               "kustomization.yaml", "terraform.tfstate"),
+            "controles": ("Jenkinsfile", ".circleci/config.yml", "azure-pipelines.yml",
+                          ".github/actions/x/action.yml", ".claude/settings.json", ".codex/config.toml",
+                          ".mcp.json"),
+        }
+        for area, caminhos in casos.items():
+            for caminho in caminhos:
+                with self.subTest(caminho):
+                    resultado = MODULO.classificar([caminho], "leve", [])
+                    self.assertEqual(resultado["nivel_efetivo"], "critica")
+                    self.assertIn(area, resultado["areas"])
+                    self.assertIn("neo", resultado["revisores_minimos"])
+
+    def test_migracao_exige_neo(self):  # Neo N2
+        self.assertEqual(self.revisores(["db/migrations/001.sql"]), ["neo", "patrick-jane"])
+
+    def test_documentacao_em_pasta_de_infra_nao_e_infraestrutura(self):  # Neo N5, Patrick Jane A5
+        for caminho in ("infra/README.md", "docs/infra/rede.md", "k8s/notas.txt"):
+            with self.subTest(caminho):
+                resultado = MODULO.classificar([caminho], "leve", [])
+                self.assertNotIn("infraestrutura", resultado["areas"])
+                self.assertEqual(resultado["revisores_minimos"], [])
+
+    def test_codigo_comum_com_token_parecido_nao_e_segredo(self):
+        for caminho in ("src/secrets_manager.py", "docs/segredos.md", "agents/scripts/guarda-segredos.sh"):
+            with self.subTest(caminho):
+                self.assertNotIn("segredos", MODULO.classificar([caminho], "leve", [])["areas"])
+
+    def test_diff_misto_soma_revisores(self):  # Patrick Jane A2
+        self.assertEqual(self.revisores(["README.md", "contratos/a.json", ".env"]),
+                         ["neo", "patrick-jane", "yoda"])
+
+    def test_politica_com_area_da_matriz_exige_o_revisor(self):  # Patrick Jane A4
+        politica = [{"padrao": "cofre/**", "nivel": "normal", "area": "segredos", "checks": ["x"]}]
+        self.assertEqual(self.revisores(["cofre/a.py"], politica=politica), ["neo"])
+
+    def test_nivel_do_fluxo_sobe_com_os_pisos_novos(self):  # Patrick Jane A6
+        spec = importlib.util.spec_from_file_location("fluxo_inc03", SCRIPT.parent / "fluxo.py")
+        fluxo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fluxo)
+        for caminho in (".env.local", "Dockerfile", ".circleci/config.yml"):
+            with self.subTest(caminho):
+                self.assertEqual(fluxo.nivel_de([caminho], "leve", []), "critica")
+        self.assertEqual(fluxo.nivel_de(["README.md"], "leve", []), "leve")
+
     def test_tabela_do_rules_em_paridade_com_a_matriz(self):
         texto = (SCRIPT.parents[1] / "rules.md").read_text(encoding="utf-8")
         inicio = texto.index("<!-- matriz-revisores:inicio -->")
         fim = texto.index("<!-- matriz-revisores:fim -->")
-        linhas = [l for l in texto[inicio:fim].splitlines() if l.startswith("| `")]
+        linhas = [l for l in texto[inicio:fim].splitlines() if l.startswith("|")][2:]  # sem cabeçalho
         tabela = {}
-        for linha in linhas:
+        for linha in linhas:  # Patrick Jane A3: linha fora do formato ou repetida reprova
+            self.assertRegex(linha, r"^\| `[a-z:-]+` \| `[a-z-]+` \|$")
             gatilho, revisor = [c.strip().strip("`") for c in linha.strip("|").split("|")[:2]]
+            self.assertNotIn(gatilho, tabela)
             tabela[gatilho] = revisor
         esperado = {f"area:{a}": r for a, r in MODULO.REVISORES_POR_AREA.items()}
         esperado.update({f"check:{c}": r for c, r in MODULO.REVISORES_POR_CHECK.items()})

@@ -36,13 +36,14 @@ O usuário define a política; o Oráculo classifica a intenção antes de imple
 
 O script [classificar-mudanca.py](scripts/classificar-mudanca.py) calcula pisos por caminhos e combina com o nível proposto pelo agente. O resultado é o maior rigor. Revisor confere o enquadramento quando acionado. O script é apoio: só passa a selecionar checks de uma CI consumidora quando integrado nela.
 
-**Matriz de revisores mínimos (INC-03).** A saída `revisores_minimos` junta um revisor por gatilho abaixo. É piso, não teto: a política aditiva só acrescenta, o Oráculo pode convocar mais e nenhum revisor exigido por outra regra (inclusive o Neo da exceção de segurança) é dispensado. Segredos (`.env*`, chaves, pastas `secrets/`) e infraestrutura (Dockerfile, compose, Terraform, Kubernetes, Helm, `.devcontainer`) têm piso crítica. Reduzir revisões ou fixar limiar de custo por nível exige baseline de custo e regressão, que ainda não existe.
+**Matriz de revisores mínimos (INC-03).** A saída `revisores_minimos` junta um revisor por gatilho abaixo. É piso, não teto: a política aditiva só acrescenta, o Oráculo pode convocar mais e nenhum revisor exigido por outra regra (inclusive o Neo da exceção de segurança) é dispensado. Por enquanto a lista é informativa: o fluxo só impõe `revisores_criticos` em nível crítica, e o Oráculo confere a lista ao convocar a revisão. Segredos (`.env*`, `*.env`, chaves, kubeconfig, tfstate, arquivos de dados `secret*`/`credential*`, pastas `secrets/` e `.kube/`), infraestrutura (qualquer Dockerfile/Containerfile, compose e variantes, Terraform, Kubernetes, Helm, charts, `.devcontainer`; documentação nessas pastas não conta) e controles (CI de qualquer provedor, tudo sob `.github/`, configuração de agentes `.claude`/`.codex`/`.mcp.json`) têm piso crítica. Reduzir revisões ou fixar limiar de custo por nível exige baseline de custo e regressão, que ainda não existe.
 
 <!-- matriz-revisores:inicio -->
 | Gatilho | Revisor |
 | --- | --- |
 | `area:autorizacao` | `neo` |
 | `area:controles` | `neo` |
+| `area:dados` | `neo` |
 | `area:dependencias` | `neo` |
 | `area:infraestrutura` | `neo` |
 | `area:segredos` | `neo` |

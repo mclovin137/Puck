@@ -5,24 +5,34 @@ import argparse
 import fnmatch
 import json
 from pathlib import Path, PurePosixPath
+import re
 import subprocess
 import sys
 
 
 NIVEIS = {"leve": 0, "normal": 1, "critica": 2}
-# INC-03: revisores mínimos obrigatórios (piso, nunca teto). Paridade com a tabela de agents/rules.md
-# coberta por teste. Reduzir revisores exige baseline de custo e regressão, fora deste script.
-REVISORES_POR_AREA = {"autorizacao": "neo", "controles": "neo", "dependencias": "neo",
+# INC-03: revisores mínimos (piso, nunca teto) calculados por matriz. Paridade com a tabela de
+# agents/rules.md coberta por teste. Informativo: nenhum gate aplica a lista ainda (só revisores_criticos
+# em crítica). Reduzir revisores exige baseline de custo e regressão, fora deste script.
+REVISORES_POR_AREA = {"autorizacao": "neo", "controles": "neo", "dados": "neo", "dependencias": "neo",
                       "infraestrutura": "neo", "segredos": "neo", "contratos": "yoda"}
 REVISORES_POR_CHECK = {"seguranca": "neo"}
 REVISOR_CRITICA = "patrick-jane"
-NOMES_SEGREDO = {".npmrc", ".pypirc", ".netrc", "id_rsa", "id_ed25519", "credentials", "credentials.json"}
-SUFIXOS_SEGREDO = (".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
-PASTAS_SEGREDO = {"secrets", "segredos", ".secrets"}
-NOMES_INFRA = {"dockerfile", "containerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml",
-               "compose.yaml", "vagrantfile"}
-SUFIXOS_INFRA = (".tf", ".tfvars", ".hcl")
-PASTAS_INFRA = {"infra", "infraestrutura", "terraform", "k8s", "kubernetes", "helm", ".devcontainer", "ansible"}
+NOMES_SEGREDO = {".npmrc", ".pypirc", ".netrc", ".git-credentials", ".pgpass", "kubeconfig", "id_rsa", "id_dsa",
+                 "id_ecdsa", "id_ed25519", "credentials", "credentials.json"}
+SUFIXOS_SEGREDO = (".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".env", ".tfstate", ".tfstate.backup")
+PASTAS_SEGREDO = {"secrets", "segredos", ".secrets", ".kube"}
+# Arquivo de dados cujo nome tem o token secret(s)/segredo(s)/credential(s): secrets.yaml, client-secret.json.
+NOME_SEGREDO = re.compile(r"(?:^|[._-])(?:secrets?|segredos?|credentials?)(?:[._-][^/]*)?"
+                          r"\.(?:ya?ml|json|toml|ini|cfg|conf|properties|txt|env)\Z")
+NOMES_INFRA = {"vagrantfile", "kustomization.yaml", "kustomization.yml", "chart.yaml", "helmfile.yaml"}
+SUFIXOS_INFRA = (".tf", ".tf.json", ".tfvars", ".tfvars.json", ".hcl", ".tfstate", ".tfstate.backup")
+COMPOSE = re.compile(r"(?:docker-)?compose(?:[._-][^/]*)?\.ya?ml\Z")
+PASTAS_INFRA = {"infra", "infraestrutura", "terraform", "k8s", "kubernetes", "helm", "charts", ".devcontainer",
+                "ansible"}
+DOCUMENTOS = (".md", ".rst", ".txt")
+NOMES_CI = {".gitlab-ci.yml", "jenkinsfile", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml",
+            ".drone.yml", "cloudbuild.yaml"}
 
 
 class ErroClassificacao(ValueError):
@@ -109,19 +119,24 @@ def regras_padrao(caminho):
     partes = set(PurePosixPath(caminho.lower()).parts)
     baixo = caminho.lower()
     regras = []
-    if (nome in {"rules.md", "classificar-mudanca.py", ".gitlab-ci.yml"}
-            or baixo.startswith(".github/workflows/")
+    config_agente = (nome == ".mcp.json"
+                     or (partes & {".claude", "claude"} and nome.startswith("settings") and nome.endswith(".json"))
+                     or (partes & {".codex", "codex"} and nome.endswith(".toml")))
+    if (nome in {"rules.md", "classificar-mudanca.py"} or nome in NOMES_CI
+            or baixo.startswith(".github/") or ".circleci" in partes
+            or config_agente
             or "hooks" in partes
             or PurePosixPath(baixo).parts[-2:] == (".puck", "gates.json")
             or ("classifica" in nome and nome.endswith(".json"))):
         regras.append(("critica", "controles", {"revisao-politica", "seguranca"}))
     if partes & {"auth", "authentication", "authorization", "autenticacao", "autorizacao"}:
         regras.append(("critica", "autorizacao", {"seguranca", "integracao-afetada"}))
-    if (nome == ".env" or nome.startswith(".env.") or nome in NOMES_SEGREDO
-            or nome.endswith(SUFIXOS_SEGREDO) or partes & PASTAS_SEGREDO):
+    if (nome.startswith(".env") or nome in NOMES_SEGREDO or nome.endswith(SUFIXOS_SEGREDO)
+            or NOME_SEGREDO.search(nome) or partes & PASTAS_SEGREDO):
         regras.append(("critica", "segredos", {"seguranca", "segredos"}))
-    if (nome in NOMES_INFRA or nome.startswith("dockerfile.") or nome.endswith(SUFIXOS_INFRA)
-            or partes & PASTAS_INFRA):
+    # Documentação dentro de pasta de infraestrutura não muda a infraestrutura; nome de arquivo sim.
+    if ("dockerfile" in nome or "containerfile" in nome or nome in NOMES_INFRA or COMPOSE.match(nome)
+            or nome.endswith(SUFIXOS_INFRA) or (partes & PASTAS_INFRA and not nome.endswith(DOCUMENTOS))):
         regras.append(("critica", "infraestrutura", {"seguranca", "infraestrutura"}))
     if partes & {"migration", "migrations", "migracoes"}:
         regras.append(("critica", "dados", {"migracao-recuperacao", "integracao-afetada"}))
