@@ -244,6 +244,8 @@ class VerificarVisualTest(unittest.TestCase):
     def test_url_com_barras_nao_esconde_violacao_em_scss(self):
         self.escrever("web/a.scss", ".a { background: url( //cdn/x.png); color: #f00; }\n")
         self.assertViolacao(self.rodar(), "web/a.scss:1:")
+
+    def test_barras_coladas_a_valor_comentam_em_scss(self):
         self.escrever("web/a.scss", ".a { margin: 10px// #f00\n}\n")
         self.assertEqual(self.rodar().returncode, 0)
 
