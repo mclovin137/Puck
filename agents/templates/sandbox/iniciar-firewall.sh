@@ -3,7 +3,9 @@
 # Política DROP em INPUT/OUTPUT/FORWARD (IPv4 e IPv6); libera loopback, conexões estabelecidas,
 # DNS só para os resolvedores de /etc/resolv.conf e tcp 443 para os IPv4 dos domínios da allowlist
 # fixa da imagem. Zera só a tabela filter e o ipset próprio; a tabela nat fica (DNS embutido do Docker).
-# Idempotente: pode rodar de novo para atualizar os IPs resolvidos. Termina com autoverificação.
+# Falha fechada: as políticas DROP entram antes de ler a lista e resolver DNS; se o script parar no
+# meio, a rede fica fechada (só loopback e DNS). Idempotente: pode rodar de novo para atualizar os IPs
+# resolvidos. Termina com autoverificação.
 set -euo pipefail
 
 LISTA=/etc/sandbox/dominios-permitidos.txt
@@ -23,19 +25,11 @@ avisar() {
 
 [[ $EUID -eq 0 ]] || falhar "precisa rodar como root (sudo /usr/local/bin/iniciar-firewall.sh)"
 [[ $# -eq 0 ]] || falhar "não aceita argumentos"
-[[ -f $LISTA && ! -L $LISTA ]] || falhar "allowlist ausente ou link simbólico: $LISTA"
 
-# 1. Allowlist: descarta comentário e espaços; cada linha útil tem de ser hostname em minúsculas.
-dominios=()
-while IFS= read -r linha || [[ -n $linha ]]; do
-    linha="${linha%%#*}"
-    linha="${linha#"${linha%%[![:space:]]*}"}"
-    linha="${linha%"${linha##*[![:space:]]}"}"
-    [[ -z $linha ]] && continue
-    [[ ${#linha} -le 253 && $linha =~ $RE_HOST ]] || falhar "linha inválida na allowlist: $linha"
-    dominios+=("$linha")
-done < "$LISTA"
-[[ ${#dominios[@]} -gt 0 ]] || falhar "allowlist vazia"
+# 1. Fecha a saída IPv4 antes de qualquer leitura ou resolução (falha fechada).
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -P OUTPUT DROP
 
 # 2. Resolvedores DNS do contêiner.
 resolvedores4=()
@@ -50,28 +44,7 @@ while read -r chave valor _; do
 done < /etc/resolv.conf
 [[ ${#resolvedores4[@]} -gt 0 || ${#resolvedores6[@]} -gt 0 ]] || falhar "nenhum resolvedor em /etc/resolv.conf"
 
-# 3. Resolve os domínios (registros A) antes de trocar as regras; preenche um conjunto novo e troca.
-ipset create "$CONJUNTO" hash:net -exist
-ipset destroy "$NOVO" 2>/dev/null || true
-ipset create "$NOVO" hash:net
-for dominio in "${dominios[@]}"; do
-    ips=$(dig +short +time=3 +tries=2 A "$dominio" 2>/dev/null || true)
-    achou=0
-    while IFS= read -r ip; do
-        if [[ $ip =~ $RE_IPV4 ]]; then
-            ipset add "$NOVO" "$ip" -exist
-            achou=1
-        fi
-    done <<< "$ips"
-    [[ $achou -eq 1 ]] || avisar "sem resolução IPv4 para $dominio (ignorado)"
-done
-ipset swap "$NOVO" "$CONJUNTO"
-ipset destroy "$NOVO"
-
-# 4. IPv4: zera só a tabela filter e aplica as regras.
-iptables -P INPUT DROP
-iptables -P FORWARD DROP
-iptables -P OUTPUT DROP
+# 3. IPv4 base: zera só a tabela filter; libera loopback, estabelecidas e DNS para os resolvedores.
 iptables -F
 iptables -X
 iptables -A INPUT -i lo -j ACCEPT
@@ -82,10 +55,8 @@ for r in "${resolvedores4[@]}"; do
     iptables -A OUTPUT -d "$r" -p udp --dport 53 -j ACCEPT
     iptables -A OUTPUT -d "$r" -p tcp --dport 53 -j ACCEPT
 done
-iptables -A OUTPUT -p tcp --dport 443 -m set --match-set "$CONJUNTO" dst -j ACCEPT
-iptables -A OUTPUT -j REJECT --reject-with icmp-admin-prohibited
 
-# 5. IPv6: tudo bloqueado salvo loopback, estabelecidas e DNS. Falha só é tolerada sem IPv6 global.
+# 4. IPv6: tudo bloqueado salvo loopback, estabelecidas e DNS. Falha só é tolerada sem IPv6 global.
 # Cada comando tem "|| return 1": dentro do "if !" o set -e não vale.
 aplicar_ipv6() {
     ip6tables -P INPUT DROP || return 1
@@ -110,7 +81,42 @@ if ! aplicar_ipv6; then
     avisar "ip6tables indisponível; sem endereço IPv6 global, seguindo só com IPv4"
 fi
 
-# 6. Autoverificação: fora da lista bloqueado, GitHub liberado.
+# 5. Allowlist: descarta comentário e espaços; cada linha útil tem de ser hostname em minúsculas.
+[[ -f $LISTA && ! -L $LISTA ]] || falhar "allowlist ausente ou link simbólico: $LISTA"
+dominios=()
+while IFS= read -r linha || [[ -n $linha ]]; do
+    linha="${linha%%#*}"
+    linha="${linha#"${linha%%[![:space:]]*}"}"
+    linha="${linha%"${linha##*[![:space:]]}"}"
+    [[ -z $linha ]] && continue
+    [[ ${#linha} -le 253 && $linha =~ $RE_HOST ]] || falhar "linha inválida na allowlist: $linha"
+    dominios+=("$linha")
+done < "$LISTA"
+[[ ${#dominios[@]} -gt 0 ]] || falhar "allowlist vazia"
+
+# 6. Resolve os domínios (registros A); preenche um conjunto novo e troca.
+ipset create "$CONJUNTO" hash:net -exist
+ipset destroy "$NOVO" 2>/dev/null || true
+ipset create "$NOVO" hash:net
+for dominio in "${dominios[@]}"; do
+    ips=$(dig +short +time=3 +tries=2 A "$dominio" 2>/dev/null || true)
+    achou=0
+    while IFS= read -r ip; do
+        if [[ $ip =~ $RE_IPV4 ]]; then
+            ipset add "$NOVO" "$ip" -exist
+            achou=1
+        fi
+    done <<< "$ips"
+    [[ $achou -eq 1 ]] || avisar "sem resolução IPv4 para $dominio (ignorado)"
+done
+ipset swap "$NOVO" "$CONJUNTO"
+ipset destroy "$NOVO"
+
+# 7. IPv4: tcp 443 só para os IPs da allowlist; o resto recebe REJECT.
+iptables -A OUTPUT -p tcp --dport 443 -m set --match-set "$CONJUNTO" dst -j ACCEPT
+iptables -A OUTPUT -j REJECT --reject-with icmp-admin-prohibited
+
+# 8. Autoverificação: fora da lista bloqueado, GitHub liberado.
 if curl --silent --output /dev/null --max-time 5 https://example.com; then
     falhar "autoverificação: https://example.com deveria estar bloqueado"
 fi

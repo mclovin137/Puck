@@ -3,17 +3,23 @@
 
 Uso: python3 -I verificar-sandbox.py [pasta] [--se-existir]
 
-`pasta` (padrão `.devcontainer`) contém devcontainer.json, Dockerfile, iniciar-firewall.sh e
-dominios-permitidos.txt. Saída: 0 sem achados; 1 com achados (um por linha, `arquivo: motivo`);
-2 em erro de uso, de leitura, link simbólico ou JSON inválido (o devcontainer.json é JSON estrito,
-sem comentário). Erro prevalece sobre achados. `--se-existir`: pasta ausente sai 0 com aviso.
+`pasta` (padrão `.devcontainer`) contém devcontainer.json, Dockerfile, iniciar-firewall.sh,
+conferir-canais-host.sh e dominios-permitidos.txt. Saída: 0 sem achados; 1 com achados (um por linha,
+`arquivo: motivo`); 2 em erro de uso, de leitura, link simbólico ou JSON inválido (o devcontainer.json é
+JSON estrito, sem comentário). Erro prevalece sobre achados. `--se-existir`: pasta ausente sai 0 com aviso.
 
-Limite: conferência textual da configuração; não executa a imagem nem prova o firewall em uso.
-Somente biblioteca padrão (Python >= 3.10).
+Trabalha por allowlist onde dá: runArgs só aceita --cap-add NET_ADMIN/NET_RAW; mounts só volume com
+chaves conhecidas; os dois scripts têm SHA-256 fixado; as linhas de chown/chmod/sudoers do Dockerfile são
+as do template. Configuração alternativa (`../.devcontainer.json`, `<sub>/devcontainer.json`) reprova.
+
+Limite: conferência textual da configuração; não executa a imagem nem prova o firewall em uso. Um
+Dockerfile ofuscado (glob, variável, outro mecanismo de privilégio) pode escapar: mudanças em
+`.devcontainer/**` exigem revisão do dono antes do rebuild. Somente biblioteca padrão (Python >= 3.10).
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -24,16 +30,41 @@ from pathlib import Path
 CONFIG = "devcontainer.json"
 DOCKERFILE = "Dockerfile"
 FIREWALL = "iniciar-firewall.sh"
+CANAIS = "conferir-canais-host.sh"
 LISTA = "dominios-permitidos.txt"
 SCRIPT_FIREWALL = "/usr/local/bin/iniciar-firewall.sh"
+SCRIPT_CANAIS = "/usr/local/bin/conferir-canais-host.sh"
+POST_START = f"sudo {SCRIPT_FIREWALL} && {SCRIPT_CANAIS}"
+REMOTE_ENV_VAZIAS = ("SSH_AUTH_SOCK", "BROWSER")
+
+# Mudou um dos scripts? Revise a mudança e só então atualize o hash (sha256sum <arquivo>).
+SHA256_SCRIPTS = {
+    FIREWALL: "c3852883d0ee6803652e74117d01d6251dc875f6651b01f7a693093971cbde9f",
+    CANAIS: "ab4be8a8fba2a15c5440e2f774ad6c6c120d63d0d271b978df25f641eb1ea433",
+}
 
 CAPS_PERMITIDAS = {"NET_ADMIN", "NET_RAW"}
-FLAGS_COM_VALOR = {"--network", "--net", "--pid", "--ipc", "--uts", "--userns", "--cgroupns", "--cap-add",
-                   "--security-opt", "-v", "--volume", "--mount", "--device", "--env-file", "-e", "--env",
-                   "--volumes-from"}
-NAMESPACES_HOST = {"--pid", "--ipc", "--uts", "--userns", "--cgroupns"}
-FLAGS_PROIBIDAS = {"-v", "--volume", "--mount", "--device", "--env-file", "-e", "--env", "--volumes-from"}
+# Chave aceita em mount na forma string -> nome canônico (aliases do Docker contam como repetição).
+CHAVES_MOUNT = {"type": "type", "source": "source", "src": "source", "target": "target", "dst": "target",
+                "destination": "target", "readonly": "readonly", "ro": "readonly"}
+CHAVES_MOUNT_OBJETO = {"type", "source", "target"}
 CHAVES_WORKSPACE = {"type", "source", "target", "consistency"}
+BUILD_PROIBIDAS = ("options", "target", "cacheFrom")
+LOCAL_ENV = "${localEnv:"
+
+# Trechos exatos do Dockerfile do template que podem citar sudoers ou mudar dono/modo dos scripts.
+TRECHOS_DOCKERFILE = (
+    "RUN chown root:root /usr/local/bin/iniciar-firewall.sh /usr/local/bin/conferir-canais-host.sh "
+    "/etc/sandbox/dominios-permitidos.txt",
+    "&& chmod 0755 /usr/local/bin/iniciar-firewall.sh /usr/local/bin/conferir-canais-host.sh",
+    "&& chmod 0644 /etc/sandbox/dominios-permitidos.txt",
+    "&& printf 'dev ALL=(root) NOPASSWD: /usr/local/bin/iniciar-firewall.sh \"\"\\n' > /etc/sudoers.d/puck-firewall",
+    "&& chmod 0440 /etc/sudoers.d/puck-firewall",
+    "&& visudo -cf /etc/sudoers.d/puck-firewall",
+)
+PROTEGIDOS = ("iniciar-firewall.sh", "conferir-canais-host.sh", "/etc/sandbox")
+INSTRUCOES = {"FROM", "RUN", "CMD", "LABEL", "MAINTAINER", "EXPOSE", "ENV", "ADD", "COPY", "ENTRYPOINT",
+              "VOLUME", "USER", "WORKDIR", "ARG", "ONBUILD", "STOPSIGNAL", "HEALTHCHECK", "SHELL"}
 
 RE_VERSAO = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 RE_DIGEST = re.compile(r"\S+@sha256:[0-9a-f]{64}")
@@ -42,6 +73,10 @@ RE_PIPE_SHELL = re.compile(r"\|\s*(\S*/)?(sh|bash|dash|zsh)\b")
 RE_HOST = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", re.ASCII)
 RE_DROP4 = re.compile(r"(?m)^[^#\n]*(?<![\w6])iptables\s+-P\s+OUTPUT\s+DROP\b")
 RE_DROP6 = re.compile(r"(?m)^[^#\n]*\bip6tables\s+-P\s+OUTPUT\s+DROP\b")
+RE_DIRETIVA = re.compile(r"^\s*#\s*(syntax|escape|check)\s*=", re.IGNORECASE)
+RE_HEREDOC = re.compile(r"<<-?\s*[\"']?[A-Za-z_]")
+RE_DONO_MODO = re.compile(r"\bch(own|mod)\b|--ch(own|mod)", re.IGNORECASE)
+RE_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class ErroLeitura(Exception):
@@ -78,47 +113,27 @@ def security_opt_ruim(valor: str) -> bool:
     return "unconfined" in v or v == "no-new-privileges:false"
 
 
-def separar_args(run_args: list[str]) -> list[tuple[str, str | None]]:
-    """Normaliza `--x=y`, `--x y`, `-e y` e `-eY` em pares (flag, valor)."""
-    pares, i = [], 0
-    while i < len(run_args):
-        arg = run_args[i]
-        if arg.startswith("--") and "=" in arg:
-            nome, valor = arg.split("=", 1)
-            pares.append((nome, valor))
-        elif arg in FLAGS_COM_VALOR:
-            valor = run_args[i + 1] if i + 1 < len(run_args) else ""
-            pares.append((arg, valor))
-            i += 1
-        elif arg[:2] in ("-e", "-v") and not arg.startswith("--") and len(arg) > 2:
-            pares.append((arg[:2], arg[2:]))
-        else:
-            pares.append((arg, None))
-        i += 1
-    return pares
-
-
 def verificar_run_args(run_args, achados: list[str]) -> None:
+    """Allowlist: só `--cap-add=X` ou `--cap-add X` com X em NET_ADMIN/NET_RAW; o resto reprova."""
     if not isinstance(run_args, list) or not all(isinstance(a, str) for a in run_args):
         achados.append("runArgs deve ser lista de strings")
         return
-    for nome, valor in separar_args(run_args):
-        flag = nome.lower()
-        v = (valor or "").strip().lower()
-        if flag == "--privileged":
-            achados.append("runArgs: --privileged proibido")
-        elif flag in ("--network", "--net") and (v == "host" or v.startswith("container:")):
-            achados.append(f"runArgs: {nome}={valor} compartilha a rede de fora do contêiner")
-        elif flag in NAMESPACES_HOST and (v == "host" or v.startswith("container:")):
-            achados.append(f"runArgs: {nome}={valor} compartilha namespace de fora do contêiner")
-        elif flag == "--cap-add":
-            ruins = caps_invalidas(valor or "")
-            if ruins:
-                achados.append(f"runArgs: --cap-add fora da allowlist NET_ADMIN/NET_RAW: {', '.join(ruins)}")
-        elif flag == "--security-opt" and security_opt_ruim(valor or ""):
-            achados.append(f"runArgs: --security-opt {valor} enfraquece o isolamento")
-        elif flag in FLAGS_PROIBIDAS:
-            achados.append(f"runArgs: {nome} proibido (montagem, dispositivo ou variável do host)")
+    i = 0
+    while i < len(run_args):
+        arg = run_args[i]
+        if arg.startswith("--cap-add="):
+            valor = arg[len("--cap-add="):]
+        elif arg == "--cap-add" and i + 1 < len(run_args):
+            i += 1
+            valor = run_args[i]
+        else:
+            achados.append(f"runArgs: {arg!r} não aceito (só --cap-add NET_ADMIN/NET_RAW)")
+            i += 1
+            continue
+        ruins = caps_invalidas(valor)
+        if ruins:
+            achados.append(f"runArgs: --cap-add fora da allowlist NET_ADMIN/NET_RAW: {', '.join(ruins)}")
+        i += 1
 
 
 def pares_kv(texto: str) -> tuple[dict[str, str], list[str]]:
@@ -133,6 +148,38 @@ def pares_kv(texto: str) -> tuple[dict[str, str], list[str]]:
     return dados, repetidas
 
 
+def texto_inseguro(texto: str) -> bool:
+    """Aspas mudam a leitura CSV do Docker; controle (quebra de linha) corta o registro."""
+    return '"' in texto or "'" in texto or bool(RE_CONTROLE.search(texto))
+
+
+def mount_texto(item: str) -> tuple[dict[str, str] | None, str]:
+    """Forma string: só chaves conhecidas, sem aspas, sem repetição (aliases contam)."""
+    if texto_inseguro(item):
+        return None, "aspas ou caractere de controle"
+    dados: dict[str, str] = {}
+    for parte in item.split(","):
+        chave, _, valor = parte.partition("=")
+        canonica = CHAVES_MOUNT.get(chave.strip().lower())
+        if canonica is None:
+            return None, f"chave não aceita ({chave.strip()})"
+        if canonica in dados:
+            return None, f"chave repetida ({canonica})"
+        dados[canonica] = valor.strip()
+    return dados, ""
+
+
+def mount_objeto(item: dict) -> tuple[dict[str, str] | None, str]:
+    """Forma objeto: só type, source e target, valores string sem separador do --mount."""
+    extras = sorted(set(item) - CHAVES_MOUNT_OBJETO)
+    if extras:
+        return None, f"chave não aceita ({', '.join(map(str, extras))})"
+    for chave, valor in item.items():
+        if not isinstance(valor, str) or texto_inseguro(valor) or "," in valor or "=" in valor:
+            return None, f"valor inválido em {chave}"
+    return dict(item), ""
+
+
 def verificar_mounts(mounts, achados: list[str]) -> None:
     if not isinstance(mounts, list):
         achados.append("mounts deve ser lista")
@@ -142,14 +189,13 @@ def verificar_mounts(mounts, achados: list[str]) -> None:
             achados.append(f"mounts: socket do Docker proibido: {item}")
             continue
         if isinstance(item, str):
-            dados, repetidas = pares_kv(item)
-            if repetidas:
-                achados.append(f"mounts: chave repetida ({', '.join(repetidas)}): {item}")
-                continue
+            dados, motivo = mount_texto(item)
         elif isinstance(item, dict):
-            dados = {str(k).lower(): v for k, v in item.items()}
+            dados, motivo = mount_objeto(item)
         else:
-            achados.append(f"mounts: item inválido: {item!r}")
+            dados, motivo = None, "item inválido"
+        if dados is None:
+            achados.append(f"mounts: {motivo}: {item!r}")
             continue
         tipo = dados.get("type")
         if not isinstance(tipo, str) or tipo.strip().lower() != "volume":
@@ -159,6 +205,9 @@ def verificar_mounts(mounts, achados: list[str]) -> None:
 def verificar_workspace_mount(valor, achados: list[str]) -> None:
     if not isinstance(valor, str):
         achados.append("workspaceMount deve ser string k=v")
+        return
+    if texto_inseguro(valor):
+        achados.append("workspaceMount: aspas ou caractere de controle")
         return
     dados, repetidas = pares_kv(valor)
     if repetidas:
@@ -176,13 +225,34 @@ def verificar_workspace_mount(valor, achados: list[str]) -> None:
 
 
 def contem_texto(valor, texto: str) -> bool:
+    """Procura `texto` em qualquer string do JSON (valores e chaves, recursivo)."""
     if isinstance(valor, str):
         return texto in valor
     if isinstance(valor, list):
         return any(contem_texto(v, texto) for v in valor)
     if isinstance(valor, dict):
-        return any(contem_texto(v, texto) for v in valor.values())
+        return any(texto in str(k) or contem_texto(v, texto) for k, v in valor.items())
     return False
+
+
+def verificar_build(build, achados: list[str]) -> None:
+    if not isinstance(build, dict):
+        achados.append("build ausente: a imagem vem do Dockerfile do sandbox")
+        return
+    if build.get("dockerfile") != DOCKERFILE:
+        achados.append(f"build.dockerfile deve ser {DOCKERFILE}")
+    if build.get("context") != ".":
+        achados.append("build.context deve ser .")
+    for chave in BUILD_PROIBIDAS:
+        if chave in build:
+            achados.append(f"build.{chave} proibido (muda a construção da imagem)")
+    args = build.get("args", {})
+    if not isinstance(args, dict):
+        achados.append("build.args deve ser objeto")
+        return
+    for chave, valor in args.items():
+        if chave.endswith("_VERSION") and not (isinstance(valor, str) and RE_VERSAO.fullmatch(valor)):
+            achados.append(f"build.args.{chave} deve ser versão exata X.Y.Z, não {valor!r}")
 
 
 def verificar_config(dados) -> list[str]:
@@ -220,63 +290,69 @@ def verificar_config(dados) -> list[str]:
     for chave in ("image", "dockerComposeFile"):
         if chave in dados:
             achados.append(f"{chave} proibido: a imagem vem do Dockerfile do sandbox")
-    build = dados.get("build")
-    if not isinstance(build, dict):
-        achados.append("build ausente: a imagem vem do Dockerfile do sandbox")
-    else:
-        if build.get("dockerfile") != DOCKERFILE:
-            achados.append(f"build.dockerfile deve ser {DOCKERFILE}")
-        if build.get("context") != ".":
-            achados.append("build.context deve ser .")
-        args = build.get("args", {})
-        if not isinstance(args, dict):
-            achados.append("build.args deve ser objeto")
-        else:
-            for chave, valor in args.items():
-                if chave.endswith("_VERSION") and not (isinstance(valor, str) and RE_VERSAO.fullmatch(valor)):
-                    achados.append(f"build.args.{chave} deve ser versão exata X.Y.Z, não {valor!r}")
+    verificar_build(dados.get("build"), achados)
     if "mounts" in dados:
         verificar_mounts(dados["mounts"], achados)
     if "workspaceMount" in dados:
         verificar_workspace_mount(dados["workspaceMount"], achados)
     for chave in ("containerEnv", "remoteEnv"):
-        if chave not in dados:
-            continue
-        env = dados[chave]
-        if not isinstance(env, dict):
+        if chave in dados and not isinstance(dados[chave], dict):
             achados.append(f"{chave} deve ser objeto")
-        elif any(contem_texto(v, "${localEnv:") for v in env.values()):
-            achados.append(f"{chave}: ${{localEnv:...}} proibido (leva variável do host)")
-    if not contem_texto(dados.get("postStartCommand"), SCRIPT_FIREWALL):
-        achados.append(f"postStartCommand deve rodar {SCRIPT_FIREWALL}")
+    remote_env = dados.get("remoteEnv")
+    for nome in REMOTE_ENV_VAZIAS:
+        if not isinstance(remote_env, dict) or remote_env.get(nome) != "":
+            achados.append(f'remoteEnv.{nome} deve ser "" (canal do host)')
+    if contem_texto(dados, LOCAL_ENV):
+        achados.append("${localEnv:...} proibido em qualquer valor (leva dado do host)")
+    if dados.get("postStartCommand") != POST_START:
+        achados.append(f"postStartCommand deve ser exatamente {POST_START!r}")
     if dados.get("features") not in (None, {}):
         achados.append("features proibido (instala código fora do Dockerfile)")
     return achados
 
 
 def linhas_logicas(texto: str) -> list[str]:
-    """Junta continuações com barra invertida no fim da linha."""
-    linhas, atual = [], ""
+    """Junta continuações como o Docker: tira a barra invertida e a quebra, sem inserir espaço.
+
+    Comentário e linha vazia dentro de uma continuação são descartados, como no Docker.
+    """
+    linhas, atual, continuando = [], "", False
     for linha in texto.splitlines():
+        if continuando and (not linha.strip() or linha.lstrip().startswith("#")):
+            continue
         if linha.rstrip().endswith("\\"):
-            atual += linha.rstrip()[:-1] + " "
+            atual += linha.rstrip()[:-1]
+            continuando = True
             continue
         linhas.append(atual + linha)
-        atual = ""
+        atual, continuando = "", False
     if atual:
         linhas.append(atual)
     return linhas
 
 
+def sem_trechos_do_template(linha: str) -> str:
+    for trecho in TRECHOS_DOCKERFILE:
+        linha = linha.replace(trecho, " ")
+    return linha
+
+
 def verificar_dockerfile(texto: str) -> list[str]:
     achados: list[str] = []
     tem_from = False
+    ultimo_user: str | None = None
+    for linha in texto.splitlines():
+        if RE_DIRETIVA.match(linha):
+            achados.append(f"diretiva de parser proibida (muda a leitura do arquivo): {linha.strip()}")
     for linha in linhas_logicas(texto):
         conteudo = linha.strip()
         if not conteudo or conteudo.startswith("#"):
             continue
         partes = conteudo.split()
         instrucao = partes[0].upper()
+        if instrucao not in INSTRUCOES:
+            achados.append(f"instrução desconhecida: {conteudo}")
+            continue
         if instrucao == "FROM":
             tem_from = True
             imagem = next((p for p in partes[1:] if not p.startswith("--")), "")
@@ -284,10 +360,21 @@ def verificar_dockerfile(texto: str) -> list[str]:
                 achados.append(f"FROM sem digest @sha256 de 64 hex: {conteudo}")
         elif instrucao == "ADD" and RE_URL.search(conteudo):
             achados.append(f"ADD de URL proibido: {conteudo}")
+        elif instrucao == "USER":
+            ultimo_user = " ".join(partes[1:])
+        if instrucao in ("RUN", "COPY", "ADD") and RE_HEREDOC.search(conteudo):
+            achados.append(f"heredoc proibido: {conteudo}")
         if RE_PIPE_SHELL.search(conteudo):
             achados.append(f"pipe para shell proibido: {conteudo}")
+        resto = sem_trechos_do_template(conteudo)
+        if "sudoers" in resto.lower():
+            achados.append(f"sudoers fora da linha do template: {conteudo}")
+        if RE_DONO_MODO.search(resto) and any(p in resto for p in PROTEGIDOS):
+            achados.append(f"chown/chmod sobre script ou allowlist fora da linha do template: {conteudo}")
     if not tem_from:
         achados.append("nenhuma instrução FROM")
+    if ultimo_user != "dev":
+        achados.append(f"a última instrução USER deve ser 'USER dev' (encontrado: {ultimo_user!r})")
     return achados
 
 
@@ -305,12 +392,35 @@ def verificar_lista(texto: str) -> list[str]:
     return achados
 
 
+def hash_diverge(nome: str, texto: str) -> list[str]:
+    atual = hashlib.sha256(texto.encode("utf-8")).hexdigest()
+    if atual == SHA256_SCRIPTS[nome]:
+        return []
+    return [f"SHA-256 {atual} diverge do fixado no verificador; revise a mudança no script e, se aceita, "
+            f"atualize SHA256_SCRIPTS conscientemente"]
+
+
 def verificar_firewall(texto: str) -> list[str]:
     achados = []
     if not RE_DROP4.search(texto):
         achados.append("falta 'iptables -P OUTPUT DROP'")
     if not RE_DROP6.search(texto):
         achados.append("falta 'ip6tables -P OUTPUT DROP'")
+    return achados + hash_diverge(FIREWALL, texto)
+
+
+def verificar_canais(texto: str) -> list[str]:
+    return hash_diverge(CANAIS, texto)
+
+
+def configs_alternativas(pasta: Path) -> list[str]:
+    """O cliente oferece abrir `../.devcontainer.json` e `<pasta>/<sub>/devcontainer.json`: reprova."""
+    achados = []
+    if os.path.lexists(pasta / ".." / ".devcontainer.json"):
+        achados.append("../.devcontainer.json: configuração alternativa proibida (o cliente pode abri-la)")
+    for item in sorted(pasta.iterdir()):
+        if item.is_dir() and os.path.lexists(item / CONFIG):
+            achados.append(f"{item.name}/{CONFIG}: configuração alternativa proibida (o cliente pode abri-la)")
     return achados
 
 
@@ -319,7 +429,7 @@ def verificar_pasta(pasta: Path) -> tuple[list[str], list[str]]:
     erros: list[str] = []
     achados: list[str] = []
     textos: dict[str, str | None] = {}
-    for nome in (CONFIG, DOCKERFILE, FIREWALL, LISTA):
+    for nome in (CONFIG, DOCKERFILE, FIREWALL, CANAIS, LISTA):
         try:
             textos[nome] = ler(pasta, nome)
         except ErroLeitura as exc:
@@ -336,7 +446,8 @@ def verificar_pasta(pasta: Path) -> tuple[list[str], list[str]]:
             erros.append(f"{CONFIG}: JSON inválido (o template é JSON estrito, sem comentário): {exc}")
         else:
             achados += [f"{CONFIG}: {a}" for a in verificar_config(dados)]
-    regras = ((DOCKERFILE, verificar_dockerfile), (LISTA, verificar_lista), (FIREWALL, verificar_firewall))
+    regras = ((DOCKERFILE, verificar_dockerfile), (LISTA, verificar_lista), (FIREWALL, verificar_firewall),
+              (CANAIS, verificar_canais))
     for nome, regra in regras:
         texto = textos[nome]
         if texto is None:
@@ -344,6 +455,10 @@ def verificar_pasta(pasta: Path) -> tuple[list[str], list[str]]:
                 achados.append(f"{nome}: ausente")
             continue
         achados += [f"{nome}: {a}" for a in regra(texto)]
+    try:
+        achados += configs_alternativas(pasta)
+    except OSError as exc:
+        erros.append(f"{pasta}: listagem falhou ({exc})")
     return erros, achados
 
 

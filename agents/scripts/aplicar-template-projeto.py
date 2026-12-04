@@ -20,7 +20,8 @@ sobrescreve e confere links antes de escrever). `architecture-review.sh` continu
 
 `--com-sandbox` (opcional, RNF03): copia o devcontainer do sandbox da sessão orquestradora de
 `sandbox/` para `.devcontainer/` (devcontainer.json, Dockerfile, iniciar-firewall.sh,
-dominios-permitidos.txt e README.md) e o verificador estático para `scripts/ci/verificar-sandbox.py`.
+conferir-canais-host.sh, dominios-permitidos.txt e README.md) e o verificador estático para
+`scripts/ci/verificar-sandbox.py`.
 """
 from __future__ import annotations
 
@@ -36,7 +37,8 @@ PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 STACKS = ("python", "node", "java")
 SCRIPTS_STACK = ("code-review.sh", "test-review.sh", "security-review.sh")
-SANDBOX_DEVCONTAINER = ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "dominios-permitidos.txt", "README.md")
+SANDBOX_DEVCONTAINER = ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "conferir-canais-host.sh",
+                        "dominios-permitidos.txt", "README.md")
 
 
 def resolver_versao(informada: str | None, templates: Path) -> str:

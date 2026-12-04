@@ -23,11 +23,13 @@ RUN groupadd --gid 1000 dev \
     && mkdir -p /home/dev/.claude /home/dev/.codex \
     && chown dev:dev /home/dev/.claude /home/dev/.codex
 
-# Script e allowlist pertencem ao root: o agente não os altera; sudo só para o script, sem argumentos.
+# Scripts e allowlist pertencem ao root: o agente não os altera; sudo só para o firewall, sem argumentos.
+# As linhas de chown, chmod e sudoers abaixo são conferidas literalmente pelo verificar-sandbox.py.
 COPY iniciar-firewall.sh /usr/local/bin/iniciar-firewall.sh
+COPY conferir-canais-host.sh /usr/local/bin/conferir-canais-host.sh
 COPY dominios-permitidos.txt /etc/sandbox/dominios-permitidos.txt
-RUN chown root:root /usr/local/bin/iniciar-firewall.sh /etc/sandbox/dominios-permitidos.txt \
-    && chmod 0755 /usr/local/bin/iniciar-firewall.sh \
+RUN chown root:root /usr/local/bin/iniciar-firewall.sh /usr/local/bin/conferir-canais-host.sh /etc/sandbox/dominios-permitidos.txt \
+    && chmod 0755 /usr/local/bin/iniciar-firewall.sh /usr/local/bin/conferir-canais-host.sh \
     && chmod 0644 /etc/sandbox/dominios-permitidos.txt \
     && printf 'dev ALL=(root) NOPASSWD: /usr/local/bin/iniciar-firewall.sh ""\n' > /etc/sudoers.d/puck-firewall \
     && chmod 0440 /etc/sudoers.d/puck-firewall \

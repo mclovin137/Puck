@@ -21,6 +21,10 @@
   "containerEnv": {
     "PUCK_SANDBOX": "1"
   },
-  "postStartCommand": "sudo /usr/local/bin/iniciar-firewall.sh",
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": "",
+    "BROWSER": ""
+  },
+  "postStartCommand": "sudo /usr/local/bin/iniciar-firewall.sh && /usr/local/bin/conferir-canais-host.sh",
   "waitFor": "postStartCommand"
 }
