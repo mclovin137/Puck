@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.9.0 · links na composição (issue #106)
+
+- **Mudou:** o perfil recusa links de arquivo ou pasta que escapem da raiz sem consultar o destino externo; resolve cada componente com até 40 saltos. Ao varrer um destino interno podado, recusa links aninhados e marcas de agentes. Links internos limpos e layout pnpm continuam aceitos.
+- **Compatibilidade:** também recusa links externos legítimos, como `.env` e atalhos para a pasta-mãe; laços agora recusam. Exige árvore estável durante a conferência. O carregamento real de skills em pastas ignoradas pelos clientes permanece sem prova; a poda não é sandbox do runtime.
+- **Recuperação:** reverter o PR; nenhuma instalação automática. Prazo do hook e limites de varredura mantidos; árvores grandes em `/mnt/c` podem esgotar o prazo.
+
 ## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
 
 - **Também vai nesta versão:** o aviso de sessão longa passa a pedir handoff e mensagem de continuação; os PRs 1 e 2 da v1.8.0 (validadores de PRD, card e rastreabilidade; fluxos `descoberta` e `planejamento` com gates documentais). Descritos abaixo.

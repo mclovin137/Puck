@@ -15,6 +15,10 @@ Scripts executados pelos clientes (registrados em `clientes/*/settings.json` e `
 | `expor-composicao.py` | SessionStart (depois de `marcar-memoria.sh`) | Só em repositório Git com `.puck/` real (não link): roda sempre `~/.agents/scripts/verificar-perfil.py --composicao` (sem shell, `-I`, prazo de no máximo 9 s; raiz Git em até 3 s) e imprime uma linha de contexto: hash completo da composição com skills locais e sobrescritas, perfil recusado (só com stderr iniciado por `perfil recusado:`) com o motivo entre aspas, rotulado como dado do repositório, numa linha, só com `[A-Za-z0-9 ._/:,()-]` (o resto vira `?`) e até 300 caracteres, ou "composição indisponível (<causa>)". O `cwd` resolvido precisa estar dentro da raiz Git resolvida (`core.worktree` alheio é ignorado). Sempre sai 0, não bloqueia e não grava. `PUCK_TIMEOUT_PERFIL` só reduz o prazo; os testes trocam `HOME` |
 | `sincronizar-config.sh` | SessionEnd | Coleta metadados locais de tokens, sem exportar nem commitar |
 
+## Prazo da composição em árvores grandes
+
+O `expor-composicao.py` mantém o prazo de 9 s e os limites do validador. Na medição registrada na tarefa da issue #106 (03/12/2026, três execuções), a worktree Puck em `/mnt/c` (~150 pastas) levou cerca de 2,2 s; 19 mil pastas sintéticas em ext4, cerca de 2,0 s; em `/mnt/c`, excederam o teto de 120 s da medição. São observações daquele ambiente, anteriores à correção, não garantias de latência. Para árvores grandes, prefira o sistema de arquivos do WSL. Se o prazo esgotar, o hook informa composição indisponível e segue sem bloquear; isso não aprova o perfil. A CI usa ext4. Não foi aumentado o prazo, pois não cobriria o caso medido em `/mnt/c`.
+
 ## Orçamento do guarda-gate (B2)
 
 Cada chamada de `decidir` ou análise de payload ilegível usa um orçamento e caches próprios. Não há cache entre decisões. Expansões repetidas compartilham resoluções; um glob só entra no cache depois de terminar. A manutenção é conferida pelo caminho real e pelo repositório do script, inclusive com cwd externo.

@@ -992,6 +992,32 @@ class VerificarPerfilTest(unittest.TestCase):
         self.assertIn("link simbólico", msg)
         self.assertEqual(self.cli().returncode, 1)
 
+    def test_s1_componente_externo_antes_de_pai_nao_e_tocado(self):
+        fora = self.base / "fora-componente-pai"
+        fora.mkdir()
+        (self.raiz / ".git").mkdir()
+        (self.raiz / ".git/salto").symlink_to(fora, target_is_directory=True)
+        # Normalizar '..' antes de resolver o elo esconderia a saída da raiz.
+        (self.raiz / "elo").symlink_to(".git/salto/../inexistente")
+        with self.sem_tocar(fora) as acessos:
+            msg = self.recusa_msg(self.valido())
+        self.assertEqual(acessos, [])
+        self.assertIn("fora da raiz", msg)
+
+    def test_s1_link_interno_relativo_com_pai_e_aceito(self):
+        (self.raiz / "sub").mkdir()
+        (self.raiz / "docs").mkdir()
+        (self.raiz / "sub/link").symlink_to("../docs", target_is_directory=True)
+        self.verificar(self.valido())
+
+    def test_s1_arquivo_linkado_dentro_de_alvo_podado_e_recusado(self):
+        alvo = self.raiz / "node_modules/a"
+        alvo.mkdir(parents=True)
+        (alvo / "x").write_text("inofensivo")
+        (alvo / "atalho").symlink_to("x")
+        (self.raiz / "pkg").symlink_to("node_modules/a", target_is_directory=True)
+        self.assertIn("link simbólico", self.recusa_msg(self.valido()))
+
     def test_s1_link_para_node_modules_limpo_e_aceito(self):
         # caso 6 do Yoda
         (self.raiz / "node_modules/a/lib").mkdir(parents=True)
