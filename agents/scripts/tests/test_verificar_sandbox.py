@@ -370,6 +370,11 @@ class VerificarSandboxTest(unittest.TestCase):
             ("source=x,target=/usr/local/bin,type=volume,dst=/home/dev/.codex", "chave repetida (target)"),
             ({"source": "x", "target": "/home/dev/.codex", "type": "volume", "readonly": "true"},
              "chave não aceita (readonly)"),
+            # Regras da r1 que o alvo por allowlist passou a mascarar nos casos antigos (alvo /x).
+            ("source=x,target=/home/dev/.codex,type=volume,volume-opt=o=bind", "chave não aceita (volume-opt)"),
+            ("source=x,target=/home/dev/.codex,type=volume,src=/", "chave repetida (source)"),
+            ({"source": "x,ro", "target": "/home/dev/.codex", "type": "volume"}, "valor inválido em source"),
+            ({"source": "a=b", "target": "/home/dev/.codex", "type": "volume"}, "valor inválido em source"),
         ]
         for item, motivo in casos:
             with self.subTest(item=item):
