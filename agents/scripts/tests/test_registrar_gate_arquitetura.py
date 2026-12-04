@@ -111,7 +111,8 @@ class FronteirasTest(Arquitetura):
                         "docs/arquitetura/.oculto.md", "docs/arquitetura/x.override.md", CI, ".puck/gates.json"):
             with self.subTest(caminho=caminho):
                 self.limpar()
-                conteudo = json.dumps(self.gates) if caminho == ".puck/gates.json" else "x\n"
+                # indent=1: o conteúdo precisa diferir do gates.json da base para entrar no diff.
+                conteudo = json.dumps(self.gates, indent=1) if caminho == ".puck/gates.json" else "x\n"
                 self.mudar(self.desenho(**{caminho: conteudo}))
                 registro, _ = self.reprova("fronteiras", "desenhar", caminho)
                 self.assertEqual((registro["argv"], registro["codigo_saida"]), (None, None))
@@ -224,8 +225,8 @@ class AdrAceitoTest(Arquitetura):
         self.assertEqual(self.estado(), antes)
 
     def test_confirmado_no_terminal_aprova(self):
-        self.ate_aceitar({ADR: adr("proposta")})
-        self.mudar({ADR: adr("aceita"), ADR_2: adr("substituida", "Fila")})
+        # O ADR chega a `aceitar` já revisado com o status final: mudar depois invalida fronteiras e ci-rapida.
+        self.ate_aceitar({ADR: adr("aceita"), ADR_2: adr("substituida", "Fila")})
         codigo, saida = self.com_tty("T-1")
         self.assertEqual(codigo, 0, saida)
         self.assertIn("adr-aceito: ok", saida)
