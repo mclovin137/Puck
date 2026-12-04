@@ -174,7 +174,26 @@ class VerificarVisualTest(unittest.TestCase):
         self.assertIn("contraste", r.stdout.lower())
         self.assertEqual(self.rodar("--sem-contraste").returncode, 0)
 
+    def test_token_ausente_no_contraste_reprova(self):
+        css = (self.design / "tokens.css").read_text(encoding="utf-8")
+        self.assertIn("--cor-borda-forte:", css)
+        (self.design / "tokens.css").write_text(css.replace("--cor-borda-forte:", "--cor-borda-outra:"),
+                                                encoding="utf-8")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("contraste: tema 1 claro: token --cor-borda-forte ausente", r.stdout)
+        self.assertRegex(r.stdout, r"pares de contraste, [1-9]\d* falha\(s\)")
+        self.assertEqual(self.rodar("--sem-contraste").returncode, 0)
+
     # Erros de uso
+
+    def test_tokens_nao_utf8_sai_2_sem_traceback(self):
+        bruto = (self.design / "tokens.css").read_bytes()
+        (self.design / "tokens.css").write_bytes(b"\xff\xfe" + bruto)
+        r = self.rodar()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("erro: tokens.css", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
 
     def test_tokens_ausente_sai_2(self):
         (self.design / "tokens.css").unlink()
