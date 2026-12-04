@@ -512,6 +512,7 @@ class FluxoArquiteturaTest(Repo):
     def test_definicao_valida_e_listada(self):
         r = subprocess.run([sys.executable, "-B", str(FLUXO), "validar-fluxos"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("arquitetura", r.stdout.partition(":")[2].strip().split(", "))
         modulo = carregar("fluxo_arq_def", FLUXO)
         definicao = modulo.definicoes()["arquitetura"]
         self.assertEqual((definicao["versao_esquema"], definicao["nome"]), (1, "arquitetura"))

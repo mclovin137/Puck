@@ -19,6 +19,7 @@ import posixpath
 import re
 import stat
 import sys
+from fnmatch import fnmatchcase
 
 LIMITE_ARQUIVOS = 20_000
 LIMITE_BYTES_ARQUIVO = 1024 * 1024
@@ -33,8 +34,8 @@ CHAVES_TOPO = {"versao", "raizes", "regras"}
 CHAVES_REGRA = {"id", "fonte", "de", "nao_importa", "excecoes"}
 LINGUAGENS_RAIZ = {"python", "java"}
 JS_PADROES = [
-    re.compile(r"""\bimport\s+(?:[^'";()]{0,4000}?\s+from\s*)?(['"])([^'"\n]+)\1"""),
-    re.compile(r"""\bexport\s+[^'";()]{0,4000}?\s+from\s*(['"])([^'"\n]+)\1"""),
+    re.compile(r"""\bimport\s+(?=\S)(?:[^'";()]{0,4000}?(?<!\s)\s+from\s*)?(['"])([^'"\n]+)\1"""),
+    re.compile(r"""\bexport\s+(?=\S)[^'";()]{0,4000}?(?<!\s)\s+from\s*(['"])([^'"\n]+)\1"""),
     re.compile(r"""\brequire\s*\(\s*(['"])([^'"\n]+)\1\s*\)"""),
     re.compile(r"""\bimport\s*\(\s*(['"])([^'"\n]+)\1\s*\)"""),
 ]
@@ -153,19 +154,27 @@ def lista_de(valor, onde, **opcoes):
 
 
 def compilar_glob(glob):
-    """`*` não cruza `/`; `**` (componente inteiro) cruza diretórios."""
-    partes = glob.split("/")
-    padrao = ""
-    for i, parte in enumerate(partes):
-        ultimo = i == len(partes) - 1
+    # Colchetes são literais no contrato. fnmatchcase interpreta apenas o componente.
+    partes = []
+    for parte in glob.split("/"):
+        if parte != "**" or partes[-1:] != ["**"]:
+            partes.append(parte.replace("[", "[[]"))
+    return tuple(partes)
+
+
+def casa_glob(glob, componentes):
+    """Mantém as posições alcançáveis após cada componente, sem voltar etapas."""
+    posicoes = {0}
+    for indice, parte in enumerate(glob):
         if parte == "**":
-            padrao += ".*" if ultimo else "(?:[^/]*/)*"
-            continue
-        for c in parte:
-            padrao += "[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c)
-        if not ultimo:
-            padrao += "/"
-    return re.compile(padrao, re.DOTALL)
+            if indice == len(glob) - 1:
+                return min(posicoes) < len(componentes)
+            posicoes = range(min(posicoes), len(componentes) + 1)
+        else:
+            posicoes = {i + 1 for i in posicoes if i < len(componentes) and fnmatchcase(componentes[i], parte)}
+            if not posicoes:
+                return False
+    return len(componentes) in posicoes
 
 
 def carregar(raiz, bruto):
@@ -214,7 +223,8 @@ def carregar(raiz, bruto):
 
 
 def casa(globs, caminho):
-    return any(g.fullmatch(caminho) for g in globs)
+    componentes = caminho.split("/")
+    return any(casa_glob(g, componentes) for g in globs)
 
 
 # --- Extração de imports -------------------------------------------------------------------------------
@@ -286,15 +296,24 @@ def imports_js(origem, texto, arquivos):
             if posicao not in vistos:
                 destino = resolver_js(arquivos, origem, m.group(2))
                 if destino:
-                    vistos[posicao] = (texto.count("\n", 0, posicao) + 1, destino)
-    return [vistos[p] for p in sorted(vistos)]
+                    vistos[posicao] = destino
+    achados = []
+    anterior, linha = 0, 1
+    for posicao in sorted(vistos):
+        linha += texto.count("\n", anterior, posicao)
+        achados.append((linha, vistos[posicao]))
+        anterior = posicao
+    return achados
 
 
 def imports_java(origem, texto, arquivos, raizes):
     achados = []
+    anterior, linha = 0, 1
     for m in JAVA_IMPORT.finditer(texto):
         nomes = [n.strip() for n in m.group(2).split(".")]
-        linha = texto.count("\n", 0, m.start(2)) + 1
+        posicao = m.start(2)
+        linha += texto.count("\n", anterior, posicao)
+        anterior = posicao
         for raiz in raizes:
             destinos = []
             if m.group(3) and not m.group(1):
@@ -335,8 +354,13 @@ def violacoes(regra, origem, imports):
 def verificar(raiz, arquivos, raizes, regras):
     cache, achados = {}, []
     for regra in regras:
+        origens = sorted(a for a in arquivos if linguagem(a) and casa(regra["de"], a))
+        if not origens:
+            raise Erro(f"{regra['id']}: de não casa com nenhum arquivo analisável")
+        if not any(casa(regra["nao_importa"], arquivo) for arquivo in arquivos):
+            raise Erro(f"{regra['id']}: nao_importa não casa com nenhum arquivo")
         violadas = set()
-        for origem in sorted(a for a in arquivos if linguagem(a) and casa(regra["de"], a)):
+        for origem in origens:
             if origem not in cache:
                 cache[origem] = extrair(origem, texto_utf8(origem, ler_regular(raiz, origem,
                                                                                LIMITE_BYTES_ARQUIVO)),
