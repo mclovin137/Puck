@@ -241,6 +241,12 @@ class VerificarVisualTest(unittest.TestCase):
         self.escrever("web/c.css", "// cor: #fff;\n")  # em CSS puro, // não é comentário
         self.assertViolacao(self.rodar(), "web/c.css:1:")
 
+    def test_url_com_barras_nao_esconde_violacao_em_scss(self):
+        self.escrever("web/a.scss", ".a { background: url( //cdn/x.png); color: #f00; }\n")
+        self.assertViolacao(self.rodar(), "web/a.scss:1:")
+        self.escrever("web/a.scss", ".a { margin: 10px// #f00\n}\n")
+        self.assertEqual(self.rodar().returncode, 0)
+
     def test_comentario_dentro_de_string_nao_esconde_violacao(self):
         self.escrever("web/app.css", ".a { content: \"/*\"; color: #ff0000; }\n.b { background: #00ff00; } /* fim */\n")
         r = self.rodar()

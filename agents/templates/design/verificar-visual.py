@@ -32,9 +32,9 @@ FONTE_OK = {"inherit", "initial", "unset", "revert", "revert-layer"}
 
 # Strings ficam intactas (um "/*" dentro delas não abre comentário); comentários viram espaços.
 RE_COMENTARIO = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/""", re.S)
-# Em SCSS/Sass/Less, "//" também comenta até o fim da linha (exceto em url(//...) e esquema://).
+# Em SCSS/Sass/Less, "//" também comenta até o fim da linha; strings e url(...) ficam intactas.
 RE_COMENTARIO_LINHA = re.compile(
-    r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/|(?<![:(\w])//[^\n]*""", re.S)
+    r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\b(?i:url)\([^)\n]*\))|/\*.*?\*/|(?<![:(])//[^\n]*""", re.S)
 EXT_COMENTARIO_LINHA = {".scss", ".sass", ".less"}
 RE_IMPORTANT = re.compile(r"\s*!\s*important\s*$", re.I)
 RE_DECLARACAO = re.compile(r"([-\w]+)\s*:\s*([^;{}]+?)\s*(?=[;}]|$)", re.S)
