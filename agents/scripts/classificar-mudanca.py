@@ -19,9 +19,10 @@ REVISORES_POR_AREA = {"autorizacao": "neo", "controles": "neo", "dados": "neo", 
 REVISORES_POR_CHECK = {"seguranca": "neo"}
 REVISOR_CRITICA = "patrick-jane"
 NOMES_SEGREDO = {".npmrc", ".pypirc", ".netrc", ".git-credentials", ".pgpass", "kubeconfig", "id_rsa", "id_dsa",
-                 "id_ecdsa", "id_ed25519", "credentials", "credentials.json"}
-SUFIXOS_SEGREDO = (".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".env", ".tfstate", ".tfstate.backup")
-PASTAS_SEGREDO = {"secrets", "segredos", ".secrets", ".kube"}
+                 "id_ecdsa", "id_ed25519", "credentials", "credentials.json", ".htpasswd"}
+SUFIXOS_SEGREDO = (".pem", ".key", ".p12", ".p8", ".pfx", ".jks", ".keystore", ".kdbx", ".env", ".tfstate",
+                   ".tfstate.backup")
+PASTAS_SEGREDO = {"secrets", "segredos", ".secrets", ".kube", ".ssh", ".docker"}
 # Arquivo de dados cujo nome tem o token secret(s)/segredo(s)/credential(s): secrets.yaml, client-secret.json.
 NOME_SEGREDO = re.compile(r"(?:^|[._-])(?:secrets?|segredos?|credentials?)(?:[._-][^/]*)?"
                           r"\.(?:ya?ml|json|toml|ini|cfg|conf|properties|txt|env)\Z")
@@ -33,6 +34,8 @@ PASTAS_INFRA = {"infra", "infraestrutura", "terraform", "k8s", "kubernetes", "he
 DOCUMENTOS = (".md", ".rst", ".txt")
 NOMES_CI = {".gitlab-ci.yml", "jenkinsfile", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml",
             ".drone.yml", "cloudbuild.yaml"}
+NOMES_GUARDA = {"gitleaks.toml", ".gitleaks.toml", ".gitleaksignore", ".pre-commit-config.yaml", "lefthook.yml",
+                "lefthook.yaml", ".lefthook.yml"}
 
 
 class ErroClassificacao(ValueError):
@@ -120,11 +123,12 @@ def regras_padrao(caminho):
     baixo = caminho.lower()
     regras = []
     config_agente = (nome == ".mcp.json"
-                     or (partes & {".claude", "claude"} and nome.startswith("settings") and nome.endswith(".json"))
-                     or (partes & {".codex", "codex"} and nome.endswith(".toml")))
+                     or (partes & {".claude", "claude", ".codex", "codex"} and nome.endswith((".json", ".toml"))))
+    guarda = (nome in NOMES_GUARDA or ".husky" in partes
+              or ("hook" in nome and nome.endswith((".py", ".sh", ".json", ".toml", ".yml", ".yaml"))))
     if (nome in {"rules.md", "classificar-mudanca.py"} or nome in NOMES_CI
             or baixo.startswith(".github/") or ".circleci" in partes
-            or config_agente
+            or config_agente or guarda
             or "hooks" in partes
             or PurePosixPath(baixo).parts[-2:] == (".puck", "gates.json")
             or ("classifica" in nome and nome.endswith(".json"))):
@@ -135,8 +139,9 @@ def regras_padrao(caminho):
             or NOME_SEGREDO.search(nome) or partes & PASTAS_SEGREDO):
         regras.append(("critica", "segredos", {"seguranca", "segredos"}))
     # Documentação dentro de pasta de infraestrutura não muda a infraestrutura; nome de arquivo sim.
-    if ("dockerfile" in nome or "containerfile" in nome or nome in NOMES_INFRA or COMPOSE.match(nome)
-            or nome.endswith(SUFIXOS_INFRA) or (partes & PASTAS_INFRA and not nome.endswith(DOCUMENTOS))):
+    if not nome.endswith(DOCUMENTOS) and (
+            "dockerfile" in nome or "containerfile" in nome or nome in NOMES_INFRA or COMPOSE.match(nome)
+            or nome.endswith(SUFIXOS_INFRA) or partes & PASTAS_INFRA):
         regras.append(("critica", "infraestrutura", {"seguranca", "infraestrutura"}))
     if partes & {"migration", "migrations", "migracoes"}:
         regras.append(("critica", "dados", {"migracao-recuperacao", "integracao-afetada"}))

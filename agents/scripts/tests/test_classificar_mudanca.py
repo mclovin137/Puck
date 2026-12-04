@@ -289,14 +289,17 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
         casos = {
             "segredos": (".envrc", "prod.env", "config/secrets.yaml", "client-secret.json", "kubeconfig",
                          ".kube/config", ".git-credentials", "id_ecdsa", ".ENV", "SECRETS/x.txt",
-                         "terraform.tfstate"),
+                         "terraform.tfstate", ".htpasswd", ".ssh/known_hosts", ".docker/config.json",
+                         "AuthKey.p8", "cofre.kdbx"),
             "infraestrutura": ("docker-compose.override.yml", "docker-compose.prod.yml", "compose.override.yaml",
                                "api.dockerfile", "dev.Dockerfile", "api.Dockerfile", "Dockerfile-dev",
                                "Dockerfile.dev", "main.tf.json", "Infra/main.TF", "charts/app/values.yaml",
                                "kustomization.yaml", "terraform.tfstate"),
             "controles": ("Jenkinsfile", ".circleci/config.yml", "azure-pipelines.yml",
                           ".github/actions/x/action.yml", ".claude/settings.json", ".codex/config.toml",
-                          ".mcp.json"),
+                          ".mcp.json", "clientes/codex/hooks.json", "agents/templates/projeto/.gitleaks.toml",
+                          "manutencao/mesclar-hooks.py", "manutencao/filtrar-hooks.py", ".pre-commit-config.yaml",
+                          "lefthook.yml", ".husky/pre-commit"),
         }
         for area, caminhos in casos.items():
             for caminho in caminhos:
@@ -310,7 +313,7 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
         self.assertEqual(self.revisores(["db/migrations/001.sql"]), ["neo", "patrick-jane"])
 
     def test_documentacao_em_pasta_de_infra_nao_e_infraestrutura(self):  # Neo N5, Patrick Jane A5
-        for caminho in ("infra/README.md", "docs/infra/rede.md", "k8s/notas.txt"):
+        for caminho in ("infra/README.md", "docs/infra/rede.md", "k8s/notas.txt", "docs/Dockerfile.md"):
             with self.subTest(caminho):
                 resultado = MODULO.classificar([caminho], "leve", [])
                 self.assertNotIn("infraestrutura", resultado["areas"])
