@@ -1,0 +1,11 @@
+{
+  "versao_esquema": 1,
+  "nome": "arquitetura",
+  "etapas": [
+    {"id": "desenhar", "papel": "yoda", "skill": "gerar-hld", "gates": ["fronteiras"], "tentativas": 3, "autor": true},
+    {"id": "entregar", "papel": "oraculo", "skill": "entregar-tarefa", "gates": ["ci-rapida"], "permite": ["push", "pr-create"]},
+    {"id": "revisar", "papeis": ["neo", "mcqueen", "patrick-jane"], "gates": ["parecer-sem-bloqueante"], "permite": ["push", "pr-create"]},
+    {"id": "aceitar", "papel": "oraculo", "skill": "gerar-adr", "gates": ["adr-aceito"]},
+    {"id": "integrar", "papel": "oraculo", "gates": [], "permite": ["push", "pr-create", "pr-merge"]}
+  ]
+}

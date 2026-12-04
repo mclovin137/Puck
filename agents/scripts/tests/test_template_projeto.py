@@ -594,5 +594,33 @@ class ContratoCiDaStackTests(unittest.TestCase):
         self.assertRegex(readme, r"`-C`[^\n]*checksum publicado[^\n]*risco aceito")
 
 
+class ArquiteturaNoTemplateTests(unittest.TestCase):
+    """v1.9.0 D5: verificador de fronteiras copiado ao consumidor e passo bloqueante na CI rápida."""
+
+    PASSO = "python3 -I scripts/ci/verificar-arquitetura.py --raiz . --se-existir"
+    FONTE = ROOT / "agents/scripts/verificar-arquitetura.py"
+    COPIA = ROOT / "agents/templates/ci/arquitetura/verificar-arquitetura.py"
+
+    def test_copia_do_template_identica_ao_script(self):
+        self.assertEqual(self.COPIA.read_bytes(), self.FONTE.read_bytes())
+
+    def test_aplicador_copia_o_verificador_identico(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["python3", str(SCRIPT), tmp, "--templates", str(ROOT / "agents/templates"),
+                            "--versao", "v0.0.1"], capture_output=True, text=True, check=True)
+            copiado = Path(tmp) / "scripts/ci/verificar-arquitetura.py"
+            self.assertTrue(copiado.is_file())
+            self.assertEqual(copiado.read_bytes(), self.FONTE.read_bytes())
+            self.assertIn(self.PASSO, (Path(tmp) / ".github/workflows/ci-rapida.yml").read_text(encoding="utf-8"))
+
+    def test_passo_na_ci_rapida_antes_dos_testes(self):
+        texto = (ROOT / "agents/templates/ci/ci-rapida.yml").read_text(encoding="utf-8")
+        inicio, fim = texto.index("  testes-e-segredos:"), texto.index("  gate-rapida:")
+        self.assertEqual(texto.count(self.PASSO), 1)
+        posicao = texto.index(self.PASSO)
+        self.assertTrue(inicio < posicao < fim, "passo fora do job testes-e-segredos")
+        self.assertLess(posicao, texto.index("scripts/ci/test-review.sh"))
+
+
 if __name__ == "__main__":
     unittest.main()
