@@ -1,8 +1,11 @@
 """Contrato de agents/templates/sandbox/verificar-sandbox.py (RNF03, v1.9.0).
 
-Regras D8 e complemento L1–L7 do brief sandbox-orquestrador-v1-9.
+Regras D8, complemento L1–L7 do brief sandbox-orquestrador-v1-9 e correções da r1 (Neo N1–N5,
+Patrick Jane B1/N1/E1).
 """
 import copy
+import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -16,9 +19,12 @@ RAIZ_PUCK = Path(__file__).resolve().parents[3]
 SANDBOX = RAIZ_PUCK / "agents" / "templates" / "sandbox"
 SCRIPT = SANDBOX / "verificar-sandbox.py"
 FIREWALL_REAL = SANDBOX / "iniciar-firewall.sh"
+CANAIS_REAL = SANDBOX / "conferir-canais-host.sh"
+DOCKERFILE_REAL = SANDBOX / "Dockerfile"
 
 DIGEST = "a" * 64
-FIREWALL_OK = "#!/usr/bin/env bash\nset -euo pipefail\niptables -P OUTPUT DROP\nip6tables -P OUTPUT DROP\n"
+FIREWALL_OK = FIREWALL_REAL.read_text(encoding="utf-8")
+CANAIS_OK = CANAIS_REAL.read_text(encoding="utf-8")
 DOCKERFILE_OK = (
     f"FROM debian:bookworm-slim@sha256:{DIGEST}\n"
     "ARG CLAUDE_CODE_VERSION\n"
@@ -28,6 +34,7 @@ DOCKERFILE_OK = (
     "USER dev\n"
 )
 ALLOWLIST_OK = "# comentário\napi.github.com\n\nregistry.npmjs.org   # npm, comentário no fim da linha\n"
+POST_START = "sudo /usr/local/bin/iniciar-firewall.sh && /usr/local/bin/conferir-canais-host.sh"
 CONFIG_OK = {
     "name": "puck-sandbox",
     "build": {
@@ -43,8 +50,16 @@ CONFIG_OK = {
         "source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.codex,type=volume",
     ],
     "containerEnv": {"PUCK_SANDBOX": "1"},
-    "postStartCommand": "sudo /usr/local/bin/iniciar-firewall.sh",
+    "remoteEnv": {"SSH_AUTH_SOCK": "", "BROWSER": ""},
+    "postStartCommand": POST_START,
 }
+
+
+def carregar_verificador():
+    spec = importlib.util.spec_from_file_location("verificar_sandbox", SCRIPT)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
 
 
 class VerificarSandboxTest(unittest.TestCase):
@@ -56,6 +71,7 @@ class VerificarSandboxTest(unittest.TestCase):
         self.config(CONFIG_OK)
         self.escrever("Dockerfile", DOCKERFILE_OK)
         self.escrever("iniciar-firewall.sh", FIREWALL_OK)
+        self.escrever("conferir-canais-host.sh", CANAIS_OK)
         self.escrever("dominios-permitidos.txt", ALLOWLIST_OK)
 
     def tearDown(self):
@@ -93,6 +109,7 @@ class VerificarSandboxTest(unittest.TestCase):
         r = self.rodar_pasta()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn(f"{arquivo}: ", r.stdout)
+        return r
 
     def assertErro(self, *args):
         r = self.rodar_pasta(*args)
@@ -130,7 +147,8 @@ class VerificarSandboxTest(unittest.TestCase):
         self.assertErro()
 
     def test_link_simbolico_sai_2(self):
-        for nome in ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "dominios-permitidos.txt"):
+        for nome in ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "conferir-canais-host.sh",
+                     "dominios-permitidos.txt"):
             with self.subTest(nome=nome):
                 alvo = self.raiz / f"real-{nome}"
                 original = self.pasta / nome
@@ -168,12 +186,13 @@ class VerificarSandboxTest(unittest.TestCase):
 
     def test_r1_usuarios(self):
         for campos in ({"remoteUser": None}, {"containerUser": None}, {"remoteUser": "root"},
-                       {"containerUser": "root"}, {"containerUser": "0"}, {"remoteUser": "0"}):
+                       {"containerUser": "root"}, {"containerUser": "0"}, {"remoteUser": "0"},
+                       {"remoteUser": "0:0"}, {"containerUser": "root:root"}):
             with self.subTest(campos=campos):
                 self.alterar(**campos)
                 self.assertReprova("devcontainer.json")
 
-    # Regra 2 + L1/L4: runArgs
+    # Regra 2 + L1/L4 + r1 (N3/E1): runArgs por allowlist, só --cap-add NET_ADMIN/NET_RAW
 
     def test_r2_run_args_reprovam(self):
         casos = [
@@ -182,18 +201,23 @@ class VerificarSandboxTest(unittest.TestCase):
             ["--network=container:outro"], ["--network", "container:outro"],
             ["--pid=host"], ["--pid", "host"], ["--ipc=HOST"], ["--ipc", "host"],
             ["--uts=host"], ["--uts", "host"], ["--userns=host"], ["--userns", "host"],
-            ["--cgroupns=host"], ["--cgroupns", "host"],
+            ["--cgroupns=host"], ["--cgroupns", "host"], ["--pid=container:x"],
             ["--cap-add=ALL"], ["--cap-add", "all"], ["--cap-add=SYS_ADMIN"], ["--cap-add", "SYS_ADMIN"],
             ["--cap-add=SYS_PTRACE"], ["--cap-add=sys_module"], ["--cap-add=DAC_READ_SEARCH"],
             ["--cap-add=CAP_SYS_ADMIN"], ["--cap-add=CHOWN"],
             ["--cap-add=NET_ADMIN,SYS_PTRACE"], ["--cap-add", "NET_RAW,SYS_ADMIN"],
+            ["--cap-add"], ["--cap-add="], ["--CAP-ADD=NET_ADMIN"],
             ["--security-opt=seccomp=unconfined"], ["--security-opt", "apparmor=unconfined"],
-            ["--security-opt=SECCOMP=UNCONFINED"],
-            ["-v", "/:/host"], ["--volume=/:/host"], ["--volume", "/:/host"],
+            ["--security-opt=SECCOMP=UNCONFINED"], ["--security-opt", "label=disable"],
+            ["--security-opt=no-new-privileges=false"],
+            ["-v", "/:/host"], ["--volume=/:/host"], ["--volume", "/:/host"], ["-v/:/h"],
             ["--mount=type=bind,source=/,target=/host"], ["--mount", "type=volume,source=x,target=/x"],
-            ["--device=/dev/kvm"], ["--device", "/dev/kvm"],
+            ["--device=/dev/kvm"], ["--device", "/dev/kvm"], ["--device-cgroup-rule=c *:* rwm"],
             ["--env-file=.env"], ["--env-file", ".env"],
-            ["-e", "A=1"], ["--env=A=1"], ["--env", "A=1"],
+            ["-e", "A=1"], ["--env=A=1"], ["--env", "A=1"], ["-eA=1"],
+            ["--user=root"], ["--user", "root"], ["-u", "0"], ["-u0"],
+            ["--dns=203.0.113.9"], ["--dns", "203.0.113.9"],
+            ["--sysctl", "net.ipv4.ip_forward=1"], ["--add-host=x:1.2.3.4"], ["--rm"],
         ]
         for extra in casos:
             with self.subTest(extra=extra):
@@ -208,12 +232,19 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.alterar(runArgs=run_args)
                 self.assertPassa()
 
+    def test_r2_run_args_tipo_errado(self):
+        for valor in ("--cap-add=NET_ADMIN", ["--cap-add", 1], {"a": 1}):
+            with self.subTest(valor=valor):
+                self.alterar(runArgs=valor)
+                self.assertReprova("devcontainer.json")
+
     # L1: propriedades privileged, capAdd, securityOpt
 
     def test_l1_propriedades_reprovam(self):
-        for campos in ({"privileged": True}, {"capAdd": ["SYS_ADMIN"]}, {"capAdd": ["NET_ADMIN", "CHOWN"]},
-                       {"capAdd": ["all"]}, {"securityOpt": ["seccomp=unconfined"]},
-                       {"securityOpt": ["apparmor=unconfined"]}, {"securityOpt": ["no-new-privileges:false"]}):
+        for campos in ({"privileged": True}, {"privileged": "true"}, {"capAdd": ["SYS_ADMIN"]},
+                       {"capAdd": ["NET_ADMIN", "CHOWN"]}, {"capAdd": ["all"]}, {"capAdd": "NET_ADMIN"},
+                       {"securityOpt": ["seccomp=unconfined"]}, {"securityOpt": ["apparmor=unconfined"]},
+                       {"securityOpt": ["no-new-privileges:false"]}, {"securityOpt": ["no-new-privileges=false"]}):
             with self.subTest(campos=campos):
                 self.alterar(**campos)
                 self.assertReprova("devcontainer.json")
@@ -239,36 +270,58 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.alterar(**{chave: "echo oi"})
                 self.assertPassa()
 
-    # L3: build, image, dockerComposeFile
+    # L3 + r1 (N3): build, image, dockerComposeFile
 
     def test_l3_origem_da_imagem_reprova(self):
-        build_outro = dict(CONFIG_OK["build"], dockerfile="Outro.Dockerfile")
-        contexto_outro = dict(CONFIG_OK["build"], context="..")
+        build = CONFIG_OK["build"]
         for campos in ({"image": "debian:bookworm"}, {"dockerComposeFile": "compose.yml"},
-                       {"build": build_outro}, {"build": contexto_outro}):
+                       {"build": dict(build, dockerfile="Outro.Dockerfile")}, {"build": dict(build, context="..")},
+                       {"build": None}, {"build": "Dockerfile"},
+                       {"build": dict(build, options=["--network=host"])}, {"build": dict(build, target="x")},
+                       {"build": dict(build, cacheFrom=["ghcr.io/x/y"])}, {"build": dict(build, args=["A=1"])}):
             with self.subTest(campos=campos):
                 self.alterar(**campos)
                 self.assertReprova("devcontainer.json")
 
-    # Regra 3: mounts
+    # Regra 3 + r1 (N1): mounts
 
     def test_r3_mounts_reprovam(self):
         casos = [
             "source=/home,target=/home/dev/host,type=bind",
             "source=dados,target=/dados",
+            "type=bind,type=volume,source=x,target=/x",
+            "type=volume,source=x,target=/x,src=/",
+            "TYPE=bind,source=/x,target=/x",
+            'source=/var/run,target=/hostrun,type=volume,"type=bind"',
+            'source=${localEnv:HOME}/.ssh,target=/home/dev/.ssh,type=volume,"type=bind"',
+            "source=x,target=/x,type=volume,'type=bind'",
+            "source=x,target=/x,type=volume,volume-opt=o=bind",
+            "source=x,target=/x,type=volume,volume-driver=local",
+            "source=x,target=/x,type=volume,bind-propagation=shared",
+            "source=x,target=/x,type=volume\ntype=bind",
             {"source": "/home", "target": "/x", "type": "bind"},
             {"source": "dados", "target": "/x"},
+            {"source": "x", "target": "/x", "type": "volume", "volume-opt": "o=bind"},
+            {"source": "/,type=bind", "target": "/x", "type": "volume"},
+            {"source": "x", "target": "/x", "type": "VOLUME,type=bind"},
+            {"source": 1, "target": "/x", "type": "volume"},
             "source=/var/run/docker.sock,target=/var/run/docker.sock,type=volume",
             {"source": "/var/run/docker.sock", "target": "/var/run/docker.sock", "type": "volume"},
+            42,
         ]
         for item in casos:
             with self.subTest(item=item):
                 self.alterar(mounts=list(CONFIG_OK["mounts"]) + [item])
                 self.assertReprova("devcontainer.json")
+        self.alterar(mounts="source=x,target=/x,type=volume")
+        self.assertReprova("devcontainer.json")
 
-    def test_r3_mount_objeto_volume_aceito(self):
-        self.alterar(mounts=[{"source": "puck-x", "target": "/home/dev/.claude", "type": "volume"}])
-        self.assertPassa()
+    def test_r3_mounts_aceitos(self):
+        for item in ({"source": "puck-x", "target": "/home/dev/.claude", "type": "volume"},
+                     "src=puck-x,dst=/x,type=VOLUME,readonly", "source=puck-x,destination=/x,type=volume,ro=1"):
+            with self.subTest(item=item):
+                self.alterar(mounts=[item])
+                self.assertPassa()
 
     # Regra 4 + L5: workspaceMount
 
@@ -286,27 +339,59 @@ class VerificarSandboxTest(unittest.TestCase):
                       "source=${localWorkspaceFolder},target=/w",
                       "source=${localWorkspaceFolder},target=/w,type=volume",
                       "source=${localWorkspaceFolder},target=/w,type=bind,readonly=false",
-                      "source=${localWorkspaceFolder},target=/w,type=bind,source=/"):
+                      "source=${localWorkspaceFolder},target=/w,type=bind,source=/",
+                      # B1: repetição em que o último valor é o válido; só a regra de chave repetida pega.
+                      "source=/,target=/w,type=bind,source=${localWorkspaceFolder}",
+                      'source=${localWorkspaceFolder},target=/w,type=bind,"source=/"'):
             with self.subTest(valor=valor):
                 self.alterar(workspaceMount=valor)
                 self.assertReprova("devcontainer.json")
 
-    # Regra 5: localEnv
+    def test_r4_b1_repeticao_reprova_pela_regra_de_repeticao(self):
+        self.alterar(workspaceMount="source=/,target=/w,type=bind,source=${localWorkspaceFolder}")
+        r = self.assertReprova("devcontainer.json")
+        self.assertIn("chave repetida (source)", r.stdout)
 
-    def test_r5_local_env_reprova(self):
-        for chave in ("containerEnv", "remoteEnv"):
-            with self.subTest(chave=chave):
-                self.alterar(**{chave: {"GH_TOKEN": "${localEnv:GH_TOKEN}"}})
+    # Regra 5 + r1 (N1): localEnv em qualquer string do JSON
+
+    def test_r5_local_env_reprova_em_qualquer_lugar(self):
+        build = CONFIG_OK["build"]
+        for campos in ({"containerEnv": {"GH_TOKEN": "${localEnv:GH_TOKEN}"}},
+                       {"remoteEnv": {"SSH_AUTH_SOCK": "", "BROWSER": "", "T": "${localEnv:T}"}},
+                       {"mounts": ["source=${localEnv:HOME},target=/x,type=volume"]},
+                       {"postAttachCommand": "echo ${localEnv:HOME}"},
+                       {"build": dict(build, args=dict(build["args"], X="${localEnv:X}"))},
+                       {"customizations": {"x": [{"y": "${localEnv:Y}"}]}}):
+            with self.subTest(campos=campos):
+                self.alterar(**campos)
                 self.assertReprova("devcontainer.json")
 
-    # Regra 6: postStartCommand
+    def test_r5_env_tipo_errado(self):
+        for campos in ({"containerEnv": ["A=1"]}, {"remoteEnv": ["SSH_AUTH_SOCK="]}):
+            with self.subTest(campos=campos):
+                self.alterar(**campos)
+                self.assertReprova("devcontainer.json")
+
+    # r1 (N2): canais do host zerados no remoteEnv
+
+    def test_n2_remote_env_canais_do_host(self):
+        for remote in (None, {}, {"SSH_AUTH_SOCK": ""}, {"BROWSER": ""},
+                       {"SSH_AUTH_SOCK": "/x", "BROWSER": ""}, {"SSH_AUTH_SOCK": "", "BROWSER": "/bin/x"}):
+            with self.subTest(remote=remote):
+                self.alterar(remoteEnv=remote)
+                self.assertReprova("devcontainer.json")
+
+    # Regra 6 + r1 (N2): postStartCommand exato (firewall e depois conferência dos canais)
 
     def test_r6_post_start_command(self):
-        for valor in (None, "echo oi", ["echo", "oi"]):
+        for valor in (None, "echo oi", ["echo", "oi"], "sudo /usr/local/bin/iniciar-firewall.sh",
+                      ["sudo", "/usr/local/bin/iniciar-firewall.sh"],
+                      "/usr/local/bin/conferir-canais-host.sh && sudo /usr/local/bin/iniciar-firewall.sh",
+                      POST_START + " || true", "sudo /usr/local/bin/iniciar-firewall.sh; /usr/local/bin/conferir-canais-host.sh"):
             with self.subTest(valor=valor):
                 self.alterar(postStartCommand=valor)
                 self.assertReprova("devcontainer.json")
-        self.alterar(postStartCommand=["sudo", "/usr/local/bin/iniciar-firewall.sh"])
+        self.alterar(postStartCommand=POST_START)
         self.assertPassa()
 
     # Regra 7: features
@@ -326,30 +411,47 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.alterar(build=dict(CONFIG_OK["build"], args=args))
                 self.assertReprova("devcontainer.json")
 
-    # Regra 9 + L6: Dockerfile
+    # r1 (N3): configuração alternativa que o cliente pode abrir
+
+    def test_n3_configuracao_alternativa_reprova(self):
+        alternativa = self.raiz / ".devcontainer.json"
+        alternativa.write_text("{}", encoding="utf-8")
+        self.assertReprova("../.devcontainer.json")
+        alternativa.unlink()
+        sub = self.pasta / "outra"
+        sub.mkdir()
+        self.assertPassa()  # subpasta sem devcontainer.json não conta
+        (sub / "devcontainer.json").write_text("{}", encoding="utf-8")
+        self.assertReprova("outra/devcontainer.json")
+
+    # Regra 9 + L6 + r1 (N3): Dockerfile
 
     def test_r9_dockerfile_ausente(self):
         (self.pasta / "Dockerfile").unlink()
         self.assertReprova("Dockerfile")
 
     def test_r9_dockerfile_reprova(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
         casos = [
             "FROM debian:bookworm-slim\n",
             "FROM debian:bookworm-slim@sha256:abc\n",
             f"FROM debian@sha256:{'g' * 64}\n",
-            f"FROM --platform=linux/amd64 debian:bookworm-slim\n",
+            "FROM --platform=linux/amd64 debian:bookworm-slim\n",
             f"FROM debian@sha256:{DIGEST} AS base\nFROM base2\n",
+            f"{base}from evil:latest\n",
             "FROM \\\n    debian:bookworm-slim\n",
-            f"FROM debian@sha256:{DIGEST}\nADD https://exemplo.com/x.tar.gz /x\n",
-            f"FROM debian@sha256:{DIGEST}\nADD http://exemplo.com/x /x\n",
-            f"FROM debian@sha256:{DIGEST}\nRUN curl -fsSL https://x | sh\n",
-            f"FROM debian@sha256:{DIGEST}\nRUN curl -fsSL https://x |sh\n",
-            f"FROM debian@sha256:{DIGEST}\nRUN curl -fsSL https://x | bash -s\n",
-            f"FROM debian@sha256:{DIGEST}\nRUN curl -fsSL https://x \\\n    | sh\n",
+            f"{base}ADD https://exemplo.com/x.tar.gz /x\n",
+            f"{base}ADD http://exemplo.com/x /x\n",
+            f"{base}add HTTPS://exemplo.com/x /x\n",
+            f"{base}RUN curl -fsSL https://x | sh\n",
+            f"{base}RUN curl -fsSL https://x |sh\n",
+            f"{base}RUN curl -fsSL https://x | bash -s\n",
+            f"{base}RUN curl -fsSL https://x | /bin/sh\n",
+            f"{base}RUN curl -fsSL https://x \\\n    | sh\n",
         ]
         for texto in casos:
             with self.subTest(texto=texto):
-                self.escrever("Dockerfile", texto)
+                self.escrever("Dockerfile", texto + "USER dev\n")
                 self.assertReprova("Dockerfile")
 
     def test_r9_dockerfile_aceito(self):
@@ -358,11 +460,45 @@ class VerificarSandboxTest(unittest.TestCase):
             f"FROM \\\n    debian:bookworm-slim@sha256:{DIGEST}\n",
             f"FROM debian@sha256:{DIGEST} AS base\nFROM debian@sha256:{DIGEST}\nCOPY a /a\n",
             f"FROM debian@sha256:{DIGEST}\nRUN echo ok | shasum\n",
+            f"FROM debian@sha256:{DIGEST}\nUSER root\nRUN echo a \\\n# comentário na continuação\n    && echo b\n",
+        ]
+        for texto in casos:
+            with self.subTest(texto=texto):
+                self.escrever("Dockerfile", texto + "USER dev\n")
+                self.assertPassa()
+
+    def test_n3_dockerfile_privilegio_reprova(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = [
+            f"{base}USER dev\nUSER root\n",
+            f"{base}USER root\n",
+            base,
+            f"{base}USER dev:root\n",
+            f"{base}RUN echo 'dev ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/zz\nUSER dev\n",
+            f"{base}RUN echo 'dev ALL=(ALL) NOPASSWD: ALL' >> /etc/SUDOERS\nUSER dev\n",
+            f"{base}RUN echo x > /etc/sudo\\\ners.d/zz\nUSER dev\n",
+            f"{base}RUN chown dev /usr/local/bin/iniciar-firewall.sh\nUSER dev\n",
+            f"{base}RUN chmod 0777 /usr/local/bin/conferir-canais-host.sh\nUSER dev\n",
+            f"{base}RUN chmod -R a+w /etc/sandbox\nUSER dev\n",
+            f"{base}COPY --chown=dev iniciar-firewall.sh /usr/local/bin/iniciar-firewall.sh\nUSER dev\n",
+            f"{base}COPY --chmod=777 dominios-permitidos.txt /etc/sandbox/dominios-permitidos.txt\nUSER dev\n",
+            f"{base}RUN <<EOF\nUSER dev\nEOF\nUSER dev\n",
+            f"# syntax=docker/dockerfile:1\n{base}USER dev\n",
+            f"# escape=`\n{base}USER dev\n",
+            f"{base}USER dev\nINSTRUCAO desconhecida\n",
         ]
         for texto in casos:
             with self.subTest(texto=texto):
                 self.escrever("Dockerfile", texto)
-                self.assertPassa()
+                self.assertReprova("Dockerfile")
+
+    def test_n3_dockerfile_trechos_do_template_aceitos(self):
+        self.escrever("Dockerfile", DOCKERFILE_REAL.read_text(encoding="utf-8"))
+        self.assertPassa()
+        mexido = DOCKERFILE_REAL.read_text(encoding="utf-8").replace(
+            "&& chmod 0440 /etc/sudoers.d/puck-firewall", "&& chmod 0444 /etc/sudoers.d/puck-firewall")
+        self.escrever("Dockerfile", mexido)
+        self.assertReprova("Dockerfile")
 
     # Regra 10 + L6: allowlist
 
@@ -381,7 +517,7 @@ class VerificarSandboxTest(unittest.TestCase):
         self.escrever("dominios-permitidos.txt", "  api.github.com  # api\npypi.org#pypi\n")
         self.assertPassa()
 
-    # Regra 11: firewall
+    # Regra 11 + r1 (N3): firewall e conferência de canais com SHA-256 fixado
 
     def test_r11_firewall_ausente(self):
         (self.pasta / "iniciar-firewall.sh").unlink()
@@ -394,11 +530,24 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.escrever("iniciar-firewall.sh", texto)
                 self.assertReprova("iniciar-firewall.sh")
 
+    def test_n3_hash_dos_scripts(self):
+        for nome, original in (("iniciar-firewall.sh", FIREWALL_OK), ("conferir-canais-host.sh", CANAIS_OK)):
+            with self.subTest(nome=nome):
+                self.escrever(nome, original + "# mudança de um comentário\n")
+                r = self.assertReprova(nome)
+                self.assertIn("atualize SHA256_SCRIPTS conscientemente", r.stdout)
+                self.escrever(nome, original)
+                self.assertPassa()
+
+    def test_n2_conferencia_ausente(self):
+        (self.pasta / "conferir-canais-host.sh").unlink()
+        self.assertReprova("conferir-canais-host.sh")
+
     # Saída
 
     def test_achados_um_por_linha_com_arquivo(self):
         self.alterar(remoteUser="root")
-        self.escrever("Dockerfile", "FROM debian:bookworm-slim\n")
+        self.escrever("Dockerfile", "FROM debian:bookworm-slim\nUSER dev\n")
         r = self.rodar_pasta()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         linhas = [l for l in r.stdout.splitlines() if l.strip()]
@@ -412,15 +561,52 @@ class TemplateRealTest(unittest.TestCase):
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_firewall_sintaxe_bash(self):
-        self.assertTrue(FIREWALL_REAL.is_file(), FIREWALL_REAL)
-        r = subprocess.run(["bash", "-n", str(FIREWALL_REAL)], capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
+    def test_hash_fixado_e_o_dos_scripts_do_template(self):
+        fixados = carregar_verificador().SHA256_SCRIPTS
+        for caminho in (FIREWALL_REAL, CANAIS_REAL):
+            with self.subTest(arquivo=caminho.name):
+                atual = hashlib.sha256(caminho.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+                self.assertEqual(fixados[caminho.name], atual)
+
+    def test_firewall_fecha_antes_de_ler_a_lista(self):
+        # N5: as políticas DROP vêm antes de ler a allowlist e de resolver DNS.
+        texto = FIREWALL_REAL.read_text(encoding="utf-8")
+        drop = texto.index("iptables -P OUTPUT DROP")
+        self.assertLess(drop, texto.index('done < "$LISTA"'))
+        self.assertLess(drop, texto.index("dig +short"))
+        self.assertLess(texto.index("ip6tables -P OUTPUT DROP"), texto.index('done < "$LISTA"'))
+
+    def test_scripts_sintaxe_bash(self):
+        for caminho in (FIREWALL_REAL, CANAIS_REAL):
+            with self.subTest(arquivo=caminho.name):
+                r = subprocess.run(["bash", "-n", str(caminho)], capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_conferir_canais_host(self):
+        # N2: sai 1 com SSH_AUTH_SOCK, BROWSER ou credential helper; 0 sem nenhum.
+        with tempfile.TemporaryDirectory() as tmp:
+            gitconfig = Path(tmp) / "gitconfig"
+            gitconfig.write_text("", encoding="utf-8")
+            base = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": tmp,
+                    "GIT_CONFIG_GLOBAL": str(gitconfig), "GIT_CONFIG_NOSYSTEM": "1"}
+            casos = [({}, 0), ({"SSH_AUTH_SOCK": ""}, 0), ({"SSH_AUTH_SOCK": "/x"}, 1), ({"BROWSER": "/bin/x"}, 1)]
+            for extra, esperado in casos:
+                with self.subTest(extra=extra):
+                    r = subprocess.run(["bash", str(CANAIS_REAL)], capture_output=True, text=True, timeout=60,
+                                       env=dict(base, **extra), cwd=tmp)
+                    self.assertEqual(r.returncode, esperado, r.stdout + r.stderr)
+            gitconfig.write_text("[credential]\n\thelper = /host/helper\n", encoding="utf-8")
+            r = subprocess.run(["bash", str(CANAIS_REAL)], capture_output=True, text=True, timeout=60,
+                               env=base, cwd=tmp)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("credential helper", r.stderr)
 
     @unittest.skipUnless(shutil.which("shellcheck"), "shellcheck não instalado")
-    def test_firewall_shellcheck(self):
-        r = subprocess.run(["shellcheck", str(FIREWALL_REAL)], capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    def test_scripts_shellcheck(self):
+        for caminho in (FIREWALL_REAL, CANAIS_REAL):
+            with self.subTest(arquivo=caminho.name):
+                r = subprocess.run(["shellcheck", str(caminho)], capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

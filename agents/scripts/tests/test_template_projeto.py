@@ -129,6 +129,7 @@ class AplicarTemplateTests(unittest.TestCase):
         sandbox = {".devcontainer/devcontainer.json": "devcontainer.json",
                    ".devcontainer/Dockerfile": "Dockerfile",
                    ".devcontainer/iniciar-firewall.sh": "iniciar-firewall.sh",
+                   ".devcontainer/conferir-canais-host.sh": "conferir-canais-host.sh",
                    ".devcontainer/dominios-permitidos.txt": "dominios-permitidos.txt",
                    ".devcontainer/README.md": "README.md",
                    "scripts/ci/verificar-sandbox.py": "verificar-sandbox.py"}
@@ -148,6 +149,10 @@ class AplicarTemplateTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn((ROOT / "agents/templates/sandbox/devcontainer.json", ".devcontainer/devcontainer.json"),
                       aplicador.mapa(ROOT / "agents/templates", False, com_sandbox=True))
+        com = {d for _, d in aplicador.mapa(ROOT / "agents/templates", False, com_sandbox=True)}
+        sem = {d for _, d in aplicador.mapa(ROOT / "agents/templates", False)}
+        self.assertEqual(com - sem, set(sandbox))
+        self.assertEqual(len(sandbox), 7)
         self.assertFalse(any(destino.startswith(".devcontainer/") or destino.endswith("verificar-sandbox.py")
                              for _, destino in aplicador.mapa(ROOT / "agents/templates", False)))
 
