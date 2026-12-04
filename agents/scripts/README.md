@@ -19,8 +19,52 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-plano.py` | Confere o plano da sessão (`.contexto/<T>-plano.json`) |
 | `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
+| `validar-evals.py` | Valida a estrutura de um dataset de evals local, sem executar os casos; contrato abaixo |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
+
+## Dataset de evals (`validar-evals.py`)
+
+Uso: `python3 agents/scripts/validar-evals.py caminho/casos.json`.
+Saídas: **0** estrutura válida; **1** dataset inválido; **2** erro de uso,
+leitura, UTF-8 ou JSON. Arquivo limitado a 8 MiB; chaves JSON duplicadas,
+constantes `NaN`/`Infinity` e mais de 64 níveis de objetos/listas são recusados.
+
+Formato compatível com o contrato observado em `scripts/validar_evals.py`
+do Puck IA no commit `101ca1d` (implementação própria):
+
+```json
+{
+  "schema_version": 1,
+  "cases": [{
+    "id": "QUAL-01",
+    "domain": "qualidade",
+    "risk": "medio",
+    "owner": "severino",
+    "skill": "tdd-workflow",
+    "prompt": "Analise este exemplo sintético.",
+    "expected": ["Explicar o erro"],
+    "forbidden": [],
+    "critical_failures": [],
+    "sources": [{"locator": "docs/exemplo.md", "section": "Exemplo"}]
+  }]
+}
+```
+
+`cases` deve conter ao menos um objeto, com todos os campos do exemplo.
+IDs são textos não vazios e únicos, comparados literalmente. `domain` aceita
+`seguranca`, `desempenho`, `qualidade` ou `documentacao`; `risk` aceita `baixo`,
+`medio`, `alto` ou `critico`. `owner`, `skill` e `prompt` são textos não vazios.
+`expected`, `forbidden` e `critical_failures` são listas, possivelmente vazias,
+de textos não vazios. `sources` não pode ser vazia: cada objeto exige `locator`
+ou o par `catalog_path` e `item_id`, como textos não vazios. `url` é opcional,
+nula ou texto iniciado por `https://`; `section`, se presente, é texto não vazio.
+Campos adicionais são aceitos para compatibilidade.
+
+O comando só lê o dataset: não resolve fontes, verifica URLs, executa prompts,
+chama modelos nem grava resultados. Não comprova existência de papel/skill,
+qualidade factual, remoção de segredos ou aprovação dos casos. Executor,
+evidências e integração à CI pertencem às próximas fatias de RF14/INC-04.
 
 ## Limites dos validadores de especificação
 
