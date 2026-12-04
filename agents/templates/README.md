@@ -8,5 +8,6 @@ Modelos copiáveis para projetos consumidores. São ponto de partida: adapte à 
 | `docs/` | Modelos curtos de `docs/rules.md`, `docs/lib.md`, `docs/verificacao.md` e `docs/roadmap.md` | Substituir os campos entre `<...>` e remover o que não se aplica |
 | `contrato/` | `verificar-contrato.py` (runner de casos públicos de contrato contra API/CLI local, só biblioteca padrão) e `casos.exemplo.json` | Copiar para o projeto e reescrever os casos conforme o contrato; ver `contrato/README.md` |
 | `projeto/` | Arquivos base para Claude e Codex (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, `.agents/skills/`, `.gitleaks.toml`, `.gitignore`, `scripts/ci/*`) | `python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest]` aplica tudo sem sobrescrever |
+| `sandbox/` | Devcontainer opcional da sessão orquestradora (RNF03): usuário `dev`, firewall de saída por allowlist, credenciais das CLIs em volumes nomeados e `verificar-sandbox.py`, que reprova configuração que quebre o isolamento; garantias e riscos residuais no [README](sandbox/README.md) | `--com-sandbox` copia para `.devcontainer/` e `scripts/ci/verificar-sandbox.py` |
 
 Playbooks de consulta ficam em [`../playbooks/`](../playbooks/README.md); extras opcionais de CI em [`ci/extras/`](ci/extras/README.md).
