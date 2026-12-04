@@ -31,6 +31,12 @@ O gate inclui `architecture-review` e exige um adaptador declarado em cada consu
 
 Este adaptador foi desenvolvido para a configuração Python deste repositório. A avaliação somente leitura do projeto `jonatasfernandespimenta/arch-fitness-review` (commit `a07ea4184b431308d6379ec5df2f5245b8590c63`, licença MIT) identificou análise estática acoplada a TypeScript/JavaScript e um interpretador LLM; o pacote não foi instalado nem executado e nenhum código foi copiado. O repositório de origem descrevia caminhos que poderiam converter erro de configuração/analisador em saída vazia, então não foi usado diretamente como gate. Consumidores Java, TypeScript e outras stacks precisam implementar e declarar um adaptador próprio; o template falha sem ele.
 
+### Fronteiras de import (`verificar-arquitetura.py`)
+
+O aplicador copia `scripts/ci/verificar-arquitetura.py` (cópia idêntica de `agents/scripts/`, com teste de paridade) e a `ci-rapida.yml` roda, no job `testes-e-segredos` e antes dos testes, `python3 -I scripts/ci/verificar-arquitetura.py --raiz . --se-existir`. Com `docs/arquitetura/restricoes.json`, o passo é bloqueante: violação sai com 1 e erro de entrada ou arquivo não analisável sai com 2. Sem o arquivo, passa com "sem restrições declaradas". Regras e limites da v1 estão na skill `verificar-arquitetura`.
+
+Limite conhecido: um PR que apague `restricoes.json` desliga a verificação, e a CI não detecta a remoção. A defesa é revisão, CODEOWNERS em `docs/arquitetura/` e o gate `fronteiras` do fluxo `arquitetura`.
+
 ## Métricas de qualidade
 
 O job `test-review` do `ci.yml` tem, depois dos testes, o passo `Métricas de qualidade (informativo)` com `continue-on-error: true`. Ele instala `scripts/ci/requisitos-metricas.txt` por hash num venv em `$RUNNER_TEMP` e imprime complexidade, duplicação e cobertura no resumo do job. É só informação: não entra no `gate` nem reprova o job. `ci-rapida.yml` não roda métricas; só quando o PR altera `scripts/ci/requisitos-metricas.txt` (por exemplo, PR do Dependabot) o passo `Dependências das métricas (só se alteradas)` instala o arquivo por hash e reprova se a instalação falhar. Detalhes em `metricas/README.md`.
