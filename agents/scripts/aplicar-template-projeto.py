@@ -116,7 +116,8 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
               (templates / "ci/metricas/metricas-fluxo.py", "scripts/ci/metricas-fluxo.py"),
               (templates / "ci/metricas/metricas-qualidade.py", "scripts/ci/metricas-qualidade.py"),
               (templates / "ci/metricas/requisitos-metricas.txt", "scripts/ci/requisitos-metricas.txt"),
-              (templates / "ci/gate/verificar-gate.py", "scripts/ci/verificar-gate.py")]
+              (templates / "ci/gate/verificar-gate.py", "scripts/ci/verificar-gate.py"),
+              (templates / "ci/arquitetura/verificar-arquitetura.py", "scripts/ci/verificar-arquitetura.py")]
     dep = templates / "ci/dependencias"
     itens += [(dep / "dependabot.yml", ".github/dependabot.yml"),
               (dep / "auditoria-dependencias.yml", ".github/workflows/auditoria-dependencias.yml"),

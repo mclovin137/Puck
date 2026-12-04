@@ -21,6 +21,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
+| `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
 
 ## Limites dos validadores de especificação
 
@@ -49,6 +50,14 @@ Na dúvida reprovam. Não são um interpretador completo de Markdown.
 - Em bootstrap, commit de `.puck/` no diff reprova os três gates.
 - `planejamento` sem card alterado ou sem PRD a conferir não passa: mudança só de roadmap ou só de remoção vai por `desenvolvimento`.
 - O fluxo `planejamento` usa `escrever-card`; o Sherlock pode gravar em `docs/cards/`, e a `gerar-prd` usa `docs/prd/` como padrão. A proposta de roadmap fica em `.contexto/` para decisão do Oráculo.
+
+## Gates do fluxo `arquitetura`
+
+Os dois gates só existem no fluxo `arquitetura`, são internos (`espera: interno`) e ficam vinculados à árvore. Aceitam no diff só `docs/adr/<arquivo>.md`, `docs/arquitetura/**/*.md` e `docs/arquitetura/restricoes.json`, com as mesmas recusas dos gates documentais (instrução de agente, segmento com `.`, `*.override.md`/`*.local.md`, modo não regular, mais de 50 arquivos).
+
+- `fronteiras` (etapa `desenhar`): reprova sem `restricoes.json` no commit ou com `.github/workflows/ci-rapida.yml` do HEAD sem `verificar-arquitetura.py`. Roda o verificador **instalado** (`agents/scripts/verificar-arquitetura.py`, nunca a cópia do PR) duas vezes: `--raiz <worktree>` esperando 0 e `--semear` esperando 1. Saída 2 em qualquer uma é erro, sem registro e sem tentativa. O registro guarda o hash combinado dos dois logs.
+- `adr-aceito` (etapa `aceitar`): exige ADR alterado em `docs/adr/` (o índice `README.md` não conta), nenhum com `status: proposta` ou sem status e ao menos um `aceita`. Imprime caminho e sha256 de cada ADR e pede que o dono digite o id da tarefa no `/dev/tty`. Sem TTY ou resposta errada: 2, sem registro. `relatorio_sha256` resume a lista aceita.
+- Limites: o ADR chega a `aceitar` já com o status final, porque qualquer commit depois da revisão invalida `fronteiras` e `ci-rapida`. Um pty forjado (`script`, `expect`) passa no `adr-aceito`, como no `decidir`: é controle de processo, não barreira. O verificador lê a worktree: arquivo ignorado pelo Git fora das pastas puladas também é analisado.
 
 ## Política do quadro
 
