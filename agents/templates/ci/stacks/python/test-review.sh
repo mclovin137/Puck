@@ -7,8 +7,8 @@ pytest=pytest
 if [ -f requirements-dev.txt ]; then
   venv=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/venv-testes.XXXXXX")
   trap 'rm -rf "$venv"' EXIT
-  python3 -m venv "$venv"
-  "$venv/bin/python" -m pip install -q --disable-pip-version-check --require-hashes --only-binary :all: -r requirements-dev.txt
+  python3 -I -m venv "$venv"
+  "$venv/bin/python" -I -m pip install -q --disable-pip-version-check --require-hashes --only-binary :all: -r requirements-dev.txt
   pytest="$venv/bin/pytest"
 fi
 command -v "$pytest" >/dev/null || { echo "pytest ausente" >&2; exit 1; }
