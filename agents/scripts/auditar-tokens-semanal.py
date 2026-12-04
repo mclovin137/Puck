@@ -172,6 +172,24 @@ def safe_skill(value: Any) -> str:
     return label if label in available else "outro"
 
 
+def safe_skill_quality(value: Any, sessions: int) -> dict[str, int | None]:
+    if not isinstance(value, dict):
+        raise RoutineError("metrica_invalida")
+    samples = safe_int(value.get("amostras"))
+    with_result = safe_int(value.get("sessoes_com_resultado"))
+    without_result = safe_int(value.get("sessoes_sem_resultado"))
+    results = {key: safe_int(value.get(key), nullable=True) for key in ("aceito", "retrabalho", "bloqueado")}
+    if with_result + without_result != sessions or samples < with_result:
+        raise RoutineError("metrica_invalida")
+    if samples == 0:
+        if any(count is not None for count in results.values()):
+            raise RoutineError("metrica_invalida")
+    elif with_result == 0 or any(count is None for count in results.values()) or sum(results.values()) != samples:
+        raise RoutineError("metrica_invalida")
+    return {"amostras": samples, **results, "sessoes_com_resultado": with_result,
+            "sessoes_sem_resultado": without_result}
+
+
 META_TURNOS_SEM_ESCRITA_POR_ARQUIVO = 6
 META_CONTEXTO_MEDIO_POR_RESPOSTA = 120_000
 RESUMO_INT_KEYS = ("respostas", "respostas_com_atividade", "respostas_sem_escrita", "arquivos_escritos", "arquivos_via_shell",
@@ -415,14 +433,17 @@ def validate_collector(data: Any, period_days: int) -> dict[str, Any]:
         confidence = {safe_label(item) for item in confidence_values}
         provenance = {safe_label(item) for item in provenance_values}
         provenance_map = {"claude_tool_use_skill": "invocacao_skill", "codex_skill_md_path": "caminho_skill_md"}
-        skills.append({"cliente": row["cliente"], "skill": safe_skill(row.get("skill")),
+        skill = {"cliente": row["cliente"], "skill": safe_skill(row.get("skill")),
                        "invocacoes": safe_int(row.get("invocacoes", 0)),
                        "sessoes_associadas": safe_int(row.get("sessoes_associadas", 0)),
                        "tokens_sessoes_associadas": safe_tokens(row.get("tokens_sessoes_associadas")),
                        "tokens_aditivos": False,
                        "proveniencia": ",".join(sorted({provenance_map.get(item, item) for item in provenance
                                                                if item in provenance_map or item in {"metadata", "explicit", "invocation", "session", "desconhecido", "n/d"}})) or "desconhecido",
-                       "confianca": ",".join(sorted(confidence & {"alta", "media", "baixa", "heuristica", "desconhecido", "n/d"})) or "desconhecido"})
+                       "confianca": ",".join(sorted(confidence & {"alta", "media", "baixa", "heuristica", "desconhecido", "n/d"})) or "desconhecido"}
+        if "qualidade_sessoes_associadas" in row:
+            skill["qualidade_sessoes_associadas"] = safe_skill_quality(row["qualidade_sessoes_associadas"], skill["sessoes_associadas"])
+        skills.append(skill)
     limits = data.get("limites", [])
     if not isinstance(limits, list) or any(not isinstance(item, str) for item in limits):
         raise RoutineError("contrato_coletor_invalido")
@@ -685,12 +706,15 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
             q = row["qualidade"]
             t = row["tokens"]
             lines.append(f"| {row['cliente']} | {row['categoria']} | {row['tarefas']} | {row['respostas']} | {fmt(t['entrada'])} | {fmt(t['saida'])} | {q['amostras']} | {q['aceitos']} | {q['retrabalho']} | {q['bloqueado']} |")
-        lines += ["", "### Skills associadas a sessões", "", "Tokens são associados às sessões em que houve invocação e podem se sobrepor entre skills.", "",
-                  "| Cliente | Skill | Invocações | Sessões | Entrada associada | Saída associada | Proveniência | Confiança |",
-                  "|---|---|---:|---:|---:|---:|---|---|"]
+        lines += ["", "### Skills associadas a sessões", "", "Tokens são associados às sessões em que houve invocação; resultados associados às sessões também podem se sobrepor entre skills. Ambos são contextuais e não aditivos.", "",
+                  "| Cliente | Skill | Invocações | Sessões | Amostras | Aceitos | Retrabalho | Bloqueados | Sessões com resultado | Sessões sem resultado | Entrada associada | Saída associada | Proveniência | Confiança |",
+                  "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|"]
         for row in data["por_skill"]:
             t = row["tokens_sessoes_associadas"]
-            lines.append(f"| {row['cliente']} | {row['skill']} | {row['invocacoes']} | {row['sessoes_associadas']} | {fmt(t['entrada'])} | {fmt(t['saida'])} | {row['proveniencia']} | {row['confianca']} |")
+            q = row.get("qualidade_sessoes_associadas")
+            qcells = ("n/d",) * 6 if q is None else tuple("n/d" if q[key] is None else str(q[key]) for key in
+                     ("amostras", "aceito", "retrabalho", "bloqueado", "sessoes_com_resultado", "sessoes_sem_resultado"))
+            lines.append(f"| {row['cliente']} | {row['skill']} | {row['invocacoes']} | {row['sessoes_associadas']} | {' | '.join(qcells)} | {fmt(t['entrada'])} | {fmt(t['saida'])} | {row['proveniencia']} | {row['confianca']} |")
         q = data["qualidade"]
         lines += ["", f"Qualidade explicitamente registrada: {q['amostras']} amostras; aceitos {q['resultados']['aceito']}, retrabalho {q['resultados']['retrabalho']}, bloqueados {q['resultados']['bloqueado']}; taxa de aceite {fmt(q['taxa_aceite'])}. Testes: {q['testes']['amostras']} amostras, {q['testes']['ausentes']} sem registro, passaram {fmt(q['testes']['passaram'])}, falharam {fmt(q['testes']['falharam'])}, taxa {fmt(q['testes']['taxa_passagem'])}; revisão: {q['revisao']['amostras']} amostras, {q['revisao']['informadas']} informadas, {q['revisao']['ausentes']} ausentes, aprovada {q['revisao']['aprovada']}, reprovada {q['revisao']['reprovada']}, não informada {q['revisao']['nao_informada']}.",
                   f"Coleta: banco disponível={str(data['coleta']['banco_disponivel']).lower()}, Codex {data['coleta']['clientes']['codex']['eventos']} eventos/{data['coleta']['clientes']['codex']['linhas_invalidas']} linhas inválidas, Claude {data['coleta']['clientes']['claude']['eventos']} eventos/{data['coleta']['clientes']['claude']['linhas_invalidas']} linhas inválidas."]
