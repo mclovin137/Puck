@@ -90,6 +90,14 @@ class ValidarEvals(unittest.TestCase):
         self.mod.validar(doc)
         self.assertEqual(doc, antes)
 
+    def test_fronteira_de_profundidade(self):
+        doc = []
+        for _ in range(63):
+            doc = [doc]
+        self.mod.conferir_profundidade(doc)
+        with self.assertRaises(ValueError):
+            self.mod.conferir_profundidade([doc])
+
 
 class CLI(unittest.TestCase):
     def executar(self, conteudo):
@@ -123,6 +131,21 @@ class CLI(unittest.TestCase):
     def test_chave_json_duplicada(self):
         resultado = self.executar(b'{"schema_version": 1, "schema_version": 2}')
         self.assertEqual(resultado.returncode, 2)
+
+    def test_limite_e_profundidade(self):
+        for conteudo in (b' ' * (8 * 1024 * 1024 + 1), b'[' * 2000 + b']' * 2000):
+            with self.subTest(tamanho=len(conteudo)):
+                resultado = self.executar(conteudo)
+                self.assertEqual(resultado.returncode, 2)
+                self.assertNotIn("Traceback", resultado.stderr)
+
+    def test_diagnostico_nao_reproduz_conteudo(self):
+        doc = dataset()
+        doc["cases"].append(copy.deepcopy(doc["cases"][0]))
+        doc["cases"][0]["id"] = doc["cases"][1]["id"] = "CANARIO-NAO-EXIBIR"
+        resultado = self.executar(json.dumps(doc).encode())
+        self.assertEqual(resultado.returncode, 1)
+        self.assertNotIn("CANARIO-NAO-EXIBIR", resultado.stdout + resultado.stderr)
 
     def test_arquivo_ausente_e_uso(self):
         for argumentos in (["/dataset-ausente-qual01.json"], []):
