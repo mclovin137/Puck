@@ -173,7 +173,11 @@ def main(argv=None):
             else:
                 violacoes.append(f"{limpo(rel, 200)}:{n}: {tipo}: {limpo(trecho)}")
 
-    contraste, pares = ([], 0) if a.sem_contraste else verificar_contraste(tokens)
+    try:
+        contraste, pares = ([], 0) if a.sem_contraste else verificar_contraste(tokens)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"erro: tokens.css ilegível em {limpo(str(design), 200)}: {limpo(type(e).__name__)}", file=sys.stderr)
+        return 2
     for v in violacoes + contraste:
         print(v)
     resumo = f"{total} arquivos, {len(violacoes)} violações, {permitidas} permitida(s), {pulados} pulado(s)"
