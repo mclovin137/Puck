@@ -290,7 +290,8 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
             "segredos": (".envrc", "prod.env", "config/secrets.yaml", "client-secret.json", "kubeconfig",
                          ".kube/config", ".git-credentials", "id_ecdsa", ".ENV", "SECRETS/x.txt",
                          "terraform.tfstate", ".htpasswd", ".ssh/known_hosts", ".docker/config.json",
-                         "AuthKey.p8", "cofre.kdbx", ".env.example", "templates/.env.example"),
+                         "AuthKey.p8", "cofre.kdbx", ".env.example", "templates/.env.example", ".env-local", ".env_prod", ".envprod", "config/.env-staging",
+                         ".ENV-PROD", "gcp/service-account.json", "dados.enc"),
             "infraestrutura": ("docker-compose.override.yml", "docker-compose.prod.yml", "compose.override.yaml",
                                "api.dockerfile", "dev.Dockerfile", "api.Dockerfile", "Dockerfile-dev",
                                "Dockerfile.dev", "main.tf.json", "Infra/main.TF", "charts/app/values.yaml",
@@ -299,7 +300,8 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
                           ".github/actions/x/action.yml", ".claude/settings.json", ".codex/config.toml",
                           ".mcp.json", "clientes/codex/hooks.json", "agents/templates/projeto/.gitleaks.toml",
                           "manutencao/mesclar-hooks.py", "manutencao/filtrar-hooks.py", ".pre-commit-config.yaml",
-                          "lefthook.yml", ".husky/pre-commit"),
+                          "lefthook.yml", ".husky/pre-commit", ".githooks/pre-commit",
+                          "scripts/git-hooks/pre-push"),
         }
         for area, caminhos in casos.items():
             for caminho in caminhos:
@@ -324,6 +326,9 @@ class MatrizRevisoresTest(unittest.TestCase):  # INC-03
                         "src/.environment.ts"):
             with self.subTest(caminho):
                 self.assertNotIn("segredos", MODULO.classificar([caminho], "leve", [])["areas"])
+
+    def test_webhook_nao_e_hook_do_fluxo(self):  # Patrick Jane r3 N1
+        self.assertEqual(self.revisores(["src/webhook_handler.py"]), [])
 
     def test_diff_misto_soma_revisores(self):  # Patrick Jane A2
         self.assertEqual(self.revisores(["README.md", "contratos/a.json", ".env"]),

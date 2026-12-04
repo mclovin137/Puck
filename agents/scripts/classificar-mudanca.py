@@ -20,11 +20,11 @@ REVISORES_POR_CHECK = {"seguranca": "neo"}
 REVISOR_CRITICA = "patrick-jane"
 NOMES_SEGREDO = {".npmrc", ".pypirc", ".netrc", ".git-credentials", ".pgpass", "kubeconfig", "id_rsa", "id_dsa",
                  "id_ecdsa", "id_ed25519", "credentials", "credentials.json", ".htpasswd"}
-SUFIXOS_SEGREDO = (".pem", ".key", ".p12", ".p8", ".pfx", ".jks", ".keystore", ".kdbx", ".env", ".tfstate",
+SUFIXOS_SEGREDO = (".pem", ".key", ".p12", ".p8", ".pfx", ".jks", ".keystore", ".kdbx", ".enc", ".env", ".tfstate",
                    ".tfstate.backup")
 PASTAS_SEGREDO = {"secrets", "segredos", ".secrets", ".kube", ".ssh", ".docker"}
 # Arquivo de dados cujo nome tem o token secret(s)/segredo(s)/credential(s): secrets.yaml, client-secret.json.
-NOME_SEGREDO = re.compile(r"(?:^|[._-])(?:secrets?|segredos?|credentials?)(?:[._-][^/]*)?"
+NOME_SEGREDO = re.compile(r"(?:^|[._-])(?:secrets?|segredos?|credentials?|service-account)(?:[._-][^/]*)?"
                           r"\.(?:ya?ml|json|toml|ini|cfg|conf|properties|txt|env)\Z")
 NOMES_INFRA = {"vagrantfile", "kustomization.yaml", "kustomization.yml", "chart.yaml", "helmfile.yaml"}
 SUFIXOS_INFRA = (".tf", ".tf.json", ".tfvars", ".tfvars.json", ".hcl", ".tfstate", ".tfstate.backup")
@@ -34,6 +34,8 @@ PASTAS_INFRA = {"infra", "infraestrutura", "terraform", "k8s", "kubernetes", "he
 DOCUMENTOS = (".md", ".rst", ".txt")
 NOMES_CI = {".gitlab-ci.yml", ".gitlab-ci.yaml", "jenkinsfile", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml",
             ".drone.yml", "cloudbuild.yaml"}
+ENV = re.compile(r"\.env(?!iron)")  # .env, .envrc, .env.local, .env-local, .envprod; não .environment.ts
+HOOK = re.compile(r"(?:^|[._-])hooks?[._-]")  # hooks.json, mesclar-hooks.py; não webhook_handler.py
 NOMES_GUARDA = {"gitleaks.toml", ".gitleaks.toml", ".gitleaksignore", ".pre-commit-config.yaml", "lefthook.yml",
                 "lefthook.yaml", ".lefthook.yml"}
 
@@ -124,8 +126,8 @@ def regras_padrao(caminho):
     regras = []
     config_agente = (nome == ".mcp.json"
                      or (partes & {".claude", "claude", ".codex", "codex"} and nome.endswith((".json", ".toml"))))
-    guarda = (nome in NOMES_GUARDA or ".husky" in partes
-              or ("hook" in nome and nome.endswith((".py", ".sh", ".json", ".toml", ".yml", ".yaml"))))
+    guarda = (nome in NOMES_GUARDA or partes & {".husky", ".githooks", "git-hooks", "githooks"}
+              or (HOOK.search(nome) and nome.endswith((".py", ".sh", ".json", ".toml", ".yml", ".yaml"))))
     if (nome in {"rules.md", "classificar-mudanca.py"} or nome in NOMES_CI
             or baixo.startswith(".github/") or ".circleci" in partes
             or config_agente or guarda
@@ -135,7 +137,7 @@ def regras_padrao(caminho):
         regras.append(("critica", "controles", {"revisao-politica", "seguranca"}))
     if partes & {"auth", "authentication", "authorization", "autenticacao", "autorizacao"}:
         regras.append(("critica", "autorizacao", {"seguranca", "integracao-afetada"}))
-    if (nome in {".env", ".envrc"} or nome.startswith(".env.") or nome in NOMES_SEGREDO or nome.endswith(SUFIXOS_SEGREDO)
+    if (ENV.match(nome) or nome in NOMES_SEGREDO or nome.endswith(SUFIXOS_SEGREDO)
             or NOME_SEGREDO.search(nome) or partes & PASTAS_SEGREDO):
         regras.append(("critica", "segredos", {"seguranca", "segredos"}))
     # Documentação dentro de pasta de infraestrutura não muda a infraestrutura; nome de arquivo sim.
