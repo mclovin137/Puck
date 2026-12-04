@@ -153,6 +153,8 @@ class TypescriptTest(Base):
                 r = self.codigo(1)
                 self.assertIn("RA-002", r.stdout)
                 self.assertIn("web/rest/h.ts:2", r.stdout)
+                if h == "import { b } from '../dao';\n":
+                    self.assertIn("web/dao/index.ts", r.stdout)
 
     def test_pacote_bare_e_irmao_nao_violam(self):
         self.typescript("import React from 'react';\nimport 'react';\nimport { c } from './irmao';\n"
@@ -212,6 +214,15 @@ class SemearTest(Base):
         self.python()
         self.restricoes([regra("RA-001", ["src/app/vazio/**"], ["src/app/dao/**"])], RAIZES)
         self.codigo(2, "--semear")
+
+    def test_import_sintetizado_resolve_outro_arquivo(self):
+        self.python()
+        self.escrever("src/app/dao.py")
+        self.restricoes([regra("RA-001", ["src/app/rest/h.py"], ["src/app/dao/__init__.py"])], RAIZES)
+        antes = fotografia(self.raiz)
+        r = self.codigo(0, "--semear")
+        self.assertIn("RA-001 sem efeito", r.stdout)
+        self.assertEqual(fotografia(self.raiz), antes)
 
     def test_import_nao_sintetizavel_e_erro(self):
         self.duas_regras()
@@ -339,6 +350,16 @@ class SegurancaTest(Base):
 
 
 class ModosTest(Base):
+    def test_regra_sem_arquivos_correspondentes_e_erro(self):
+        self.python()
+        casos = (("de", ["src/app/ausente/**"]), ("nao_importa", ["src/app/ausente/**"]))
+        for campo, globs in casos:
+            with self.subTest(campo=campo):
+                self.restricoes([{**REGRA_PY, campo: globs}], RAIZES)
+                r = self.codigo(2)
+                self.assertIn("RA-001", r.stderr)
+                self.assertIn(campo, r.stderr)
+
     def test_se_existir_sem_restricoes(self):
         self.escrever("src/app/rest/h.py", "import app.dao.x\n")
         r = self.codigo(0, "--se-existir")
