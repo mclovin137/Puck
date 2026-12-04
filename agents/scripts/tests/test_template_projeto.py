@@ -125,6 +125,37 @@ class AplicarTemplateTests(unittest.TestCase):
                        ".github/workflows/historico-merges.yml"),
                       aplicador.mapa(ROOT / "agents/templates", False, com_detectivo=True))
 
+    def test_sandbox_opcional(self):
+        sandbox = {".devcontainer/devcontainer.json": "devcontainer.json",
+                   ".devcontainer/Dockerfile": "Dockerfile",
+                   ".devcontainer/iniciar-firewall.sh": "iniciar-firewall.sh",
+                   ".devcontainer/conferir-canais-host.sh": "conferir-canais-host.sh",
+                   ".devcontainer/dominios-permitidos.txt": "dominios-permitidos.txt",
+                   ".devcontainer/README.md": "README.md",
+                   "scripts/ci/verificar-sandbox.py": "verificar-sandbox.py"}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            for rel in sandbox:
+                self.assertFalse((Path(tmp) / rel).exists(), rel)
+            self.assertFalse((Path(tmp) / ".devcontainer").exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp, "--com-sandbox")
+            for rel, origem in sandbox.items():
+                self.assertTrue((Path(tmp) / rel).is_file(), rel)
+                self.assertEqual((Path(tmp) / rel).read_bytes(),
+                                 (ROOT / "agents/templates/sandbox" / origem).read_bytes(), rel)
+            r = subprocess.run([sys.executable, "-I", "-B", str(Path(tmp) / "scripts/ci/verificar-sandbox.py"),
+                                str(Path(tmp) / ".devcontainer")], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn((ROOT / "agents/templates/sandbox/devcontainer.json", ".devcontainer/devcontainer.json"),
+                      aplicador.mapa(ROOT / "agents/templates", False, com_sandbox=True))
+        com = {d for _, d in aplicador.mapa(ROOT / "agents/templates", False, com_sandbox=True)}
+        sem = {d for _, d in aplicador.mapa(ROOT / "agents/templates", False)}
+        self.assertEqual(com - sem, set(sandbox))
+        self.assertEqual(len(sandbox), 7)
+        self.assertFalse(any(destino.startswith(".devcontainer/") or destino.endswith("verificar-sandbox.py")
+                             for _, destino in aplicador.mapa(ROOT / "agents/templates", False)))
+
     def test_stubs_de_ci_falham_ate_serem_adaptados(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.aplicar(tmp)

@@ -226,6 +226,8 @@ Reler estado e campos antes do patch e confirmar depois. Diferença inesperada s
 
 `--com-detectivo` instala o controle detectivo de merges (`.github/workflows/historico-merges.yml` e `scripts/ci/verificar-merges-pr.py`, ver [templates/ci](../templates/ci/README.md#controle-detectivo-de-merges)); o workflow falha até existir `.github/merges-base.json`, e a saída avisa.
 
+`--com-sandbox` (RNF03) copia o devcontainer da sessão orquestradora de [templates/sandbox/](../templates/sandbox/README.md) para `.devcontainer/` (`devcontainer.json`, `Dockerfile`, `iniciar-firewall.sh`, `conferir-canais-host.sh`, `dominios-permitidos.txt` e `README.md`) e o verificador estático para `scripts/ci/verificar-sandbox.py`. Sem a opção, nada disso é copiado. A saída pede rodar `python3 -I scripts/ci/verificar-sandbox.py .devcontainer` e reabrir o projeto no contêiner.
+
 ## Criar projeto
 
 Contrato de `criar-projeto.py`, usado pela [skill criar-projeto](../skills/criar-projeto/SKILL.md). Puro: lê só os arquivos indicados, não executa comando, não abre rede nem chama o GitHub. Exemplo sintético em [manifesto-exemplo.json](../skills/criar-projeto/references/manifesto-exemplo.json).

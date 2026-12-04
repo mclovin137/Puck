@@ -54,7 +54,7 @@ Toda pasta tem um `README.md` curto com o resumo dos arquivos.
 ```bash
 git clone https://github.com/mclovin137/Puck.git && cd Puck
 manutencao/instalar.sh                                    # repositório → máquina (com backup)
-python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design]
+python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design] [--com-sandbox]
 ```
 
 O aplicador **nunca sobrescreve** arquivo existente e lista o que manteve para revisão manual. Instalação e pré-requisitos: [guia](docs/guias/instalacao-e-sincronizacao.md). Depois de instalar, reinicie o Claude Code e o Codex.

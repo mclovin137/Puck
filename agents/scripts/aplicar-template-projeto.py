@@ -2,7 +2,7 @@
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
-     [--com-cd] [--com-detectivo] [--stack {python,node,java}] [--dry-run] [--templates DIR]
+     [--com-cd] [--com-detectivo] [--com-sandbox] [--stack {python,node,java}] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -17,6 +17,11 @@ recusam a execução inteira antes de qualquer escrita (#101).
 `--stack` (opcional): troca `scripts/ci/{code,test,security}-review.sh` pelos de `ci/stacks/<stack>/` e
 copia o esqueleto mínimo de `ci/stacks/<stack>/esqueleto/` para a raiz do projeto (mesmas regras: nunca
 sobrescreve e confere links antes de escrever). `architecture-review.sh` continua o placeholder que falha.
+
+`--com-sandbox` (opcional, RNF03): copia o devcontainer do sandbox da sessão orquestradora de
+`sandbox/` para `.devcontainer/` (devcontainer.json, Dockerfile, iniciar-firewall.sh,
+conferir-canais-host.sh, dominios-permitidos.txt e README.md) e o verificador estático para
+`scripts/ci/verificar-sandbox.py`.
 """
 from __future__ import annotations
 
@@ -32,6 +37,8 @@ PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 STACKS = ("python", "node", "java")
 SCRIPTS_STACK = ("code-review.sh", "test-review.sh", "security-review.sh")
+SANDBOX_DEVCONTAINER = ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "conferir-canais-host.sh",
+                        "dominios-permitidos.txt", "README.md")
 
 
 def resolver_versao(informada: str | None, templates: Path) -> str:
@@ -93,7 +100,8 @@ def gravar_versao(destino: Path, versao: str) -> None:
 
 
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
-         com_detectivo: bool = False, stack: str | None = None) -> list[tuple[Path, str]]:
+         com_detectivo: bool = False, stack: str | None = None,
+         com_sandbox: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto). Com `stack`, os scripts de review da stack substituem os
     placeholders (um destino nunca aparece duas vezes) e o esqueleto entra na raiz."""
     proj = templates / "projeto"
@@ -138,6 +146,10 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     if com_detectivo:
         itens += [(templates / "ci/detectivo/historico-merges.yml", ".github/workflows/historico-merges.yml"),
                   (templates / "ci/detectivo/verificar-merges-pr.py", "scripts/ci/verificar-merges-pr.py")]
+    if com_sandbox:
+        sandbox = templates / "sandbox"
+        itens += [(sandbox / n, f".devcontainer/{n}") for n in SANDBOX_DEVCONTAINER]
+        itens += [(sandbox / "verificar-sandbox.py", "scripts/ci/verificar-sandbox.py")]
     return itens
 
 
@@ -197,10 +209,10 @@ def _ler_gitignore(caminho: Path) -> str | None:
 
 
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
-            com_detectivo: bool = False, stack: str | None = None) -> dict:
+            com_detectivo: bool = False, stack: str | None = None, com_sandbox: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
-    itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack)
+    itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack, com_sandbox)
     faltando = [str(o) for o, _ in itens if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
@@ -237,6 +249,8 @@ def main() -> int:
     ap.add_argument("--com-detectivo", action="store_true",
                     help="inclui historico-merges.yml e scripts/ci/verificar-merges-pr.py (falha até existir .github/merges-base.json)")
     ap.add_argument("--com-design", action="store_true", help="inclui o padrão visual (tokens, componentes, animações) em design/")
+    ap.add_argument("--com-sandbox", action="store_true",
+                    help="inclui o devcontainer do sandbox da sessão orquestradora em .devcontainer/ e scripts/ci/verificar-sandbox.py")
     ap.add_argument("--stack", choices=STACKS,
                     help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
@@ -251,7 +265,8 @@ def main() -> int:
     avisos = conferir_versao(destino, versao, a.atualizar)
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
-    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack)
+    rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack,
+                  a.com_sandbox)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
@@ -272,6 +287,9 @@ def main() -> int:
     if a.com_detectivo:
         print("Detectivo: historico-merges.yml falha até existir .github/merges-base.json "
               '({"desde": {"main": "<sha>", "dev": "<sha>"}}; o criar-projeto grava no primeiro PR).')
+    if a.com_sandbox:
+        print("Sandbox: rodar python3 -I scripts/ci/verificar-sandbox.py .devcontainer (sai 0) e reabrir o projeto "
+              "no contêiner (Dev Containers: Reopen in Container); leia .devcontainer/README.md (garantias e riscos).")
     return 0
 
 

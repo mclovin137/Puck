@@ -1,0 +1,32 @@
+{
+  "name": "puck-sandbox",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".",
+    "args": {
+      "CLAUDE_CODE_VERSION": "2.1.336",
+      "CODEX_VERSION": "0.174.0"
+    }
+  },
+  "runArgs": [
+    "--cap-add=NET_ADMIN",
+    "--cap-add=NET_RAW"
+  ],
+  "remoteUser": "dev",
+  "containerUser": "dev",
+  "mounts": [
+    "source=puck-sandbox-claude-${devcontainerId},target=/home/dev/.claude,type=volume",
+    "source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.codex,type=volume"
+  ],
+  "containerEnv": {
+    "PUCK_SANDBOX": "1"
+  },
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": "",
+    "BROWSER": "",
+    "GIT_ASKPASS": "",
+    "VSCODE_GIT_IPC_HANDLE": ""
+  },
+  "postStartCommand": "/usr/bin/sudo /usr/local/bin/iniciar-firewall.sh && /usr/local/bin/conferir-canais-host.sh",
+  "waitFor": "postStartCommand"
+}

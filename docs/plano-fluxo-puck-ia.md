@@ -266,7 +266,7 @@ Todos em `agents/scripts/`, com teste em `agents/scripts/tests/` e sem chamar mo
 - `templates/ci/evals.yml`: **não roda modelo** (a CI não tem assinatura e API paga está fora da política). Valida o dataset com `validar-evals.py` e confere a evidência gerada localmente: commit do candidato, SHA-256 dos casos, rodadas mínimas e nenhum caso crítico reprovado. Evidência ausente, de outro commit ou com caso crítico reprovado reprova a promoção.
 - `templates/ci/gate-obrigatorio`: job que falha se um check exigido não rodou, foi cancelado ou foi pulado (RNF09).
 - `templates/projeto/.puck/`: `perfil.json`, `versao` (tag do Puck) e `.gitignore` para `estado/`.
-- `templates/projeto/sandbox/`: devcontainer da sessão orquestradora, com rede restrita e sem credenciais de produção (RNF03).
+- `agents/templates/sandbox/` → `.devcontainer/` do projeto (opção `--com-sandbox` do aplicador; o verificador vai para `scripts/ci/verificar-sandbox.py`): devcontainer da sessão orquestradora, com rede restrita e sem credenciais de produção (RNF03). Fica fora de `templates/projeto/` porque tudo ali vai para todo projeto.
 - `templates/docs/ficha-delegacao.md` e `templates/docs/card.md`.
 
 ## 5. Onde fica cada tipo de dado
