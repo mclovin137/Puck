@@ -22,6 +22,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -144,6 +145,15 @@ class PythonTest(Base):
 
 
 class TypescriptTest(Base):
+    def test_import_multilinha_preserva_ordem_e_linhas(self):
+        self.typescript("import { a }" + " " * 3000 + "from '../dao/x';\n"
+                        "const b = require('../dao');\n"
+                        "export { a }\n  from '../dao/x';\n")
+        linhas = [linha for linha in self.codigo(1).stdout.splitlines() if linha.startswith("RA-002")]
+        self.assertEqual(len(linhas), 3)
+        for linha, numero in zip(linhas, (1, 2, 4)):
+            self.assertIn(f"web/rest/h.ts:{numero} importa", linha)
+
     def test_formas_de_import_relativo_violam(self):
         for h in ("import { a } from '../dao/x';\n", "const a = require('../dao/x');\n",
                   "export * from '../dao/x';\n", "const m = await import('../dao/x');\n",
@@ -153,6 +163,8 @@ class TypescriptTest(Base):
                 r = self.codigo(1)
                 self.assertIn("RA-002", r.stdout)
                 self.assertIn("web/rest/h.ts:2", r.stdout)
+                if h == "import { b } from '../dao';\n":
+                    self.assertIn("web/dao/index.ts", r.stdout)
 
     def test_pacote_bare_e_irmao_nao_violam(self):
         self.typescript("import React from 'react';\nimport 'react';\nimport { c } from './irmao';\n"
@@ -213,6 +225,15 @@ class SemearTest(Base):
         self.restricoes([regra("RA-001", ["src/app/vazio/**"], ["src/app/dao/**"])], RAIZES)
         self.codigo(2, "--semear")
 
+    def test_import_sintetizado_resolve_outro_arquivo(self):
+        self.python()
+        self.escrever("src/app/dao.py")
+        self.restricoes([regra("RA-001", ["src/app/rest/h.py"], ["src/app/dao/__init__.py"])], RAIZES)
+        antes = fotografia(self.raiz)
+        r = self.codigo(0, "--semear")
+        self.assertIn("RA-001 sem efeito", r.stdout)
+        self.assertEqual(fotografia(self.raiz), antes)
+
     def test_import_nao_sintetizavel_e_erro(self):
         self.duas_regras()
         self.restricoes([regra("RA-001", ["web/rest/**"], ["src/app/dao/**"])], RAIZES)
@@ -220,6 +241,13 @@ class SemearTest(Base):
 
 
 class EsquemaTest(Base):
+    def test_glob_combina_diretorios_componentes_e_colchete_literal(self):
+        self.python()
+        self.escrever("src/app/rest/v2/abcdefgh[a].py", "import app.dao.x\n")
+        glob = "src/**/rest/**/a*b*c*d*e*f*g*h*[?].py"
+        self.restricoes([{**REGRA_PY, "de": [glob]}], RAIZES)
+        self.assertIn("src/app/rest/v2/abcdefgh[a].py", self.codigo(1).stdout)
+
     def assert_erro(self, regras=None, raizes=RAIZES, extra=None, bruto=None):
         self.python()
         if bruto is not None:
@@ -339,6 +367,16 @@ class SegurancaTest(Base):
 
 
 class ModosTest(Base):
+    def test_regra_sem_arquivos_correspondentes_e_erro(self):
+        self.python()
+        casos = (("de", ["src/app/ausente/**"]), ("nao_importa", ["src/app/ausente/**"]))
+        for campo, globs in casos:
+            with self.subTest(campo=campo):
+                self.restricoes([{**REGRA_PY, campo: globs}], RAIZES)
+                r = self.codigo(2)
+                self.assertIn("RA-001", r.stderr)
+                self.assertIn(campo, r.stderr)
+
     def test_se_existir_sem_restricoes(self):
         self.escrever("src/app/rest/h.py", "import app.dao.x\n")
         r = self.codigo(0, "--se-existir")
@@ -369,6 +407,38 @@ class SaidaTest(Base):
         linhas = r.stdout.splitlines()
         self.assertFalse([x for x in linhas if x.lstrip().startswith("::")], r.stdout)
         self.assertEqual(sum("RA-001" in x for x in linhas), 3, r.stdout)
+
+
+class TemplateTest(Base):
+    def test_ci_distingue_configuracao_ausente_de_removida(self):
+        workflow = (ROOT / "agents/templates/ci/ci-rapida.yml").read_text(encoding="utf-8")
+        etapa = workflow.split("      - name: Fronteiras de arquitetura\n", 1)[1]
+        proxima = etapa.split("\n      - name: ", 1)[0]
+        comando = textwrap.dedent(proxima.split("        run: |\n", 1)[1])
+
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=self.raiz, check=True,
+                                  capture_output=True, text=True).stdout.strip()
+
+        def verificar(base, esperado):
+            r = subprocess.run(["bash", "-e", "-c", comando], cwd=self.raiz,
+                               env={**os.environ, "BASE": base}, capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, esperado, r.stdout + r.stderr)
+            return r
+
+        git("init", "-q")
+        base_sem_configuracao = git("write-tree")
+        self.escrever("scripts/ci/verificar-arquitetura.py", SCRIPT.read_bytes())
+        self.assertIn("sem restrições declaradas", verificar(base_sem_configuracao, 0).stdout)
+
+        self.python("import app.dao.x\n")
+        git("add", "--", RESTRICOES)
+        base_com_configuracao = git("write-tree")
+        self.assertIn("RA-001", verificar(base_sem_configuracao, 1).stdout)
+        self.assertIn("RA-001", verificar(base_com_configuracao, 1).stdout)
+
+        (self.raiz / RESTRICOES).unlink()
+        self.assertIn(RESTRICOES, verificar(base_com_configuracao, 2).stderr)
 
 
 if __name__ == "__main__":
