@@ -10,6 +10,19 @@ import sys
 
 
 NIVEIS = {"leve": 0, "normal": 1, "critica": 2}
+# INC-03: revisores mínimos obrigatórios (piso, nunca teto). Paridade com a tabela de agents/rules.md
+# coberta por teste. Reduzir revisores exige baseline de custo e regressão, fora deste script.
+REVISORES_POR_AREA = {"autorizacao": "neo", "controles": "neo", "dependencias": "neo",
+                      "infraestrutura": "neo", "segredos": "neo", "contratos": "yoda"}
+REVISORES_POR_CHECK = {"seguranca": "neo"}
+REVISOR_CRITICA = "patrick-jane"
+NOMES_SEGREDO = {".npmrc", ".pypirc", ".netrc", "id_rsa", "id_ed25519", "credentials", "credentials.json"}
+SUFIXOS_SEGREDO = (".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
+PASTAS_SEGREDO = {"secrets", "segredos", ".secrets"}
+NOMES_INFRA = {"dockerfile", "containerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml",
+               "compose.yaml", "vagrantfile"}
+SUFIXOS_INFRA = (".tf", ".tfvars", ".hcl")
+PASTAS_INFRA = {"infra", "infraestrutura", "terraform", "k8s", "kubernetes", "helm", ".devcontainer", "ansible"}
 
 
 class ErroClassificacao(ValueError):
@@ -104,6 +117,12 @@ def regras_padrao(caminho):
         regras.append(("critica", "controles", {"revisao-politica", "seguranca"}))
     if partes & {"auth", "authentication", "authorization", "autenticacao", "autorizacao"}:
         regras.append(("critica", "autorizacao", {"seguranca", "integracao-afetada"}))
+    if (nome == ".env" or nome.startswith(".env.") or nome in NOMES_SEGREDO
+            or nome.endswith(SUFIXOS_SEGREDO) or partes & PASTAS_SEGREDO):
+        regras.append(("critica", "segredos", {"seguranca", "segredos"}))
+    if (nome in NOMES_INFRA or nome.startswith("dockerfile.") or nome.endswith(SUFIXOS_INFRA)
+            or partes & PASTAS_INFRA):
+        regras.append(("critica", "infraestrutura", {"seguranca", "infraestrutura"}))
     if partes & {"migration", "migrations", "migracoes"}:
         regras.append(("critica", "dados", {"migracao-recuperacao", "integracao-afetada"}))
     if partes & {"contratos", "contracts"}:
@@ -155,9 +174,19 @@ def classificar(caminhos, nivel_agente, politica):
         checks.add("qa-independente")
     return {
         "nivel_agente": nivel_agente, "piso": piso, "nivel_efetivo": efetivo,
-        "areas": sorted(areas), "checks_minimos": sorted(checks), "motivos": motivos,
+        "areas": sorted(areas), "checks_minimos": sorted(checks),
+        "revisores_minimos": revisores_minimos(areas, checks, efetivo), "motivos": motivos,
         "caminhos": caminhos,
     }
+
+
+def revisores_minimos(areas, checks, nivel):
+    """Conjunto mínimo de revisores nomeados (INC-03); a matriz só acrescenta, nunca remove."""
+    revisores = {REVISORES_POR_AREA[a] for a in areas if a in REVISORES_POR_AREA}
+    revisores |= {REVISORES_POR_CHECK[c] for c in checks if c in REVISORES_POR_CHECK}
+    if nivel == "critica":
+        revisores.add(REVISOR_CRITICA)
+    return sorted(revisores)
 
 
 def main(argv=None):

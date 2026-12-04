@@ -36,6 +36,21 @@ O usuário define a política; o Oráculo classifica a intenção antes de imple
 
 O script [classificar-mudanca.py](scripts/classificar-mudanca.py) calcula pisos por caminhos e combina com o nível proposto pelo agente. O resultado é o maior rigor. Revisor confere o enquadramento quando acionado. O script é apoio: só passa a selecionar checks de uma CI consumidora quando integrado nela.
 
+**Matriz de revisores mínimos (INC-03).** A saída `revisores_minimos` junta um revisor por gatilho abaixo. É piso, não teto: a política aditiva só acrescenta, o Oráculo pode convocar mais e nenhum revisor exigido por outra regra (inclusive o Neo da exceção de segurança) é dispensado. Segredos (`.env*`, chaves, pastas `secrets/`) e infraestrutura (Dockerfile, compose, Terraform, Kubernetes, Helm, `.devcontainer`) têm piso crítica. Reduzir revisões ou fixar limiar de custo por nível exige baseline de custo e regressão, que ainda não existe.
+
+<!-- matriz-revisores:inicio -->
+| Gatilho | Revisor |
+| --- | --- |
+| `area:autorizacao` | `neo` |
+| `area:controles` | `neo` |
+| `area:dependencias` | `neo` |
+| `area:infraestrutura` | `neo` |
+| `area:segredos` | `neo` |
+| `area:contratos` | `yoda` |
+| `check:seguranca` | `neo` |
+| `nivel:critica` | `patrick-jane` |
+<!-- matriz-revisores:fim -->
+
 Considerar consequência de falha, alcance, contratos e reversibilidade; número de arquivos/linhas não determina risco. Incerteza material começa em normal e sobe a crítica quando houver indício de risco crítico; investigar a dúvida, sem transformar toda incerteza em fluxo completo.
 
 | Nível | Gatilho | Aceite e testes | Revisão |
