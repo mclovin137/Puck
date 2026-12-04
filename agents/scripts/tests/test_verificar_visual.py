@@ -57,7 +57,7 @@ class VerificarVisualTest(unittest.TestCase):
 
     def test_funcoes_de_cor_reprovam(self):
         for valor in ("rgb(1 2 3)", "rgba(0,0,0,.5)", "hsl(10 20% 30%)", "hsla(1,2%,3%,1)",
-                      "oklch(70% 0.1 200)", "hwb(1 2% 3%)", "lab(50% 1 2)", "color(display-p3 1 0 0)", "#abc", "#abcd",
+                      "oklch(70% 0.1 200)", "oklab(50% 0.1 0.1)", "lch(50% 30 200)", "hwb(1 2% 3%)", "lab(50% 1 2)", "color(display-p3 1 0 0)", "#abc", "#abcd",
                       "#a1b2c3d4"):
             with self.subTest(valor=valor):
                 self.escrever("web/app.css", f".a {{ color: {valor}; }}\n")
@@ -191,6 +191,69 @@ class VerificarVisualTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout)
         for c in ("‮", "\u0085", "\x1b"):
             self.assertNotIn(c, r.stdout)
+
+    def test_trecho_cortado_em_80_mostra_a_cor(self):
+        valor = "var(--a), " * 15 + "#ff0000"
+        self.escrever("web/app.css", f".a {{ box-shadow: {valor}; }}\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        linha = next(l for l in r.stdout.splitlines() if "cor fora dos tokens" in l)
+        trecho = linha.split("cor fora dos tokens: ", 1)[1]
+        self.assertLessEqual(len(trecho), 80)
+        self.assertIn("#ff0000", trecho)
+        self.escrever("web/app.css", ".a { font-family: " + "Fonte, " * 30 + "serif; }\n")
+        linha = next(l for l in self.rodar().stdout.splitlines() if "fonte fora" in l)
+        trecho = linha.split("fonte fora dos tokens: ", 1)[1]
+        self.assertEqual(len(trecho), 80)
+        self.assertTrue(trecho.endswith("…"))
+
+    # Limite de arquivos e padrões
+
+    def test_limite_de_arquivos_sai_2(self):
+        import importlib.util
+        import contextlib
+        import io
+        spec = importlib.util.spec_from_file_location("verificar_visual_teste", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.MAX_ARQUIVOS = 1
+        self.escrever("web/a.css", ".a { margin: 0; }\n")
+        self.escrever("web/b.css", ".b { margin: 0; }\n")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = mod.main(["--raiz", str(self.raiz), "--design", str(self.design), "--sem-contraste"])
+        self.assertEqual(rc, 2)
+        self.assertIn("arquivos candidatos", err.getvalue())
+
+    def test_raiz_padrao_e_o_diretorio_atual(self):
+        self.escrever("web/app.css", ".a { color: #ff0000; }\n")
+        r = subprocess.run([sys.executable, "-I", "-B", str(SCRIPT), "--design", str(self.design)],
+                           capture_output=True, text=True, timeout=60, cwd=self.raiz)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("web/app.css:1:", r.stdout)
+
+    # Correções do parecer r1 (N1–N4)
+
+    def test_comentario_de_linha_em_scss_e_less(self):
+        self.escrever("web/a.scss", "// antiga: #fff\n.a { color: var(--cor-texto); background: url(//cdn/x.png); }\n")
+        self.escrever("web/b.less", ".b { margin: 0; } // cor: rgb(1 2 3)\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.escrever("web/c.css", "// cor: #fff;\n")  # em CSS puro, // não é comentário
+        self.assertViolacao(self.rodar(), "web/c.css:1:")
+
+    def test_comentario_dentro_de_string_nao_esconde_violacao(self):
+        self.escrever("web/app.css", ".a { content: \"/*\"; color: #ff0000; }\n.b { background: #00ff00; } /* fim */\n")
+        r = self.rodar()
+        self.assertViolacao(r, "web/app.css:1:")
+        self.assertIn("web/app.css:2:", r.stdout)
+
+    def test_marcador_na_linha_certa_com_form_feed(self):
+        self.escrever("web/app.css", ".a { margin: 0; }\x0c /* verificar-visual: permitir */\n.b { color: #ff0000; }\n")
+        self.assertViolacao(self.rodar(), "web/app.css:2:")
+
+    def test_fonte_herdada_com_important(self):
+        self.escrever("web/app.css", ".a { font: inherit !important; font-family: var(--fonte-mono) ! important; }\n")
+        self.assertEqual(self.rodar().returncode, 0)
 
     # Integração com o aplicador
 

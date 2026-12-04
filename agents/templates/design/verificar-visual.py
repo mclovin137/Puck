@@ -30,7 +30,13 @@ MAX_BYTES = 2 * 1024 * 1024
 MARCADOR = "verificar-visual: permitir"
 FONTE_OK = {"inherit", "initial", "unset", "revert", "revert-layer"}
 
-RE_COMENTARIO = re.compile(r"/\*.*?\*/", re.S)
+# Strings ficam intactas (um "/*" dentro delas não abre comentário); comentários viram espaços.
+RE_COMENTARIO = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/""", re.S)
+# Em SCSS/Sass/Less, "//" também comenta até o fim da linha (exceto em url(//...) e esquema://).
+RE_COMENTARIO_LINHA = re.compile(
+    r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/|(?<![:(\w])//[^\n]*""", re.S)
+EXT_COMENTARIO_LINHA = {".scss", ".sass", ".less"}
+RE_IMPORTANT = re.compile(r"\s*!\s*important\s*$", re.I)
 RE_DECLARACAO = re.compile(r"([-\w]+)\s*:\s*([^;{}]+?)\s*(?=[;}]|$)", re.S)
 RE_COR = re.compile(
     r"(?<![\w&])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])"
@@ -46,9 +52,19 @@ def limpo(texto, limite=80):
     return saida if len(saida) <= limite else saida[: limite - 1] + "…"
 
 
-def sem_comentarios(texto):
-    """Troca comentários /* */ por espaços, preservando quebras de linha e posições."""
-    return RE_COMENTARIO.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), texto)
+def sem_comentarios(texto, sufixo=".css"):
+    """Troca comentários por espaços, preservando strings, quebras de linha e posições."""
+    regex = RE_COMENTARIO_LINHA if sufixo in EXT_COMENTARIO_LINHA else RE_COMENTARIO
+    return regex.sub(lambda m: m.group(0) if m.group(1) else re.sub(r"[^\n]", " ", m.group(0)), texto)
+
+
+def trecho(prop, valor, inicio, limite=80):
+    """`prop: valor` em uma linha; se não couber, começa perto do ponto da violação."""
+    texto = " ".join(valor.split())
+    if inicio and len(prop) + 2 + len(texto) > limite:
+        recuo = max(0, inicio - 10)
+        texto = "…" + " ".join(valor[recuo:].split())
+    return f"{prop}: {texto}"
 
 
 def trechos_css(texto, sufixo):
@@ -65,16 +81,17 @@ def trechos_css(texto, sufixo):
 def examinar(texto, sufixo):
     """[(linha, tipo, trecho, permitida)] das declarações fora dos tokens."""
     achados = []
-    linhas = texto.splitlines()
+    linhas = texto.split("\n")  # mesma contagem de linhas usada abaixo (só "\n")
     for base, css in trechos_css(texto, sufixo):
-        css = sem_comentarios(css)
+        css = sem_comentarios(css, sufixo)
         for m in RE_DECLARACAO.finditer(css):
             prop, valor = m.group(1).lower(), m.group(2)
             tipos = []
-            if RE_COR.search(RE_URL.sub("", valor)):
+            cor = RE_COR.search(RE_URL.sub(lambda u: " " * len(u.group(0)), valor))
+            if cor:
                 tipos.append("cor fora dos tokens")
             if prop in ("font-family", "font"):
-                v = valor.strip().lower()
+                v = RE_IMPORTANT.sub("", valor).strip().lower()
                 if "var(--fonte-" not in v and v not in FONTE_OK:
                     tipos.append("fonte fora dos tokens")
             if not tipos:
@@ -84,7 +101,8 @@ def examinar(texto, sufixo):
             linha_txt = linhas[n - 1] if n - 1 < len(linhas) else ""
             permitida = MARCADOR in linha_txt
             for tipo in tipos:
-                achados.append((n, tipo, f"{prop}: {' '.join(valor.split())}", permitida))
+                inicio = cor.start() if cor and tipo.startswith("cor") else 0
+                achados.append((n, tipo, trecho(prop, valor, inicio), permitida))
     return achados
 
 
