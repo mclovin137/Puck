@@ -1,7 +1,7 @@
 """Contrato de agents/templates/sandbox/verificar-sandbox.py (RNF03, v1.9.0).
 
 Regras D8, complemento L1–L7 do brief sandbox-orquestrador-v1-9, correções da r1 (Neo N1–N5,
-Patrick Jane B1/N1/E1) e da r2 (Neo N2, N5–N8; Patrick Jane B2). Os casos `isolado` reprovam só pela
+Patrick Jane B1/N1/E1), da r2 (Neo N2, N5–N8; Patrick Jane B2) e da r3 (Neo N9–N12; Patrick Jane N1). Os casos `isolado` reprovam só pela
 regra citada: removida a regra, a entrada passa (conferido por mutação).
 """
 import copy
@@ -465,7 +465,9 @@ class VerificarSandboxTest(unittest.TestCase):
                  {"build": dict(build, args=dict(build["args"], X="${env:X}"))},
                  # B2: variável numa chave (build.args aceita chaves livres).
                  {"build": dict(build, args=dict(build["args"], **{"${localEnv:HOME}": "1"}))},
-                 {"name": "${env:USER}"})
+                 {"name": "${env:USER}"},
+                 # N1 (Patrick Jane r3): variável proibida depois de uma permitida na mesma string.
+                 {"name": "p-${devcontainerId}-${localEnv:GH_TOKEN}"})
         for campos in casos:
             with self.subTest(campos=campos):
                 self.alterar(**campos)
@@ -639,6 +641,101 @@ class VerificarSandboxTest(unittest.TestCase):
         self.escrever("Dockerfile", mexido)
         self.assertReprova("Dockerfile")
 
+    # r3 (Neo N9–N12)
+
+    def assertDockerfileIsolado(self, texto, motivo):
+        self.escrever("Dockerfile", texto)
+        r = self.assertReprova("Dockerfile")
+        linhas = [l for l in r.stdout.splitlines() if l.strip()]
+        self.assertEqual(len(linhas), 1, r.stdout)
+        self.assertIn(motivo, linhas[0])
+
+    def test_n11_usuarios_exatamente_dev_isolado(self):
+        # N11: root numérico ("00", "+0", "000:0") e grupo root ("dev:0") passavam; só "dev" exato é aceito.
+        casos = [("remoteUser", "00"), ("remoteUser", "+0"), ("remoteUser", "000:0"), ("remoteUser", "dev:0"),
+                 ("containerUser", "00"), ("containerUser", "+0"), ("containerUser", "dev:0"),
+                 ("containerUser", "dev:root"), ("remoteUser", "Dev"), ("remoteUser", " dev"),
+                 ("containerUser", "1000")]
+        for chave, valor in casos:
+            with self.subTest(chave=chave, valor=valor):
+                self.alterar(**{chave: valor})
+                self.assertIsolado(f'{chave} deve ser "dev"')
+
+    def test_n9_user_env_probe_ausente_ou_diferente_de_none_isolado(self):
+        # N9: o userEnvProbe padrão roda os dotfiles de dev antes do firewall; o valor "none" é exigido.
+        # Com a correção, CONFIG_OK passa a trazer "userEnvProbe": "none" e o caso None remove a chave.
+        for valor in (None, "loginInteractiveShell", "interactiveShell", "loginShell", "None", "", 0):
+            with self.subTest(valor=valor):
+                self.alterar(userEnvProbe=valor)
+                self.assertIsolado('userEnvProbe deve ser "none"')
+
+    def test_n9_user_env_probe_none_aceito(self):
+        self.alterar(userEnvProbe="none")
+        self.assertPassa()
+
+    def test_n10_dockerfile_instrucoes_fora_da_allowlist_isolado(self):
+        # N10: só FROM, ARG, ENV (DEBIAN_FRONTEND), RUN, COPY, USER e WORKDIR; o resto roda antes do firewall
+        # (HEALTHCHECK) ou muda o ambiente do contêiner.
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = ["HEALTHCHECK --interval=1s CMD curl -fsS https://exemplo.com",
+                 "healthcheck --interval=1s CMD true",
+                 'ENTRYPOINT ["/bin/sh", "-c", "true"]',
+                 'CMD ["bash"]',
+                 "ONBUILD RUN echo x",
+                 "VOLUME /home/dev",
+                 "SHELL [\"/bin/bash\", \"-c\"]",
+                 "STOPSIGNAL SIGKILL",
+                 "LABEL a=b",
+                 "EXPOSE 8080"]
+        for instrucao in casos:
+            with self.subTest(instrucao=instrucao):
+                self.assertDockerfileIsolado(f"{base}{instrucao}\nUSER dev\n", "instrução fora da allowlist")
+
+    def test_n10_dockerfile_env_so_debian_frontend_isolado(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = ["ENV PATH=/workspaces/x:$PATH",
+                 "ENV PATH /workspaces/x",
+                 "ENV DEBIAN_FRONTEND=noninteractive PATH=/workspaces/x",
+                 "env BASH_ENV=/workspaces/x/.env",
+                 "ENV LD_PRELOAD=/workspaces/x.so"]
+        for instrucao in casos:
+            with self.subTest(instrucao=instrucao):
+                self.assertDockerfileIsolado(f"{base}{instrucao}\nUSER dev\n", "ENV só aceita DEBIAN_FRONTEND")
+
+    def test_n10_dockerfile_instrucoes_da_allowlist_aceitas(self):
+        self.escrever("Dockerfile", f"FROM debian@sha256:{DIGEST}\nARG X\nENV DEBIAN_FRONTEND=noninteractive\n"
+                                    "RUN true\nCOPY a /a\nUSER dev\nWORKDIR /home/dev\n")
+        self.assertPassa()
+
+    def test_n12_source_de_volume_exato_por_alvo_isolado(self):
+        # N12: source livre trazia qualquer volume do host; cada alvo tem um source exato.
+        codex = CONFIG_OK["mounts"][1]
+        casos = [
+            ([codex, "source=outro-volume-db,target=/home/dev/.claude,type=volume"],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([codex, {"source": "outro-volume-db", "target": "/home/dev/.claude", "type": "volume"}],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([codex, "source=puck-sandbox-claude-${devcontainerId}-x,target=/home/dev/.claude,type=volume"],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([codex, "src=puck-sandbox-claude,target=/home/dev/.claude,type=volume"],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([MOUNT_CLAUDE, "source=outro-volume-db,target=/home/dev/.codex,type=volume"],
+             "source deve ser puck-sandbox-codex-${devcontainerId}"),
+        ]
+        for mounts, motivo in casos:
+            with self.subTest(mounts=mounts):
+                self.alterar(mounts=mounts)
+                self.assertIsolado(motivo)
+
+    def test_n12_sources_trocados_entre_alvos_reprovam(self):
+        self.alterar(mounts=["source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.claude,type=volume",
+                             "source=puck-sandbox-claude-${devcontainerId},target=/home/dev/.codex,type=volume"])
+        r = self.assertReprova("devcontainer.json")
+        linhas = [l for l in r.stdout.splitlines() if l.strip()]
+        self.assertEqual(len(linhas), 2, r.stdout)
+        self.assertIn("source deve ser puck-sandbox-claude-${devcontainerId}", r.stdout)
+        self.assertIn("source deve ser puck-sandbox-codex-${devcontainerId}", r.stdout)
+
     # Regra 10 + L6: allowlist
 
     def test_r10_allowlist_ausente(self):
@@ -732,6 +829,23 @@ class TemplateRealTest(unittest.TestCase):
         dados = json.loads((SANDBOX / "devcontainer.json").read_text(encoding="utf-8"))
         self.assertEqual(dados["remoteEnv"], REMOTE_ENV_OK)
         self.assertEqual(dados["postStartCommand"], POST_START)
+
+    def test_n9_template_desliga_user_env_probe(self):
+        dados = json.loads((SANDBOX / "devcontainer.json").read_text(encoding="utf-8"))
+        self.assertEqual(dados.get("userEnvProbe"), "none")
+
+    def test_n9_scripts_com_bash_absoluto(self):
+        # N9: `#!/usr/bin/env bash` resolve bash pelo PATH, que os dotfiles de dev controlam.
+        for caminho in (FIREWALL_REAL, CANAIS_REAL):
+            with self.subTest(arquivo=caminho.name):
+                self.assertEqual(caminho.read_text(encoding="utf-8").splitlines()[0], "#!/bin/bash")
+
+    def test_n9_conferir_canais_chama_git_absoluto(self):
+        # N9: git resolvido pelo PATH pode ser um falso que esconde o credential helper.
+        codigo = "\n".join(l for l in CANAIS_OK.splitlines() if not l.lstrip().startswith("#"))
+        self.assertIn("/usr/bin/git ", codigo)
+        relativos = re.findall(r"(?m)(?:^\s*|[$(|;&]\s*|\b(?:if|then)\s+|!\s+)git\b", codigo)
+        self.assertEqual(relativos, [], "git chamado sem caminho absoluto")
 
     def test_scripts_sintaxe_bash(self):
         for caminho in (FIREWALL_REAL, CANAIS_REAL):
