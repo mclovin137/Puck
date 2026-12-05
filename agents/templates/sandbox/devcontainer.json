@@ -14,6 +14,7 @@
   ],
   "remoteUser": "dev",
   "containerUser": "dev",
+  "userEnvProbe": "none",
   "mounts": [
     "source=puck-sandbox-claude-${devcontainerId},target=/home/dev/.claude,type=volume",
     "source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.codex,type=volume"

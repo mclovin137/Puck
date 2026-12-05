@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Firewall de saída do sandbox da sessão orquestradora (RNF03).
 # Política DROP em INPUT/OUTPUT/FORWARD (IPv4 e IPv6); libera loopback, conexões estabelecidas,
 # DNS só para os resolvedores de /etc/resolv.conf e tcp 443 para os IPv4 dos domínios da allowlist
