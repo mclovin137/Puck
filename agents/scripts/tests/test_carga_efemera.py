@@ -23,6 +23,9 @@ class AplicacaoSintetica(http.server.BaseHTTPRequestHandler):
         if self.path == "/redirecionar":
             self.send_response(302)
             self.send_header("Location", "/fixture")
+        elif self.path == "/incompleto":
+            self.wfile.write(b"HTTP/1.1 200 OK\r\n")
+            return
         else:
             self.send_response(204)
         self.end_headers()
@@ -36,7 +39,7 @@ class CargaEfemeraTest(unittest.TestCase):
         AplicacaoSintetica.caminhos.clear()
         servidor = http.server.HTTPServer(("127.0.0.1", 0), AplicacaoSintetica)
         self.porta = servidor.server_port
-        thread = threading.Thread(target=servidor.serve_forever, daemon=True)
+        thread = threading.Thread(target=servidor.serve_forever, args=(0.01,), daemon=True)
         thread.start()
 
         def encerrar():
@@ -46,11 +49,11 @@ class CargaEfemeraTest(unittest.TestCase):
 
         self.addCleanup(encerrar)
 
-    def rodar_carga(self, caminho):
+    def rodar_carga(self, caminho, *opcoes):
         return subprocess.run(
             [sys.executable, "-IB", str(SCRIPT), "--porta", str(self.porta),
              "--caminho", caminho, "--duracao", "1", "--taxa", "2",
-             "--p95-ms", "1000", "--p99-ms", "1000", "--erros-pct", "0"],
+             "--p95-ms", "1000", "--p99-ms", "1000", "--erros-pct", "0", *opcoes],
             capture_output=True, text=True, timeout=5, check=False,
         )
 
@@ -72,6 +75,18 @@ class CargaEfemeraTest(unittest.TestCase):
         self.assertEqual(relatorio["medicoes"]["erros_pct"], 100)
         self.assertIsNone(relatorio["medicoes"]["p95_ms"])
         self.assertEqual(AplicacaoSintetica.caminhos, ["/redirecionar", "/redirecionar"])
+
+    def test_2xx_incompleto_nao_aprova_mesmo_com_tolerancia_total(self):
+        saida = self.rodar_carga("/incompleto", "--erros-pct", "100")
+        self.assertEqual(saida.returncode, 1, saida.stderr)
+        self.assertEqual(json.loads(saida.stdout)["medicoes"]["falhas"], 2)
+
+    def test_recusa_taxa_acima_do_limite_e_meta_nao_finita(self):
+        for opcao in (("--taxa", "21"), ("--p99-ms", "inf"), ("--erros-pct", "nan")):
+            with self.subTest(opcao=opcao):
+                saida = self.rodar_carga("/fixture", *opcao)
+                self.assertEqual(saida.returncode, 2)
+        self.assertEqual(AplicacaoSintetica.caminhos, [])
 
     def test_recusa_alvo_absoluto_e_controles(self):
         for caminho in ("http://example.invalid/", "//example.invalid/", "/a\r\nb"):

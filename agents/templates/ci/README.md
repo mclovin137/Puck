@@ -86,6 +86,21 @@ Um contêiner por execução, sem portas publicadas ou acesso externo à rede. A
 
 Após SIGKILL, falha do daemon ou limpeza sem confirmação, inspecione somente os recursos com a label `org.puck.estabilidade.execucao` e o identificador da execução antes de remover o contêiner descartável correspondente. O executor não remove imagens ou recursos de outras execuções.
 
+## Carga HTTP local (RP08)
+
+`--com-estabilidade` também instala `scripts/ci/carga.py`. Inclua o script e o Python na imagem de teste, suba a aplicação com dados sintéticos e execute o ensaio no mesmo ambiente descartável, após a saúde passar e antes da limpeza. Use rede desabilitada, sem publicar portas. O ponto de entrada do RF13 encerra o contêiner ao final do E2E. Use o ciclo de subida e limpeza do consumidor para a execução de carga e capture o JSON no host.
+
+Exemplo de comando dentro do ambiente local. Troque taxa, rota e metas pelos valores do PRD.
+
+```bash
+python3 -IB scripts/ci/carga.py --porta 8080 --caminho /fixture \
+  --taxa 5 --p95-ms 40 --p99-ms 80 --erros-pct 1
+```
+
+O ensaio faz GET em `127.0.0.1` com caminho literal ASCII de até 256 caracteres. Aceita letras, dígitos, `/._~-`, com uma única barra inicial. A janela padrão é de 1800 segundos e pode ser encurtada com `--duracao` para verificar o cenário. A taxa é de 1 a 20 requisições por segundo, com uma em andamento por vez e prazo máximo de dois segundos por tentativa dentro da janela. Slots vencidos são contados como perdidos. Respostas fora de 2xx, falhas de rede e cabeçalhos incompletos ou acima de 16 KiB contam como falhas. Redirecionamentos não são seguidos.
+
+O JSON v1 registra cenário, metas, medições e resultado. Mede p95 e p99 por posto mais próximo até o cabeçalho completo das respostas 2xx. A taxa de erro soma falhas e perdas e divide pelo total previsto. Zero respostas 2xx reprova. O código de saída é **0** se as metas passarem, **1** se o resultado reprovar e **2** em entrada inválida ou interrupção. Preserve o JSON com a identificação do candidato e a confirmação da limpeza. Se o PRD exigir múltiplas rotas, concorrência, taxas maiores ou medir até o corpo da resposta, use o seu adaptador no ambiente descartável.
+
 ## Pentest (`pentest.yml`)
 
 Pipeline de segurança pesado, separado da CI de toda PR: roda **somente** por `workflow_dispatch` (perfil `baseline` ou `completo`) ou ao aplicar a label `pentest` numa PR. Etapas: `preflight` (escopo, scripts, imagem DAST por digest, alvos só locais salvo `autorizacao_externa`) → `gates-estaticos` (security-review do projeto e Gitleaks) → `pentest` (ambiente efêmero, seed, testes de segurança pela tela com Playwright, ZAP baseline e, no perfil completo, varredura ativa; gate de achados; artefatos com retenção de 7 dias; teardown sempre) → `gate-pentest`. Procedimento e checklist na skill `pentest`; dono: agente Mr. Robot, com mapa de superfície e triagem do Neo.
