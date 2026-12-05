@@ -101,7 +101,7 @@ def gravar_versao(destino: Path, versao: str) -> None:
 
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
          com_detectivo: bool = False, stack: str | None = None,
-         com_sandbox: bool = False) -> list[tuple[Path, str]]:
+         com_sandbox: bool = False, com_evals: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto). Com `stack`, os scripts de review da stack substituem os
     placeholders (um destino nunca aparece duas vezes) e o esqueleto entra na raiz."""
     proj = templates / "projeto"
@@ -151,6 +151,10 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
         sandbox = templates / "sandbox"
         itens += [(sandbox / n, f".devcontainer/{n}") for n in SANDBOX_DEVCONTAINER]
         itens += [(sandbox / "verificar-sandbox.py", "scripts/ci/verificar-sandbox.py")]
+    if com_evals:
+        itens.append((templates / "ci/evals.yml", ".github/workflows/evals.yml"))
+        itens += [(templates.parent / "scripts" / nome, f"scripts/ci/{nome}") for nome in
+                  ("validar-evals.py", "contrato_evals.py", "verificar-evidencia-evals.py")]
     return itens
 
 
@@ -210,10 +214,11 @@ def _ler_gitignore(caminho: Path) -> str | None:
 
 
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
-            com_detectivo: bool = False, stack: str | None = None, com_sandbox: bool = False) -> dict:
+            com_detectivo: bool = False, stack: str | None = None, com_sandbox: bool = False,
+            com_evals: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
-    itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack, com_sandbox)
+    itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack, com_sandbox, com_evals)
     faltando = [str(o) for o, _ in itens if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
@@ -252,6 +257,7 @@ def main() -> int:
     ap.add_argument("--com-design", action="store_true", help="inclui o padrão visual (tokens, componentes, animações) em design/")
     ap.add_argument("--com-sandbox", action="store_true",
                     help="inclui o devcontainer do sandbox da sessão orquestradora em .devcontainer/ e scripts/ci/verificar-sandbox.py")
+    ap.add_argument("--com-evals", action="store_true", help="inclui o workflow de evidências de evals na promoção")
     ap.add_argument("--stack", choices=STACKS,
                     help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
@@ -267,7 +273,7 @@ def main() -> int:
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
     rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack,
-                  a.com_sandbox)
+                  a.com_sandbox, a.com_evals)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
