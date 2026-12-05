@@ -264,6 +264,12 @@ Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https
 
 - **O que o repositório declara (leitura de 27/11, commit `e5c7bfc`, última release v0.7.0 de 21/11; não comprovado por nós):** pentest autônomo com agentes, auto-hospedado, em Go com PostgreSQL e interface web; escopo e bloqueios por regra, aprovação humana, orçamentos, achados ligados a requisição e resposta capturadas, proxy que grava o tráfego e MCP. Modelos por API compatível com Anthropic ou OpenAI, ou Ollama local. Fontes: [README](https://github.com/BaaRai/ARTEX/blob/e5c7bfcbdd893db26c08f0b004e0169b4ab6ca85/README.md) e [SECURITY](https://github.com/BaaRai/ARTEX/blob/e5c7bfcbdd893db26c08f0b004e0169b4ab6ca85/SECURITY.md).
 - **Relação com o Puck:** faz parte da v1.10.0 (ambiente efêmero e pentest), ao lado das skills `pentest` e `security-audit`, de `templates/ci/pentest` e do `guarda-acionamento-pentest.sh`. Não substitui o Neo nem o Mr. Robot.
+- **Referências documentais complementares para a v1.10.0:**
+  - [XSStrike](https://github.com/s0md3v/XSStrike) — revisão da cobertura de XSS na interface.
+  - [SSTImap](https://github.com/vladko312/SSTImap) — revisão das fronteiras de segurança em mecanismos de templates no servidor.
+  - [AdaptixC2](https://github.com/Adaptix-Framework/AdaptixC2) — contexto para revisar a cobertura defensiva de monitoramento de rede e endpoints.
+  - [atomic-operator](https://github.com/mclovin137/atomic-operator) — referência para organizar a evidência de que um controle de detecção respondeu como esperado.
+- **Seleção por etapa.** Partir da superfície alterada, do risco e da evidência que a CI e a revisão já entregam. Consultar uma referência só quando ela ajudar a responder a uma lacuna de cobertura concreta. Encerrar a consulta quando houver evidência suficiente para decidir. Esses links são fontes de leitura e ficam sujeitos às restrições de adoção e execução deste item.
 - **Pontos a resolver antes de qualquer execução:**
   - **Licença AGPL-3.0**, com termos adicionais dos mantenedores no README: decidir se há uso como ferramenta separada, e não copiar código sem análise de licença.
   - **Procedência:** declara continuar `Autumn-27/ARTEX`, que não foi encontrado em 27/11. O repositório foi criado em 08/10/2026 e mostrava cerca de 23 mil estrelas e 8,6 mil forks, volume a conferir antes de tratar como sinal de maturidade.

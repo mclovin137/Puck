@@ -30,6 +30,17 @@ class RoadmapArtex(unittest.TestCase):
         linha = next(l for l in texto.splitlines() if l.lstrip().startswith("- **v1.10.0:**"))
         self.assertIn("ARTEX", linha)
 
+    def test_referencias_complementares_no_bloco_da_v1_10_0(self):
+        secao = secao_artex()
+        for repo in (
+            "s0md3v/XSStrike",
+            "vladko312/SSTImap",
+            "Adaptix-Framework/AdaptixC2",
+            "mclovin137/atomic-operator",
+        ):
+            with self.subTest(repo=repo):
+                self.assertIn(f"https://github.com/{repo}", secao)
+
 
 if __name__ == "__main__":
     unittest.main()
