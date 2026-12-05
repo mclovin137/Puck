@@ -30,6 +30,7 @@ class AmbienteEfemeroTest(unittest.TestCase):
         self.modulo = carregar()
         self.chamadas = []
         self.falhas = {}
+        self.ids_limpeza = CONTEINER
         self.imagem = {"Id": IMAGEM, "Config": {"Labels": {"org.opencontainers.image.revision": COMMIT},
                                                  "Volumes": None}}
 
@@ -44,7 +45,7 @@ class AmbienteEfemeroTest(unittest.TestCase):
             cfg = self.imagem["Config"]
             texto = json.dumps([self.imagem["Id"], cfg["Labels"]["org.opencontainers.image.revision"], cfg["Volumes"]])
         elif fase == "ps":
-            texto = CONTEINER + "\n"
+            texto = self.ids_limpeza + "\n"
         elif fase == "exec":
             fase = Path(comando[-1]).name
         self.chamadas.append((fase, comando))
@@ -121,6 +122,23 @@ class AmbienteEfemeroTest(unittest.TestCase):
                 self.assertEqual(codigo, 2)
                 self.assertEqual(relatorio["etapas"][etapa], estado)
                 self.assertIn("rm", dict(self.chamadas))
+
+    def test_falha_de_saude_interrompe_antes_do_e2e(self):
+        self.falhas["saude"] = 1
+        with (patch.object(self.modulo.time, "monotonic", side_effect=(0, 0, 0.5, 1)),
+              patch.object(self.modulo.time, "sleep")):
+            codigo, relatorio = self.executar()
+        self.assertEqual(codigo, 1)
+        self.assertEqual(relatorio["etapas"]["saude"], "falhou")
+        self.assertEqual(relatorio["etapas"]["limpeza"], "ok")
+        self.assertNotIn("e2e", dict(self.chamadas))
+
+    def test_cleanup_recusa_resultado_ambiguo_sem_apagar(self):
+        self.ids_limpeza = CONTEINER + "\n" + "d" * 64
+        codigo, relatorio = self.executar()
+        self.assertEqual(codigo, 2)
+        self.assertEqual(relatorio["etapas"]["limpeza"], "falhou")
+        self.assertNotIn("rm", dict(self.chamadas))
 
     def test_template_instala_somente_com_a_opcao(self):
         with tempfile.TemporaryDirectory() as pasta:
