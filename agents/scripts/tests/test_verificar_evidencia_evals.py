@@ -168,6 +168,18 @@ class EvidenciaEvalsTest(unittest.TestCase):
         commit("Alteração depois da evidência")
         self.conferir(executar(), 2, "alterar apenas")
 
+        resultado.unlink()
+        resultado.mkdir()
+        arquivo_invalido = resultado / "texto.txt"
+        arquivo_invalido.write_text("formato antigo inválido", encoding="utf-8")
+        base = commit("Evidência anterior inválida")
+        arquivo_invalido.unlink()
+        resultado.rmdir()
+        candidato = commit("Próximo candidato")
+        resultado.write_text(json.dumps(self.dados | {"commit": candidato}), encoding="utf-8")
+        commit("Outra evidência candidata")
+        self.conferir(executar(), 0, "Comparação indisponível")
+
 
 if __name__ == "__main__":
     unittest.main()

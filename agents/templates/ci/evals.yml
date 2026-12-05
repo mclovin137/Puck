@@ -47,7 +47,8 @@ jobs:
 
           anterior=()
           objeto="$BASE_SHA:evals/evidencia.json"
-          if tamanho=$(git cat-file -s "$objeto" 2>/dev/null) && (( tamanho <= 8388608 )); then
+          if [[ "$(git cat-file -t "$objeto" 2>/dev/null)" == blob ]] &&
+             tamanho=$(git cat-file -s "$objeto") && (( tamanho <= 8388608 )); then
             arquivo_anterior=$(mktemp)
             trap 'rm -f -- "$arquivo_anterior"' EXIT
             git cat-file blob "$objeto" > "$arquivo_anterior"
