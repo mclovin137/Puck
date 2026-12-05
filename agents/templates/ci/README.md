@@ -63,6 +63,29 @@ Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a exe
 
 O check confere estrutura, vínculo e critérios declarados. A autenticidade da execução local e a sanitização continuam sob responsabilidade de quem produz e revisa a evidência. Mantenha a revisão das alterações no workflow e nos validadores. O check precisa estar verde no candidato efetivamente promovido.
 
+## Ambiente efêmero de estabilidade (RF13)
+
+`aplicar-template-projeto.py --com-estabilidade` instala `scripts/ci/ambiente-efemero.py`. Chame a CLI num runner Linux com Docker Engine local em `/var/run/docker.sock`, com a imagem Linux do candidato já construída. Use a [skill de estabilidade](../../skills/validar-estabilidade/SKILL.md) para os ensaios de recuperação e carga.
+
+```bash
+python3 -IB scripts/ci/ambiente-efemero.py --imagem sha256:ID_LOCAL_COMPLETO --commit SHA_COMPLETO > estabilidade.json
+```
+
+A imagem deve ter a label `org.opencontainers.image.revision` com o SHA, `/bin/sleep` compatível com `infinity` e quatro executáveis em `/puck-estabilidade/`:
+
+| Arquivo | Comportamento |
+| --- | --- |
+| `migrar` | Cria o estado sintético e migra a partir de `/dados` vazio |
+| `servir` | Inicia em primeiro plano e disponibiliza a aplicação no loopback |
+| `saude` | Retorna 0 somente quando a aplicação estiver pronta |
+| `e2e` | Usa a interface real no loopback e confere o efeito observável em dados sintéticos |
+
+Um contêiner por execução, sem portas publicadas ou acesso externo à rede. A imagem roda com UID/GID 65532, sem capabilities, com raiz somente leitura, 1 CPU, 512 MiB e 128 processos. Use `/tmp` e `/dados` para escrita temporária. A imagem não pode declarar `VOLUME`. Para serviços separados, adote a alternativa da skill. Use somente imagens confiáveis, com dependências empacotadas e sem credenciais de produção. A label vincula a declaração de revisão e o ID identifica a imagem local. A origem da imagem depende do processo de build do consumidor.
+
+`--prazo` define de 1 a 300 segundos por etapa (padrão 60), incluindo um prazo único para aguardar saúde e um por comando de limpeza. Com argumentos válidos a CLI emite JSON com `versao_esquema`, `commit`, `imagem` e `etapas`, sem dados dos comandos internos. As etapas começam como `nao_executada` e podem registrar `ok`, `falhou`, `tempo_esgotado`, `interrompida` ou `erro_infraestrutura`. Saída **0** aprova todas as etapas e a limpeza. Saída **1** indica uma etapa da aplicação sem sucesso. Saída **2** indica entrada, infraestrutura, interrupção, timeout ou limpeza sem confirmação.
+
+Após SIGKILL, falha do daemon ou limpeza sem confirmação, inspecione somente os recursos com a label `org.puck.estabilidade.execucao` e o identificador da execução antes de remover o contêiner descartável correspondente. O executor não remove imagens ou recursos de outras execuções.
+
 ## Pentest (`pentest.yml`)
 
 Pipeline de segurança pesado, separado da CI de toda PR: roda **somente** por `workflow_dispatch` (perfil `baseline` ou `completo`) ou ao aplicar a label `pentest` numa PR. Etapas: `preflight` (escopo, scripts, imagem DAST por digest, alvos só locais salvo `autorizacao_externa`) → `gates-estaticos` (security-review do projeto e Gitleaks) → `pentest` (ambiente efêmero, seed, testes de segurança pela tela com Playwright, ZAP baseline e, no perfil completo, varredura ativa; gate de achados; artefatos com retenção de 7 dias; teardown sempre) → `gate-pentest`. Procedimento e checklist na skill `pentest`; dono: agente Mr. Robot, com mapa de superfície e triagem do Neo.
