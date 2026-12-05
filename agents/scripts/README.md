@@ -21,6 +21,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
 | `validar-evals.py` | Valida a estrutura de um dataset de evals local, sem executar os casos; contrato abaixo |
+| `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
 | `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
@@ -77,8 +78,49 @@ Campos adicionais são aceitos para compatibilidade.
 
 O comando só lê o dataset: não resolve fontes, verifica URLs, executa prompts,
 chama modelos nem grava resultados. Não comprova existência de papel/skill,
-qualidade factual, remoção de segredos ou aprovação dos casos. Executor,
-evidências e integração à CI pertencem às próximas fatias de RF14/INC-04.
+qualidade factual, remoção de segredos ou aprovação dos casos.
+
+### Execução local de regressão (`executar-evals.py`)
+
+No terminal Linux, macOS ou WSL, a partir do checkout do candidato, use um dataset sanitizado.
+O comando envia perguntas, skills e rubricas ao Claude autenticado no ambiente
+e consome a cota do cliente. Confira o dataset e as skills antes de executar.
+
+```bash
+python3 -IB agents/scripts/executar-evals.py evals/casos/exemplo.json \
+  --modelo MODELO_DA_RESPOSTA --modelo-avaliador MODELO_DO_AVALIADOR \
+  --esforco low --max-chamadas 4 --executar > evidencia.json
+```
+
+O exemplo orça um caso em duas rodadas. Cada rodada usa duas chamadas por caso.
+Use `--rodadas` para escolher de 2 a 10 e `--max-chamadas` para autorizar o total,
+com teto de 200. O comando consulta as skills em `agents/skills/<skill>/SKILL.md`
+no commit apontado por `HEAD`. Alterações locais nesses arquivos ficam fora da
+avaliação. Os IDs de caso, papel e skill usam letras ASCII, dígitos, hífen e
+sublinhado, com ponto também permitido no ID do caso. Começam com letra
+ou dígito e têm até 96 caracteres. Cada caso precisa de ao menos um critério
+em uma das listas da rubrica.
+
+A resposta recebe o nome do papel, a pergunta e o texto da skill. O avaliador
+recebe apenas pergunta, rubrica e resposta. O executor inicia o Claude em pasta
+temporária, com ferramentas desabilitadas, configuração MCP vazia e
+`--safe-mode`. Use um cliente confiável no `PATH` e um ambiente sem credenciais
+do projeto. As políticas administradas do Claude podem continuar em vigor.
+Cada chamada tem prazo de 120 segundos e limite de saída de 512 KiB.
+
+O JSON em stdout registra commit, SHA-256 dos bytes do dataset, modelos
+solicitados, esforço, rodadas, IDs de caso e skill e resultados por critério.
+Uso, modelos observados e duração são registrados quando o cliente os fornece.
+Perguntas, rubricas, respostas, referências e saídas brutas ficam fora da
+evidência. Uma resposta reprovada em caso de risco crítico ou qualquer falha
+crítica indicada pela rubrica produz saída **1**. Uma rodada incompleta
+interrompe novas chamadas, marca as restantes como `nao_executado` e produz
+saída **2**, assim como erros de uso. A saída **0** indica execução completa
+sem falha crítica e pode conter reprovações de casos de risco menor.
+
+O julgamento é do modelo. As fontes ficam sob controle de quem prepara o
+dataset. A validação da evidência na CI e a comparação com a versão anterior
+fazem parte das próximas entregas de RF14.
 
 ## Limites dos validadores de especificação
 

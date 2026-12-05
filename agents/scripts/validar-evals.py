@@ -104,20 +104,29 @@ def conferir_profundidade(documento):
                          if isinstance(filho, (dict, list)))
 
 
+def decodificar_json(texto_json):
+    dados = json.loads(texto_json, object_pairs_hook=objeto_sem_duplicatas,
+                       parse_constant=constante_invalida)
+    conferir_profundidade(dados)
+    return dados
+
+
+def ler_dataset(caminho):
+    if not caminho.is_file():
+        raise OSError("arquivo regular necessário")
+    with caminho.open("rb") as arquivo:
+        bruto = arquivo.read(LIMITE_BYTES + 1)
+    if len(bruto) > LIMITE_BYTES:
+        raise ValueError("dataset maior que 8 MiB")
+    return bruto, decodificar_json(bruto.decode("utf-8"))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, help="arquivo JSON UTF-8 local (até 8 MiB)")
     caminho = parser.parse_args(argv).dataset
     try:
-        if not caminho.is_file():
-            raise OSError("arquivo regular necessário")
-        with caminho.open("rb") as arquivo:
-            bruto = arquivo.read(LIMITE_BYTES + 1)
-        if len(bruto) > LIMITE_BYTES:
-            raise ValueError("dataset maior que 8 MiB")
-        dados = json.loads(bruto.decode("utf-8"), object_pairs_hook=objeto_sem_duplicatas,
-                           parse_constant=constante_invalida)
-        conferir_profundidade(dados)
+        _, dados = ler_dataset(caminho)
     except (OSError, UnicodeError, ValueError, RecursionError):
         print("ERRO: não foi possível ler JSON UTF-8 válido de até 8 MiB; "
               "confira arquivo, sintaxe, profundidade e chaves duplicadas.", file=sys.stderr)
