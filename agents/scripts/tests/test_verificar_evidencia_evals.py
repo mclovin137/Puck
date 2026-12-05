@@ -2,10 +2,12 @@
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 
 
@@ -117,6 +119,54 @@ class EvidenciaEvalsTest(unittest.TestCase):
         self.conferir(self.verificar(base=anterior), 0, "DOC-01: 2/2 → 1/2")
         anterior["modelo"] = "outro"
         self.conferir(self.verificar(base=anterior), 0, "não comparável")
+
+    def test_template_opcional_e_fluxo_de_promocao(self):
+        raiz = self.dataset.parent
+        repo = raiz / "projeto"
+        repo.mkdir()
+        scripts = SCRIPT.parent
+        aplicador = [sys.executable, str(scripts / "aplicar-template-projeto.py"), str(repo),
+                     "--versao", "v0.0.1"]
+        subprocess.run(aplicador, check=True, capture_output=True, timeout=20)
+        arquivo_workflow = repo / ".github/workflows/evals.yml"
+        self.assertFalse(arquivo_workflow.exists())
+        subprocess.run(aplicador + ["--com-evals"], check=True, capture_output=True, timeout=20)
+        workflow = arquivo_workflow.read_text(encoding="utf-8")
+        self.assertIn("contents: read", workflow)
+        self.assertIn("persist-credentials: false", workflow)
+        passo = textwrap.dedent(workflow.split("        run: |\n", 1)[1])
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=repo, text=True, timeout=10).strip()
+
+        def commit(mensagem):
+            git("add", "--all")
+            git("-c", "user.name=Teste", "-c", "user.email=teste@example.test",
+                "commit", "-qm", mensagem)
+            return git("rev-parse", "HEAD")
+
+        def executar():
+            return subprocess.run(["bash", "-eo", "pipefail", "-c", passo], cwd=repo,
+                                  env=os.environ | {"BASE_SHA": base},
+                                  capture_output=True, text=True, timeout=10)
+
+        git("init", "-q")
+        evals = repo / "evals"
+        evals.mkdir()
+        (evals / "dataset.json").write_bytes(self.dataset.read_bytes())
+        anterior = commit("Versão anterior")
+        resultado = evals / "evidencia.json"
+        resultado.write_text(json.dumps(self.dados | {"commit": anterior}), encoding="utf-8")
+        base = commit("Evidência anterior")
+        (repo / "candidato.txt").write_text("versão nova", encoding="utf-8")
+        candidato = commit("Candidato")
+        self.conferir(executar(), 2, "alterar apenas")
+        resultado.write_text(json.dumps(self.dados | {"commit": candidato}), encoding="utf-8")
+        commit("Evidência candidata")
+        self.conferir(executar(), 0, "DOC-01: 2/2 → 2/2")
+        (repo / "candidato.txt").write_text("outra versão", encoding="utf-8")
+        commit("Alteração depois da evidência")
+        self.conferir(executar(), 2, "alterar apenas")
 
 
 if __name__ == "__main__":

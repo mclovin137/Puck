@@ -1,0 +1,57 @@
+# Instalação opcional. Exigir o check "evidencia-evals" na branch de promoção.
+name: evals
+
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  evidencia-evals:
+    name: evidencia-evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conferir evidência do candidato
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          read -r head candidato extra < <(git rev-list --parents -n 1 HEAD)
+          if [[ -z "$candidato" || -n "$extra" ]]; then
+            echo "O commit final deve ter exatamente um pai." >&2
+            exit 2
+          fi
+          if ! git merge-base --is-ancestor "$BASE_SHA" "$candidato"; then
+            echo "Atualize o candidato com a branch de destino antes de gerar a evidência." >&2
+            exit 2
+          fi
+          alterados=$(git diff --name-only --no-ext-diff --no-renames "$candidato" "$head")
+          if [[ "$alterados" != evals/evidencia.json ]]; then
+            echo "O commit final deve alterar apenas evals/evidencia.json." >&2
+            exit 2
+          fi
+          for arquivo in evals/dataset.json evals/evidencia.json; do
+            if [[ -L evals || -L "$arquivo" || ! -f "$arquivo" ]]; then
+              echo "Arquivo regular obrigatório: $arquivo." >&2
+              exit 2
+            fi
+          done
+
+          anterior=()
+          objeto="$BASE_SHA:evals/evidencia.json"
+          if tamanho=$(git cat-file -s "$objeto" 2>/dev/null) && (( tamanho <= 8388608 )); then
+            arquivo_anterior=$(mktemp)
+            trap 'rm -f -- "$arquivo_anterior"' EXIT
+            git cat-file blob "$objeto" > "$arquivo_anterior"
+            anterior=(--anterior "$arquivo_anterior")
+          fi
+          python3 -IB scripts/ci/verificar-evidencia-evals.py evals/dataset.json \
+            evals/evidencia.json --commit "$candidato" "${anterior[@]}"

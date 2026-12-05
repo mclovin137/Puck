@@ -53,6 +53,16 @@ Contrato do consumidor: `.github/merges-base.json` = `{"desde": {"main": "<sha>"
 
 Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a execução agendada parte da branch padrão (`dev`), então um push direto em `dev` que altere `scripts/ci/verificar-merges-pr.py`, `.github/merges-base.json` ou o próprio workflow (ou o apague) passa a rodar o código alterado ou elimina as execuções, sem alerta. Monitore fora do repositório: falha do workflow e ausência de execução (nenhuma rodada na última semana) contam como alerta; mudança nesses três arquivos só por PR revisado.
 
+## Gate de evals em promoções
+
+`aplicar-template-projeto.py --com-evals` instala `evals.yml` e o verificador offline. Configure `evidencia-evals` como check obrigatório em `main` ou `master` caso o repositório suporte proteção de branch. A execução usa permissões de leitura e não precisa de credencial de modelo.
+
+1. Versione o dataset sanitizado em `evals/dataset.json`. Atualize o candidato com a branch de destino e faça a execução local com `executar-evals.py`.
+2. Se a execução concluir sem falha crítica, faça um último commit que altere exclusivamente `evals/evidencia.json`, na branch do PR de promoção. Se o código ou o dataset mudar, gere nova evidência no novo candidato. O pai desse último commit é o candidato validado.
+3. Confira o check `evidencia-evals` no PR. Evidência ausente, incompleta, divergente ou com falha crítica reprova. O workflow lê a evidência anterior da branch de destino. Se as condições forem equivalentes, informa a variação de rodadas aprovadas por caso. Reprovação comum e falta de comparação são informativas.
+
+O check confere estrutura, vínculo e critérios declarados. A autenticidade da execução local e a sanitização continuam sob responsabilidade de quem produz e revisa a evidência. Mantenha a revisão das alterações no workflow e nos validadores. O check precisa estar verde no candidato efetivamente promovido.
+
 ## Pentest (`pentest.yml`)
 
 Pipeline de segurança pesado, separado da CI de toda PR: roda **somente** por `workflow_dispatch` (perfil `baseline` ou `completo`) ou ao aplicar a label `pentest` numa PR. Etapas: `preflight` (escopo, scripts, imagem DAST por digest, alvos só locais salvo `autorizacao_externa`) → `gates-estaticos` (security-review do projeto e Gitleaks) → `pentest` (ambiente efêmero, seed, testes de segurança pela tela com Playwright, ZAP baseline e, no perfil completo, varredura ativa; gate de achados; artefatos com retenção de 7 dias; teardown sempre) → `gate-pentest`. Procedimento e checklist na skill `pentest`; dono: agente Mr. Robot, com mapa de superfície e triagem do Neo.

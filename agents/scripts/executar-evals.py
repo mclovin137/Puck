@@ -6,7 +6,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import re
 import selectors
 import shutil
 import subprocess
@@ -15,14 +14,18 @@ import tempfile
 import time
 
 
-CASO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
-NOME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}")
-COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+def carregar_contrato():
+    caminho = Path(__file__).with_name("contrato_evals.py")
+    spec = importlib.util.spec_from_file_location("contrato_evals", caminho)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+CONTRATO = carregar_contrato()
 LIMITE_SKILL = 64 * 1024
 LIMITE_RESULTADO = 512 * 1024
 TIMEOUT = 120
-METRICAS = ("input_tokens", "output_tokens", "cache_read_input_tokens",
-            "cache_creation_input_tokens")
 
 INSTRUCAO_RESPOSTA = (
     "Você está em uma avaliação de regressão. Responda à pergunta no papel indicado e "
@@ -37,32 +40,21 @@ INSTRUCAO_AVALIADOR = (
     "rubrica. Use true se o critério esperado foi cumprido ou se a ocorrência "
     "proibida/crítica está presente."
 )
-RUBRICA = {"esperados": "expected", "proibidos": "forbidden", "criticas": "critical_failures"}
-
-
-def validador():
-    caminho = Path(__file__).with_name("validar-evals.py")
-    spec = importlib.util.spec_from_file_location("validar_evals", caminho)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
 def ler_candidato(casos):
     commit = subprocess.check_output(
         ["git", "rev-parse", "--verify", "HEAD^{commit}"], stderr=subprocess.DEVNULL,
         timeout=10,
     ).decode("ascii").strip()
-    if not COMMIT.fullmatch(commit):
+    if not CONTRATO.COMMIT.fullmatch(commit):
         raise ValueError("HEAD inválido")
 
     skills = {}
     for caso in casos:
         nome = caso["skill"]
-        if not (CASO.fullmatch(caso["id"]) and NOME.fullmatch(nome)
-                and NOME.fullmatch(caso["owner"])):
+        if not (CONTRATO.CASO.fullmatch(caso["id"]) and CONTRATO.NOME.fullmatch(nome)
+                and CONTRATO.NOME.fullmatch(caso["owner"])):
             raise ValueError("ID, papel ou skill fora do formato aceito")
-        if not any(caso[campo] for campo in RUBRICA.values()):
+        if not any(caso[campo] for campo in CONTRATO.RUBRICA.values()):
             raise ValueError("caso sem critérios de avaliação")
         if nome in skills:
             continue
@@ -127,26 +119,15 @@ def chamar_cliente(cliente, diretorio, modelo, esforco, instrucao, entrada, vali
     duracao = evento.get("duration_ms")
     metricas = {
         "uso": {
-            campo: uso[campo] for campo in METRICAS
+            campo: uso[campo] for campo in CONTRATO.METRICAS
             if isinstance(uso, dict) and type(uso.get(campo)) is int and uso[campo] >= 0
         },
         "modelos_observados": sorted(
-            nome for nome in modelos if NOME.fullmatch(nome)
+            nome for nome in modelos if CONTRATO.NOME.fullmatch(nome)
         ) if isinstance(modelos, dict) else [],
         "duracao_ms": duracao if type(duracao) is int and duracao >= 0 else None,
     }
     return evento["result"], metricas
-
-
-def avaliar(texto, rubrica, validar_json):
-    avaliacao = validar_json(texto)
-    if not isinstance(avaliacao, dict) or avaliacao.keys() != rubrica.keys():
-        raise ValueError("avaliação fora do esquema")
-    for chave, valores in avaliacao.items():
-        if (not isinstance(valores, list) or len(valores) != len(rubrica[chave])
-                or any(type(valor) is not bool for valor in valores)):
-            raise ValueError("avaliação com critérios incompletos ou inválidos")
-    return avaliacao
 
 
 ERROS_CLIENTE = (OSError, ValueError, RecursionError, subprocess.SubprocessError)
@@ -162,21 +143,18 @@ def rodada(cliente, diretorio, args, caso, skill, validar_json):
         return {"status": "incompleto", "etapa": "resposta"}
 
     resultado = {"resposta": resposta}
-    rubrica = {chave: caso[campo] for chave, campo in RUBRICA.items()}
+    rubrica = {chave: caso[campo] for chave, campo in CONTRATO.RUBRICA.items()}
     try:
         texto_avaliacao, metricas = chamar_cliente(
             cliente, diretorio, args.modelo_avaliador, args.esforco, INSTRUCAO_AVALIADOR,
             {"pergunta": caso["prompt"], "rubrica": rubrica, "resposta": texto}, validar_json,
         )
-        pontuacao = avaliar(texto_avaliacao, rubrica, validar_json)
+        pontuacao = validar_json(texto_avaliacao)
+        CONTRATO.conferir_criterios(pontuacao, rubrica)
     except ERROS_CLIENTE:
         return resultado | {"status": "incompleto", "etapa": "avaliacao"}
 
-    aprovado = all(pontuacao["esperados"]) and not any(pontuacao["proibidos"])
-    if any(pontuacao["criticas"]) or (not aprovado and caso["risk"] == "critico"):
-        status = "falha_critica"
-    else:
-        status = "aprovado" if aprovado else "reprovado"
+    status = CONTRATO.status_da_rodada(pontuacao, caso["risk"])
     return resultado | {"status": status, "avaliador": metricas, "criterios": pontuacao}
 
 
@@ -210,10 +188,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not args.executar:
         parser.error("a execução real requer --executar")
-    if not NOME.fullmatch(args.modelo) or not NOME.fullmatch(args.modelo_avaliador):
+    if not CONTRATO.NOME.fullmatch(args.modelo) or not CONTRATO.NOME.fullmatch(args.modelo_avaliador):
         parser.error("identificador de modelo inválido")
 
-    validar_evals = validador()
+    validar_evals = CONTRATO.validador()
     try:
         bruto, dados = validar_evals.ler_dataset(args.dataset)
         if validar_evals.validar(dados):

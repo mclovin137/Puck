@@ -22,6 +22,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
 | `validar-evals.py` | Valida a estrutura de um dataset de evals local, sem executar os casos; contrato abaixo |
 | `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
+| `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
 | `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
@@ -118,9 +119,15 @@ interrompe novas chamadas, marca as restantes como `nao_executado` e produz
 saída **2**, assim como erros de uso. A saída **0** indica execução completa
 sem falha crítica e pode conter reprovações de casos de risco menor.
 
-O julgamento é do modelo. As fontes ficam sob controle de quem prepara o
-dataset. A validação da evidência na CI e a comparação com a versão anterior
-fazem parte das próximas entregas de RF14.
+O julgamento é do modelo. As fontes ficam sob controle de quem prepara o dataset.
+
+### Verificação offline da evidência de regressão
+
+`python3 -IB agents/scripts/verificar-evidencia-evals.py evals/dataset.json evals/evidencia.json --commit SHA_DO_CANDIDATO [--anterior EVIDENCIA_ANTERIOR]`
+
+O verificador exige os bytes do dataset usados na execução, o SHA completo do candidato, de 2 a 10 rodadas e exatamente um resultado por caso e rodada. Recalcula o status pela rubrica. Retorna **0** para uma execução completa sem falha crítica, **1** para falha crítica e **2** para entrada inválida ou evidência ausente, incompleta ou divergente. A comparação com a evidência anterior é informativa e usa o mesmo dataset, cliente, modelos solicitados, esforço e número de rodadas. Essa igualdade permite comparar as contagens, sem inferir significância estatística ou identidade dos modelos resolvidos pelo cliente.
+
+O [template de CI](../templates/ci/README.md#gate-de-evals-em-promoções) automatiza a validação na promoção.
 
 ## Limites dos validadores de especificação
 
