@@ -32,12 +32,32 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 -I __HOME__/.agents/hooks/guarda-orcamento-sessao.py --cliente codex",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
             "command": "__HOME__/.local/lib/ai-memory/3.1.0/ai-memory --data-dir __HOME__/.local/share/ai-memory hook --event user-prompt-submit --agent codex --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I __HOME__/.agents/hooks/guarda-orcamento-sessao.py --cliente codex",
+            "timeout": 5
+          }
+        ]
+      },
       {
         "matcher": "",
         "hooks": [
@@ -101,6 +121,16 @@
       }
     ],
     "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I __HOME__/.agents/hooks/guarda-orcamento-sessao.py --cliente codex",
+            "timeout": 5
+          }
+        ]
+      },
       {
         "matcher": "",
         "hooks": [

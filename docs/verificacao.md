@@ -4,6 +4,7 @@ Este arquivo guarda comandos e alcance, não histórico de resultados. Evidênci
 
 | Comando, na raiz | O que comprova | Limite |
 | --- | --- | --- |
+| `python3 -B -m unittest discover -s agents/scripts/tests -p test_guarda_orcamento_sessao.py` | Faixas, formatos de uso, compactação, exceções de handoff, entradas inválidas e registros de hooks nos dois templates | Transcrições sintéticas. O alcance dos matchers e as decisões no cliente real exigem prova de instalação. |
 | `python3 -B -m unittest discover -s agents/scripts/tests -p test_validar_evals.py` | Contrato do dataset de evals: campos, enums, IDs, fontes, códigos de saída, UTF-8/JSON inválidos, chaves duplicadas, tamanho e profundidade; conteúdo inerte sem leitura de fontes | Fixtures sintéticas; não prova sanitização, qualidade factual, execução de modelos ou regressão crítica |
 | `python3 -B -m unittest discover -s agents/scripts/tests -p test_verificar_evidencia_evals.py` | Validação offline da evidência, comparação em condições equivalentes e execução local do passo do workflow instalado num Git temporário | Fixtures sintéticas; sem chamada de modelo nem execução do workflow no GitHub |
 | `python3 -B -m unittest discover -s agents/scripts/tests -p test_ambiente_efemero.py` | Contrato do executor RF13 e da instalação opcional, ordem e isolamento das etapas, falha, interrupção e teardown | Docker simulado; a prova com imagem real usa o [contrato do template](../agents/templates/ci/README.md#ambiente-efêmero-de-estabilidade-rf13) |
