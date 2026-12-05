@@ -129,6 +129,7 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     dep = templates / "ci/dependencias"
     itens += [(dep / "dependabot.yml", ".github/dependabot.yml"),
               (dep / "auditoria-dependencias.yml", ".github/workflows/auditoria-dependencias.yml"),
+              (dep / "requirements-pip-audit.txt", "scripts/ci/requirements-pip-audit.txt"),
               (dep / "scripts/atualizar-dependencias.py", "scripts/atualizar-dependencias.py")]
     if com_design:
         design = templates / "design"

@@ -41,8 +41,7 @@ class EstruturaTests(unittest.TestCase):
         t = (BASE / "auditoria-dependencias.yml").read_text()
         passo = t.split("- name: pip-audit", 1)[1].split("\n      - ", 1)[0]
         self.assertIn('python3 -I -m venv "$RUNNER_TEMP/pip-audit"', passo)
-        self.assertIn('"$RUNNER_TEMP/pip-audit/bin/python" -I -m pip install --quiet --disable-pip-version-check '
-                      '"pip-audit==2.9.0"', passo)
+        self.assertIn('"$RUNNER_TEMP/pip-audit/bin/python" -I -m pip install', passo)
         self.assertIn('"$RUNNER_TEMP/pip-audit/bin/pip-audit" -r requirements.txt', passo)
         self.assertLess(passo.index("-m venv"), passo.index("-m pip install"))
         self.assertNotRegex(t, r"python3? -m ")
@@ -77,7 +76,11 @@ class EstruturaTests(unittest.TestCase):
                                capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(f"PYTHON3-FALSO -I -m venv {tmp}/pip-audit", r.stdout)
-        self.assertIn('VENV-PYTHON -I -m pip install --quiet --disable-pip-version-check pip-audit==2.9.0', r.stdout)
+        self.assertIn(
+            "VENV-PYTHON -I -m pip install --quiet --disable-pip-version-check "
+            "--require-hashes --only-binary :all: -r scripts/ci/requirements-pip-audit.txt",
+            r.stdout,
+        )
         self.assertIn(f"VENV-PIP-AUDIT -r requirements.txt -f json -o {tmp}/aud/pip.json", r.stdout)
         self.assertNotIn("PIP-AUDIT-DO-PATH", r.stdout)
 
