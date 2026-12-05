@@ -25,7 +25,7 @@ class RoadmapSmokes(unittest.TestCase):
         secao = "\n".join(linhas())
         self.assertIn('`"tool_name": "apply_patch"`', secao)
         self.assertIn("`tool_input.command`", secao)
-        self.assertIn("manter o matcher em `Bash`", secao)
+        self.assertIn("Manter o matcher em `Bash`", secao)
 
     def test_smokes_de_monitor_e_b2_registrados(self):
         for trecho in ("smoke de `Monitor`", "**Correção B2 das guardas:**"):

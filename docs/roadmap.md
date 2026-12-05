@@ -73,12 +73,14 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
 
 ### Pendente para quando o dono usar o Codex
 
-Decisão do dono de 28/11/2026: ativar sem esperar o Codex. Em 01/12/2026, por relato do dono (sem log anexado), o `guarda-gate` foi confiado no Codex e o smoke funcionou. O `apply_patch` continua fora do matcher até a decisão do item 3.
+Decisão do dono de 28/11/2026: ativar sem esperar o Codex. Em 01/12/2026, por relato do dono (sem log anexado), o `guarda-gate` foi confiado no Codex e o smoke funcionou.
 
 1. [x] No `codex`, abrir `/hooks` e confiar o `guarda-gate`. No smoke de 28/11 o `git push` passou: o `config.toml` não tinha estado de confiança para esse hook (causa provável, a confirmar).
 2. [x] Repetir o smoke num repositório descartável ativado, com remoto local: `git push` precisa ser negado e nada pode chegar ao remoto.
-3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher. O dono relatou o teste do payload em 01/12/2026; faltam registrar o conteúdo observado e a decisão.
+3. [x] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher. O dono relatou um teste em 01/12/2026. No smoke de 05/12/2026, o Codex CLI 0.172.0 enviou ao coletor `"hook_event_name": "PreToolUse"`, `"tool_name": "apply_patch"` e o diff completo como texto em `tool_input.command`. Com o matcher de teste `^apply_patch$`, o coletor saiu com código 2 e o arquivo descartável ficou ausente. A resposta que pediu o patch veio de um provedor simulado em loopback. [Teste de integração da mesma versão do Codex](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/core/tests/suite/hooks.rs#L5155-L5224).
 4. [x] Registrar o resultado aqui e fechar o item do aceite.
+
+**Decisão.** Manter o matcher em `Bash` no Codex. O `guarda-gate` atual examina comandos de shell e campos estruturados das ferramentas de escrita que reconhece. Acrescentar `apply_patch` ao matcher acionaria a guarda, mas ela ainda ignoraria o evento. Uma integração futura precisa interpretar e validar os caminhos do diff, com testes de permissão e bloqueio antes de habilitar o matcher.
 
 ## v1.7.1 — correções das guardas · status: lançado (v1.7.1)
 
