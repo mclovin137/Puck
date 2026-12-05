@@ -123,13 +123,13 @@ class AmbienteEfemeroTest(unittest.TestCase):
                 self.assertEqual(relatorio["etapas"][etapa], estado)
                 self.assertIn("rm", dict(self.chamadas))
 
-    def test_falha_de_saude_interrompe_antes_do_e2e(self):
+    def test_prazo_de_saude_esgotado_interrompe_antes_do_e2e(self):
         self.falhas["saude"] = 1
         with (patch.object(self.modulo.time, "monotonic", side_effect=(0, 0, 0.5, 1)),
               patch.object(self.modulo.time, "sleep")):
             codigo, relatorio = self.executar()
-        self.assertEqual(codigo, 1)
-        self.assertEqual(relatorio["etapas"]["saude"], "falhou")
+        self.assertEqual(codigo, 2)
+        self.assertEqual(relatorio["etapas"]["saude"], "tempo_esgotado")
         self.assertEqual(relatorio["etapas"]["limpeza"], "ok")
         self.assertNotIn("e2e", dict(self.chamadas))
 

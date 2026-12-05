@@ -78,7 +78,7 @@ class Docker:
             if self.executar("saude", prazo=restante):
                 return True
             time.sleep(max(0, min(0.25, limite - time.monotonic())))
-        return False
+        raise subprocess.TimeoutExpired("saude", self.prazo)
 
     def limpar(self, subida_incerta):
         busca = self.rodar("ps", "-aq", "--no-trunc", "--filter", f"label={ROTULO}={self.nome}", capturar=True)
