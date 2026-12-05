@@ -1,7 +1,7 @@
 """Contrato de agents/templates/sandbox/verificar-sandbox.py (RNF03, v1.9.0).
 
 Regras D8, complemento L1–L7 do brief sandbox-orquestrador-v1-9, correções da r1 (Neo N1–N5,
-Patrick Jane B1/N1/E1) e da r2 (Neo N2, N5–N8; Patrick Jane B2). Os casos `isolado` reprovam só pela
+Patrick Jane B1/N1/E1), da r2 (Neo N2, N5–N8; Patrick Jane B2) e da r3 (Neo N9–N12; Patrick Jane N1). Os casos `isolado` reprovam só pela
 regra citada: removida a regra, a entrada passa (conferido por mutação).
 """
 import copy
@@ -49,6 +49,7 @@ CONFIG_OK = {
     "runArgs": ["--cap-add=NET_ADMIN", "--cap-add=NET_RAW"],
     "remoteUser": "dev",
     "containerUser": "dev",
+    "userEnvProbe": "none",
     "mounts": [
         MOUNT_CLAUDE,
         "source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.codex,type=volume",
@@ -268,7 +269,7 @@ class VerificarSandboxTest(unittest.TestCase):
         for campos in ({"privileged": False}, {"capAdd": ["NET_ADMIN"]}, {"securityOpt": ["no-new-privileges:true"]},
                        {"onCreateCommand": "curl -s https://x &"}, {"updateContentCommand": "echo oi"},
                        {"postCreateCommand": "echo oi"}, {"postAttachCommand": "echo oi"},
-                       {"userEnvProbe": "none"}, {"overrideCommand": False}, {"customizations": {"vscode": {}}},
+                       {"overrideCommand": False}, {"customizations": {"vscode": {}}},
                        {"features": {}}, {"initializeCommand": "echo oi"}, {"workspaceFolder": "/workspaces/x"},
                        {"forwardPorts": [3000]}, {"hostRequirements": {"cpus": 2}}):
             with self.subTest(campos=campos):
@@ -354,9 +355,11 @@ class VerificarSandboxTest(unittest.TestCase):
         self.assertReprova("devcontainer.json")
 
     def test_r3_mounts_aceitos(self):
-        for item in ({"source": "puck-x", "target": "/home/dev/.codex", "type": "volume"},
-                     "src=puck-x,dst=/home/dev/.codex,type=VOLUME,readonly",
-                     "source=puck-x,destination=/home/dev/.codex,type=volume,ro=1"):
+        # r3: source exato por alvo (N12); variam a forma (objeto, aliases), o type e o readonly.
+        fonte = "puck-sandbox-codex-${devcontainerId}"
+        for item in ({"source": fonte, "target": "/home/dev/.codex", "type": "volume"},
+                     f"src={fonte},dst=/home/dev/.codex,type=VOLUME,readonly",
+                     f"source={fonte},destination=/home/dev/.codex,type=volume,ro=1"):
             with self.subTest(item=item):
                 self.alterar(mounts=[MOUNT_CLAUDE, item])
                 self.assertPassa()
@@ -392,7 +395,8 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.assertIsolado("target fora da allowlist")
 
     def test_n6_source_repetido_entre_mounts_isolado(self):
-        self.alterar(mounts=[MOUNT_CLAUDE, MOUNT_CLAUDE.replace("/home/dev/.claude", "/home/dev/.codex")])
+        # r3: com source exato por alvo (N12), só o mesmo mount repetido isola a regra de repetição.
+        self.alterar(mounts=[MOUNT_CLAUDE, MOUNT_CLAUDE])
         self.assertIsolado("source repetido entre mounts")
 
     # Regra 4 + L5: workspaceMount
@@ -460,12 +464,15 @@ class VerificarSandboxTest(unittest.TestCase):
                  {"containerEnv": {"PUCK_SANDBOX": "${localEnv:X:padrao}"}},
                  {"containerEnv": {"PUCK_SANDBOX": "${devcontainerId"}},
                  {"containerEnv": {"PUCK_SANDBOX": "${desconhecida}"}},
-                 {"mounts": [MOUNT_CLAUDE, "source=p-${localEnv:HOME},target=/home/dev/.codex,type=volume"]},
-                 {"mounts": [MOUNT_CLAUDE, "source=p-${env:HOME},target=/home/dev/.codex,type=volume"]},
+                 # r3: o source é exato por alvo (N12); a variável vai no readonly para isolar esta regra.
+                 {"mounts": [MOUNT_CLAUDE, CONFIG_OK["mounts"][1] + ",readonly=${localEnv:HOME}"]},
+                 {"mounts": [MOUNT_CLAUDE, CONFIG_OK["mounts"][1] + ",readonly=${env:HOME}"]},
                  {"build": dict(build, args=dict(build["args"], X="${env:X}"))},
                  # B2: variável numa chave (build.args aceita chaves livres).
                  {"build": dict(build, args=dict(build["args"], **{"${localEnv:HOME}": "1"}))},
-                 {"name": "${env:USER}"})
+                 {"name": "${env:USER}"},
+                 # N1 (Patrick Jane r3): variável proibida depois de uma permitida na mesma string.
+                 {"name": "p-${devcontainerId}-${localEnv:GH_TOKEN}"})
         for campos in casos:
             with self.subTest(campos=campos):
                 self.alterar(**campos)
@@ -617,9 +624,10 @@ class VerificarSandboxTest(unittest.TestCase):
         # B2 (r2): o corpo do heredoc usa só instruções válidas, então só a regra citada reprova.
         base = f"FROM debian@sha256:{DIGEST}\n"
         casos = [
-            (f"{base}RUN <<ENV\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
-            (f"{base}COPY <<ENV /x\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
-            (f"{base}ADD <<ENV /x\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
+            (f"{base}RUN <<WORKDIR\nWORKDIR /x\nWORKDIR\nUSER dev\n", "heredoc proibido"),
+            (f"{base}COPY <<WORKDIR /x\nWORKDIR /x\nWORKDIR\nUSER dev\n", "heredoc proibido"),
+            # r3: ADD saiu da allowlist (N10); o heredoc com traço fica no COPY.
+            (f"{base}COPY <<-WORKDIR /x\nWORKDIR /x\nWORKDIR\nUSER dev\n", "heredoc proibido"),
             (f"# check=skip=all\n{base}USER dev\n", "diretiva de parser proibida"),
             (f"# syntax=docker/dockerfile:1\n{base}USER dev\n", "diretiva de parser proibida"),
         ]
@@ -638,6 +646,169 @@ class VerificarSandboxTest(unittest.TestCase):
             "&& chmod 0440 /etc/sudoers.d/puck-firewall", "&& chmod 0444 /etc/sudoers.d/puck-firewall")
         self.escrever("Dockerfile", mexido)
         self.assertReprova("Dockerfile")
+
+    # r3 (Neo N9–N12)
+
+    def assertDockerfileIsolado(self, texto, motivo):
+        self.escrever("Dockerfile", texto)
+        r = self.assertReprova("Dockerfile")
+        linhas = [l for l in r.stdout.split("\n") if l.strip()]
+        self.assertEqual(len(linhas), 1, r.stdout)
+        self.assertIn(motivo, linhas[0])
+
+    def test_n11_usuarios_exatamente_dev_isolado(self):
+        # N11: root numérico ("00", "+0", "000:0") e grupo root ("dev:0") passavam; só "dev" exato é aceito.
+        casos = [("remoteUser", "00"), ("remoteUser", "+0"), ("remoteUser", "000:0"), ("remoteUser", "dev:0"),
+                 ("containerUser", "00"), ("containerUser", "+0"), ("containerUser", "dev:0"),
+                 ("containerUser", "dev:root"), ("remoteUser", "Dev"), ("remoteUser", " dev"),
+                 ("containerUser", "1000")]
+        for chave, valor in casos:
+            with self.subTest(chave=chave, valor=valor):
+                self.alterar(**{chave: valor})
+                self.assertIsolado(f'{chave} deve ser "dev"')
+
+    def test_n9_user_env_probe_ausente_ou_diferente_de_none_isolado(self):
+        # N9: o userEnvProbe padrão roda os dotfiles de dev antes do firewall; o valor "none" é exigido.
+        # O caso None remove a chave de CONFIG_OK.
+        for valor in (None, "loginInteractiveShell", "interactiveShell", "loginShell", "None", "", 0):
+            with self.subTest(valor=valor):
+                self.alterar(userEnvProbe=valor)
+                self.assertIsolado('userEnvProbe deve ser "none"')
+
+    def test_n9_user_env_probe_none_aceito(self):
+        self.alterar(userEnvProbe="none")
+        self.assertPassa()
+
+    def test_n10_dockerfile_instrucoes_fora_da_allowlist_isolado(self):
+        # N10: só FROM, ARG, ENV (DEBIAN_FRONTEND), RUN, COPY, USER e WORKDIR; o resto roda antes do firewall
+        # (HEALTHCHECK) ou muda o ambiente do contêiner.
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = ["HEALTHCHECK --interval=1s CMD curl -fsS https://exemplo.com",
+                 "healthcheck --interval=1s CMD true",
+                 'ENTRYPOINT ["/bin/sh", "-c", "true"]',
+                 'CMD ["bash"]',
+                 "ONBUILD RUN echo x",
+                 "VOLUME /home/dev",
+                 "ADD a /a",
+                 "ADD https://exemplo.com/x /x",
+                 "MAINTAINER x",
+                 "INSTRUCAO desconhecida",
+                 "SHELL [\"/bin/bash\", \"-c\"]",
+                 "STOPSIGNAL SIGKILL",
+                 "LABEL a=b",
+                 "EXPOSE 8080"]
+        for instrucao in casos:
+            with self.subTest(instrucao=instrucao):
+                self.assertDockerfileIsolado(f"{base}{instrucao}\nUSER dev\n", "instrução fora da allowlist")
+
+    def test_n10_dockerfile_env_so_debian_frontend_isolado(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = ["ENV PATH=/workspaces/x:$PATH",
+                 "ENV PATH /workspaces/x",
+                 "ENV DEBIAN_FRONTEND=noninteractive PATH=/workspaces/x",
+                 "env BASH_ENV=/workspaces/x/.env",
+                 "ENV LD_PRELOAD=/workspaces/x.so",
+                 # N1 (Patrick Jane, PR #132): valor simples, só o nome da variável reprova.
+                 "ENV BASH_ENV=x",
+                 "ENV LD_PRELOAD=x"]
+        for instrucao in casos:
+            with self.subTest(instrucao=instrucao):
+                self.assertDockerfileIsolado(f"{base}{instrucao}\nUSER dev\n", "ENV só aceita DEBIAN_FRONTEND")
+
+    def test_n10_dockerfile_instrucoes_da_allowlist_aceitas(self):
+        self.escrever("Dockerfile", f"FROM debian@sha256:{DIGEST}\nARG X\nENV DEBIAN_FRONTEND=noninteractive\n"
+                                    "RUN true\nCOPY a /a\nUSER dev\nWORKDIR /home/dev\n")
+        self.assertPassa()
+
+    # PR #132 (Neo N13, N14)
+
+    INVISIVEIS = {"NBSP": "\u00a0", "VT": "\x0b", "FF": "\x0c", "NEL": "\x85", "LS": "\u2028", "US": "\x1f"}
+
+    def test_n13_caractere_invisivel_apos_barra_nao_esconde_instrucao(self):
+        # N13: o Docker só quebra linha em \n e só continua com `\` seguido de [ \t]*. Antes, splitlines()
+        # e rstrip() juntavam a instrução seguinte ao RUN. Agora saem dois achados: o do caractere e o da
+        # instrução, que volta a ser lida sozinha, como no Docker.
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        instrucoes = {"ENV PATH=/workspaces/x": "ENV só aceita DEBIAN_FRONTEND",
+                      "HEALTHCHECK CMD true": "instrução fora da allowlist"}
+        for nome, caractere in self.INVISIVEIS.items():
+            for instrucao, motivo in instrucoes.items():
+                with self.subTest(caractere=nome, instrucao=instrucao):
+                    self.escrever("Dockerfile", f"{base}RUN true \\{caractere}\n{instrucao}\nUSER dev\n")
+                    r = self.assertReprova("Dockerfile")
+                    linhas = [l for l in r.stdout.split("\n") if l.strip()]
+                    self.assertEqual(len(linhas), 2, r.stdout)
+                    self.assertTrue(any("caractere de controle ou fora do ASCII" in l for l in linhas), r.stdout)
+                    self.assertTrue(any(motivo in l for l in linhas), r.stdout)
+
+    def test_n13_caractere_proibido_isolado(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        for texto in ("RUN echo a\u00a0b", "RUN echo a\x1fb", "RUN echo ação", "RUN echo a\u2028b",
+                      "\u00a0# comentário só com espaço ASCII antes do #"):
+            with self.subTest(texto=texto):
+                self.assertDockerfileIsolado(f"{base}{texto}\nUSER dev\n", "caractere de controle ou fora do ASCII")
+
+    def test_n13_comentario_crlf_e_tab_aceitos(self):
+        # Comentário de linha inteira pode ter acento (o template tem); CRLF e tab depois da barra continuam.
+        self.escrever("Dockerfile", f"# configuração em pt-BR\r\nFROM debian@sha256:{DIGEST}\r\n"
+                                    "RUN echo a \\\t\r\n    && echo b\r\nUSER dev\r\n")
+        self.assertPassa()
+
+    def test_n14_copy_sobre_protegido_isolado(self):
+        # N14: COPY que grava script, allowlist ou suas pastas só passa na linha literal do template.
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = ["COPY evil.sh /usr/local/bin/conferir-canais-host.sh",
+                 "COPY outra.txt /etc/sandbox/dominios-permitidos.txt",
+                 "COPY evil.sh /usr/local/bin/iniciar-firewall.sh",
+                 "COPY evil/ /usr/local/bin/",
+                 "COPY x.txt /etc/sandbox/",
+                 'COPY ["evil.sh", "/usr/local/bin/conferir-canais-host.sh"]',
+                 "COPY iniciar-firewall.sh  /usr/local/bin/iniciar-firewall.sh /usr/local/bin/"]
+        for instrucao in casos:
+            with self.subTest(instrucao=instrucao):
+                self.assertDockerfileIsolado(f"{base}{instrucao}\nUSER dev\n", "COPY sobre arquivo protegido")
+
+    def test_n14_copy_destino_relativo_isolado(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        self.assertDockerfileIsolado(f"{base}WORKDIR /usr/local/bin\nCOPY evil.sh ./\nUSER dev\n",
+                                     "COPY com destino relativo")
+
+    def test_n14_copy_do_template_e_comum_aceitos(self):
+        self.escrever("Dockerfile", f"FROM debian@sha256:{DIGEST}\n"
+                                    "COPY iniciar-firewall.sh /usr/local/bin/iniciar-firewall.sh\n"
+                                    "COPY conferir-canais-host.sh /usr/local/bin/conferir-canais-host.sh\n"
+                                    "COPY dominios-permitidos.txt /etc/sandbox/dominios-permitidos.txt\n"
+                                    "COPY a /opt/a\nUSER dev\n")
+        self.assertPassa()
+
+    def test_n12_source_de_volume_exato_por_alvo_isolado(self):
+        # N12: source livre trazia qualquer volume do host; cada alvo tem um source exato.
+        codex = CONFIG_OK["mounts"][1]
+        casos = [
+            ([codex, "source=outro-volume-db,target=/home/dev/.claude,type=volume"],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([codex, {"source": "outro-volume-db", "target": "/home/dev/.claude", "type": "volume"}],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([codex, "source=puck-sandbox-claude-${devcontainerId}-x,target=/home/dev/.claude,type=volume"],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([codex, "src=puck-sandbox-claude,target=/home/dev/.claude,type=volume"],
+             "source deve ser puck-sandbox-claude-${devcontainerId}"),
+            ([MOUNT_CLAUDE, "source=outro-volume-db,target=/home/dev/.codex,type=volume"],
+             "source deve ser puck-sandbox-codex-${devcontainerId}"),
+        ]
+        for mounts, motivo in casos:
+            with self.subTest(mounts=mounts):
+                self.alterar(mounts=mounts)
+                self.assertIsolado(motivo)
+
+    def test_n12_sources_trocados_entre_alvos_reprovam(self):
+        self.alterar(mounts=["source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.claude,type=volume",
+                             "source=puck-sandbox-claude-${devcontainerId},target=/home/dev/.codex,type=volume"])
+        r = self.assertReprova("devcontainer.json")
+        linhas = [l for l in r.stdout.splitlines() if l.strip()]
+        self.assertEqual(len(linhas), 2, r.stdout)
+        self.assertIn("source deve ser puck-sandbox-claude-${devcontainerId}", r.stdout)
+        self.assertIn("source deve ser puck-sandbox-codex-${devcontainerId}", r.stdout)
 
     # Regra 10 + L6: allowlist
 
@@ -733,12 +904,30 @@ class TemplateRealTest(unittest.TestCase):
         self.assertEqual(dados["remoteEnv"], REMOTE_ENV_OK)
         self.assertEqual(dados["postStartCommand"], POST_START)
 
+    def test_n9_template_desliga_user_env_probe(self):
+        dados = json.loads((SANDBOX / "devcontainer.json").read_text(encoding="utf-8"))
+        self.assertEqual(dados.get("userEnvProbe"), "none")
+
+    def test_n9_scripts_com_bash_absoluto(self):
+        # N9: `#!/usr/bin/env bash` resolve bash pelo PATH, que os dotfiles de dev controlam.
+        for caminho in (FIREWALL_REAL, CANAIS_REAL):
+            with self.subTest(arquivo=caminho.name):
+                self.assertEqual(caminho.read_text(encoding="utf-8").splitlines()[0], "#!/bin/bash")
+
+    def test_n9_conferir_canais_chama_git_absoluto(self):
+        # N9: git resolvido pelo PATH pode ser um falso que esconde o credential helper.
+        codigo = "\n".join(l for l in CANAIS_OK.splitlines() if not l.lstrip().startswith("#"))
+        self.assertIn("/usr/bin/git ", codigo)
+        relativos = re.findall(r"(?m)(?:^\s*|[$(|;&]\s*|\b(?:if|then)\s+|!\s+)git\b", codigo)
+        self.assertEqual(relativos, [], "git chamado sem caminho absoluto")
+
     def test_scripts_sintaxe_bash(self):
         for caminho in (FIREWALL_REAL, CANAIS_REAL):
             with self.subTest(arquivo=caminho.name):
                 r = subprocess.run(["bash", "-n", str(caminho)], capture_output=True, text=True, timeout=60)
                 self.assertEqual(r.returncode, 0, r.stderr)
 
+    @unittest.skipUnless(os.path.exists("/usr/bin/git"), "/usr/bin/git ausente (o script o chama por caminho absoluto)")
     def test_conferir_canais_host(self):
         # N2: sai 1 com SSH_AUTH_SOCK, BROWSER ou credential helper; 0 sem nenhum.
         with tempfile.TemporaryDirectory() as tmp:

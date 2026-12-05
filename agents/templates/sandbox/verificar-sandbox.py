@@ -9,9 +9,11 @@ conferir-canais-host.sh e dominios-permitidos.txt. Saída: 0 sem achados; 1 com 
 JSON estrito, sem comentário). Erro prevalece sobre achados. `--se-existir`: pasta ausente sai 0 com aviso.
 
 Trabalha por allowlist onde dá: chaves de topo do devcontainer.json e de containerEnv/remoteEnv são as
-do template; runArgs só aceita --cap-add NET_ADMIN/NET_RAW; mounts só volume com chaves conhecidas e alvo
-em ~/.claude ou ~/.codex; `${...}` só com as variáveis do template; os dois scripts têm SHA-256 fixado; as
-linhas de chown/chmod/sudoers do Dockerfile são as do template. Configuração alternativa
+do template; remoteUser e containerUser são exatamente "dev"; userEnvProbe é exatamente "none"; runArgs só
+aceita --cap-add NET_ADMIN/NET_RAW; mounts só volume com chaves conhecidas, alvo em ~/.claude ou ~/.codex e
+source exato do template para cada alvo; `${...}` só com as variáveis do template; os dois scripts têm
+SHA-256 fixado; o Dockerfile só usa FROM, ARG, ENV (só DEBIAN_FRONTEND), RUN, COPY, USER e WORKDIR, e as
+linhas de chown/chmod/sudoers são as do template. Configuração alternativa
 (`../.devcontainer.json`, `<sub>/devcontainer.json`) reprova.
 
 Limite: conferência textual da configuração; não executa a imagem nem prova o firewall em uso. Um
@@ -24,6 +26,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import stat
 import sys
@@ -41,19 +44,25 @@ POST_START = f"/usr/bin/sudo {SCRIPT_FIREWALL} && {SCRIPT_CANAIS}"
 REMOTE_ENV_VAZIAS = ("SSH_AUTH_SOCK", "BROWSER", "GIT_ASKPASS", "VSCODE_GIT_IPC_HANDLE")
 CONTAINER_ENV_CHAVES = {"PUCK_SANDBOX"}
 # Chaves de topo aceitas: as do template (mais $schema e workspaceMount, conferido abaixo). Qualquer outra
-# reprova: comandos de ciclo de vida que rodam antes do firewall, userEnvProbe, overrideCommand, privileged,
-# capAdd, securityOpt, initializeCommand, image, dockerComposeFile, features, customizations etc.
+# reprova: comandos de ciclo de vida que rodam antes do firewall, overrideCommand, privileged, capAdd,
+# securityOpt, initializeCommand, image, dockerComposeFile, features, customizations etc. userEnvProbe é
+# aceita só com o valor "none": o padrão roda os dotfiles de dev (bash -lic) antes do firewall.
 CHAVES_TOPO = {"$schema", "name", "build", "runArgs", "remoteUser", "containerUser", "mounts", "containerEnv",
-               "remoteEnv", "postStartCommand", "waitFor", "workspaceMount"}
-ALVOS_MOUNT = {"/home/dev/.claude", "/home/dev/.codex"}
+               "remoteEnv", "postStartCommand", "waitFor", "workspaceMount", "userEnvProbe"}
+USUARIO = "dev"
+USER_ENV_PROBE = "none"
+# Alvo aceito -> source exato (volume nomeado do template); outro volume traria dado de fora do sandbox.
+SOURCE_POR_ALVO = {"/home/dev/.claude": "puck-sandbox-claude-${devcontainerId}",
+                   "/home/dev/.codex": "puck-sandbox-codex-${devcontainerId}"}
+ALVOS_MOUNT = set(SOURCE_POR_ALVO)
 PREFIXO_WORKSPACE = "/workspaces/"
 # Variáveis `${...}` aceitas em qualquer string do JSON; localEnv/env/containerEnv levam dado do host ou PATH.
 VARIAVEIS = {"devcontainerId", "localWorkspaceFolder", "localWorkspaceFolderBasename", "containerWorkspaceFolder"}
 
 # Mudou um dos scripts? Revise a mudança e só então atualize o hash (sha256sum <arquivo>).
 SHA256_SCRIPTS = {
-    FIREWALL: "6b46f35127f98faa989a1446979f7d2fe9013175832d7375624204835e26f101",
-    CANAIS: "828365bd67fcc569f5fc7e596c818bfb252117ee620a2d5f74e3d8d15ec802ed",
+    FIREWALL: "de2207ac3d0df8f5e90ca64080febfdd80ccbc0bea6c3ac15e842eb65297b40f",
+    CANAIS: "e56ebee01c657867d7b94c7e0e2ab3a78e725a3c2e4a641332704577aaaefe20",
 }
 
 CAPS_PERMITIDAS = {"NET_ADMIN", "NET_RAW"}
@@ -75,12 +84,18 @@ TRECHOS_DOCKERFILE = (
     "&& visudo -cf /etc/sudoers.d/puck-firewall",
 )
 PROTEGIDOS = ("iniciar-firewall.sh", "conferir-canais-host.sh", "/etc/sandbox")
-INSTRUCOES = {"FROM", "RUN", "CMD", "LABEL", "MAINTAINER", "EXPOSE", "ENV", "ADD", "COPY", "ENTRYPOINT",
-              "VOLUME", "USER", "WORKDIR", "ARG", "ONBUILD", "STOPSIGNAL", "HEALTHCHECK", "SHELL"}
+COPIAS_TEMPLATE = {
+    f"COPY {FIREWALL} {SCRIPT_FIREWALL}",
+    f"COPY {CANAIS} {SCRIPT_CANAIS}",
+    f"COPY {LISTA} /etc/sandbox/{LISTA}",
+}
+DESTINOS_PROTEGIDOS = (SCRIPT_FIREWALL, SCRIPT_CANAIS, "/etc/sandbox")
+# Instruções aceitas no Dockerfile. Fora dela: HEALTHCHECK (roda antes do firewall), ENTRYPOINT, CMD, ONBUILD,
+# VOLUME, SHELL, ADD (URL e extração), LABEL, EXPOSE, STOPSIGNAL, MAINTAINER e instrução inexistente.
+INSTRUCOES = {"FROM", "ARG", "ENV", "RUN", "COPY", "USER", "WORKDIR"}
 
 RE_VERSAO = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 RE_DIGEST = re.compile(r"\S+@sha256:[0-9a-f]{64}")
-RE_URL = re.compile(r"https?://", re.IGNORECASE)
 RE_PIPE_SHELL = re.compile(r"\|\s*(\S*/)?(sh|bash|dash|zsh)\b")
 RE_HOST = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", re.ASCII)
 RE_DROP4 = re.compile(r"(?m)^[^#\n]*(?<![\w6])iptables\s+-P\s+OUTPUT\s+DROP\b")
@@ -89,7 +104,11 @@ RE_DIRETIVA = re.compile(r"^\s*#\s*(syntax|escape|check)\s*=", re.IGNORECASE)
 RE_HEREDOC = re.compile(r"<<-?\s*[\"']?[A-Za-z_]")
 RE_DONO_MODO = re.compile(r"\bch(own|mod)\b|--ch(own|mod)", re.IGNORECASE)
 RE_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+RE_CONTROLE_DOCKERFILE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")
+RE_DESTINO_COPY = re.compile(r"[A-Za-z0-9_./-]+")
 RE_VARIAVEL = re.compile(r"\$\{([A-Za-z]+)\}")
+# ENV só define DEBIAN_FRONTEND: PATH, BASH_ENV, LD_PRELOAD etc. chegariam ao postStartCommand.
+RE_ENV_OK = re.compile(r"DEBIAN_FRONTEND(=|\s+)([\"']?)[A-Za-z]+\2")
 
 
 class ErroLeitura(Exception):
@@ -106,7 +125,7 @@ def ler(pasta: Path, nome: str) -> str | None:
     if not stat.S_ISREG(os.lstat(caminho).st_mode):
         raise ErroLeitura(f"{nome}: não é arquivo regular")
     try:
-        with open(caminho, encoding="utf-8") as fh:
+        with open(caminho, encoding="utf-8", newline="" if nome == DOCKERFILE else None) as fh:
             return fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         raise ErroLeitura(f"{nome}: leitura falhou ({exc})") from exc
@@ -209,8 +228,11 @@ def verificar_mounts(mounts, achados: list[str]) -> None:
         tipo = dados.get("type")
         if not isinstance(tipo, str) or tipo.strip().lower() != "volume":
             achados.append(f"mounts: só type=volume é aceito (bind ou tipo ausente reprova): {item}")
-        if dados.get("target") not in ALVOS_MOUNT:
+        alvo = dados.get("target")
+        if alvo not in ALVOS_MOUNT:
             achados.append(f"mounts: target fora da allowlist {sorted(ALVOS_MOUNT)}: {item}")
+        elif dados.get("source") != SOURCE_POR_ALVO[alvo]:
+            achados.append(f"mounts: source deve ser {SOURCE_POR_ALVO[alvo]} para {alvo}: {item}")
         fonte = dados.get("source")
         if fonte in fontes:
             achados.append(f"mounts: source repetido entre mounts ({fonte})")
@@ -293,10 +315,12 @@ def verificar_config(dados) -> list[str]:
         achados.append(f"chave {chave!r} não aceita (allowlist de chaves de topo do template)")
     for chave in ("remoteUser", "containerUser"):
         usuario = dados.get(chave)
-        if not isinstance(usuario, str) or not usuario.strip():
-            achados.append(f"{chave} ausente")
-        elif usuario.strip().split(":")[0].lower() in ("root", "0"):
-            achados.append(f"{chave} não pode ser root")
+        if usuario != USUARIO:
+            # Exato: "00", "+0", "000:0" e "dev:0" também dão root (uid ou grupo) no Docker.
+            achados.append(f'{chave} deve ser "{USUARIO}" (exato, como no template; encontrado: {usuario!r})')
+    if dados.get("userEnvProbe") != USER_ENV_PROBE:
+        achados.append(f'userEnvProbe deve ser "{USER_ENV_PROBE}" (o padrão roda os dotfiles de dev antes do '
+                       f'firewall; encontrado: {dados.get("userEnvProbe")!r})')
     if "runArgs" in dados:
         verificar_run_args(dados["runArgs"], achados)
     verificar_build(dados.get("build"), achados)
@@ -326,24 +350,60 @@ def verificar_config(dados) -> list[str]:
     return achados
 
 
-def linhas_logicas(texto: str) -> list[str]:
+def caractere_proibido_dockerfile(linha: str) -> bool:
+    return bool(RE_CONTROLE_DOCKERFILE.search(linha)) or (
+        not linha.lstrip(" \t").startswith("#") and not linha.isascii()
+    )
+
+
+def linhas_logicas(linhas_fisicas: list[str]) -> list[str]:
     """Junta continuações como o Docker: tira a barra invertida e a quebra, sem inserir espaço.
 
     Comentário e linha vazia dentro de uma continuação são descartados, como no Docker.
     """
-    linhas, atual, continuando = [], "", False
-    for linha in texto.splitlines():
-        if continuando and (not linha.strip() or linha.lstrip().startswith("#")):
+    linhas, atual = [], ""
+    for linha in linhas_fisicas:
+        sem_espacos = linha.rstrip(" \t")
+        if not sem_espacos or sem_espacos.lstrip(" \t").startswith("#"):
             continue
-        if linha.rstrip().endswith("\\"):
-            atual += linha.rstrip()[:-1]
-            continuando = True
+        if (sem_espacos.endswith("\\") and not sem_espacos.endswith("\\\\")
+                and not caractere_proibido_dockerfile(linha)):
+            atual += sem_espacos[:-1]
             continue
         linhas.append(atual + linha)
-        atual, continuando = "", False
+        atual = ""
     if atual:
         linhas.append(atual)
     return linhas
+
+
+def verificar_copy(linha: str, argumentos: str) -> str | None:
+    if linha in COPIAS_TEMPLATE:
+        return None
+    while argumentos.startswith("--"):
+        partes = argumentos.split(maxsplit=1)
+        argumentos = partes[1] if len(partes) == 2 else ""
+    if argumentos.startswith("["):
+        try:
+            caminhos = json.loads(argumentos)
+        except json.JSONDecodeError:
+            caminhos = []
+    else:
+        caminhos = argumentos.split()
+        if any('"' in parte or "'" in parte or "\\" in parte for parte in caminhos):
+            caminhos = []
+    if not isinstance(caminhos, list) or len(caminhos) < 2 or not all(isinstance(p, str) for p in caminhos):
+        return "COPY exige origem e destino em formato reconhecido"
+    destino = caminhos[-1]
+    if not RE_DESTINO_COPY.fullmatch(destino):
+        return "COPY exige destino literal"
+    if not destino.startswith("/"):
+        return "COPY com destino relativo proibido"
+    destino = posixpath.normpath("/" + destino.lstrip("/"))
+    if any(destino == p or destino.startswith(p + "/") or p.startswith(destino.rstrip("/") + "/")
+           for p in DESTINOS_PROTEGIDOS):
+        return "COPY sobre arquivo protegido ou diretório relacionado fora da linha do template"
+    return None
 
 
 def sem_trechos_do_template(linha: str) -> str:
@@ -356,29 +416,38 @@ def verificar_dockerfile(texto: str) -> list[str]:
     achados: list[str] = []
     tem_from = False
     ultimo_user: str | None = None
-    for linha in texto.splitlines():
+    linhas_fisicas = [linha.removesuffix("\r") for linha in texto.split("\n")]
+    for numero, linha in enumerate(linhas_fisicas, 1):
+        if caractere_proibido_dockerfile(linha):
+            achados.append(f"linha {numero}: caractere de controle ou fora do ASCII")
         if RE_DIRETIVA.match(linha):
-            achados.append(f"diretiva de parser proibida (muda a leitura do arquivo): {linha.strip()}")
-    for linha in linhas_logicas(texto):
+            achados.append(f"diretiva de parser proibida (muda a leitura do arquivo): {linha.strip()!r}")
+    for linha in linhas_logicas(linhas_fisicas):
+        if caractere_proibido_dockerfile(linha):
+            continue
         conteudo = linha.strip()
         if not conteudo or conteudo.startswith("#"):
             continue
         partes = conteudo.split()
         instrucao = partes[0].upper()
         if instrucao not in INSTRUCOES:
-            achados.append(f"instrução desconhecida: {conteudo}")
+            achados.append(f"instrução fora da allowlist {sorted(INSTRUCOES)}: {conteudo}")
             continue
         if instrucao == "FROM":
             tem_from = True
             imagem = next((p for p in partes[1:] if not p.startswith("--")), "")
             if not RE_DIGEST.fullmatch(imagem):
                 achados.append(f"FROM sem digest @sha256 de 64 hex: {conteudo}")
-        elif instrucao == "ADD" and RE_URL.search(conteudo):
-            achados.append(f"ADD de URL proibido: {conteudo}")
+        elif instrucao == "ENV" and not RE_ENV_OK.fullmatch(conteudo[len(partes[0]):].strip()):
+            achados.append(f"ENV só aceita DEBIAN_FRONTEND: {conteudo}")
         elif instrucao == "USER":
             ultimo_user = " ".join(partes[1:])
-        if instrucao in ("RUN", "COPY", "ADD") and RE_HEREDOC.search(conteudo):
+        if instrucao in ("RUN", "COPY") and RE_HEREDOC.search(conteudo):
             achados.append(f"heredoc proibido: {conteudo}")
+        elif instrucao == "COPY":
+            erro = verificar_copy(linha, conteudo[len(partes[0]):].strip())
+            if erro:
+                achados.append(f"{erro}: {conteudo}")
         if RE_PIPE_SHELL.search(conteudo):
             achados.append(f"pipe para shell proibido: {conteudo}")
         resto = sem_trechos_do_template(conteudo)
