@@ -101,7 +101,7 @@ def contexto_observado(caminho, cliente, sessao):
                 if registro.get("type") == "compacted":
                     return None
                 total = medir_codex(registro, sessao)
-            if total:
+            if total is not None:
                 return total
         return None
     finally:

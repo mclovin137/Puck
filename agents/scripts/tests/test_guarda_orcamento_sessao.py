@@ -75,6 +75,21 @@ class GuardaOrcamentoTests(unittest.TestCase):
             log.write('{"type":"compacted","payload":{}}\n')
         self.assertEqual(self.chamar("codex").returncode, 0)
 
+    def test_zero_recente_prevalece_sobre_medida_antiga(self):
+        for cliente, registro in (("claude", claude), ("codex", codex)):
+            with self.subTest(cliente=cliente):
+                self.gravar(registro(100_001), registro(0))
+                resposta = self.chamar(cliente)
+                self.assertEqual(resposta.returncode, 0, resposta.stderr)
+
+    def test_claude_inclui_cache_criado_e_respeita_compactacao(self):
+        registro = claude(100_000)
+        registro["message"]["usage"]["cache_creation_input_tokens"] = 1
+        self.gravar(registro)
+        self.assertEqual(self.chamar("claude").returncode, 2)
+        self.gravar(registro, {"type": "system", "subtype": "compact_boundary"})
+        self.assertEqual(self.chamar("claude").returncode, 0)
+
     def test_sem_medida_arquivo_ausente_symlink_e_fifo_passam(self):
         self.assertEqual(self.chamar("claude").returncode, 0)
         alvo = self.transcricao.with_name("alvo.jsonl")
@@ -110,13 +125,18 @@ class GuardaOrcamentoTests(unittest.TestCase):
                 self.assertEqual(self.chamar("claude", tool_name=nome,
                                               tool_input=argumentos).returncode, esperado)
 
-    def test_templates_instalam_os_eventos_do_contrato(self):
+    def test_templates_registram_e_exportam_os_eventos_do_contrato(self):
         for caminho, cliente, eventos in (
             ("clientes/claude/settings.json", "claude", {"UserPromptSubmit", "PreToolUse"}),
             ("clientes/codex/hooks.json", "codex", {"UserPromptSubmit", "PreToolUse", "Stop"}),
         ):
-            registros = json.loads((RAIZ / caminho).read_text())["hooks"]
-            comando = f"python3 -I __HOME__/.agents/hooks/{HOOK.name} --cliente {cliente}"
+            home = str(self.transcricao.parent)
+            exportado = self.transcricao.with_name(f"{cliente}.json")
+            exportado.write_text((RAIZ / caminho).read_text().replace("__HOME__", home))
+            subprocess.run([sys.executable, str(RAIZ / "manutencao/filtrar-hooks.py"),
+                            str(exportado), home], capture_output=True, check=True, timeout=5)
+            registros = json.loads(exportado.read_text())["hooks"]
+            comando = f"python3 -I {home}/.agents/hooks/{HOOK.name} --cliente {cliente}"
             encontrados = {evento for evento, grupos in registros.items() for grupo in grupos
                            for hook in grupo["hooks"] if hook.get("command") == comando
                            and grupo.get("matcher", "") == ""}
