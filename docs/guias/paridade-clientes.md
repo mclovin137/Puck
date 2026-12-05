@@ -41,7 +41,10 @@ Para atualizar a matriz, revise a saída sem `--conferir` e substitua o bloco en
 | acionamento de pentest | registrado: clientes/claude/settings.json:PreToolUse (matcher=Bash&#124;Monitor&#124;PowerShell) | registrado: clientes/codex/hooks.json:PreToolUse (matcher=^Bash$) |
 | ficha de delegação | registrado: clientes/claude/settings.json:PreToolUse (matcher=Agent&#124;Task) | ausente |
 | escrita por papel | registrado: clientes/claude/settings.json:PreToolUse (matcher=todos) | ausente |
-| alerta de sessão | registrado: clientes/claude/settings.json:UserPromptSubmit (matcher=todos) | ausente |
+| alerta de sessão legado | ausente | ausente |
+| orçamento no pedido | registrado: clientes/claude/settings.json:UserPromptSubmit (matcher=todos) | registrado: clientes/codex/hooks.json:UserPromptSubmit (matcher=todos) |
+| orçamento nas ferramentas | registrado: clientes/claude/settings.json:PreToolUse (matcher=todos) | registrado: clientes/codex/hooks.json:PreToolUse (matcher=todos) |
+| handoff por orçamento | ausente | registrado: clientes/codex/hooks.json:Stop (matcher=todos) |
 | documentação | registrado: clientes/claude/settings.json:Stop (matcher=todos) | registrado: clientes/codex/hooks.json:Stop (matcher=todos) |
 | coleta | registrado: clientes/claude/settings.json:SessionEnd (matcher=todos) | registrado: clientes/codex/hooks.json:SessionEnd (matcher=todos) |
 | memória ao iniciar subagente | registrado: clientes/claude/settings.json:SubagentStart (matcher=todos) | ausente |
@@ -51,7 +54,7 @@ Para atualizar a matriz, revise a saída sem `--conferir` e substitua o bloco en
 ## Limites e pendências
 
 - Os dois clientes têm adaptadores para os mesmos 11 papéis nesta configuração. A lista normaliza hífen e sublinhado; ferramentas e permissões precisam de conferência própria.
-- O Codex não tem os mesmos registros de guarda da ficha, escrita por papel, alerta de sessão e eventos de subagentes do Claude nesta configuração. O verificador informa essas diferenças; não instala compensações nem altera controles.
+- O Codex tem diferenças nos registros de ficha de delegação, escrita por papel e eventos de subagentes. Os dois templates registram o orçamento no pedido e nas ferramentas. O registro de parada é próprio do Codex. A matriz confere a configuração estática.
 - O reconhecimento aceita comandos diretos do catálogo com o marcador `__HOME__`, `python3` com `-I` opcional e eventos de memória identificados. Wrappers, expansões e comandos compostos ficam fora. Somente registros `type=command` são reconhecidos.
 - Configuração registrada não comprova carregamento pelo cliente, correspondência dos matchers às ferramentas reais, bloqueio efetivo ou execução. Plugins, MCPs, autenticação e fronteiras de escrita em runtime exigem provas próprias nos clientes instalados.
 - A conferência é um comando local para a preparação da minor; não está ligada automaticamente a workflow ou release. A decisão sobre cliente primário permanece aberta.

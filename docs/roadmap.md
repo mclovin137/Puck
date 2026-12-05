@@ -139,6 +139,10 @@ A avaliação técnica identificou lacunas que complementam os blocos já planej
   - **Carga RP08:** `--com-estabilidade` inclui um ensaio HTTP local aplicável às stacks do template, com taxa fixa, p95/p99 e perdas comparados às metas do PRD. O [contrato de carga](../agents/templates/ci/README.md#carga-http-local-rp08) descreve os limites e o relatório. A prova de carga da aplicação consumidora integra o aceite da v1.10.0.
 - **INC-08 — rastreabilidade Plane → PR → trace (P1; candidato à v2.0.0):** propagar um identificador estável de card pelo fluxo e vincular gates, traces e evals à entrega. O vínculo pode ser automático quando as integrações permitirem; os dados exibidos no Plane devem ser um resumo sem conteúdo de conversa ou segredos.
 
+### Orçamento de sessão na v1.10.0
+
+- **RF22 e RNF06:** a guarda local avisa a partir de 80 mil tokens de entrada e restringe ferramentas acima de 100 mil. O Codex também recusa novos pedidos acima do teto e orienta o handoff no evento de parada. [Contrato da guarda](guias/hooks-e-memoria.md#orçamento-de-sessão-rf22-e-rnf06). A execução real nos clientes, a separação das sessões de trabalho crítico, o encerramento pela proxy e a medição da meta média compõem o aceite do bloco.
+
 A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a avaliação de maturidade, os achados A1–A6, os entregáveis e critérios de aceite de INC-01 a INC-08 nos marcos propostos, a matriz de diagnóstico e os limites da inspeção. O mesmo documento registra propostas de perfis opcionais para jogos, marketing, mobile e agentes de IA, com MCPs a avaliar, papéis, skills e critérios de aceite para os pilotos.
 
 ### Decisões e provas necessárias no refinamento
