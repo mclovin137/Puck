@@ -1,4 +1,4 @@
-"""Contrato documental: smokes relatados pelo dono em 01/12/2026; o matcher do apply_patch segue em aberto."""
+"""Contrato documental dos smokes dos clientes e da decisão sobre o matcher do Codex."""
 import unittest
 from pathlib import Path
 
@@ -19,10 +19,13 @@ class RoadmapSmokes(unittest.TestCase):
             with self.subTest(trecho=trecho):
                 self.assertIn("[x]", linha_com(trecho))
 
-    def test_matcher_do_apply_patch_continua_aberto(self):
+    def test_payload_do_apply_patch_e_decisao_registrados(self):
         linha = linha_com("payload real do `apply_patch`")
-        self.assertIn("[ ]", linha)
-        self.assertIn("matcher", linha)
+        self.assertIn("[x]", linha)
+        secao = "\n".join(linhas())
+        self.assertIn('`"tool_name": "apply_patch"`', secao)
+        self.assertIn("`tool_input.command`", secao)
+        self.assertIn("manter o matcher em `Bash`", secao)
 
     def test_smokes_de_monitor_e_b2_registrados(self):
         for trecho in ("smoke de `Monitor`", "**Correção B2 das guardas:**"):
