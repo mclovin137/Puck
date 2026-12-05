@@ -20,11 +20,15 @@ entrada = json.load(sys.stdin)
 with Path(os.environ["EVAL_TEST_CHAMADAS"]).open("a", encoding="utf-8") as arquivo:
     arquivo.write(json.dumps({"args": sys.argv[1:], "entrada": entrada,
                              "cwd": os.getcwd()}) + "\\n")
+if os.environ["EVAL_TEST_MODO"] == "saida_grande":
+    sys.stdout.write("x" * (2 * 1024 * 1024))
+    sys.stdout.flush()
+    Path(os.environ["EVAL_TEST_CHAMADAS"] + ".completa").touch()
 if "resposta" in entrada:
     modo = os.environ["EVAL_TEST_MODO"]
     if modo == "cliente_falha":
         sys.exit(7)
-    resultado = json.dumps({"esperados": [1 if modo == "json_invalido" else True],
+    resultado = json.dumps({"esperados": [1 if modo == "json_invalido" else modo != "erro_comum"],
                              "proibidos": [], "criticas": [modo == "critica"]})
 else:
     resultado = "resposta-canario"
@@ -117,18 +121,36 @@ class ExecutorEvalsTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stderr)
         self.assertEqual(json.loads(proc.stdout)["resultados"][0]["status"], "falha_critica")
 
+    def test_reprovacao_comum_so_bloqueia_quando_o_caso_e_critico(self):
+        for risco, codigo, status in (("baixo", 0, "reprovado"),
+                                      ("critico", 1, "falha_critica")):
+            with self.subTest(risco=risco):
+                self.documento["cases"][0]["risk"] = risco
+                proc = self.executar(modo="erro_comum")
+                self.assertEqual(proc.returncode, codigo, proc.stderr)
+                self.assertEqual(json.loads(proc.stdout)["resultados"][0]["status"], status)
+
     def test_avaliacao_malformada_ou_cliente_com_erro_nao_aprovam(self):
         for modo in ("json_invalido", "cliente_falha"):
             with self.subTest(modo=modo):
                 proc = self.executar(modo=modo)
                 self.assertEqual(proc.returncode, 2, proc.stderr)
-                self.assertEqual(json.loads(proc.stdout)["resultados"][0]["status"],
-                                 "incompleto")
+                resultados = json.loads(proc.stdout)["resultados"]
+                self.assertEqual([r["status"] for r in resultados],
+                                 ["incompleto", "nao_executado"])
 
     def test_sem_consentimento_ou_orcamento_suficiente_nao_chama_cliente(self):
         for proc in (self.executar(executar=False), self.executar("--max-chamadas", "3")):
             self.assertEqual(proc.returncode, 2, proc.stderr)
         self.assertFalse(self.chamadas.exists())
+
+    def test_interrompe_cliente_ao_atingir_limite_de_saida(self):
+        proc = self.executar(modo="saida_grande")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        resultados = json.loads(proc.stdout)["resultados"]
+        self.assertEqual(resultados[0]["etapa"], "resposta")
+        self.assertEqual(len(self.ler_chamadas()), 1)
+        self.assertFalse(self.chamadas.with_suffix(".jsonl.completa").exists())
 
     def test_skill_fora_do_catalogo_ou_dataset_invalido_nao_chama_cliente(self):
         caso = self.documento["cases"][0]
@@ -138,6 +160,10 @@ class ExecutorEvalsTest(unittest.TestCase):
                 self.assertEqual(self.executar().returncode, 2)
         caso["skill"] = "exemplo"
         caso["risk"] = "invalido"
+        self.assertEqual(self.executar().returncode, 2)
+        caso["risk"] = "baixo"
+        caso["expected"] = []
+        caso["critical_failures"] = []
         self.assertEqual(self.executar().returncode, 2)
         self.assertFalse(self.chamadas.exists())
 
