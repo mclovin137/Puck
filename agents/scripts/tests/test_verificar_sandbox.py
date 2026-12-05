@@ -49,6 +49,7 @@ CONFIG_OK = {
     "runArgs": ["--cap-add=NET_ADMIN", "--cap-add=NET_RAW"],
     "remoteUser": "dev",
     "containerUser": "dev",
+    "userEnvProbe": "none",
     "mounts": [
         MOUNT_CLAUDE,
         "source=puck-sandbox-codex-${devcontainerId},target=/home/dev/.codex,type=volume",
@@ -268,7 +269,7 @@ class VerificarSandboxTest(unittest.TestCase):
         for campos in ({"privileged": False}, {"capAdd": ["NET_ADMIN"]}, {"securityOpt": ["no-new-privileges:true"]},
                        {"onCreateCommand": "curl -s https://x &"}, {"updateContentCommand": "echo oi"},
                        {"postCreateCommand": "echo oi"}, {"postAttachCommand": "echo oi"},
-                       {"userEnvProbe": "none"}, {"overrideCommand": False}, {"customizations": {"vscode": {}}},
+                       {"overrideCommand": False}, {"customizations": {"vscode": {}}},
                        {"features": {}}, {"initializeCommand": "echo oi"}, {"workspaceFolder": "/workspaces/x"},
                        {"forwardPorts": [3000]}, {"hostRequirements": {"cpus": 2}}):
             with self.subTest(campos=campos):
@@ -354,9 +355,11 @@ class VerificarSandboxTest(unittest.TestCase):
         self.assertReprova("devcontainer.json")
 
     def test_r3_mounts_aceitos(self):
-        for item in ({"source": "puck-x", "target": "/home/dev/.codex", "type": "volume"},
-                     "src=puck-x,dst=/home/dev/.codex,type=VOLUME,readonly",
-                     "source=puck-x,destination=/home/dev/.codex,type=volume,ro=1"):
+        # r3: source exato por alvo (N12); variam a forma (objeto, aliases), o type e o readonly.
+        fonte = "puck-sandbox-codex-${devcontainerId}"
+        for item in ({"source": fonte, "target": "/home/dev/.codex", "type": "volume"},
+                     f"src={fonte},dst=/home/dev/.codex,type=VOLUME,readonly",
+                     f"source={fonte},destination=/home/dev/.codex,type=volume,ro=1"):
             with self.subTest(item=item):
                 self.alterar(mounts=[MOUNT_CLAUDE, item])
                 self.assertPassa()
@@ -392,7 +395,8 @@ class VerificarSandboxTest(unittest.TestCase):
                 self.assertIsolado("target fora da allowlist")
 
     def test_n6_source_repetido_entre_mounts_isolado(self):
-        self.alterar(mounts=[MOUNT_CLAUDE, MOUNT_CLAUDE.replace("/home/dev/.claude", "/home/dev/.codex")])
+        # r3: com source exato por alvo (N12), só o mesmo mount repetido isola a regra de repetição.
+        self.alterar(mounts=[MOUNT_CLAUDE, MOUNT_CLAUDE])
         self.assertIsolado("source repetido entre mounts")
 
     # Regra 4 + L5: workspaceMount
@@ -460,8 +464,9 @@ class VerificarSandboxTest(unittest.TestCase):
                  {"containerEnv": {"PUCK_SANDBOX": "${localEnv:X:padrao}"}},
                  {"containerEnv": {"PUCK_SANDBOX": "${devcontainerId"}},
                  {"containerEnv": {"PUCK_SANDBOX": "${desconhecida}"}},
-                 {"mounts": [MOUNT_CLAUDE, "source=p-${localEnv:HOME},target=/home/dev/.codex,type=volume"]},
-                 {"mounts": [MOUNT_CLAUDE, "source=p-${env:HOME},target=/home/dev/.codex,type=volume"]},
+                 # r3: o source é exato por alvo (N12); a variável vai no readonly para isolar esta regra.
+                 {"mounts": [MOUNT_CLAUDE, CONFIG_OK["mounts"][1] + ",readonly=${localEnv:HOME}"]},
+                 {"mounts": [MOUNT_CLAUDE, CONFIG_OK["mounts"][1] + ",readonly=${env:HOME}"]},
                  {"build": dict(build, args=dict(build["args"], X="${env:X}"))},
                  # B2: variável numa chave (build.args aceita chaves livres).
                  {"build": dict(build, args=dict(build["args"], **{"${localEnv:HOME}": "1"}))},
@@ -619,9 +624,10 @@ class VerificarSandboxTest(unittest.TestCase):
         # B2 (r2): o corpo do heredoc usa só instruções válidas, então só a regra citada reprova.
         base = f"FROM debian@sha256:{DIGEST}\n"
         casos = [
-            (f"{base}RUN <<ENV\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
-            (f"{base}COPY <<ENV /x\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
-            (f"{base}ADD <<ENV /x\nENV a=b\nENV\nUSER dev\n", "heredoc proibido"),
+            (f"{base}RUN <<WORKDIR\nWORKDIR /x\nWORKDIR\nUSER dev\n", "heredoc proibido"),
+            (f"{base}COPY <<WORKDIR /x\nWORKDIR /x\nWORKDIR\nUSER dev\n", "heredoc proibido"),
+            # r3: ADD saiu da allowlist (N10); o heredoc com traço fica no COPY.
+            (f"{base}COPY <<-WORKDIR /x\nWORKDIR /x\nWORKDIR\nUSER dev\n", "heredoc proibido"),
             (f"# check=skip=all\n{base}USER dev\n", "diretiva de parser proibida"),
             (f"# syntax=docker/dockerfile:1\n{base}USER dev\n", "diretiva de parser proibida"),
         ]
@@ -663,7 +669,7 @@ class VerificarSandboxTest(unittest.TestCase):
 
     def test_n9_user_env_probe_ausente_ou_diferente_de_none_isolado(self):
         # N9: o userEnvProbe padrão roda os dotfiles de dev antes do firewall; o valor "none" é exigido.
-        # Com a correção, CONFIG_OK passa a trazer "userEnvProbe": "none" e o caso None remove a chave.
+        # O caso None remove a chave de CONFIG_OK.
         for valor in (None, "loginInteractiveShell", "interactiveShell", "loginShell", "None", "", 0):
             with self.subTest(valor=valor):
                 self.alterar(userEnvProbe=valor)
@@ -683,6 +689,10 @@ class VerificarSandboxTest(unittest.TestCase):
                  'CMD ["bash"]',
                  "ONBUILD RUN echo x",
                  "VOLUME /home/dev",
+                 "ADD a /a",
+                 "ADD https://exemplo.com/x /x",
+                 "MAINTAINER x",
+                 "INSTRUCAO desconhecida",
                  "SHELL [\"/bin/bash\", \"-c\"]",
                  "STOPSIGNAL SIGKILL",
                  "LABEL a=b",
@@ -853,6 +863,7 @@ class TemplateRealTest(unittest.TestCase):
                 r = subprocess.run(["bash", "-n", str(caminho)], capture_output=True, text=True, timeout=60)
                 self.assertEqual(r.returncode, 0, r.stderr)
 
+    @unittest.skipUnless(os.path.exists("/usr/bin/git"), "/usr/bin/git ausente (o script o chama por caminho absoluto)")
     def test_conferir_canais_host(self):
         # N2: sai 1 com SSH_AUTH_SOCK, BROWSER ou credential helper; 0 sem nenhum.
         with tempfile.TemporaryDirectory() as tmp:
