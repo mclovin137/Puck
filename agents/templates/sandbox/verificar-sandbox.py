@@ -26,6 +26,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import stat
 import sys
@@ -83,6 +84,12 @@ TRECHOS_DOCKERFILE = (
     "&& visudo -cf /etc/sudoers.d/puck-firewall",
 )
 PROTEGIDOS = ("iniciar-firewall.sh", "conferir-canais-host.sh", "/etc/sandbox")
+COPIAS_TEMPLATE = {
+    f"COPY {FIREWALL} {SCRIPT_FIREWALL}",
+    f"COPY {CANAIS} {SCRIPT_CANAIS}",
+    f"COPY {LISTA} /etc/sandbox/{LISTA}",
+}
+DESTINOS_PROTEGIDOS = (SCRIPT_FIREWALL, SCRIPT_CANAIS, "/etc/sandbox")
 # Instruções aceitas no Dockerfile. Fora dela: HEALTHCHECK (roda antes do firewall), ENTRYPOINT, CMD, ONBUILD,
 # VOLUME, SHELL, ADD (URL e extração), LABEL, EXPOSE, STOPSIGNAL, MAINTAINER e instrução inexistente.
 INSTRUCOES = {"FROM", "ARG", "ENV", "RUN", "COPY", "USER", "WORKDIR"}
@@ -97,6 +104,8 @@ RE_DIRETIVA = re.compile(r"^\s*#\s*(syntax|escape|check)\s*=", re.IGNORECASE)
 RE_HEREDOC = re.compile(r"<<-?\s*[\"']?[A-Za-z_]")
 RE_DONO_MODO = re.compile(r"\bch(own|mod)\b|--ch(own|mod)", re.IGNORECASE)
 RE_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+RE_CONTROLE_DOCKERFILE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")
+RE_DESTINO_COPY = re.compile(r"[A-Za-z0-9_./-]+")
 RE_VARIAVEL = re.compile(r"\$\{([A-Za-z]+)\}")
 # ENV só define DEBIAN_FRONTEND: PATH, BASH_ENV, LD_PRELOAD etc. chegariam ao postStartCommand.
 RE_ENV_OK = re.compile(r"DEBIAN_FRONTEND(=|\s+)([\"']?)[A-Za-z]+\2")
@@ -116,7 +125,7 @@ def ler(pasta: Path, nome: str) -> str | None:
     if not stat.S_ISREG(os.lstat(caminho).st_mode):
         raise ErroLeitura(f"{nome}: não é arquivo regular")
     try:
-        with open(caminho, encoding="utf-8") as fh:
+        with open(caminho, encoding="utf-8", newline="" if nome == DOCKERFILE else None) as fh:
             return fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         raise ErroLeitura(f"{nome}: leitura falhou ({exc})") from exc
@@ -341,24 +350,60 @@ def verificar_config(dados) -> list[str]:
     return achados
 
 
-def linhas_logicas(texto: str) -> list[str]:
+def caractere_proibido_dockerfile(linha: str) -> bool:
+    return bool(RE_CONTROLE_DOCKERFILE.search(linha)) or (
+        not linha.lstrip(" \t").startswith("#") and not linha.isascii()
+    )
+
+
+def linhas_logicas(linhas_fisicas: list[str]) -> list[str]:
     """Junta continuações como o Docker: tira a barra invertida e a quebra, sem inserir espaço.
 
     Comentário e linha vazia dentro de uma continuação são descartados, como no Docker.
     """
-    linhas, atual, continuando = [], "", False
-    for linha in texto.splitlines():
-        if continuando and (not linha.strip() or linha.lstrip().startswith("#")):
+    linhas, atual = [], ""
+    for linha in linhas_fisicas:
+        sem_espacos = linha.rstrip(" \t")
+        if not sem_espacos or sem_espacos.lstrip(" \t").startswith("#"):
             continue
-        if linha.rstrip().endswith("\\"):
-            atual += linha.rstrip()[:-1]
-            continuando = True
+        if (sem_espacos.endswith("\\") and not sem_espacos.endswith("\\\\")
+                and not caractere_proibido_dockerfile(linha)):
+            atual += sem_espacos[:-1]
             continue
         linhas.append(atual + linha)
-        atual, continuando = "", False
+        atual = ""
     if atual:
         linhas.append(atual)
     return linhas
+
+
+def verificar_copy(linha: str, argumentos: str) -> str | None:
+    if linha in COPIAS_TEMPLATE:
+        return None
+    while argumentos.startswith("--"):
+        partes = argumentos.split(maxsplit=1)
+        argumentos = partes[1] if len(partes) == 2 else ""
+    if argumentos.startswith("["):
+        try:
+            caminhos = json.loads(argumentos)
+        except json.JSONDecodeError:
+            caminhos = []
+    else:
+        caminhos = argumentos.split()
+        if any('"' in parte or "'" in parte or "\\" in parte for parte in caminhos):
+            caminhos = []
+    if not isinstance(caminhos, list) or len(caminhos) < 2 or not all(isinstance(p, str) for p in caminhos):
+        return "COPY exige origem e destino em formato reconhecido"
+    destino = caminhos[-1]
+    if not RE_DESTINO_COPY.fullmatch(destino):
+        return "COPY exige destino literal"
+    if not destino.startswith("/"):
+        return "COPY com destino relativo proibido"
+    destino = posixpath.normpath("/" + destino.lstrip("/"))
+    if any(destino == p or destino.startswith(p + "/") or p.startswith(destino.rstrip("/") + "/")
+           for p in DESTINOS_PROTEGIDOS):
+        return "COPY sobre arquivo protegido ou diretório relacionado fora da linha do template"
+    return None
 
 
 def sem_trechos_do_template(linha: str) -> str:
@@ -371,10 +416,15 @@ def verificar_dockerfile(texto: str) -> list[str]:
     achados: list[str] = []
     tem_from = False
     ultimo_user: str | None = None
-    for linha in texto.splitlines():
+    linhas_fisicas = [linha.removesuffix("\r") for linha in texto.split("\n")]
+    for numero, linha in enumerate(linhas_fisicas, 1):
+        if caractere_proibido_dockerfile(linha):
+            achados.append(f"linha {numero}: caractere de controle ou fora do ASCII")
         if RE_DIRETIVA.match(linha):
-            achados.append(f"diretiva de parser proibida (muda a leitura do arquivo): {linha.strip()}")
-    for linha in linhas_logicas(texto):
+            achados.append(f"diretiva de parser proibida (muda a leitura do arquivo): {linha.strip()!r}")
+    for linha in linhas_logicas(linhas_fisicas):
+        if caractere_proibido_dockerfile(linha):
+            continue
         conteudo = linha.strip()
         if not conteudo or conteudo.startswith("#"):
             continue
@@ -394,6 +444,10 @@ def verificar_dockerfile(texto: str) -> list[str]:
             ultimo_user = " ".join(partes[1:])
         if instrucao in ("RUN", "COPY") and RE_HEREDOC.search(conteudo):
             achados.append(f"heredoc proibido: {conteudo}")
+        elif instrucao == "COPY":
+            erro = verificar_copy(linha, conteudo[len(partes[0]):].strip())
+            if erro:
+                achados.append(f"{erro}: {conteudo}")
         if RE_PIPE_SHELL.search(conteudo):
             achados.append(f"pipe para shell proibido: {conteudo}")
         resto = sem_trechos_do_template(conteudo)

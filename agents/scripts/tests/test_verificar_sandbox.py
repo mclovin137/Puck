@@ -652,7 +652,7 @@ class VerificarSandboxTest(unittest.TestCase):
     def assertDockerfileIsolado(self, texto, motivo):
         self.escrever("Dockerfile", texto)
         r = self.assertReprova("Dockerfile")
-        linhas = [l for l in r.stdout.splitlines() if l.strip()]
+        linhas = [l for l in r.stdout.split("\n") if l.strip()]
         self.assertEqual(len(linhas), 1, r.stdout)
         self.assertIn(motivo, linhas[0])
 
@@ -707,7 +707,10 @@ class VerificarSandboxTest(unittest.TestCase):
                  "ENV PATH /workspaces/x",
                  "ENV DEBIAN_FRONTEND=noninteractive PATH=/workspaces/x",
                  "env BASH_ENV=/workspaces/x/.env",
-                 "ENV LD_PRELOAD=/workspaces/x.so"]
+                 "ENV LD_PRELOAD=/workspaces/x.so",
+                 # N1 (Patrick Jane, PR #132): valor simples, só o nome da variável reprova.
+                 "ENV BASH_ENV=x",
+                 "ENV LD_PRELOAD=x"]
         for instrucao in casos:
             with self.subTest(instrucao=instrucao):
                 self.assertDockerfileIsolado(f"{base}{instrucao}\nUSER dev\n", "ENV só aceita DEBIAN_FRONTEND")
@@ -715,6 +718,67 @@ class VerificarSandboxTest(unittest.TestCase):
     def test_n10_dockerfile_instrucoes_da_allowlist_aceitas(self):
         self.escrever("Dockerfile", f"FROM debian@sha256:{DIGEST}\nARG X\nENV DEBIAN_FRONTEND=noninteractive\n"
                                     "RUN true\nCOPY a /a\nUSER dev\nWORKDIR /home/dev\n")
+        self.assertPassa()
+
+    # PR #132 (Neo N13, N14)
+
+    INVISIVEIS = {"NBSP": "\u00a0", "VT": "\x0b", "FF": "\x0c", "NEL": "\x85", "LS": "\u2028", "US": "\x1f"}
+
+    def test_n13_caractere_invisivel_apos_barra_nao_esconde_instrucao(self):
+        # N13: o Docker só quebra linha em \n e só continua com `\` seguido de [ \t]*. Antes, splitlines()
+        # e rstrip() juntavam a instrução seguinte ao RUN. Agora saem dois achados: o do caractere e o da
+        # instrução, que volta a ser lida sozinha, como no Docker.
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        instrucoes = {"ENV PATH=/workspaces/x": "ENV só aceita DEBIAN_FRONTEND",
+                      "HEALTHCHECK CMD true": "instrução fora da allowlist"}
+        for nome, caractere in self.INVISIVEIS.items():
+            for instrucao, motivo in instrucoes.items():
+                with self.subTest(caractere=nome, instrucao=instrucao):
+                    self.escrever("Dockerfile", f"{base}RUN true \\{caractere}\n{instrucao}\nUSER dev\n")
+                    r = self.assertReprova("Dockerfile")
+                    linhas = [l for l in r.stdout.split("\n") if l.strip()]
+                    self.assertEqual(len(linhas), 2, r.stdout)
+                    self.assertTrue(any("caractere de controle ou fora do ASCII" in l for l in linhas), r.stdout)
+                    self.assertTrue(any(motivo in l for l in linhas), r.stdout)
+
+    def test_n13_caractere_proibido_isolado(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        for texto in ("RUN echo a\u00a0b", "RUN echo a\x1fb", "RUN echo ação", "RUN echo a\u2028b",
+                      "\u00a0# comentário só com espaço ASCII antes do #"):
+            with self.subTest(texto=texto):
+                self.assertDockerfileIsolado(f"{base}{texto}\nUSER dev\n", "caractere de controle ou fora do ASCII")
+
+    def test_n13_comentario_crlf_e_tab_aceitos(self):
+        # Comentário de linha inteira pode ter acento (o template tem); CRLF e tab depois da barra continuam.
+        self.escrever("Dockerfile", f"# configuração em pt-BR\r\nFROM debian@sha256:{DIGEST}\r\n"
+                                    "RUN echo a \\\t\r\n    && echo b\r\nUSER dev\r\n")
+        self.assertPassa()
+
+    def test_n14_copy_sobre_protegido_isolado(self):
+        # N14: COPY que grava script, allowlist ou suas pastas só passa na linha literal do template.
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        casos = ["COPY evil.sh /usr/local/bin/conferir-canais-host.sh",
+                 "COPY outra.txt /etc/sandbox/dominios-permitidos.txt",
+                 "COPY evil.sh /usr/local/bin/iniciar-firewall.sh",
+                 "COPY evil/ /usr/local/bin/",
+                 "COPY x.txt /etc/sandbox/",
+                 'COPY ["evil.sh", "/usr/local/bin/conferir-canais-host.sh"]',
+                 "COPY iniciar-firewall.sh  /usr/local/bin/iniciar-firewall.sh /usr/local/bin/"]
+        for instrucao in casos:
+            with self.subTest(instrucao=instrucao):
+                self.assertDockerfileIsolado(f"{base}{instrucao}\nUSER dev\n", "COPY sobre arquivo protegido")
+
+    def test_n14_copy_destino_relativo_isolado(self):
+        base = f"FROM debian@sha256:{DIGEST}\n"
+        self.assertDockerfileIsolado(f"{base}WORKDIR /usr/local/bin\nCOPY evil.sh ./\nUSER dev\n",
+                                     "COPY com destino relativo")
+
+    def test_n14_copy_do_template_e_comum_aceitos(self):
+        self.escrever("Dockerfile", f"FROM debian@sha256:{DIGEST}\n"
+                                    "COPY iniciar-firewall.sh /usr/local/bin/iniciar-firewall.sh\n"
+                                    "COPY conferir-canais-host.sh /usr/local/bin/conferir-canais-host.sh\n"
+                                    "COPY dominios-permitidos.txt /etc/sandbox/dominios-permitidos.txt\n"
+                                    "COPY a /opt/a\nUSER dev\n")
         self.assertPassa()
 
     def test_n12_source_de_volume_exato_por_alvo_isolado(self):
