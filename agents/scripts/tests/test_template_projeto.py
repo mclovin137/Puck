@@ -49,6 +49,14 @@ class AplicarTemplateTests(unittest.TestCase):
             self.assertFalse((Path(tmp) / "README.md").exists())  # README do template não vai para o projeto
             self.assertTrue(os.access(Path(tmp) / "scripts/ci/code-review.sh", os.X_OK))
 
+    def test_entrega_lock_do_auditor_com_o_workflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp)
+            lock = Path(tmp) / "scripts/ci/requirements-pip-audit.txt"
+            self.assertTrue(lock.is_file(), lock)
+            origem = ROOT / "agents/templates/ci/dependencias" / lock.name
+            self.assertEqual(lock.read_bytes(), origem.read_bytes())
+
     def test_nunca_sobrescreve_e_e_idempotente(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "AGENTS.md").write_text("regra local\n")
