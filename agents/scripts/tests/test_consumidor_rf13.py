@@ -1,11 +1,13 @@
 """Exercita a persistência da aplicação de exemplo sem exigir Docker."""
 import importlib.util
 import os
+import json
 from pathlib import Path
 import sqlite3
+from subprocess import CompletedProcess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 EXEMPLO = Path(__file__).resolve().parents[2] / "templates/ci/exemplos/rf13"
@@ -56,6 +58,35 @@ class ConsumidorRF13Test(unittest.TestCase):
             self.assertNotEqual(anterior, candidato)
             for nome in ("ambiente-efemero", "medir-restauracao", "conferir-rollback", "conferir-evidencias"):
                 self.assertTrue((repo / f"scripts/ci/{nome}.py").is_file())
+
+    def test_carga_preserva_aprovacao_ou_reprovacao_com_candidato_e_limpeza(self):
+        ensaio = importar("ensaiar")
+        candidato = {"commit": "a" * 40, "imagem": "sha256:" + "b" * 64}
+        for codigo, resultado in ((0, "aprovado"), (1, "reprovado")):
+            with self.subTest(codigo=codigo):
+                executor = Mock()
+                docker = executor.Docker.return_value
+                relatorio = {"resultado": resultado}
+                docker.rodar.return_value = CompletedProcess([], codigo, json.dumps(relatorio))
+                prova = ensaio.ensaiar_carga(executor, "docker", "/config", candidato, 1800)
+                self.assertEqual(prova, {"candidato": candidato, "codigo": codigo,
+                                         "limpeza": "ok", "relatorio": relatorio})
+                docker.subir.assert_called_once_with(candidato["imagem"])
+                docker.rodar.assert_called_once_with(
+                    "exec", docker.nome, "/usr/local/bin/python", "-IB", "/puck-estabilidade/carga.py",
+                    "--porta", "8080", "--caminho", "/registros", "--duracao", "1800", "--taxa", "5",
+                    "--p95-ms", "40", "--p99-ms", "80", "--erros-pct", "1", capturar=True, prazo=1830,
+                )
+                docker.limpar.assert_called_once_with(subida_incerta=False)
+
+    def test_carga_sem_limpeza_confirmada_nao_emite_evidencia(self):
+        ensaio = importar("ensaiar")
+        executor = Mock()
+        docker = executor.Docker.return_value
+        docker.rodar.return_value = CompletedProcess([], 0, '{"resultado":"aprovado"}')
+        docker.limpar.return_value = False
+        with self.assertRaisesRegex(RuntimeError, "Limpeza não confirmada"):
+            ensaio.ensaiar_carga(executor, "docker", "/config", {"imagem": "simulada"}, 1)
 
 
 if __name__ == "__main__":
