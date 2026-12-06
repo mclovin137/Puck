@@ -1,7 +1,7 @@
 """Exercita a persistência da aplicação de exemplo sem exigir Docker."""
 import importlib.util
-import os
 import json
+import os
 from pathlib import Path
 import sqlite3
 from subprocess import CompletedProcess
@@ -58,6 +58,14 @@ class ConsumidorRF13Test(unittest.TestCase):
             self.assertNotEqual(anterior, candidato)
             for nome in ("ambiente-efemero", "medir-restauracao", "conferir-rollback", "conferir-evidencias"):
                 self.assertTrue((repo / f"scripts/ci/{nome}.py").is_file())
+            self.assertFalse((fonte / "carga.py").exists())
+
+    def test_carga_opcional_embute_o_medidor_instalado(self):
+        ensaio = importar("ensaiar")
+        with tempfile.TemporaryDirectory() as pasta:
+            repo = Path(pasta) / "consumidor"
+            fonte = ensaio.preparar_consumidor(repo, "python@sha256:" + "a" * 64, com_carga=True)
+            self.assertEqual((fonte / "carga.py").read_bytes(), (repo / "scripts/ci/carga.py").read_bytes())
 
     def test_carga_preserva_aprovacao_ou_reprovacao_com_candidato_e_limpeza(self):
         ensaio = importar("ensaiar")

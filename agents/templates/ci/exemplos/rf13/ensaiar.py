@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Roda o ensaio RF13 com SQLite e duas imagens Docker locais descartáveis."""
+"""Roda o ensaio RF13 e a carga opcional RP08 com um consumidor SQLite local."""
 import argparse
 from contextlib import contextmanager
 from hashlib import sha256
@@ -18,6 +18,7 @@ import uuid
 EXEMPLO = Path(__file__).resolve().parent
 AGENTS = EXEMPLO.parents[3]
 METAS = {"rpo_ms": 5000, "rto_ms": 30000}
+DURACAO_CARGA = 1800
 IMAGEM = re.compile(r"sha256:[0-9a-f]{64}")
 AMBIENTE_GIT = {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
 
@@ -29,15 +30,19 @@ def rodar(*comando, dados=None, pasta=None, prazo=60, ambiente=None):
     ).stdout
 
 
+def hash_relatorio(relatorio):
+    serializado = json.dumps(relatorio, sort_keys=True, separators=(",", ":"))
+    return sha256(serializado.encode()).hexdigest()
+
+
 def ferramenta(scripts, nome, *argumentos, entrada=None):
     dados = json.dumps(entrada).encode() if entrada is not None else b""
     saida = rodar(sys.executable, "-IB", scripts / f"{nome}.py", *argumentos, dados=dados, prazo=240)
     relatorio = json.loads(saida)
-    serializado = json.dumps(relatorio, sort_keys=True, separators=(",", ":"))
-    return relatorio, sha256(serializado.encode()).hexdigest()
+    return relatorio, hash_relatorio(relatorio)
 
 
-def preparar_consumidor(repo, base):
+def preparar_consumidor(repo, base, *, com_carga=False):
     fonte = repo / "aplicacao"
     fonte.mkdir(parents=True)
     shutil.copyfile(EXEMPLO / "app.py", fonte / "app.py")
@@ -49,6 +54,8 @@ def preparar_consumidor(repo, base):
     rodar("git", "init", "-q", "--template=", pasta=repo, ambiente=AMBIENTE_GIT)
     rodar(sys.executable, "-IB", AGENTS / "scripts/aplicar-template-projeto.py", repo,
           "--versao", "v1.10.0", "--com-estabilidade", pasta=repo)
+    if com_carga:
+        shutil.copyfile(repo / "scripts/ci/carga.py", fonte / "carga.py")
     return fonte
 
 
@@ -155,10 +162,33 @@ def ensaiar(scripts, executor, binario, config, anterior, candidato):
     }}
 
 
+def ensaiar_carga(executor, binario, config, candidato, duracao):
+    with iniciar(executor, binario, config, candidato) as docker:
+        subir_aplicacao(docker)
+        if not docker.executar("e2e"):
+            raise RuntimeError("Falha ao semear e conferir o dado sintético da carga.")
+        medicao = docker.rodar(
+            "exec", docker.nome, "/usr/local/bin/python", "-IB", "/puck-estabilidade/carga.py",
+            "--porta", "8080", "--caminho", "/registros", "--duracao", str(duracao), "--taxa", "5",
+            "--p95-ms", "40", "--p99-ms", "80", "--erros-pct", "1", capturar=True, prazo=duracao + 30,
+        )
+        resultados = {0: "aprovado", 1: "reprovado"}
+        if medicao.returncode not in resultados:
+            raise RuntimeError(f"O medidor RP08 encerrou sem evidência (saída {medicao.returncode}).")
+        relatorio = json.loads(medicao.stdout)
+        if relatorio["resultado"] != resultados[medicao.returncode]:
+            raise RuntimeError("Resultado do relatório RP08 diverge do código de saída.")
+    return {"candidato": candidato, "codigo": medicao.returncode, "limpeza": "ok", "relatorio": relatorio}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--base", required=True, help="Imagem local python@sha256:<digest>")
+    parser.add_argument("--carga", metavar="SEGUNDOS", nargs="?", type=int, const=DURACAO_CARGA,
+                        help="Executa RP08 com 1800 s por padrão. Use de 1 a 1800 s para um ensaio curto.")
     args = parser.parse_args()
+    if args.carga is not None and not 1 <= args.carga <= DURACAO_CARGA:
+        parser.error("A duração da carga deve estar entre 1 e 1800 segundos.")
     binario = shutil.which("docker")
     if not binario or not args.base.startswith("python@") or not IMAGEM.fullmatch(args.base.removeprefix("python@")):
         parser.error("Informe uma imagem oficial Python por digest e instale Docker.")
@@ -167,7 +197,7 @@ def main():
         config = raiz / "docker"
         config.mkdir()
         repo = raiz / "consumidor"
-        fonte = preparar_consumidor(repo, args.base)
+        fonte = preparar_consumidor(repo, args.base, com_carga=args.carga is not None)
         scripts = repo / "scripts/ci"
         spec = importlib.util.spec_from_file_location("ambiente_efemero", scripts / "ambiente-efemero.py")
         executor = importlib.util.module_from_spec(spec)
@@ -180,8 +210,13 @@ def main():
             candidato = commitar(repo, fonte, 2)
             with construir(executor, docker.prefixo[0], config, fonte, candidato) as imagem_candidata:
                 resultado = ensaiar(scripts, executor, docker.prefixo[0], config, imagem_anterior, imagem_candidata)
+                if args.carga is not None:
+                    carga = ensaiar_carga(executor, docker.prefixo[0], config, imagem_candidata, args.carga)
+                    resultado["carga"] = carga
+                    resultado["sha256"]["carga"] = hash_relatorio(carga)
     print(json.dumps(resultado, ensure_ascii=False, indent=2, sort_keys=True))
+    return resultado.get("carga", {}).get("codigo", 0)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
