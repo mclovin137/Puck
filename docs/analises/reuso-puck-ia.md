@@ -49,7 +49,7 @@ Referência principal: `docs/arquitetura/integracao-plane.md` do Puck IA (seçõ
 
 **Estado da prova:** a matriz da seção 14, de 24/11, marca os critérios como provados só com Plane simulado, parciais ou pendentes. Há cards migrados no Plane (a T-155 foi lida em 27/11 pelo MCP do Plane), o que não comprova o funcionamento da fachada. Reconferir no refinamento.
 
-**Decisão aberta para a v1.8.0:** o plano do Puck prevê `gerir-quadro` pelo MCP oficial do Plane; o Puck IA usa fachada própria, com política, diário de escritas e idempotência. A primeira opção tem menos código; a segunda tem controles que o MCP direto não aplica. Recomendação: MCP oficial para leitura e, antes de liberar escrita por agente, revisão do Neo sobre quais controles trazer.
+**Decisão D4 aceita em 28/11/2026:** `gerir-quadro` usa MCP oficial e política local, sem portar fachada/diário/credencial do Puck IA ([ADR 002](../adr/002-plane-mcp-e-politica-local.md)). Os contratos do doador serviram como referência; o script do PR4 é implementação própria. Autoria, evidência e reconciliação dependem da consulta conduzida pelo Oráculo, não de um bloqueio técnico do transporte. Revisão do Neo sobre o diff e conferência das capacidades reais precedem escrita por agente; testes locais não comprovam o MCP.
 
 ## Ordem sugerida
 

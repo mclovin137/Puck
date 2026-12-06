@@ -2,6 +2,27 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## v1.8.0 — 2026-12-06 · especificação até o card
+
+Esta versão completa os fluxos de descoberta e planejamento com as skills de especificação, a política local do Plane e a correção B2 das guardas. Os validadores e os gates documentais já foram publicados na v1.7.1.
+
+### B2 · orçamento do guarda-gate
+
+- **Mudou:** o `guarda-gate` compartilha limites e caches dentro de cada decisão, deduplica expansões e verifica manutenção sem materializar todos os alvos. Análise necessária incompleta por complexidade passa a negar com código 2, inclusive sem ativação confirmada, conforme autorização do dono em 29/11/2026. Comandos completos sem alvo protegido continuam passando.
+- **Limites:** interrupção temporal exige POSIX e thread principal; prazo interno de 8 s, sem aumentar os 10 s do cliente. Limites e ressalvas em [hooks](agents/hooks/README.md#orçamento-do-guarda-gate-b2). Smoke no cliente real relatado pelo dono em 01/12/2026, sem log anexado; chamadas diretas de ativação por outro hook conservam o comportamento anterior.
+- **Recuperação:** reverter o PR. A proteção só vale depois da reinstalação pelo dono; esta mudança não instala nem altera a configuração do cliente.
+
+### v1.8.0 PR4 · quadro com política local
+
+- **Mudou:** `gerir-quadro` orienta projeto, estados, épicos, cópia de cards e eventos pelo MCP oficial. `politica-quadro.py` valida pacotes sem rede, credenciais ou estado próprio, com autoria independente, provas do SHA e parser/entrada limitados. Contrato em `agents/scripts/README.md`; D4 registrada na ADR 002.
+- **Limites:** a política não intercepta o MCP nem autentica papéis. Consulta, releitura e reconciliação dependem da sessão; não há listener, transação distribuída ou prova de integração real neste PR. Rastro continua pendente.
+- **Recuperação:** reverter o PR; reinstalação pelo dono. Escritas remotas anteriores exigem reconciliação separada, sem exclusão automática.
+
+### v1.8.0 PR3 · skills de especificação até o card
+
+- **Mudou:** `escrever-card` usa o molde e os validadores locais, sem integração com Plane; o planejamento usa essa skill e propõe até 10 cards com roadmap em `.contexto/`. A `gerar-prd` usa `docs/prd/` e inclui modo de descoberta; `gerar-hld` pede C4 níveis 1 e 2 quando sustentados e restrições verificáveis `RA-001`. O Sherlock pode escrever em `docs/cards/`.
+- **Limites:** a proposta de roadmap não altera `docs/roadmap.md`; o Oráculo decide essa mudança. Os validadores conferem estrutura e rastreabilidade, não qualidade semântica nem implementação.
+
 ## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
 
 - **Também vai nesta versão:** o aviso de sessão longa passa a pedir handoff e mensagem de continuação; os PRs 1 e 2 da v1.8.0 (validadores de PRD, card e rastreabilidade; fluxos `descoberta` e `planejamento` com gates documentais). Descritos abaixo.
@@ -21,7 +42,7 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Mudou:** fluxos `descoberta` (perguntar, redigir, entregar, revisar, integrar) e `planejamento` (planejar, entregar, revisar, integrar), com os gates `prd-valido`, `cards-validos` e `rastreabilidade`, que rodam os validadores instalados. Os três gates reprovam diff fora dos documentos permitidos. Nos cards, abreviações como `Mr. Robot` ou `J. Silva` passam a ser nomes válidos; no PRD, título que só menciona requisito definido deixa de reprovar. `especificacao.py` e os três validadores passam a ser críticos na política. Os gates documentais recusam arquivos de instrução de agente e caminhos ocultos sob `docs/`; só os `README.md` do topo de `docs/prd/` e `docs/cards/` ficam sem validação.
 - **Riscos e limites:** ver "Limites dos gates documentais" em [agents/scripts/README.md](agents/scripts/README.md). O aceite do dono é só registrado, sem prova técnica. Projeto com gate extra em `gates.json` de id `prd-valido`, `cards-validos` ou `rastreabilidade` passa a ter o arquivo recusado; renomear o extra.
 - **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
-- **Pendências:** PR3 precisa alinhar a `gerar-prd` (`docs/prds/` para `docs/prd/`) e liberar `docs/cards/` ao Sherlock no hook.
+- **Pendências da v1.8.0:** PR3 integrado no #93 e PR4 no #94; piloto Rastro e integração real com o MCP continuam pendentes.
 
 ## Incluído na v1.7.1 — v1.8.0 PR 1 · validadores de especificação (bloco v1.8.0 ainda em andamento)
 

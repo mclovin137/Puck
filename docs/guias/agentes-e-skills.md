@@ -27,7 +27,7 @@ Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yo
 
 ## Skills
 
-São 37 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 39 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
@@ -46,9 +46,10 @@ São 37 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 
 | Skill | Descrição | Como é usada |
 |---|---|---|
-| `gerar-prd` | Requisitos de produto, escopo e aceite | Reaproveita o que já foi respondido e pergunta só lacunas bloqueantes. Escreve contexto, problema, atores, RF/RNF, regras, critérios verificáveis, exclusões e riscos. PRD é "o quê e por quê" |
-| `gerar-hld` | Desenho macro de serviços, integrações e fluxos | Componentes, fronteiras, dados, APIs/eventos, persistência, segurança, observabilidade, resiliência e trade-offs; distingue decidido, implementado, planejado e comprovado |
+| `gerar-prd` | Requisitos de produto, escopo e aceite | Em projeto novo, conduz descoberta de atores, casos de uso, escopo, exclusões, RNF com meta numérica, glossário e perguntas curtas, uma por vez. PRD é "o quê e por quê" |
+| `gerar-hld` | Desenho macro de serviços, integrações e fluxos | C4 níveis 1 e 2 quando as fontes sustentam, atributos de qualidade com metas verificáveis, componentes, fronteiras, dados, APIs/eventos e restrições verificáveis `RA-001` com regra e forma de conferir |
 | `gerar-adr` | Decisão arquitetural nova ou substituída | Usa o modelo e o índice de ADRs do projeto; registra alternativas e o custo aceito; decisão pendente fica como proposta |
+| `escrever-card` | Decompor PRD em cards | Usa `agents/templates/docs/card.md`, IDs `RF-001`, `TC-001` e `T-001`, e validadores locais. A proposta de roadmap tem até 10 cards, fica em `.contexto/` e segue ao Oráculo; não escreve no Plane nem em `docs/roadmap.md` |
 | `criar-migration` | Mudança de schema ou dados | Migrações versionadas e imutáveis com a ferramenta do projeto; recuperação por nova migração ou restauração documentada; nada destrutivo sem autorização; não presume Flyway Undo |
 | `humanizer` | Texto com cara de IA | Passa em texto de ~300 palavras ou mais para outras pessoas (corpo de PR de alteração maior, ADR, PRD, HLD, README) antes de publicar, sem alterar fatos, números ou evidências; abaixo do limiar dispensa |
 
@@ -62,6 +63,8 @@ São 37 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 | `agent-browser` | Automação de navegador pelo CLI | Navegar, preencher formulários, clicar, capturar tela, extrair dados e testar exploratoriamente uma aplicação web. A skill é um ponteiro: o guia real vem de `agent-browser skills get core`. Exige `npm i -g agent-browser && agent-browser install` |
 
 ### Validar e entregar
+
+`gerir-quadro` conduz operações no Plane configurado, pelo Oráculo, após a política local. Consulta fontes de CI/QA e identidade antes de escrever, sem novo acesso aos papéis restritos; resultado incerto suspende para reconciliação. Não autentica a conta compartilhada nem substitui os gates ([contrato](../../agents/scripts/README.md#política-do-quadro)).
 
 | Skill | Descrição | Como é usada |
 |---|---|---|

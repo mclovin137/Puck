@@ -1,0 +1,185 @@
+[
+  {
+    "nome": "bootstrap",
+    "entrada": {
+      "versao_esquema": 1,
+      "acao": "configurar_projeto",
+      "executor": "oraculo",
+      "ator": "oraculo",
+      "alvo": {
+        "workspace_id": "11111111-1111-4111-8111-111111111111",
+        "projeto_id": null,
+        "repositorio": null
+      },
+      "dados": {
+        "nome": "Exemplo",
+        "identificador": "EXEMPLO",
+        "decisao_ref": "sintetico:decisao-1",
+        "estados": ["Planejado", "Refinando", "Pronto para iniciar", "Implementado", "Testado", "Entregue", "Bloqueado", "Cancelado"]
+      }
+    },
+    "esperado": {"decisao": "permitir", "codigo": "autorizado", "exit_code": 0}
+  },
+  {
+    "nome": "executor_nao_operacional",
+    "entrada": {
+      "versao_esquema": 1,
+      "acao": "configurar_projeto",
+      "executor": "severino",
+      "ator": "oraculo",
+      "alvo": {
+        "workspace_id": "11111111-1111-4111-8111-111111111111",
+        "projeto_id": null,
+        "repositorio": null
+      },
+      "dados": {
+        "nome": "Exemplo",
+        "identificador": "EXEMPLO",
+        "decisao_ref": "sintetico:decisao-1",
+        "estados": ["Planejado", "Refinando", "Pronto para iniciar", "Implementado", "Testado", "Entregue", "Bloqueado", "Cancelado"]
+      }
+    },
+    "esperado": {"decisao": "negar", "codigo": "politica_negada", "exit_code": 1}
+  },
+  {
+    "nome": "acao_desconhecida",
+    "entrada": {
+      "versao_esquema": 1,
+      "acao": "apagar_quadro",
+      "executor": "oraculo",
+      "ator": "oraculo",
+      "alvo": {},
+      "dados": {}
+    },
+    "esperado": {"decisao": "erro", "codigo": "entrada_invalida", "exit_code": 2}
+  },
+  {
+    "nome": "workspace_invalido",
+    "entrada": {
+      "versao_esquema": 1,
+      "acao": "configurar_projeto",
+      "executor": "oraculo",
+      "ator": "oraculo",
+      "alvo": {"workspace_id": "nao-uuid", "projeto_id": null, "repositorio": null},
+      "dados": {
+        "nome": "Exemplo",
+        "identificador": "EXEMPLO",
+        "decisao_ref": "sintetico:decisao-1",
+        "estados": ["Planejado", "Refinando", "Pronto para iniciar", "Implementado", "Testado", "Entregue", "Bloqueado", "Cancelado"]
+      }
+    },
+    "esperado": {"decisao": "erro", "codigo": "entrada_invalida", "exit_code": 2}
+  },
+  {
+    "nome": "conclusao_completa",
+    "entrada": {
+      "versao_esquema": 1,
+      "acao": "transicionar",
+      "executor": "oraculo",
+      "ator": "sherlock",
+      "alvo": {
+        "workspace_id": "11111111-1111-4111-8111-111111111111",
+        "projeto_id": "22222222-2222-4222-8222-222222222222",
+        "repositorio": "acme/projeto",
+        "card_id": "T-001",
+        "external_id": "acme/projeto:docs/cards/T-001.md",
+        "plane_id": "33333333-3333-4333-8333-333333333333",
+        "estado_atual": "Testado",
+        "git": {
+          "repositorio": "acme/projeto",
+          "pr_numero": 7,
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "referencia": "sintetico:pr-7"
+        }
+      },
+      "dados": {
+        "destino": "Entregue",
+        "evento": "aceite_registrado",
+        "motivo": null,
+        "evento_ref": "sintetico:aceite-1",
+        "executores": ["severino"],
+        "provas": {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "criterios": [{"id": "CA-1", "resultado": "atendido", "referencia": "sintetico:criterio-1"}],
+          "evidencias": ["sintetico:evidencia-1"],
+          "ci": {
+            "repositorio": "acme/projeto",
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "referencia": "sintetico:ci-1",
+            "checks_exigidos": ["unit"],
+            "checks": [{"nome": "unit", "estado": "success", "referencia": "sintetico:check-1"}]
+          },
+          "qa": {
+            "autor": "patrick-jane",
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resultado": "aprovado",
+            "escopo": "execução sintética",
+            "execucao_ref": "sintetico:run-1",
+            "referencia": "sintetico:qa-1"
+          },
+          "revisoes_exigidas": ["neo"],
+          "revisoes": [{"autor": "neo", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "resultado": "aprovado", "referencia": "sintetico:review-1"}],
+          "aceite": {"autor": "sherlock", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "resultado": "aprovado", "referencia": "sintetico:aceite-2"},
+          "politica_ref": "sintetico:politica-1"
+        }
+      }
+    },
+    "esperado": {"decisao": "permitir", "codigo": "autorizado", "exit_code": 0}
+  },
+  {
+    "nome": "qa_autoria_de_executor",
+    "entrada": {
+      "versao_esquema": 1,
+      "acao": "transicionar",
+      "executor": "oraculo",
+      "ator": "sherlock",
+      "alvo": {
+        "workspace_id": "11111111-1111-4111-8111-111111111111",
+        "projeto_id": "22222222-2222-4222-8222-222222222222",
+        "repositorio": "acme/projeto",
+        "card_id": "T-001",
+        "external_id": "acme/projeto:docs/cards/T-001.md",
+        "plane_id": "33333333-3333-4333-8333-333333333333",
+        "estado_atual": "Testado",
+        "git": {
+          "repositorio": "acme/projeto",
+          "pr_numero": 7,
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "referencia": "sintetico:pr-7"
+        }
+      },
+      "dados": {
+        "destino": "Entregue",
+        "evento": "aceite_registrado",
+        "motivo": null,
+        "evento_ref": "sintetico:aceite-1",
+        "executores": ["severino", "patrick-jane"],
+        "provas": {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "criterios": [{"id": "CA-1", "resultado": "atendido", "referencia": "sintetico:criterio-1"}],
+          "evidencias": ["sintetico:evidencia-1"],
+          "ci": {
+            "repositorio": "acme/projeto",
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "referencia": "sintetico:ci-1",
+            "checks_exigidos": ["unit"],
+            "checks": [{"nome": "unit", "estado": "success", "referencia": "sintetico:check-1"}]
+          },
+          "qa": {
+            "autor": "patrick-jane",
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resultado": "aprovado",
+            "escopo": "execução sintética",
+            "execucao_ref": "sintetico:run-1",
+            "referencia": "sintetico:qa-1"
+          },
+          "revisoes_exigidas": ["neo"],
+          "revisoes": [{"autor": "neo", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "resultado": "aprovado", "referencia": "sintetico:review-1"}],
+          "aceite": {"autor": "sherlock", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "resultado": "aprovado", "referencia": "sintetico:aceite-2"},
+          "politica_ref": "sintetico:politica-1"
+        }
+      }
+    },
+    "esperado": {"decisao": "negar", "codigo": "politica_negada", "exit_code": 1}
+  }
+]

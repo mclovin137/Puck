@@ -34,16 +34,18 @@ python3 ~/.agents/scripts/fluxo.py concluir
 | `revisar` | `parecer-sem-bloqueante` | um relatório por revisor |
 | `perguntar` (`descoberta`) | nenhum | perguntas ao dono; avançar com a resposta registrada |
 | `redigir` (`descoberta`) | `prd-valido` | PRD em `docs/prd/`; o aceite do dono vai em `avancar --papel dono` e não é conferido |
-| `planejar` (`planejamento`) | `cards-validos`, `rastreabilidade` | cards em `docs/cards/`, PRD e roadmap |
+| `planejar` (`planejamento`) | `cards-validos`, `rastreabilidade` | skill `escrever-card`; cards em `docs/cards/`, PRD e proposta de roadmap em `.contexto/` (até 10 cards; o Oráculo decide alterações em `docs/roadmap.md`) |
 | `integrar` | nenhum | merge e `concluir` |
 
-Os fluxos `descoberta` e `planejamento` são só de documentos: o diff aceita `docs/prd/**.md` e, no `planejamento`, também `docs/cards/<nome>.md` e `docs/roadmap.md`, com no máximo 50 arquivos. Mudança só de roadmap ou só de remoção vai por `desenvolvimento`. Na revisão deles valem `neo`, `patrick-jane` e `yoda`.
+Os fluxos `descoberta` e `planejamento` são só de documentos: o diff aceita `docs/prd/**.md` e, no `planejamento`, também `docs/cards/<nome>.md` e `docs/roadmap.md`, com no máximo 50 arquivos. A proposta do Sherlock limita-se a 10 cards e fica em `.contexto/`; o Oráculo decide se altera `docs/roadmap.md`. Mudança só de roadmap ou só de remoção vai por `desenvolvimento`. Na revisão deles valem `neo`, `patrick-jane` e `yoda`.
 
 3. Saída do gate: 0 ok; 1 reprovado (conta tentativa: corrigir a causa); 3 pendente (CI ou revisor obrigatório: aguardar e repetir); 2 erro sem registro (corrigir o pedido ou o ambiente).
 4. Parecer: relatório em `<raiz principal>/.contexto/`, escrito pelo revisor (sem escrita, a sessão principal salva o texto sem alterar), com as linhas `Ficha: tarefa=<T> agente=<papel>`, `Commit: <sha completo do HEAD>` e `Bloqueantes: <n>`. O autor não revisa; nível crítica exige os `revisores_criticos`. Nunca editar contagem ou commit.
 5. Commit novo depois de um gate: refazer os gates de árvore, push, `ci-rapida` e o parecer do novo commit.
 6. Merge só em `integrar` com base `dev`, dentro da autorização: `gh pr merge --squash --match-head-commit <sha literal>`. Base `main`/`master`: o dono mescla pela interface. Depois do merge, `concluir`.
 7. Entregar a saída de `resumo` no PR.
+
+Se o projeto usar Plane, consultar [gerir-quadro](../gerir-quadro/SKILL.md) para refletir o evento realmente alcançado, com política local antes de MCP. O fluxo não instala listener nem escreve no quadro automaticamente; CI/merge/versão isolados não concluem card. Sem conexão ou prova, registrar a operação pendente.
 
 ## Bloqueio
 

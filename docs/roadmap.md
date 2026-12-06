@@ -71,36 +71,38 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
 
 ### Pendente para quando o dono usar o Codex
 
-Decisão do dono de 28/11/2026: ativar sem esperar o Codex. **Até estes passos serem feitos, o `guarda-gate` não bloqueia nada no Codex.**
+Decisão do dono de 28/11/2026: ativar sem esperar o Codex. Em 01/12/2026, por relato do dono (sem log anexado), o `guarda-gate` foi confiado no Codex e o smoke funcionou. O `apply_patch` continua fora do matcher até a decisão do item 3.
 
-1. [ ] No `codex`, abrir `/hooks` e confiar o `guarda-gate`. No smoke de 28/11 o `git push` passou: o `config.toml` não tinha estado de confiança para esse hook (causa provável, a confirmar).
-2. [ ] Repetir o smoke num repositório descartável ativado, com remoto local: `git push` precisa ser negado e nada pode chegar ao remoto.
-3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher.
-4. [ ] Registrar o resultado aqui e fechar o item do aceite.
+1. [x] No `codex`, abrir `/hooks` e confiar o `guarda-gate`. No smoke de 28/11 o `git push` passou: o `config.toml` não tinha estado de confiança para esse hook (causa provável, a confirmar).
+2. [x] Repetir o smoke num repositório descartável ativado, com remoto local: `git push` precisa ser negado e nada pode chegar ao remoto.
+3. [ ] Confirmar o payload real do `apply_patch` e decidir se ele entra no matcher. O dono relatou o teste do payload em 01/12/2026; faltam registrar o conteúdo observado e a decisão.
+4. [x] Registrar o resultado aqui e fechar o item do aceite.
 
 ## v1.7.1 — correções das guardas · status: lançado (v1.7.1)
 
 - **Origem:** três achados médios do Neo sobre a v1.7.0 (M1 `Monitor`/`PowerShell` fora das guardas; M2 scripts de manutenção executáveis pelo agente; M3 gates e política sem piso crítico).
 - **Nível:** crítica; rodada curta do Neo no delta. Merge em `main` pelo dono, depois da CI e das revisões.
-- **Pendências:** instalar a versão (só o dono; a proteção não vale antes); smoke de `Monitor` no Claude Code real; achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também os PRs 1 e 2 da v1.8.0 e o aviso de sessão longa (#90).
+- **Pendências:** o smoke de `Monitor` no Claude Code real funcionou em 01/12/2026 (relato do dono, sem log anexado). Seguem os achados baixos do parecer, com o do tempo limite do `guarda-gate` primeiro. A versão levou também os PRs 1 e 2 da v1.8.0 e o aviso de sessão longa (#90).
 
 ## Teste manual do Plane com o piloto Rastro · status: em andamento (iniciado em 27/11/2026)
 
-Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `gerir-quadro`, não cria repositório e não aceita o plano. O Rastro (rastreio de entregas) é o piloto do [plano](plano-fluxo-puck-ia.md); requisitos, escopo e stack ainda não estão definidos. Este roadmap continua sendo a fonte de verdade do Puck; o estado dos cards do Rastro fica no Plane.
+Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `gerir-quadro`, não cria repositório e não aceita o plano. O Rastro (rastreio de entregas) é o piloto do [plano](plano-fluxo-puck-ia.md). Em 01/12/2026 a descoberta do PRD foi concluída com o dono (rascunho em `.contexto/rastro-prd.md`, validado por `validar-prd.py` e ainda sem aceite formal; `RASTRO-2` movido para Entregue por pedido do dono); HLD, ADR, roadmap e cards do Rastro, o repositório e o desenvolvimento passam para o fim deste roadmap (seção "Piloto Rastro: continuação"), por decisão do dono do mesmo dia. Stack segue indefinida (cabe ao HLD/ADR). Este roadmap continua sendo a fonte de verdade do Puck; o estado dos cards do Rastro fica no Plane.
 
 - **Feito (27/11, MCP do Plane):** projeto `Rastro` (`RASTRO`); estados Planejado, Refinando, Pronto para iniciar, Implementado, Testado, Entregue, Bloqueado e Cancelado; épico `RASTRO-1` (Descoberta) com os cards PRD (`RASTRO-2`), HLD (`RASTRO-3`), ADR (`RASTRO-4`) e roadmap (`RASTRO-5`), todos em Planejado, com `external_id`; link do plano no card do PRD.
 - **Observado no MCP:** criou projeto, estados, tipo Epic, cards filhos e link. A criação de estado ignorou a ordem (`sequence`) pedida e exigiu atualização depois. O projeto nasceu com cinco estados padrão em inglês, que foram renomeados, e com visibilidade para o workspace (`network` 2).
 - **Não testado:** mudança de estado de card, repetição com o mesmo `external_id`, restrição de quem conclui, dependências entre cards (só estão no texto), rastreio Git e notificação da CI.
-- **Próximos passos:** decisões de produto do dono para o PRD; mover o `RASTRO-2` pelos estados que o trabalho alcançar; anotar o que falta em relação aos controles da fachada do Puck IA e levar o resultado ao refinamento da v1.8.0, com revisão do Neo antes de liberar escrita por agente.
+- **Próximos passos:** retomar pela seção "Piloto Rastro: continuação"; anotar o que falta em relação aos controles da fachada do Puck IA e levar o resultado ao refinamento da v1.8.0, com revisão do Neo antes de liberar escrita por agente.
 
-## v1.8.0 — especificação até o card · status: em andamento (refinada em 28/11/2026)
+## v1.8.0 — especificação até o card · status: lançado (v1.8.0; aceite em 03/12/2026)
 
-- **Fatias:** PR1 (normal, mesclado no #85) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 (crítica, mesclado no #91) fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 skills (`escrever-card`, com o planejamento de roadmap, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 `gerir-quadro` (segue a D4 e depende de rodada do Neo).
+- **Fatias:** PR1 (normal, mesclado no #85) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 (crítica, mesclado no #91) fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 (mesclado no #93) skills (`escrever-card`, com o planejamento de roadmap, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 (mesclado no #94) `gerir-quadro` e política local, conforme D4.
 - **Decisões aprovadas pelo dono (28/11/2026):** D1, o texto do card fica no repositório (`docs/cards/`) e o Plane guarda estado e cópia com link; D2, IDs `RF-001`, `RNF-001`, `TC-001` e `T-001`, e RNF sem meta reprova; D3, a rastreabilidade vai de requisito a caso de teste e card, sem ler código.
 - **Decisões D4 a D7, aceitas pelo dono (28/11/2026):** D4, MCP oficial do Plane com script de política local, sem fachada, e escrita por agente só após o Neo (limite: a política depende de o agente chamar o script); D5, `verificar-arquitetura` e o fluxo de arquitetura vão para a v1.9.0; D6, `planejar-roadmap` vira seção da `escrever-card`; D7, os artefatos do Rastro ficam em repositório privado `rastro`, criado à mão pelo dono, com requisitos, escopo e stack ainda indefinidos.
-- **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados, sem exigir o fluxo de arquitetura nem testes de fronteira (D5); cards no Plane.
+- **Aceite do bloco:** PRD, HLD, ADR, roadmap e cards do Rastro aprovados, sem exigir o fluxo de arquitetura nem testes de fronteira (D5); cards no Plane. **Ajuste de 01/12/2026 (dono):** o dono quer fechar outros itens do roadmap antes; HLD, ADR, roadmap e cards do Rastro, o repositório e o desenvolvimento passam para a seção "Piloto Rastro: continuação", no fim do roadmap. O PRD está redigido, sem aceite formal. **Aceite de 03/12/2026 (dono):** a versão está aceita com o que foi entregue (PR1 a PR4 e a correção B2 das guardas), sem depender do Rastro completo; a prova real MCP/Rastro segue pendente na seção "Piloto Rastro: continuação".
 - **Adiado:** `verificar-arquitetura` e fluxo `arquitetura` (v1.9.0, D5), validador de HLD e notificador. A skill `planejar-roadmap` não será criada (D6).
-- **Para o PR3:** a `gerar-prd` aponta `docs/prds/` e o hook só libera `docs/prd/**` ao Sherlock, nem libera `docs/cards/` (com o Neo se o hook mudar).
+- **PR4 integrado em dev (#94):** política local pura e skill `gerir-quadro`, sem fachada, listener ou ampliação de permissões. Validações locais e revisão do diff não substituem a prova real MCP/Rastro, ainda pendente. Contrato na [ADR 002](adr/002-plane-mcp-e-politica-local.md).
+- **Entrega do PR3:** a `gerar-prd` usa `docs/prd/`; a fronteira do Sherlock inclui `docs/cards/`; `planejamento` usa `escrever-card`; a skill propõe até 10 cards e registra o roadmap em `.contexto/` para decisão do Oráculo.
+- **Correção B2 das guardas:** orçamento global, cache por decisão e interrupção POSIX da análise do `guarda-gate`. Em 29/11/2026, o dono autorizou negar análise necessária incompleta por complexidade mesmo sem ativação confirmada; análise completa sem alvo protegido continua passando. Instalada pelo dono; o smoke no cliente real funcionou em 01/12/2026 (relato do dono, sem log anexado). Limites em [hooks](../agents/hooks/README.md#orçamento-do-guarda-gate-b2).
 
 ## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
 
@@ -222,5 +224,14 @@ Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https
 - **Tasks, quando autorizadas:** (1) Neo revisa licença, procedência, instalação, privilégios, rede e segredos, só por leitura; (2) Yoda compara com o que o Puck já tem e lista partes adaptáveis (regras de escopo, aprovação, orçamento, evidência ligada ao achado, moldura contra injeção em saída de ferramenta); (3) se aprovado, o Mr. Robot faz uma prova em ambiente efêmero contra alvo propositalmente vulnerável e local, com Ollama; (4) registrar a decisão em ADR: usar, adaptar partes ou descartar.
 - **Aceite da avaliação:** parecer do Neo, comparação registrada e decisão do dono; se houver prova, com alvo, commit, comandos, achados conferidos e falsos positivos.
 - **Alcance da leitura:** metadados, README (trechos), SECURITY (início) e trechos do compose. O código não foi revisado nem executado.
+
+## Piloto Rastro: continuação · status: planejado, sem versão, por último no roadmap (registrado em 01/12/2026)
+
+Por decisão do dono, o Rastro só segue depois que os outros itens do roadmap que ele quer fechar antes estiverem concluídos. Parte do piloto da v1.8.0 e da v2.0.0 ([plano](plano-fluxo-puck-ia.md)).
+
+- **Pronto:** descoberta do PRD (`RASTRO-2`). Decisões do dono em `.contexto/rastro-prd-decisoes.md` e rascunho em `.contexto/rastro-prd.md`, ambos temporários: ao retomar, gravar o PRD em `docs/prd/` do repositório `rastro` e apagar os arquivos de `.contexto/`.
+- **Escopo do PRD:** entregas físicas de um comércio; o entregador atualiza o status pelo navegador do celular e a loja vê o painel (meta: 10 s). Cenário inventado, sem usuário real. Itens que o dono deixou à recomendação do Oráculo: compatibilidade, sessão, idioma e usabilidade (RNF-005 a RNF-008).
+- **Falta:** o dono criar o repositório privado `rastro` (D7) e ativá-lo (`adequar-projeto`, `.puck/gates.json`); aceite do PRD pelo dono; HLD (`RASTRO-3`), ADR (`RASTRO-4`), roadmap e cards (`RASTRO-5`, `escrever-card`) com cards no Plane; só então o desenvolvimento.
+- **Prova pendente:** a integração real do Plane com `gerir-quadro` (política local, escrita só após revisão do Neo) segue sem prova; o Rastro é o caso de uso.
 
 Status da versão: `planejado` → `em andamento` → `em revisão` (PR `dev` → `main`) → `lançado`. Pendências baixas viram task da próxima versão.

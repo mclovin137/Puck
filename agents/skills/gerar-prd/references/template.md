@@ -8,7 +8,7 @@ Versão: <v> | Data de emissão: <AAAA-MM-DD> | Responsável: <nome>
 
 ## Resumo
 ## Contexto e problema
-- Público-alvo; cenários de uso; onde será implantada (sistema existente ou novo); problemas priorizados (impacto, prioridade)
+- Público-alvo; atores e casos de uso; onde será implantada (sistema existente ou novo); problemas priorizados (impacto, prioridade)
 ## Objetivos e métricas
 | Objetivo | Métrica | Meta |
 ## Escopo
@@ -27,6 +27,7 @@ Versão: <v> | Data de emissão: <AAAA-MM-DD> | Responsável: <nome>
 ## Riscos <!-- probabilidade, impacto, mitigações, contingência -->
 ## Critérios de aceitação <!-- checklist objetivo e verificável -->
 ## Testes e validação <!-- tipos exigidos pelas regras do projeto; estratégia e evidências -->
+## Glossário <!-- termos do domínio que precisem de definição -->
 ```
 
 ## Checagens antes de entregar

@@ -13,7 +13,7 @@ Em 26/11/2026 o dono propôs reduzir o escopo do Puck IA: os procedimentos plane
 | **MCPs oficiais** | GitHub (repositório, PR, release) e Plane (quadro) | Autorizar ação irreversível sem o dono |
 | **CI do projeto** | Última barreira: testes, gates obrigatórios, segredos, tamanho do PR | — |
 
-**Critério para cada peça:** se o fluxo quebra quando o modelo desobedece, a peça é hook, script, ferramenta do MCP ou check de CI. Se não quebra, é skill ou texto do papel. Em 21/11/2026 o Codex não seguiu uma instrução de escrita isolada; por isso nenhuma garantia deste plano depende de a CLI obedecer à skill.
+**Critério para cada peça:** se o fluxo quebra quando o modelo desobedece, a peça é hook, script, ferramenta do MCP ou check de CI. Se não quebra, é skill ou texto do papel. Em 21/11/2026 o Codex não seguiu uma instrução de escrita isolada. Os gates mecânicos preservam essa fronteira; a D4 é uma exceção consultiva aceita para o quadro: a política local não intercepta o MCP e depende de a sessão consultá-la e respeitá-la (seção abaixo).
 
 **Decisões já tomadas (26/11/2026):** no Puck IA, `flow` passa a se chamar `modo` (direto, refinar, revisão), e "fluxo" fica para Desenvolvimento, Correção rápida, Descoberta, Arquitetura, Planejamento e Versão; o Codex mantém o comportamento atual de rota; o projeto piloto proposto é o **Rastro** (rastreio de entregas).
 
@@ -90,6 +90,16 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 | RP07 | SOLID, Object Calisthenics e Clean Code com verificação automática do mensurável | `pr-audit` (existe) + testes de arquitetura de `verificar-arquitetura` | v1.9.0 |
 | RP08 | Desempenho com cenários reproduzíveis e meta no PRD | `performance-audit` (existe) + template `carga` por stack | v1.10.0 |
 
+## Gerir-quadro — fronteira PR4
+
+A D4 usa o MCP oficial com política local, sem fachada ou credencial no script ([ADR 002](adr/002-plane-mcp-e-politica-local.md)). Texto canônico em `docs/cards/` → skill que consulta fontes → pacote local → política → chamada MCP → releitura. O Plane guarda o estado; o pacote/recibo não é um quadro local. O [contrato instalado](../agents/scripts/README.md#política-do-quadro) define as cinco ações, schemas, estados e provas.
+
+Sherlock prepara decisões; Oráculo executa política/MCP e preserva autoria dos pareceres. Nenhuma allowlist de papéis restritos muda. O script confere consistência de declarações, não autenticidade de autoria/CI ou sucesso remoto. Retorno `sem_alteracao` omite escrita; 1/2/3 interrompem. Evento Git/CI isolado não conclui card. Exigências de revisão seguem o risco, sem convocação universal de especialistas.
+
+Antes de escrever, conferir conexão aprovada, identidade exata, todas as páginas e estado recente. Zero/uma/várias correspondências significam preparar criação/reconciliar/suspender. Após timeout, reler e reconciliar antes de repetir; sem resultado inequívoco, suspender. Não excluir duplicatas ou fazer rollback remoto automático. Sem precondição atômica resta corrida entre leitura e escrita.
+
+Restrições verificáveis: RA-001, avaliação pura sem rede/ambiente/subprocessos; RA-002, evento Git não entrega card; RA-003, pacote incompleto/contraditório não permite mutação; RA-004, script não persiste estado do quadro. Testes locais cobrem essas fronteiras; capacidade MCP, concorrência remota e piloto Rastro exigem prova própria. A ausência do MCP não vira alegação de integração concluída.
+
 ## 3. O que o Puck já tem e será reaproveitado
 
 - **Agentes (12):** Oráculo, Sherlock, Yoda, Severino, Patrick Jane, Neo, Mr. Robot, McQueen, Jarvis, Zima Blue, Tyrion e Spock, com fronteira de escrita por papel (`guarda-escrita-papel.py`).
@@ -137,9 +147,9 @@ etapas:
 
 | Fluxo | Etapas | Gate de saída |
 |---|---|---|
-| `descoberta` | perguntas ao dono → PRD → revisão dos critérios | `validar-prd.py` + aceite do dono |
+| `descoberta` | perguntas ao dono → PRD → revisão dos critérios | `validar-prd.py`; o aceite do dono é registrado, mas não é conferido pelo gate |
 | `arquitetura` (v1.9.0) | HLD → ADRs → pareceres de Neo e McQueen → testes de fronteira | ADR aceito pelo dono + testes de arquitetura falhando numa violação de propósito |
-| `planejamento` | roadmap por versões → itens → cards → quadro | `validar-card.py` + `verificar-rastreabilidade.py` |
+| `planejamento` | PRD → até 10 cards → proposta de roadmap em `.contexto/`; o Oráculo decide alterações em `docs/roadmap.md` | `validar-card.py` + `verificar-rastreabilidade.py` |
 | `desenvolvimento` | refinar → testes → implementar → revisar → entregar | CI rápida + parecer sem bloqueante |
 | `correcao-rapida` | reproduzir → corrigir com teste → revisar → entregar | teste que reproduz falhando antes e passando depois |
 | `versao` | documentação opcional → CI completa → ambiente efêmero → estabilidade e carga → pentest → evals → relatório | todos os gates da versão + autorização do dono |
@@ -171,8 +181,8 @@ Regras: o Oráculo grava o registro a partir dos pareceres e das respostas dos p
 | `verificar-arquitetura` | nova (v1.9.0) | Fronteiras do HLD e dos ADRs viram testes de arquitetura por stack, que rodam na CI rápida |
 | `validar-estabilidade` | nova | Roteiro em ambiente efêmero: subida limpa, migração e restore conferidos por valor, tempo de restauração e perda máxima de dados medidos (RTO e RPO), rollback para a versão anterior, carga contínua de 30 minutos; relatório com hashes |
 | `delegar-modelo` | nova | Quando e como pedir outro provedor pela ferramenta `delegar` da proxy, com a ficha; sem a proxy, cai para subagente nativo |
-| `gerar-prd` | extensão | Modo descoberta para projeto novo: atores, casos de uso, escopo e fora de escopo, RNF com meta numérica, glossário, perguntas curtas ao dono |
-| `gerar-hld` | extensão | C4 níveis 1 e 2, atributos de qualidade com meta e a lista de restrições que viram teste de arquitetura |
+| `gerar-prd` | extensão | Modo descoberta para projeto novo: atores, casos de uso, escopo e fora de escopo, RNF com meta numérica, glossário, perguntas curtas ao dono, uma por vez; pasta padrão `docs/prd/` |
+| `gerar-hld` | extensão | C4 níveis 1 e 2 quando sustentados, atributos de qualidade com meta e restrições `RA-001` com regra e forma de verificar |
 | `refinar-tarefa` | extensão | Gera o plano da sessão com subtarefas, papel, arquivos que cada uma pode escrever e critério de pronto, no formato que `validar-plano.py` confere |
 | `fechar-versao` | extensão | Passa a exigir os gates de `validar-estabilidade`, carga, `verificar-visual.py`, pentest no ambiente efêmero e `rodar-evals` em modo regressão |
 | `rodar-evals` | extensão | Modo regressão: casos fixos em `evals/casos/`, limiar por caso crítico, comparação com a última versão, resultado como gate. Passa a ter executor e validador próprios (4.5), hoje só existentes no Puck IA |

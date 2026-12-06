@@ -125,6 +125,15 @@
       ]
     },
     {
+      "padrao": "agents/scripts/politica-quadro.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
       "padrao": "agents/scripts/verificar-rastreabilidade.py",
       "nivel": "critica",
       "area": "controles-fluxo",
