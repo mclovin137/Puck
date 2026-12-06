@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -813,6 +814,223 @@ class OrcamentoMedicaoBackupTests(unittest.TestCase):
                 self.assertEqual(monitor.main(["--db", str(Path(tmp) / "nao.sqlite3"), "--backup", str(Path(tmp) / "bk")]), 1)
                 with self.assertRaises(SystemExit):
                     monitor.main(["--backup", str(Path(tmp) / "bk"), "--somente-relatorio"])
+
+
+CAMPOS_TRACE = ("versao_esquema", "seq", "ts", "task_id", "card_id", "fluxo", "etapa", "evento", "papel", "cliente",
+                "modelo", "esforco", "skills", "arquivos", "tokens_in", "tokens_out", "gate", "gate_resultado", "head")
+
+
+def ts(dt):
+    return dt.replace(microsecond=0).isoformat()
+
+
+def trace_bytes(task, eventos):
+    linhas = []
+    for seq, (quando, evento, etapa) in enumerate(eventos, 1):
+        ev = dict.fromkeys(CAMPOS_TRACE)
+        ev.update(versao_esquema=1, seq=seq, ts=ts(quando), task_id=task, fluxo="desenvolvimento", etapa=etapa, evento=evento)
+        if evento == "gate":
+            ev.update(gate="ci-rapida", gate_resultado="ok")
+        linhas.append(json.dumps(ev) + "\n")
+    return "".join(linhas).encode()
+
+
+class FasePorTraceTests(unittest.TestCase):
+    """RF07 sem hook: fase do turno derivada do trace do fluxo (INC-01) pelo task_id e horário."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = Path(self.tmp.name) / "repo"
+        self.pasta = self.repo / ".puck" / "traces"
+        self.pasta.mkdir(parents=True)
+        self.db = sqlite3.connect(Path(self.tmp.name) / "usage.sqlite3")
+        self.addCleanup(self.db.close)
+        monitor.init_db(self.db)
+        self.t0 = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=5)
+
+    def h(self, horas):
+        return self.t0 + timedelta(hours=horas)
+
+    def escrever(self, task, eventos, nome=None):
+        (self.pasta / (nome or f"{task}.jsonl")).write_bytes(trace_bytes(task, eventos))
+
+    def fluxo_completo(self, task="T-9"):
+        self.escrever(task, [(self.h(0), "iniciar", "refinar"), (self.h(0.5), "gate", "refinar"),
+                             (self.h(1), "avancar", "refinar"), (self.h(2), "avancar", "testes"),
+                             (self.h(3), "avancar", "implementar"), (self.h(4), "concluir", "integrar")])
+
+    def usage(self, event_id, quando, task="T-9", session="s1", inp=10, out=2):
+        self.db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,role,model,input_tokens,output_tokens,task_id) VALUES ('claude',?,?,?,?,?,?,?,?)",
+                        (event_id, quando.isoformat(), session, "severino", "m", inp, out, task))
+        self.db.commit()
+
+    def test_janelas_por_etapa_sem_integrar(self):
+        self.fluxo_completo()
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (3, 0))
+        linhas = self.db.execute("SELECT etapa,phase,start_at,end_at FROM trace_windows ORDER BY start_at").fetchall()
+        self.assertEqual(linhas, [("refinar", "refinamento", ts(self.h(0)), ts(self.h(1))),
+                                  ("testes", "implementacao", ts(self.h(1)), ts(self.h(2))),
+                                  ("implementar", "implementacao", ts(self.h(2)), ts(self.h(3)))])
+
+    def test_reingestao_idempotente(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (0, 0))
+
+    def test_tarefa_sem_iniciar_nao_inventa_inicio(self):
+        self.escrever("T-8", [(self.h(1), "avancar", "refinar"), (self.h(2), "avancar", "testes")])
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(self.db.execute("SELECT etapa FROM trace_windows").fetchall(), [("testes",)])
+
+    def test_atribui_so_mesma_tarefa_e_explicita_prevalece(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.usage("dentro", self.h(2.5), inp=100, out=5)
+        self.usage("outra-tarefa", self.h(2.5), task="T-7")
+        self.usage("sem-tarefa", self.h(2.5), task=None)
+        self.usage("depois", self.h(4.5))
+        self.usage("explicita", self.h(0.2))
+        self.db.execute("INSERT INTO flow_events (client,session_id,task_id,phase,start_at,end_at,evidence_hash,created_at) VALUES ('claude','s1','T-9','revisao',?,?,'e',?)",
+                        (self.h(0.1).isoformat(), self.h(0.3).isoformat(), datetime.now(timezone.utc).isoformat()))
+        self.db.commit()
+        rel = monitor.json_report(self.db, 7)
+        fase = rel["fase_conhecida"]
+        self.assertEqual((fase["respostas"], fase["com_fase_explicita"], fase["com_fase_trace"], fase["com_fase_conhecida"]), (5, 1, 1, 2))
+        por_fase = {item["fase"]: item for item in rel["fase_por_trace"]["por_fase"]}
+        self.assertEqual(por_fase["implementacao"], {"fase": "implementacao", "respostas": 1, "tokens": 105})
+        self.assertEqual(por_fase["refinamento"]["respostas"], 0)
+        self.assertEqual(rel["fase_por_trace"]["janelas"], 3)
+
+    def test_fronteira_vale_a_etapa_que_comeca(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.usage("borda", self.h(1))
+        por_fase = {item["fase"]: item["respostas"] for item in monitor.json_report(self.db, 7)["fase_por_trace"]["por_fase"]}
+        self.assertEqual((por_fase["refinamento"], por_fase["implementacao"]), (0, 1))
+
+    def test_arquivos_invalidos_sao_ignorados_inteiros(self):
+        self.fluxo_completo()
+        (self.pasta / "T-1.jsonl").write_bytes(b"{nao json}\n")
+        self.escrever("T-2", [(self.h(0), "iniciar", "refinar"), (self.h(1), "avancar", "refinar")], nome="T-3.jsonl")
+        (self.pasta / "fora do padrao.jsonl").write_bytes(b"")
+        alvo = Path(self.tmp.name) / "alvo.jsonl"
+        alvo.write_bytes(trace_bytes("T-4", [(self.h(0), "iniciar", "refinar"), (self.h(1), "avancar", "refinar")]))
+        (self.pasta / "T-4.jsonl").symlink_to(alvo)
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (3, 4))
+        self.assertEqual({r[0] for r in self.db.execute("SELECT task_id FROM trace_windows")}, {"T-9"})
+
+    def test_pasta_traces_por_symlink_e_recusada(self):
+        real = Path(self.tmp.name) / "real"
+        real.mkdir()
+        shutil.rmtree(self.pasta)
+        self.pasta.symlink_to(real)
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (0, 1))
+
+    def test_puck_por_symlink_e_recusado(self):
+        real = Path(self.tmp.name) / "puck-real"
+        shutil.move(str(self.repo / ".puck"), real)
+        (self.repo / ".puck").symlink_to(real)
+        self.fluxo_completo()
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (0, 1))
+
+    def test_decidir_e_abandono_nao_fecham_janela(self):
+        self.escrever("T-6", [(self.h(0), "iniciar", "refinar"), (self.h(1), "avancar", "refinar"),
+                              (self.h(2), "decidir", "testes")])
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(self.db.execute("SELECT etapa FROM trace_windows").fetchall(), [("refinar",)])
+
+    def test_concluir_em_etapa_mapeada_fecha_janela(self):
+        self.escrever("T-5", [(self.h(0), "iniciar", "desenhar"), (self.h(1), "avancar", "desenhar"),
+                              (self.h(2), "concluir", "aceitar")])
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(self.db.execute("SELECT etapa,phase FROM trace_windows ORDER BY start_at").fetchall(),
+                         [("desenhar", "planejamento"), ("aceitar", "revisao")])
+
+    def test_janela_explicita_de_entrega_cai_para_o_trace(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.db.execute("INSERT INTO flow_events (client,session_id,task_id,phase,start_at,end_at,evidence_hash,created_at) VALUES ('claude','s1','T-9','entrega',?,?,'e',?)",
+                        (self.h(0).isoformat(), self.h(4).isoformat(), datetime.now(timezone.utc).isoformat()))
+        self.usage("x", self.h(2.5))
+        fase = monitor.json_report(self.db, 7)["fase_conhecida"]
+        self.assertEqual((fase["com_fase_explicita"], fase["com_fase_trace"]), (0, 1))
+
+    def test_janela_fora_do_periodo_nao_conta(self):
+        self.t0 = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=10)
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(monitor.json_report(self.db, 7)["fase_por_trace"]["janelas"], 0)
+
+    def test_entrada_diretorio_recusada_sem_vazar_descritor(self):
+        self.fluxo_completo()
+        (self.pasta / "T-3.jsonl").mkdir()
+        antes = len(os.listdir("/proc/self/fd"))
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (3, 1))
+        self.assertEqual(len(os.listdir("/proc/self/fd")), antes)
+
+    def test_hardlink_e_arquivo_grande_recusados(self):
+        self.fluxo_completo()
+        alvo = self.pasta / "T-9.jsonl"
+        os.link(alvo, Path(self.tmp.name) / "vinculo")
+        modulo = monitor.load_trace_module()
+        (self.pasta / "T-2.jsonl").write_bytes(b"x" * (modulo.LIMITE_ARQUIVO + 1))
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo, modulo), (0, 2))
+
+    def test_limite_de_arquivos_le_os_menores_nomes(self):
+        for task in ("T-3", "T-1", "T-2"):
+            self.escrever(task, [(self.h(0), "iniciar", "refinar"), (self.h(1), "avancar", "refinar")])
+        with unittest.mock.patch.object(monitor, "LIMITE_ARQUIVOS_TRACE", 2):
+            self.assertEqual(monitor.ingest_traces(self.db, self.repo), (2, 1))
+        self.assertEqual({r[0] for r in self.db.execute("SELECT task_id FROM trace_windows")}, {"T-1", "T-2"})
+
+    def test_turno_com_offset_ou_sem_fuso(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        quando = self.h(2.5)
+        formatos = {"offset": quando.astimezone(timezone(timedelta(hours=-3))).isoformat(),
+                    "naive": quando.replace(tzinfo=None).isoformat()}
+        for nome, valor in formatos.items():
+            self.db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,role,model,input_tokens,output_tokens,task_id) VALUES ('claude',?,?,'s1','severino','m',1,1,'T-9')",
+                            (nome, valor))
+        self.db.commit()
+        self.assertEqual(monitor.json_report(self.db, 7)["fase_conhecida"]["com_fase_trace"], 2)
+
+    def test_turno_com_horario_em_z(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,role,model,input_tokens,output_tokens,task_id) VALUES ('claude','z',?,'s1','severino','m',1,1,'T-9')",
+                        (self.h(2.5).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),))
+        self.db.commit()
+        self.assertEqual(monitor.json_report(self.db, 7)["fase_conhecida"]["com_fase_trace"], 1)
+
+    def test_banco_antigo_sem_tabela_e_relatorio_vazio(self):
+        self.db.execute("DROP TABLE trace_windows")
+        self.usage("x", self.h(2.5))
+        rel = monitor.json_report(self.db, 7)
+        self.assertEqual((rel["fase_conhecida"]["com_fase_trace"], rel["fase_por_trace"]["janelas"]), (0, 0))
+        vazio = monitor.empty_json_report(7, False)
+        self.assertEqual(vazio["fase_por_trace"]["janelas"], 0)
+        self.assertEqual(vazio["fase_conhecida"]["com_fase_trace"], 0)
+
+    def test_repo_sem_traces_nao_e_erro(self):
+        self.assertEqual(monitor.ingest_traces(self.db, Path(self.tmp.name) / "vazio"), (0, 0))
+
+    def test_traces_repo_so_na_coleta(self):
+        for extra in (["--somente-relatorio"], ["--registrar-fluxo"], ["--registrar-resultado"]):
+            with self.subTest(extra=extra), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                monitor.main(["--traces-repo", str(self.repo), *extra])
+
+    def test_coleta_pela_cli_grava_janelas(self):
+        self.fluxo_completo()
+        vazio = Path(self.tmp.name) / "logs"
+        vazio.mkdir()
+        db = Path(self.tmp.name) / "cli.sqlite3"
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            monitor.main(["--db", str(db), "--codex-dir", str(vazio), "--claude-dir", str(vazio), "--traces-repo", str(self.repo)])
+        self.assertIn("traces: 3 janelas novas, 0 arquivos ignorados", err.getvalue())
+        with contextlib.closing(sqlite3.connect(db)) as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM trace_windows").fetchone()[0], 3)
 
 
 if __name__ == "__main__":
