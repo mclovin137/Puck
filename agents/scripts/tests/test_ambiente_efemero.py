@@ -31,6 +31,8 @@ class AmbienteEfemeroTest(unittest.TestCase):
         self.chamadas = []
         self.falhas = {}
         self.ids_limpeza = CONTEINER
+        self.ids_apos_remocao = ""
+        self.removeu = False
         self.imagem = {"Id": IMAGEM, "Config": {"Labels": {"org.opencontainers.image.revision": COMMIT},
                                                  "Volumes": None}}
 
@@ -44,8 +46,14 @@ class AmbienteEfemeroTest(unittest.TestCase):
         if fase == "image":
             cfg = self.imagem["Config"]
             texto = json.dumps([self.imagem["Id"], cfg["Labels"]["org.opencontainers.image.revision"], cfg["Volumes"]])
+        elif fase == "run":
+            self.removeu = False
         elif fase == "ps":
-            texto = self.ids_limpeza + "\n"
+            if self.removeu:
+                fase = "ps-confirmacao"
+                texto = self.ids_apos_remocao + "\n"
+            else:
+                texto = self.ids_limpeza + "\n"
         elif fase == "exec":
             fase = Path(comando[-1]).name
         self.chamadas.append((fase, comando))
@@ -54,6 +62,8 @@ class AmbienteEfemeroTest(unittest.TestCase):
             raise subprocess.TimeoutExpired(argv, opcoes["timeout"])
         if resultado == "sinal":
             self.modulo.interromper(None, None)
+        if fase == "rm" and resultado == 0:
+            self.removeu = True
         return subprocess.CompletedProcess(argv, resultado, stdout=texto, stderr="canario")
 
     def executar(self, imagem=IMAGEM):
@@ -74,7 +84,8 @@ class AmbienteEfemeroTest(unittest.TestCase):
         self.assertEqual(relatorio["etapas"], dict.fromkeys(
             ("imagem", "subida", "migracao", "aplicacao", "saude", "e2e", "limpeza"), "ok"))
         fases = [fase for fase, _ in self.chamadas]
-        self.assertEqual(fases, ["image", "run", "migrar", "servir", "saude", "e2e", "ps", "rm"])
+        self.assertEqual(fases, ["image", "run", "migrar", "servir", "saude", "e2e", "ps", "rm", "ps-confirmacao"])
+        self.assertEqual(dict(self.chamadas)["ps"], dict(self.chamadas)["ps-confirmacao"])
         comando = dict(self.chamadas)["run"]
         self.assertIn("--network=none", comando)
         self.assertIn("--pull=never", comando)
@@ -139,6 +150,21 @@ class AmbienteEfemeroTest(unittest.TestCase):
         self.assertEqual(codigo, 2)
         self.assertEqual(relatorio["etapas"]["limpeza"], "falhou")
         self.assertNotIn("rm", dict(self.chamadas))
+
+    def test_cleanup_reprova_se_continuar_havendo_conteiner_com_a_label(self):
+        self.ids_apos_remocao = CONTEINER
+        codigo, relatorio = self.executar()
+        self.assertEqual(codigo, 2)
+        self.assertEqual(relatorio["etapas"]["limpeza"], "falhou")
+        self.assertEqual([fase for fase, _ in self.chamadas].count("rm"), 1)
+
+    def test_cleanup_reprova_se_a_consulta_final_falhar(self):
+        for falha, estado in ((1, "falhou"), ("timeout", "tempo_esgotado")):
+            with self.subTest(falha=falha):
+                self.falhas["ps-confirmacao"] = falha
+                codigo, relatorio = self.executar()
+                self.assertEqual(codigo, 2)
+                self.assertEqual(relatorio["etapas"]["limpeza"], estado)
 
     def test_template_instala_somente_com_a_opcao(self):
         with tempfile.TemporaryDirectory() as pasta:
