@@ -114,6 +114,29 @@ O RPO observado é a diferença entre os instantes das duas escritas. O RTO é o
 
 Anexe o relatório à evidência do RF13 junto da prova do adaptador e do rollback. A CLI confere a consistência das observações fornecidas pelo adaptador. A coleta de prontidão, os ensaios com a aplicação consumidora e a prova de rollback seguem o roteiro da [skill de estabilidade](../../skills/validar-estabilidade/SKILL.md).
 
+### Conferir o rollback (RF13)
+
+`--com-estabilidade` instala `scripts/ci/conferir-rollback.py`. O adaptador executa o rollback no ambiente descartável e coleta a identidade da aplicação, o resultado de saúde e as observações de leitura e escrita após a troca.
+
+```sh
+python3 -IB scripts/ci/conferir-rollback.py < observacoes-rollback.json > rollback.json
+```
+
+O objeto JSON UTF-8 (até 16 KiB, esquema 1, sem campos extras ou chaves duplicadas) contém:
+
+| Campo | Valor |
+| --- | --- |
+| `versao_esquema` | Inteiro `1` |
+| `candidato`, `anterior`, `observado` | Objetos com `commit` (40 hex minúsculos) e `imagem` (ID ou digest no formato `sha256:` seguido de 64 hex minúsculos) |
+| `estrategia_dados` | `manter`, `restaurar` ou `reverter_migracao` |
+| `saude` | Booleano coletado depois do rollback |
+| `leitura` | `esperado` para os dados que devem sobreviver ao procedimento e `observado` para os valores lidos após o rollback |
+| `escrita` | `chave_ausente_antes` (booleano), `esperado` para o valor novo e `relido` para o valor obtido em uma leitura separada após a confirmação da escrita |
+
+Fixe a versão anterior esperada antes da troca e colete a versão observada da aplicação que atendeu aos testes. Consulte uma chave sintética nova antes de escrevê-la. Calcule os checksums SHA-256 em 64 hex minúsculos sobre a mesma representação de cada valor esperado e coletado. Use `null` em `leitura.observado` ou `escrita.relido` se a leitura falhar ou o valor estiver ausente.
+
+A saída `0` exige que a identidade observada coincida com a anterior, que o commit e a imagem tenham mudado, que a saúde passe e que os valores batam na leitura e na releitura da chave nova. A saída `1` indica prova reprovada. Ambas emitem JSON com identidades, estratégia e verificações, sem conteúdo ou checksums da fixture. A saída `2` indica entrada inválida e escreve o diagnóstico em stderr. Anexe o relatório e a evidência do adaptador ao RF13, com a confirmação da limpeza.
+
 ## Carga HTTP local (RP08)
 
 `--com-estabilidade` também instala `scripts/ci/carga.py`. Inclua o script e o Python na imagem de teste, suba a aplicação com dados sintéticos e execute o ensaio no mesmo ambiente descartável, após a saúde passar e antes da limpeza. Use rede desabilitada, sem publicar portas. O ponto de entrada do RF13 encerra o contêiner ao final do E2E. Use o ciclo de subida e limpeza do consumidor para a execução de carga e capture o JSON no host.
