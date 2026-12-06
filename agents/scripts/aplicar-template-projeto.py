@@ -159,6 +159,7 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     if com_estabilidade:
         itens += [(templates / "ci/ambiente-efemero/executar.py", "scripts/ci/ambiente-efemero.py"),
                   (templates / "ci/ambiente-efemero/medir-restauracao.py", "scripts/ci/medir-restauracao.py"),
+                  (templates / "ci/ambiente-efemero/conferir-rollback.py", "scripts/ci/conferir-rollback.py"),
                   (templates / "ci/carga/executar.py", "scripts/ci/carga.py")]
     return itens
 
@@ -264,7 +265,7 @@ def main() -> int:
     ap.add_argument("--com-sandbox", action="store_true",
                     help="inclui o devcontainer do sandbox da sessão orquestradora em .devcontainer/ e scripts/ci/verificar-sandbox.py")
     ap.add_argument("--com-evals", action="store_true", help="inclui o workflow de evidências de evals na promoção")
-    ap.add_argument("--com-estabilidade", action="store_true", help="inclui ferramentas locais de estabilidade, restauração e carga")
+    ap.add_argument("--com-estabilidade", action="store_true", help="inclui ferramentas locais de estabilidade, restauração, rollback e carga")
     ap.add_argument("--stack", choices=STACKS,
                     help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")

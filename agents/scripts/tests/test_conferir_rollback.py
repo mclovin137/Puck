@@ -77,7 +77,9 @@ class ConferirRollbackTest(unittest.TestCase):
             ("candidato", "commit", self.prova["anterior"]["commit"], "versao_anterior"),
             (None, "saude", False, "saude"),
             ("leitura", "observado", checksum("outro"), "leitura"),
+            ("leitura", "observado", None, "leitura"),
             ("escrita", "relido", checksum("outro"), "escrita"),
+            ("escrita", "relido", None, "escrita"),
             ("escrita", "chave_ausente_antes", False, "escrita"),
         ):
             with self.subTest(objeto=objeto, campo=campo):
