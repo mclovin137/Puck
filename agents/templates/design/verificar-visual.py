@@ -128,9 +128,9 @@ def carregar_contraste():
     return mod
 
 
-def verificar_contraste(tokens):
+def verificar_contraste(css):
     mod = carregar_contraste()
-    resultados, erros = mod.verificar(mod.ler_temas(tokens.read_text(encoding="utf-8")))
+    resultados, erros = mod.verificar(mod.ler_temas(css))
     falhas = [f"contraste: tema {r[0]} {r[1]}: {r[2]} = {r[5]:.2f} < {r[6]}" for r in resultados if r[5] < r[6]]
     return falhas + [f"contraste: {e}" for e in erros], len(resultados)
 
@@ -173,11 +173,20 @@ def main(argv=None):
             else:
                 violacoes.append(f"{limpo(rel, 200)}:{n}: {tipo}: {limpo(trecho)}")
 
-    try:
-        contraste, pares = ([], 0) if a.sem_contraste else verificar_contraste(tokens)
-    except (OSError, UnicodeDecodeError) as e:
-        print(f"erro: tokens.css ilegível em {limpo(str(design), 200)}: {limpo(type(e).__name__)}", file=sys.stderr)
-        return 2
+    contraste, pares = [], 0
+    if not a.sem_contraste:
+        try:
+            css_tokens = tokens.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"erro: tokens.css ilegível em {limpo(str(design), 200)}: {limpo(type(e).__name__)}",
+                  file=sys.stderr)
+            return 2
+        try:
+            contraste, pares = verificar_contraste(css_tokens)
+        except Exception as e:
+            print(f"erro: verificação de contraste falhou em contraste.py: {limpo(type(e).__name__)}",
+                  file=sys.stderr)
+            return 2
     for v in violacoes + contraste:
         print(v)
     resumo = f"{total} arquivos, {len(violacoes)} violações, {permitidas} permitida(s), {pulados} pulado(s)"

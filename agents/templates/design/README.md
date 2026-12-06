@@ -10,7 +10,7 @@ Padrão visual para projetos novos: tokens, base, componentes e animações em C
 | `componentes.css` / `componentes.js` | 17 componentes e comportamento mínimo (tema, toast, validação, modal, abas, palette Ctrl/⌘+K, stepper) |
 | `exemplo/index.html` | Demonstração navegável; trocar tema/modo; capturas em `exemplo/capturas/` |
 | `contraste.py` | Valida WCAG AA de todos os pares, temas e modos; falha com código 1 |
-| `verificar-visual.py` | Na raiz do projeto, aponta cor e fonte fora dos tokens e roda o `contraste.py`; saída 0 ok, 1 violação, 2 erro de uso (inclusive `tokens.css` ausente ou ilegível) |
+| `verificar-visual.py` | Na raiz do projeto, aponta cor e fonte fora dos tokens e roda o `contraste.py`. Sai com 0 em caso de sucesso, 1 em caso de violação e 2 em caso de erro de uso ou de execução. O código 2 inclui `tokens.css` ausente ou ilegível e falha ao carregar ou executar `contraste.py`. |
 
 Uso: `python3 contraste.py` (após editar cores) e abrir `exemplo/index.html`. No projeto: `python3 -I design/verificar-visual.py` (na raiz). Testes: `agents/scripts/tests/test_design_tokens.py` e `test_verificar_visual.py`.
 
