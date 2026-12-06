@@ -1,6 +1,6 @@
 # Avaliação documental do ARTEX na v1.10.0
 
-O parecer do Neo e a comparação do Yoda recomendam usar o ARTEX como referência documental. A melhoria proposta é reunir, no relatório de segurança do Puck, os vínculos entre controle avaliado, evidência, decisão e revalidação. A decisão de adoção cabe ao dono.
+O parecer do Neo e a comparação do Yoda recomendam usar o ARTEX como referência documental. A melhoria proposta é reunir, no relatório de segurança do Puck, os vínculos entre controle avaliado, evidência, decisão e revalidação. O dono aprovou apenas a melhoria de rastreabilidade documental. [ADR 003](../adr/003-rastreabilidade-evidencias-seguranca.md)
 
 A análise comparou [ARTEX `a0cb6cc`](https://github.com/BaaRai/ARTEX/tree/a0cb6cc2b74880dab9fe11d5aa63fa7ff72a421b) com [Puck `6df4d11`](https://github.com/mclovin137/Puck/tree/6df4d11a6854fec64c0c91cfea5b67c7623dbbf0). Neo leu arquivos selecionados. Instalação, execução e validação dinâmica ficaram fora do escopo.
 
