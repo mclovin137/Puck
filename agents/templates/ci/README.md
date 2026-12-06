@@ -137,6 +137,29 @@ Fixe a versão anterior esperada antes da troca e colete a versão observada da 
 
 A saída `0` exige que a identidade observada coincida com a anterior, que o commit e a imagem tenham mudado, que a saúde passe e que os valores batam na leitura e na releitura da chave nova. A saída `1` indica prova reprovada. Ambas emitem JSON com identidades, estratégia e verificações, sem conteúdo ou checksums da fixture. A saída `2` indica entrada inválida e escreve o diagnóstico em stderr. Anexe o relatório e a evidência do adaptador ao RF13, com a confirmação da limpeza.
 
+
+### Conferir o conjunto de evidências RF13
+
+Com `--com-estabilidade`, use `scripts/ci/conferir-evidencias.py` para conferir se os relatórios vieram do mesmo candidato e se cada prova passou. Informe o commit e o ID local da imagem fixados antes do ensaio, além das metas do PRD quando a aplicação tiver estado persistente.
+
+```sh
+python3 -IB scripts/ci/conferir-evidencias.py --commit "$commit" --imagem "$imagem" \
+  --rpo-ms 5000 --rto-ms 30000 < pacote-rf13.json
+```
+
+O pacote é um objeto JSON UTF-8 de até 16 KiB, sem chaves duplicadas. Inclua os relatórios v1 e os códigos de saída das ferramentas.
+
+| Chave | Relatório |
+| --- | --- |
+| `codigos` | Objeto com o código de saída capturado para cada relatório presente. Uma saída diferente de zero reprova a prova correspondente. |
+| `ambiente` | Saída de `ambiente-efemero.py`, com todas as etapas até a confirmação da limpeza |
+| `restauracao` | Saída de `medir-restauracao.py`, com valores conferidos e medições nas metas informadas |
+| `rollback` | Saída de `conferir-rollback.py`, com retorno à versão anterior e verificações após a troca |
+
+Para aplicação sem estado persistente, registre a justificativa e use `--sem-estado` no lugar das metas. Nesse modo, o pacote tem `ambiente` e `codigos.ambiente`. O resumo marca restauração e rollback como `nao_aplicavel`.
+
+O código de saída é **0** para conjunto aprovado, **1** para prova reprovada ou divergente e **2** para pacote ou parâmetros inválidos. As saídas 0 e 1 emitem um resumo JSON v1 com o candidato e o estado de cada verificação. Preserve os relatórios originais com seus hashes. A conferência offline cobre a consistência do pacote. A origem dos relatórios e o ensaio na aplicação consumidora são conferidos na promoção.
+
 ## Carga HTTP local (RP08)
 
 `--com-estabilidade` também instala `scripts/ci/carga.py`. Inclua o script e o Python na imagem de teste, suba a aplicação com dados sintéticos e execute o ensaio no mesmo ambiente descartável, após a saúde passar e antes da limpeza. Use rede desabilitada, sem publicar portas. O ponto de entrada do RF13 encerra o contêiner ao final do E2E. Use o ciclo de subida e limpeza do consumidor para a execução de carga e capture o JSON no host.
