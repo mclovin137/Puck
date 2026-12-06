@@ -88,6 +88,32 @@ Antes de aprovar a limpeza, o executor exige que o Docker confirme a ausência d
 
 Após SIGKILL, falha do daemon ou limpeza sem confirmação, inspecione somente os recursos com a label `org.puck.estabilidade.execucao` e o identificador da execução antes de remover o contêiner descartável correspondente. O executor não remove imagens ou recursos de outras execuções.
 
+### Medir a restauração (RPO e RTO)
+
+`--com-estabilidade` também instala `scripts/ci/medir-restauracao.py`. O adaptador do consumidor executa o backup e a restauração no ambiente descartável e coleta as observações. A CLI compara os valores restaurados e as metas do PRD com os dados coletados.
+
+```bash
+python3 -IB scripts/ci/medir-restauracao.py < observacoes.json > restauracao.json
+```
+
+Use um objeto JSON UTF-8 de até 16 KiB com os seguintes campos obrigatórios.
+
+| Campo | Valor |
+| --- | --- |
+| `versao_esquema` | Inteiro `1` |
+| `commit` e `imagem` | SHA completo do candidato e ID local completo da imagem testada, no mesmo formato do relatório RF13 |
+| `ultima_confirmada` | Objeto com `sequencia` e `instante_ms` da última escrita sintética confirmada antes da perda |
+| `ponto_recuperado` | Objeto com `sequencia`, `instante_ms` e o `sha256` esperado para o estado completo até a última escrita recuperada |
+| `perda_ms` e `pronto_ms` | Instantes da interrupção simulada e do fim da verificação de prontidão e leitura dos valores restaurados |
+| `sha256_restaurado` | SHA-256 observado, em hexadecimal minúsculo, da mesma projeção dos valores lidos após restaurar |
+| `metas` | Objeto com `rpo_ms` e `rto_ms` do PRD |
+
+Numere as escritas confirmadas consecutivamente a partir de 1, com um registro por escrita. Faça pelo menos uma escrita recuperável. Use o mesmo relógio monotônico e inteiros não negativos de até 64 bits com sinal para sequências, instantes e metas. Guarde o checksum esperado antes da perda, sobre uma representação determinística que inclua os identificadores e valores de todos os registros da fixture, ordenados por sequência. Calcule o checksum observado da leitura da aplicação restaurada com a mesma representação.
+
+O RPO observado é a diferença entre os instantes das duas escritas. O RTO é o tempo entre perda e prontidão verificada. A diferença entre as sequências informa quantos registros foram perdidos. O relatório vincula as medições ao commit e à imagem, sem incluir os checksums ou dados da fixture. A saída é **0** quando os valores conferem e as duas metas são atendidas, **1** quando há divergência ou alguma meta é excedida e **2** quando a entrada está ausente, incompleta ou inválida. Checksum divergente deixa as medições nulas.
+
+Anexe o relatório à evidência do RF13 junto da prova do adaptador e do rollback. A CLI confere a consistência das observações fornecidas pelo adaptador. A coleta de prontidão, os ensaios com a aplicação consumidora e a prova de rollback seguem o roteiro da [skill de estabilidade](../../skills/validar-estabilidade/SKILL.md).
+
 ## Carga HTTP local (RP08)
 
 `--com-estabilidade` também instala `scripts/ci/carga.py`. Inclua o script e o Python na imagem de teste, suba a aplicação com dados sintéticos e execute o ensaio no mesmo ambiente descartável, após a saúde passar e antes da limpeza. Use rede desabilitada, sem publicar portas. O ponto de entrada do RF13 encerra o contêiner ao final do E2E. Use o ciclo de subida e limpeza do consumidor para a execução de carga e capture o JSON no host.

@@ -1,4 +1,5 @@
 """Contrato offline da medição de recuperação do RF13."""
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -43,7 +44,6 @@ class MedirRestauracaoTest(unittest.TestCase):
             def registros(conexao):
                 return conexao.execute("SELECT id FROM fixture ORDER BY id").fetchall()
 
-            from contextlib import closing
             with (closing(sqlite3.connect(":memory:")) as origem,
                   closing(sqlite3.connect(Path(pasta) / "backup.sqlite")) as backup,
                   closing(sqlite3.connect(":memory:")) as recuperado):
