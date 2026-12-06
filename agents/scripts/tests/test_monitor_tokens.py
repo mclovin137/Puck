@@ -926,6 +926,58 @@ class FasePorTraceTests(unittest.TestCase):
         self.pasta.symlink_to(real)
         self.assertEqual(monitor.ingest_traces(self.db, self.repo), (0, 1))
 
+    def test_puck_por_symlink_e_recusado(self):
+        real = Path(self.tmp.name) / "puck-real"
+        shutil.move(str(self.repo / ".puck"), real)
+        (self.repo / ".puck").symlink_to(real)
+        self.fluxo_completo()
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (0, 1))
+
+    def test_decidir_e_abandono_nao_fecham_janela(self):
+        self.escrever("T-6", [(self.h(0), "iniciar", "refinar"), (self.h(1), "avancar", "refinar"),
+                              (self.h(2), "decidir", "testes")])
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(self.db.execute("SELECT etapa FROM trace_windows").fetchall(), [("refinar",)])
+
+    def test_concluir_em_etapa_mapeada_fecha_janela(self):
+        self.escrever("T-5", [(self.h(0), "iniciar", "desenhar"), (self.h(1), "avancar", "desenhar"),
+                              (self.h(2), "concluir", "aceitar")])
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(self.db.execute("SELECT etapa,phase FROM trace_windows ORDER BY start_at").fetchall(),
+                         [("desenhar", "planejamento"), ("aceitar", "revisao")])
+
+    def test_janela_explicita_de_entrega_cai_para_o_trace(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.db.execute("INSERT INTO flow_events (client,session_id,task_id,phase,start_at,end_at,evidence_hash,created_at) VALUES ('claude','s1','T-9','entrega',?,?,'e',?)",
+                        (self.h(0).isoformat(), self.h(4).isoformat(), datetime.now(timezone.utc).isoformat()))
+        self.usage("x", self.h(2.5))
+        fase = monitor.json_report(self.db, 7)["fase_conhecida"]
+        self.assertEqual((fase["com_fase_explicita"], fase["com_fase_trace"]), (0, 1))
+
+    def test_janela_fora_do_periodo_nao_conta(self):
+        self.t0 = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=10)
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.assertEqual(monitor.json_report(self.db, 7)["fase_por_trace"]["janelas"], 0)
+
+    def test_turno_com_horario_em_z(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        self.db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,role,model,input_tokens,output_tokens,task_id) VALUES ('claude','z',?,'s1','severino','m',1,1,'T-9')",
+                        (self.h(2.5).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),))
+        self.db.commit()
+        self.assertEqual(monitor.json_report(self.db, 7)["fase_conhecida"]["com_fase_trace"], 1)
+
+    def test_banco_antigo_sem_tabela_e_relatorio_vazio(self):
+        self.db.execute("DROP TABLE trace_windows")
+        self.usage("x", self.h(2.5))
+        rel = monitor.json_report(self.db, 7)
+        self.assertEqual((rel["fase_conhecida"]["com_fase_trace"], rel["fase_por_trace"]["janelas"]), (0, 0))
+        vazio = monitor.empty_json_report(7, False)
+        self.assertEqual(vazio["fase_por_trace"]["janelas"], 0)
+        self.assertEqual(vazio["fase_conhecida"]["com_fase_trace"], 0)
+
     def test_repo_sem_traces_nao_e_erro(self):
         self.assertEqual(monitor.ingest_traces(self.db, Path(self.tmp.name) / "vazio"), (0, 0))
 

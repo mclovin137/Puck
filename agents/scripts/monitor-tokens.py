@@ -11,6 +11,7 @@ import os
 import re
 import shlex
 import sqlite3
+import stat
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -938,45 +939,80 @@ def ingest_traces(db: sqlite3.Connection, repo: Path, module: Any = None) -> tup
     module = module or load_trace_module()
     if module is None:
         return 0, 1
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fds: list[int] = []
     try:
-        folder = module.pasta_traces(repo)
-        names = sorted(os.listdir(folder)) if folder is not None else []
-    except (module.TraceInvalido, OSError):
+        fds.append(os.open(repo, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC))
+        for name in (".puck", "traces"):  # openat sem seguir link: a pasta não troca entre checagem e leitura
+            fds.append(os.open(name, dir_flags, dir_fd=fds[-1]))
+    except FileNotFoundError:
+        for fd in fds:
+            os.close(fd)
+        return 0, 0
+    except OSError:
+        for fd in fds:
+            os.close(fd)
         return 0, 1
-    files = [name for name in names if name.endswith(".jsonl")]
-    errors = max(0, len(files) - LIMITE_ARQUIVOS_TRACE)
-    added = 0
-    now = datetime.now(timezone.utc).isoformat()
-    for name in files[:LIMITE_ARQUIVOS_TRACE]:
-        task = name[:-len(".jsonl")]
-        if not module.ID_TAREFA.match(task):
-            errors += 1
-            continue
-        try:
-            events = module.ler(folder / name, task)
-        except (module.TraceInvalido, OSError):
-            errors += 1
-            continue
-        for window in trace_windows_of(events):
-            added += db.execute("INSERT OR IGNORE INTO trace_windows (task_id,etapa,phase,start_at,end_at,created_at) VALUES (?,?,?,?,?,?)",
-                                (window["task_id"], window["etapa"], window["phase"], window["start_at"], window["end_at"], now)).rowcount
-    db.commit()
-    return added, errors
+    folder = fds[-1]
+    try:
+        files, total = [], 0
+        with os.scandir(folder) as entries:  # corte antecipado: não carrega a pasta inteira
+            for entry in entries:
+                if entry.name.endswith(".jsonl"):
+                    total += 1
+                    if len(files) < LIMITE_ARQUIVOS_TRACE:
+                        files.append(entry.name)
+        errors = total - len(files)
+        added = 0
+        now = datetime.now(timezone.utc).isoformat()
+        for name in sorted(files):
+            task = name[:-len(".jsonl")]
+            if not module.ID_TAREFA.match(task):
+                errors += 1
+                continue
+            try:
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=folder)
+                with os.fdopen(fd, "rb") as handle:
+                    info = os.fstat(handle.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                        raise module.TraceInvalido("trace não é arquivo regular com um único vínculo")
+                    events = module.interpretar(handle.read(module.LIMITE_ARQUIVO + 1), task)
+            except (module.TraceInvalido, OSError):
+                errors += 1
+                continue
+            for window in trace_windows_of(events):
+                added += db.execute("INSERT OR IGNORE INTO trace_windows (task_id,etapa,phase,start_at,end_at,created_at) VALUES (?,?,?,?,?,?)",
+                                    (window["task_id"], window["etapa"], window["phase"], window["start_at"], window["end_at"], now)).rowcount
+        db.commit()
+        return added, errors
+    except OSError:
+        return 0, 1
+    finally:
+        for fd in fds:
+            os.close(fd)
 
 
-def trace_window_of(usage: dict[str, Any], windows: list[dict[str, Any]]) -> dict[str, Any] | None:
+def trace_index(trace_rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Janelas do trace agrupadas por task_id, para não varrer todas a cada turno."""
+    index: dict[str, list[dict[str, Any]]] = {}
+    for window in windows_of(trace_rows):
+        index.setdefault(window["task_id"], []).append(window)
+    return index
+
+
+def trace_window_of(usage: dict[str, Any], index: dict[str, list[dict[str, Any]]]) -> dict[str, Any] | None:
     """Janela do trace da mesma tarefa que contém o turno; na fronteira, vale a etapa que começa."""
     when, task = parse_dt(usage.get("timestamp")), usage.get("task_id")
     if not when or not task:
         return None
-    hits = [w for w in windows if w["task_id"] == task and w["_start"] <= when <= w["_end"]]
+    hits = [w for w in index.get(task, ()) if w["_start"] <= when <= w["_end"]]
     return max(hits, key=lambda w: w["_start"]) if hits else None
 
 
 def phase_known_report(flow_rows: list[dict[str, Any]], usage_rows: list[dict[str, Any]],
                        trace_rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     windows = [w for w in windows_of(flow_rows) if w["phase"] != "entrega"]
-    traces = windows_of(trace_rows or [])
+    traces = trace_index(trace_rows or [])
     explicit = by_trace = 0
     for usage in usage_rows:
         if any(in_window(usage, w) for w in windows):
@@ -997,7 +1033,7 @@ def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[st
                        usage_rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Respostas e tokens por fase atribuídos só pelo trace (janela explícita prevalece)."""
     windows = [w for w in windows_of(flow_rows) if w["phase"] != "entrega"]
-    traces = windows_of(trace_rows)
+    traces = trace_index(trace_rows)
     by_phase = {phase: {"respostas": 0, "tokens": 0} for phase in PHASES if phase in ETAPA_FASE.values()}
     for usage in usage_rows:
         if any(in_window(usage, w) for w in windows):
@@ -1006,7 +1042,7 @@ def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[st
         if hit:
             by_phase[hit["phase"]]["respostas"] += 1
             by_phase[hit["phase"]]["tokens"] += response_tokens(usage)
-    return {"janelas": len(traces), "por_fase": [{"fase": phase, **vals} for phase, vals in by_phase.items()],
+    return {"janelas": sum(len(w) for w in traces.values()), "por_fase": [{"fase": phase, **vals} for phase, vals in by_phase.items()],
             "metodo": "task_id do turno igual ao do trace e horário dentro da janela da etapa; sem task_id, sem atribuição"}
 
 
