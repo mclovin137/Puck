@@ -1,4 +1,7 @@
 """Contrato de agents/templates/design/verificar-visual.py (RNF11, v1.9.0)."""
+import contextlib
+import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -6,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 RAIZ_PUCK = Path(__file__).resolve().parents[3]
 DESIGN = RAIZ_PUCK / "agents" / "templates" / "design"
@@ -30,8 +34,8 @@ class VerificarVisualTest(unittest.TestCase):
         p.write_text(texto, encoding="utf-8")
         return p
 
-    def rodar(self, *args, raiz=None):
-        argv = [sys.executable, "-I", "-B", str(SCRIPT), "--raiz", str(raiz or self.raiz),
+    def rodar(self, *args, raiz=None, script=SCRIPT):
+        argv = [sys.executable, "-I", "-B", str(script), "--raiz", str(raiz or self.raiz),
                 "--design", str(self.design), *args]
         return subprocess.run(argv, capture_output=True, text=True, timeout=60)
 
@@ -199,6 +203,47 @@ class VerificarVisualTest(unittest.TestCase):
         (self.design / "tokens.css").unlink()
         self.assertEqual(self.rodar().returncode, 2)
 
+    def test_tokens_sem_permissao_sai_2(self):
+        spec = importlib.util.spec_from_file_location("verificar_visual_teste", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        tokens = self.design / "tokens.css"
+        self.assertTrue(tokens.is_file())
+        ler_texto = Path.read_text
+
+        def negar_leitura_tokens(caminho, *args, **kwargs):
+            if caminho == tokens:
+                raise PermissionError("leitura negada")
+            return ler_texto(caminho, *args, **kwargs)
+
+        erro = io.StringIO()
+        with mock.patch.object(Path, "read_text", negar_leitura_tokens), contextlib.redirect_stderr(erro):
+            codigo = mod.main(["--raiz", str(self.raiz), "--design", str(self.design)])
+        self.assertEqual(codigo, 2)
+        self.assertIn("erro: tokens.css ilegível", erro.getvalue())
+        self.assertIn("PermissionError", erro.getvalue())
+
+    def test_falha_no_verificador_de_contraste_sai_2(self):
+        script = self.design / SCRIPT.name
+        shutil.copy(SCRIPT, script)
+        casos = {
+            "SyntaxError": "def verificar(\n",
+            "RuntimeError": (
+                "def ler_temas(css):\n    return css\n"
+                "def verificar(temas):\n    raise RuntimeError('mensagem interna')\n"
+            ),
+        }
+        for tipo, fonte in casos.items():
+            with self.subTest(tipo=tipo):
+                (self.design / "contraste.py").write_text(fonte, encoding="utf-8")
+                r = self.rodar(script=script)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("erro: verificação de contraste", r.stderr)
+                self.assertIn(tipo, r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertNotIn("mensagem interna", r.stderr)
+                self.assertEqual(self.rodar("--sem-contraste", script=script).returncode, 0)
+
     def test_raiz_inexistente_sai_2(self):
         self.assertEqual(self.rodar(raiz=self.raiz / "nao-existe").returncode, 2)
 
@@ -229,9 +274,6 @@ class VerificarVisualTest(unittest.TestCase):
     # Limite de arquivos e padrões
 
     def test_limite_de_arquivos_sai_2(self):
-        import importlib.util
-        import contextlib
-        import io
         spec = importlib.util.spec_from_file_location("verificar_visual_teste", SCRIPT)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
