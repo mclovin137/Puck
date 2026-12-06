@@ -30,6 +30,13 @@ class RoadmapArtex(unittest.TestCase):
         linha = next(l for l in texto.splitlines() if l.lstrip().startswith("- **v1.10.0:**"))
         self.assertIn("ARTEX", linha)
 
+    def test_roadmap_vincula_avaliacao_e_mantem_decisao_pendente(self):
+        secao = secao_artex()
+        relatorio = "analises/artex-v1.10.0.md"
+        self.assertIn(f"]({relatorio})", secao)
+        self.assertTrue((ROOT / "docs" / relatorio).is_file())
+        self.assertIn("decisão de adoção pendente", secao.splitlines()[0])
+
     def test_referencias_complementares_no_bloco_da_v1_10_0(self):
         secao = secao_artex()
         for repo in (
