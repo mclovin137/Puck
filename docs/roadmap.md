@@ -260,7 +260,7 @@ Depois, com o lock `12503f8`, `QUAL-03` e `QUAL-04` fizeram 4/4 quando o Yoda co
 - **Referências de reuso:** [`scripts/rodar_linha_base.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/rodar_linha_base.py), [`scripts/validar_evals.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/validar_evals.py), [`scripts/acervo.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/acervo.py), [`scripts/verificar_acervo_ci.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_acervo_ci.py), [`scripts/referencias_pdf.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/referencias_pdf.py) e [`linha de base`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/evidencias/evals/linha-base-2026-11-19.json); limites em [analises/reuso-puck-ia.md](analises/reuso-puck-ia.md).
 - **Superfícies de risco:** conteúdo externo que chega ao contexto dos agentes (injeção de instrução), licença e privacidade (Neo).
 
-## Avaliar o ARTEX nos testes de segurança · status: planejado na v1.10.0, não iniciado (registrado em 27/11/2026; versão definida em 01/12/2026)
+## Avaliar o ARTEX nos testes de segurança · status: avaliação documental na v1.10.0, decisão de adoção pendente (registrado em 27/11/2026; versão definida em 01/12/2026)
 
 Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) nos testes de segurança dos projetos ou **adaptar** alguma parte. É uma avaliação: nada autoriza instalar, executar, copiar código, gerar custo ou testar um alvo. Em 01/12/2026 o dono pôs a avaliação na v1.10.0; ela passa pelo refinamento da versão e as restrições abaixo continuam valendo.
 
@@ -280,7 +280,7 @@ Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https
   - **Cadeia de suprimentos:** fixar commit ou imagem por digest, revisar Dockerfile, compose, scripts de instalação e dependências; não usar `install.sh` ou `update.sh` sem leitura.
 - **Tasks, quando autorizadas:** (1) Neo revisa licença, procedência, instalação, privilégios, rede e segredos, só por leitura; (2) Yoda compara com o que o Puck já tem e lista partes adaptáveis (regras de escopo, aprovação, orçamento, evidência ligada ao achado, moldura contra injeção em saída de ferramenta); (3) se aprovado, o Mr. Robot faz uma prova em ambiente efêmero contra alvo propositalmente vulnerável e local, com Ollama; (4) registrar a decisão em ADR: usar, adaptar partes ou descartar.
 - **Aceite da avaliação:** parecer do Neo, comparação registrada e decisão do dono; se houver prova, com alvo, commit, comandos, achados conferidos e falsos positivos.
-- **Alcance da leitura:** metadados, README (trechos), SECURITY (início) e trechos do compose. O código não foi revisado nem executado.
+- **Avaliação documental:** o [parecer do Neo e a comparação do Yoda](analises/artex-v1.10.0.md) recomendam usar o ARTEX como referência e reunir os vínculos entre controles, evidências e revalidação no relatório do Puck. A leitura estática cobriu arquivos selecionados no commit fixado. Instalação, execução e validação dinâmica ficaram fora do escopo. A decisão de adoção segue com o dono.
 
 ## Piloto Rastro: continuação · status: planejado, sem versão, por último no roadmap (registrado em 01/12/2026)
 
