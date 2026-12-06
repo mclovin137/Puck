@@ -141,6 +141,10 @@ A avaliação técnica identificou lacunas que complementam os blocos já planej
   - **Carga RP08:** `--com-estabilidade` inclui um ensaio HTTP local aplicável às stacks do template, com taxa fixa, p95/p99 e perdas comparados às metas do PRD. O [contrato de carga](../agents/templates/ci/README.md#carga-http-local-rp08) descreve os limites e o relatório. A prova de carga da aplicação consumidora integra o aceite da v1.10.0.
 - **INC-08 — rastreabilidade Plane → PR → trace (P1; candidato à v2.0.0):** propagar um identificador estável de card pelo fluxo e vincular gates, traces e evals à entrega. O vínculo pode ser automático quando as integrações permitirem; os dados exibidos no Plane devem ser um resumo sem conteúdo de conversa ou segredos.
 
+### Evidências de promoção na v1.10.0
+
+- A skill [`fechar-versao`](../agents/skills/fechar-versao/SKILL.md#evidências-da-promoção) exige aprovação das provas aplicáveis de estabilidade, carga, visual, segurança e evals antes da revisão humana. Cada prova fica vinculada ao candidato. A execução em um projeto consumidor continua pendente no aceite da versão.
+
 ### Orçamento de sessão na v1.10.0
 
 - **RF22 e RNF06:** a guarda local avisa a partir de 80 mil tokens de entrada e restringe ferramentas acima de 100 mil. O Codex também recusa novos pedidos acima do teto e orienta o handoff no evento de parada. [Contrato da guarda](guias/hooks-e-memoria.md#orçamento-de-sessão-rf22-e-rnf06). A execução real nos clientes, a separação das sessões de trabalho crítico, o encerramento pela proxy e a medição da meta média compõem o aceite do bloco.
