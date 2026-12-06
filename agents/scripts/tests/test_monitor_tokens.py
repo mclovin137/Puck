@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -960,6 +961,40 @@ class FasePorTraceTests(unittest.TestCase):
         self.fluxo_completo()
         monitor.ingest_traces(self.db, self.repo)
         self.assertEqual(monitor.json_report(self.db, 7)["fase_por_trace"]["janelas"], 0)
+
+    def test_entrada_diretorio_recusada_sem_vazar_descritor(self):
+        self.fluxo_completo()
+        (self.pasta / "T-3.jsonl").mkdir()
+        antes = len(os.listdir("/proc/self/fd"))
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo), (3, 1))
+        self.assertEqual(len(os.listdir("/proc/self/fd")), antes)
+
+    def test_hardlink_e_arquivo_grande_recusados(self):
+        self.fluxo_completo()
+        alvo = self.pasta / "T-9.jsonl"
+        os.link(alvo, Path(self.tmp.name) / "vinculo")
+        modulo = monitor.load_trace_module()
+        (self.pasta / "T-2.jsonl").write_bytes(b"x" * (modulo.LIMITE_ARQUIVO + 1))
+        self.assertEqual(monitor.ingest_traces(self.db, self.repo, modulo), (0, 2))
+
+    def test_limite_de_arquivos_le_os_menores_nomes(self):
+        for task in ("T-3", "T-1", "T-2"):
+            self.escrever(task, [(self.h(0), "iniciar", "refinar"), (self.h(1), "avancar", "refinar")])
+        with unittest.mock.patch.object(monitor, "LIMITE_ARQUIVOS_TRACE", 2):
+            self.assertEqual(monitor.ingest_traces(self.db, self.repo), (2, 1))
+        self.assertEqual({r[0] for r in self.db.execute("SELECT task_id FROM trace_windows")}, {"T-1", "T-2"})
+
+    def test_turno_com_offset_ou_sem_fuso(self):
+        self.fluxo_completo()
+        monitor.ingest_traces(self.db, self.repo)
+        quando = self.h(2.5)
+        formatos = {"offset": quando.astimezone(timezone(timedelta(hours=-3))).isoformat(),
+                    "naive": quando.replace(tzinfo=None).isoformat()}
+        for nome, valor in formatos.items():
+            self.db.execute("INSERT INTO usage (client,event_id,timestamp,session_id,role,model,input_tokens,output_tokens,task_id) VALUES ('claude',?,?,'s1','severino','m',1,1,'T-9')",
+                            (nome, valor))
+        self.db.commit()
+        self.assertEqual(monitor.json_report(self.db, 7)["fase_conhecida"]["com_fase_trace"], 2)
 
     def test_turno_com_horario_em_z(self):
         self.fluxo_completo()

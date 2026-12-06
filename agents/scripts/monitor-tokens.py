@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import heapq
 import json
 import os
 import re
@@ -933,6 +934,26 @@ def trace_windows_of(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def read_trace_file(folder: int, name: str, limit: int) -> bytes:
+    """Lê até `limit` bytes de um arquivo regular com um único vínculo, aberto pelo descritor da pasta sem seguir link.
+    O fstat roda no descritor cru, fechado em qualquer recusa (diretório, FIFO, hardlink)."""
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=folder)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise OSError("trace não é arquivo regular com um único vínculo")
+        chunks, left = [], limit
+        while left > 0:
+            chunk = os.read(fd, min(left, 1 << 20))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            left -= len(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
 def ingest_traces(db: sqlite3.Connection, repo: Path, module: Any = None) -> tuple[int, int]:
     """Lê <repo>/.puck/traces/*.jsonl só pelo validador do trace e grava janelas de fase. Devolve (novas, erros).
     Não guarda caminho do repositório nem conteúdo; arquivo inválido é ignorado inteiro e contado como erro."""
@@ -955,28 +976,28 @@ def ingest_traces(db: sqlite3.Connection, repo: Path, module: Any = None) -> tup
         return 0, 1
     folder = fds[-1]
     try:
-        files, total = [], 0
-        with os.scandir(folder) as entries:  # corte antecipado: não carrega a pasta inteira
-            for entry in entries:
-                if entry.name.endswith(".jsonl"):
-                    total += 1
-                    if len(files) < LIMITE_ARQUIVOS_TRACE:
-                        files.append(entry.name)
+        total = 0
+
+        def nomes():
+            nonlocal total
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if entry.name.endswith(".jsonl"):
+                        total += 1
+                        yield entry.name
+
+        # Os LIMITE menores nomes, em ordem: memória limitada e o mesmo subconjunto a cada coleta.
+        files = heapq.nsmallest(LIMITE_ARQUIVOS_TRACE, nomes())
         errors = total - len(files)
         added = 0
         now = datetime.now(timezone.utc).isoformat()
-        for name in sorted(files):
+        for name in files:
             task = name[:-len(".jsonl")]
             if not module.ID_TAREFA.match(task):
                 errors += 1
                 continue
             try:
-                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=folder)
-                with os.fdopen(fd, "rb") as handle:
-                    info = os.fstat(handle.fileno())
-                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                        raise module.TraceInvalido("trace não é arquivo regular com um único vínculo")
-                    events = module.interpretar(handle.read(module.LIMITE_ARQUIVO + 1), task)
+                events = module.interpretar(read_trace_file(folder, name, module.LIMITE_ARQUIVO + 1), task)
             except (module.TraceInvalido, OSError):
                 errors += 1
                 continue
