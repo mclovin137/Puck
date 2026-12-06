@@ -48,6 +48,12 @@ OVERHEAD_CATEGORIES = ("infra", "gates", "avaliacao", "coordenacao")
 LIMITE_OVERHEAD = 0.40  # fração de tokens da versão; acima disso vira alerta
 META_FASE_CONHECIDA = 0.90  # fração mínima de respostas com fase conhecida
 MAX_DURATION_SKEW = 1  # segundos de tolerância entre --duracao-segundos e fim-inicio
+# RF07 sem hook: etapa do trace do fluxo (INC-01) -> fase. Etapa fora do mapa (integrar) não vira janela.
+ETAPA_FASE = {"refinar": "refinamento", "perguntar": "refinamento", "reproduzir": "refinamento",
+              "planejar": "planejamento", "desenhar": "planejamento", "redigir": "planejamento",
+              "testes": "implementacao", "implementar": "implementacao", "corrigir": "implementacao",
+              "entregar": "validacao", "revisar": "revisao", "aceitar": "revisao"}
+LIMITE_ARQUIVOS_TRACE = 2000  # por repositório; acima disso o restante é ignorado e contado como erro
 
 
 def number(value: Any) -> int | None:
@@ -346,6 +352,9 @@ def init_db(db: sqlite3.Connection) -> None:
     for column, kind in (("category", "TEXT"), ("duration_seconds", "INTEGER")):
         if column not in flow_columns:
             db.execute(f"ALTER TABLE flow_events ADD COLUMN {column} {kind}")
+    db.execute("""CREATE TABLE IF NOT EXISTS trace_windows (
+      task_id TEXT NOT NULL, etapa TEXT NOT NULL, phase TEXT NOT NULL, start_at TEXT NOT NULL, end_at TEXT NOT NULL,
+      created_at TEXT NOT NULL, UNIQUE(task_id,etapa,start_at,end_at))""")
 
 
 def event(client: str, record: dict[str, Any], codex_thread: str | None = None,
@@ -818,7 +827,7 @@ def empty_json_report(days: int, available: bool) -> dict[str, Any]:
         "coleta": {"banco_disponivel": available, "clientes": {
             "codex": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0},
             "claude": {"eventos": None if available else 0, "linhas_invalidas": None if available else 0}}},
-        "por_agente": [], "por_atividade": {"metodo": ATIVIDADE_METODO, "ressalvas": ATIVIDADE_RESSALVAS, "por_cliente": [], "por_agente": []}, "por_config": [], "por_tarefa": [], "por_skill": [], "overhead": overhead_report([], {}), "fase_conhecida": phase_known_report([], []), "por_sessao": [], "modelo_esperado_vs_observado": [], "alertas": [],
+        "por_agente": [], "por_atividade": {"metodo": ATIVIDADE_METODO, "ressalvas": ATIVIDADE_RESSALVAS, "por_cliente": [], "por_agente": []}, "por_config": [], "por_tarefa": [], "por_skill": [], "overhead": overhead_report([], {}), "fase_conhecida": phase_known_report([], []), "fase_por_trace": trace_phase_report([], [], []), "por_sessao": [], "modelo_esperado_vs_observado": [], "alertas": [],
         "qualidade": {"amostras": 0, "resultados": {"aceito": 0, "retrabalho": 0, "bloqueado": 0, "amostras": 0, "ausentes": 0},
                        "taxa_aceite": None, "testes": {"amostras": 0, "ausentes": 0, "passaram": None, "falharam": None, "taxa_passagem": None},
                        "revisao": {"amostras": 0, "informadas": 0, "ausentes": 0, "aprovada": 0, "reprovada": 0, "nao-informada": 0},
@@ -895,14 +904,110 @@ def overhead_report(flow_rows: list[dict[str, Any]], client_usage: dict[str, lis
             "metodo": "janelas explícitas de fase; overhead separado de implementação e demais fases"}
 
 
-def phase_known_report(flow_rows: list[dict[str, Any]], usage_rows: list[dict[str, Any]]) -> dict[str, Any]:
+def load_trace_module() -> Any:
+    """Leitor e validador do trace (registrar-trace.py, ao lado deste script); None se ausente."""
+    path = Path(__file__).resolve().parent / "registrar-trace.py"
+    if not path.is_file():
+        return None
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("registrar_trace_monitor", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def trace_windows_of(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Janelas por etapa: de iniciar/avancar até o avancar (que grava a etapa deixada) ou concluir seguinte.
+    Etapa aberta sem início conhecido (tarefa anterior ao trace) ou fora de ETAPA_FASE não vira janela."""
+    out, start = [], None
+    for ev in events:
+        kind = ev.get("evento")
+        if kind == "iniciar":
+            start = ev["ts"]
+        elif kind in ("avancar", "concluir"):
+            phase = ETAPA_FASE.get(ev.get("etapa"))
+            if start is not None and phase and ev["ts"] >= start:
+                out.append({"task_id": ev["task_id"], "etapa": ev["etapa"], "phase": phase, "start_at": start, "end_at": ev["ts"]})
+            start = ev["ts"] if kind == "avancar" else None
+    return out
+
+
+def ingest_traces(db: sqlite3.Connection, repo: Path, module: Any = None) -> tuple[int, int]:
+    """Lê <repo>/.puck/traces/*.jsonl só pelo validador do trace e grava janelas de fase. Devolve (novas, erros).
+    Não guarda caminho do repositório nem conteúdo; arquivo inválido é ignorado inteiro e contado como erro."""
+    module = module or load_trace_module()
+    if module is None:
+        return 0, 1
+    try:
+        folder = module.pasta_traces(repo)
+        names = sorted(os.listdir(folder)) if folder is not None else []
+    except (module.TraceInvalido, OSError):
+        return 0, 1
+    files = [name for name in names if name.endswith(".jsonl")]
+    errors = max(0, len(files) - LIMITE_ARQUIVOS_TRACE)
+    added = 0
+    now = datetime.now(timezone.utc).isoformat()
+    for name in files[:LIMITE_ARQUIVOS_TRACE]:
+        task = name[:-len(".jsonl")]
+        if not module.ID_TAREFA.match(task):
+            errors += 1
+            continue
+        try:
+            events = module.ler(folder / name, task)
+        except (module.TraceInvalido, OSError):
+            errors += 1
+            continue
+        for window in trace_windows_of(events):
+            added += db.execute("INSERT OR IGNORE INTO trace_windows (task_id,etapa,phase,start_at,end_at,created_at) VALUES (?,?,?,?,?,?)",
+                                (window["task_id"], window["etapa"], window["phase"], window["start_at"], window["end_at"], now)).rowcount
+    db.commit()
+    return added, errors
+
+
+def trace_window_of(usage: dict[str, Any], windows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Janela do trace da mesma tarefa que contém o turno; na fronteira, vale a etapa que começa."""
+    when, task = parse_dt(usage.get("timestamp")), usage.get("task_id")
+    if not when or not task:
+        return None
+    hits = [w for w in windows if w["task_id"] == task and w["_start"] <= when <= w["_end"]]
+    return max(hits, key=lambda w: w["_start"]) if hits else None
+
+
+def phase_known_report(flow_rows: list[dict[str, Any]], usage_rows: list[dict[str, Any]],
+                       trace_rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     windows = [w for w in windows_of(flow_rows) if w["phase"] != "entrega"]
-    known = sum(any(in_window(usage, w) for w in windows) for usage in usage_rows)
+    traces = windows_of(trace_rows or [])
+    explicit = by_trace = 0
+    for usage in usage_rows:
+        if any(in_window(usage, w) for w in windows):
+            explicit += 1
+        elif trace_window_of(usage, traces):
+            by_trace += 1
+    known = explicit + by_trace
     total = len(usage_rows)
     fraction = (known / total) if total else None
-    return {"respostas": total, "com_fase_conhecida": known, "fracao": fraction, "meta": META_FASE_CONHECIDA,
+    return {"respostas": total, "com_fase_conhecida": known, "com_fase_explicita": explicit, "com_fase_trace": by_trace,
+            "fracao": fraction, "meta": META_FASE_CONHECIDA,
             "abaixo_da_meta": fraction is not None and fraction < META_FASE_CONHECIDA,
-            "metodo": "resposta dentro de janela registrada de fase diferente de entrega"}
+            "metodo": "resposta dentro de janela registrada de fase diferente de entrega; sem ela, resposta com o mesmo "
+                      "task_id dentro de janela de etapa derivada do trace do fluxo (--traces-repo)"}
+
+
+def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[str, Any]],
+                       usage_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Respostas e tokens por fase atribuídos só pelo trace (janela explícita prevalece)."""
+    windows = [w for w in windows_of(flow_rows) if w["phase"] != "entrega"]
+    traces = windows_of(trace_rows)
+    by_phase = {phase: {"respostas": 0, "tokens": 0} for phase in PHASES if phase in ETAPA_FASE.values()}
+    for usage in usage_rows:
+        if any(in_window(usage, w) for w in windows):
+            continue
+        hit = trace_window_of(usage, traces)
+        if hit:
+            by_phase[hit["phase"]]["respostas"] += 1
+            by_phase[hit["phase"]]["tokens"] += response_tokens(usage)
+    return {"janelas": len(traces), "por_fase": [{"fase": phase, **vals} for phase, vals in by_phase.items()],
+            "metodo": "task_id do turno igual ao do trace e horário dentro da janela da etapa; sem task_id, sem atribuição"}
 
 
 def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str], str] | None = None) -> dict[str, Any]:
@@ -1100,7 +1205,12 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
         review_counts[key] = sum(r.get("review") not in (None, "nao-informada") for r in qrows)
     report["por_sessao"], report["modelo_esperado_vs_observado"], report["alertas"] = session_and_model_reports(usage_rows, expected or {}, review_counts)
     report["overhead"] = overhead_report(flow_rows, client_usage)
-    report["fase_conhecida"] = phase_known_report(flow_rows, usage_rows)
+    trace_rows: list[dict[str, Any]] = []
+    if "trace_windows" in tables:
+        trace_rows = [dict(zip(("task_id", "etapa", "phase", "start_at", "end_at"), row))
+                      for row in db.execute("SELECT task_id,etapa,phase,start_at,end_at FROM trace_windows WHERE end_at>=?", (cutoff,))]
+    report["fase_conhecida"] = phase_known_report(flow_rows, usage_rows, trace_rows)
+    report["fase_por_trace"] = trace_phase_report(trace_rows, flow_rows, usage_rows)
     for item in report["overhead"]["por_tarefa"]:
         if item["acima_do_limite"]:
             report["alertas"].append({"tipo": "overhead_acima_de_40pct_da_tarefa", "papel": "todos", "tarefa_hash": item["tarefa_hash"],
@@ -1250,6 +1360,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dias", type=int, default=7)
     parser.add_argument("--agentes-claude", type=Path, default=Path.home() / ".claude/agents", help="adaptadores Claude (modelo configurado)")
     parser.add_argument("--agentes-codex", type=Path, default=Path.home() / ".codex/agents", help="adaptadores Codex (modelo configurado)")
+    parser.add_argument("--traces-repo", type=Path, action="append", default=[], metavar="RAIZ",
+                        help="raiz de repositório ativado; na coleta, deriva janelas de fase do trace do fluxo (repetível)")
     parser.add_argument("--somente-relatorio", action="store_true")
     parser.add_argument("--reprocessar", action="store_true", help="reler os logs preservando métricas e enriquecendo metadados")
     parser.add_argument("--json", action="store_true", help="emitir relatório agregado JSON; requer --somente-relatorio")
@@ -1284,6 +1396,8 @@ def main(argv: list[str] | None = None) -> int:
         return backup_db(args.db, args.backup) if args.backup else verify_backup(args.verificar_backup)
     if args.somente_relatorio and args.reprocessar:
         parser.error("--reprocessar não pode ser usado com --somente-relatorio")
+    if args.traces_repo and (args.somente_relatorio or args.registrar_resultado or args.registrar_fluxo):
+        parser.error("--traces-repo só vale na coleta")
     if args.json and not args.somente_relatorio:
         parser.error("--json requer --somente-relatorio")
     if args.registrar_resultado and args.registrar_fluxo:
@@ -1373,6 +1487,13 @@ def main(argv: list[str] | None = None) -> int:
                            (client, datetime.now(timezone.utc).isoformat(), count, errors))
                 db.commit()
                 stats.append(f"{client}: {count} registros processados, {errors} linhas inválidas")
+            if args.traces_repo:
+                module = load_trace_module()
+                added = errors = 0
+                for repo in args.traces_repo:
+                    novas, erros = ingest_traces(db, repo, module)
+                    added, errors = added + novas, errors + erros
+                stats.append(f"traces: {added} janelas novas, {errors} arquivos ignorados")
         if stats:
             print("Coleta: " + "; ".join(stats), file=sys.stderr)
         if args.json:

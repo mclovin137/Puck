@@ -145,6 +145,10 @@ A avaliação técnica identificou lacunas que complementam os blocos já planej
 
 - **RF22 e RNF06:** a guarda local avisa a partir de 80 mil tokens de entrada e restringe ferramentas acima de 100 mil. O Codex também recusa novos pedidos acima do teto e orienta o handoff no evento de parada. [Contrato da guarda](guias/hooks-e-memoria.md#orçamento-de-sessão-rf22-e-rnf06). A execução real nos clientes, a separação das sessões de trabalho crítico, o encerramento pela proxy e a medição da meta média compõem o aceite do bloco.
 
+### Fase por turno na v1.10.0 (RF07/RF24)
+
+- **Sem hook `registrar-turno` (decisão do dono de 05/12/2026):** o `monitor-tokens.py --traces-repo RAIZ` deriva janelas de etapa do trace do fluxo (INC-01) e atribui a fase ao turno com o mesmo `task_id`; a janela explícita prevalece e o relatório separa as duas origens. [Contrato](guias/tokens-e-spock.md#fase-pelo-trace-do-fluxo-rf07-sem-hook). Turno sem `task_id` (comum na sessão principal) segue sem fase até o INC-08; a meta de 90% de fase conhecida e o agregado com a proxy (RF24, v2.0.0) seguem para medição.
+
 A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a avaliação de maturidade, os achados A1–A6, os entregáveis e critérios de aceite de INC-01 a INC-08 nos marcos propostos, a matriz de diagnóstico e os limites da inspeção. O mesmo documento registra propostas de perfis opcionais para jogos, marketing, mobile e agentes de IA, com MCPs a avaliar, papéis, skills e critérios de aceite para os pilotos.
 
 ### Decisões e provas necessárias no refinamento
