@@ -93,7 +93,7 @@ Adianta parte da v1.8.0, por decisão do dono de 27/11/2026. Não substitui a `g
 - **Não testado:** mudança de estado de card, repetição com o mesmo `external_id`, restrição de quem conclui, dependências entre cards (só estão no texto), rastreio Git e notificação da CI.
 - **Próximos passos:** retomar pela seção "Piloto Rastro: continuação"; anotar o que falta em relação aos controles da fachada do Puck IA e levar o resultado ao refinamento da v1.8.0, com revisão do Neo antes de liberar escrita por agente.
 
-## v1.8.0 — especificação até o card · status: aceita pelo dono em 03/12/2026, aguardando `fechar-versao` (refinada em 28/11/2026)
+## v1.8.0 — especificação até o card · status: lançado (v1.8.0; aceite em 03/12/2026)
 
 - **Fatias:** PR1 (normal, mesclado no #85) validadores de PRD, card e rastreabilidade, molde de card e ajuste do molde de PRD; PR2 (crítica, mesclado no #91) fluxos `descoberta` e `planejamento` com os gates `prd-valido`, `cards-validos` e `rastreabilidade`; PR3 (mesclado no #93) skills (`escrever-card`, com o planejamento de roadmap, `gerar-prd` em modo descoberta, `gerar-hld` com restrições); PR4 (mesclado no #94) `gerir-quadro` e política local, conforme D4.
 - **Decisões aprovadas pelo dono (28/11/2026):** D1, o texto do card fica no repositório (`docs/cards/`) e o Plane guarda estado e cópia com link; D2, IDs `RF-001`, `RNF-001`, `TC-001` e `T-001`, e RNF sem meta reprova; D3, a rastreabilidade vai de requisito a caso de teste e card, sem ler código.
