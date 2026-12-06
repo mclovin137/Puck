@@ -30,12 +30,22 @@ class RoadmapArtex(unittest.TestCase):
         linha = next(l for l in texto.splitlines() if l.lstrip().startswith("- **v1.10.0:**"))
         self.assertIn("ARTEX", linha)
 
-    def test_roadmap_vincula_avaliacao_e_mantem_decisao_pendente(self):
+    def test_roadmap_vincula_avaliacao_e_decisao_aceita(self):
         secao = secao_artex()
         relatorio = "analises/artex-v1.10.0.md"
         self.assertIn(f"]({relatorio})", secao)
         self.assertTrue((ROOT / "docs" / relatorio).is_file())
-        self.assertIn("decisão de adoção pendente", secao.splitlines()[0])
+        adr = "adr/003-rastreabilidade-evidencias-seguranca.md"
+        self.assertIn(f"]({adr})", secao)
+        self.assertIn("status: aceita", (ROOT / "docs" / adr).read_text(encoding="utf-8"))
+        self.assertNotIn("decisão de adoção pendente", secao.splitlines()[0])
+
+    def test_saida_da_auditoria_vincula_evidencia_e_revalidacao(self):
+        skill = ROOT / "agents/skills/security-audit/SKILL.md"
+        saida = skill.read_text(encoding="utf-8").split("## Saída\n", 1)[1].split("## Proveniência", 1)[0]
+        campos = "| Controle | Caso e commit | Evidência TRACE | Resultado | Decisão e responsável | Revalidação e commit |"
+        self.assertIn(campos, saida)
+        self.assertIn("evidencia-handoff.md#unidade-trace", saida)
 
     def test_referencias_complementares_no_bloco_da_v1_10_0(self):
         secao = secao_artex()
