@@ -160,6 +160,7 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
         itens += [(templates / "ci/ambiente-efemero/executar.py", "scripts/ci/ambiente-efemero.py"),
                   (templates / "ci/ambiente-efemero/medir-restauracao.py", "scripts/ci/medir-restauracao.py"),
                   (templates / "ci/ambiente-efemero/conferir-rollback.py", "scripts/ci/conferir-rollback.py"),
+                  (templates / "ci/ambiente-efemero/conferir-evidencias.py", "scripts/ci/conferir-evidencias.py"),
                   (templates / "ci/carga/executar.py", "scripts/ci/carga.py")]
     return itens
 

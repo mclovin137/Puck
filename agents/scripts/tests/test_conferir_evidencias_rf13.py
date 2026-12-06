@@ -31,6 +31,9 @@ class ConferirEvidenciasTest(unittest.TestCase):
             ),
         }
 
+    def pacote_sem_estado(self, codigo=0):
+        return {"ambiente": self.ambiente, "codigos": {"ambiente": codigo}}
+
     def pacote_persistente(self):
         checksum = "e" * 64
         restauracao = executar("medir-restauracao.py", {
@@ -51,6 +54,7 @@ class ConferirEvidenciasTest(unittest.TestCase):
             "ambiente": self.ambiente,
             "restauracao": json.loads(restauracao.stdout),
             "rollback": json.loads(rollback.stdout),
+            "codigos": {"ambiente": 0, "restauracao": restauracao.returncode, "rollback": rollback.returncode},
         }
 
     def conferir(self, pacote, *args):
@@ -68,7 +72,7 @@ class ConferirEvidenciasTest(unittest.TestCase):
         self.assertEqual(relatorio["verificacoes"], dict.fromkeys(("ambiente", "restauracao", "rollback"), "ok"))
 
     def test_ausencia_de_estado_precisa_ser_explicita(self):
-        pacote = {"ambiente": self.ambiente}
+        pacote = self.pacote_sem_estado()
         self.assertEqual(self.conferir(pacote).returncode, 2)
         self.assertEqual(self.persistente(pacote).returncode, 2)
         saida = self.conferir(pacote, "--sem-estado")
@@ -78,10 +82,16 @@ class ConferirEvidenciasTest(unittest.TestCase):
 
     def test_reprova_limpeza_e_identidade_do_ambiente(self):
         self.ambiente["etapas"]["limpeza"] = "nao_executada"
-        self.assertEqual(self.conferir({"ambiente": self.ambiente}, "--sem-estado").returncode, 1)
+        self.assertEqual(self.conferir(self.pacote_sem_estado(), "--sem-estado").returncode, 1)
         self.ambiente["etapas"]["limpeza"] = "ok"
         self.ambiente["commit"] = ANTERIOR["commit"]
-        self.assertEqual(self.conferir({"ambiente": self.ambiente}, "--sem-estado").returncode, 1)
+        self.assertEqual(self.conferir(self.pacote_sem_estado(), "--sem-estado").returncode, 1)
+
+    def test_reprova_codigo_nao_zero_mesmo_com_todas_as_etapas_ok(self):
+        saida = self.conferir(self.pacote_sem_estado(codigo=2), "--sem-estado")
+        self.assertEqual(saida.returncode, 1)
+        self.assertEqual(json.loads(saida.stdout)["verificacoes"]["ambiente"], "falhou")
+        self.assertEqual(self.conferir(self.pacote_sem_estado(codigo=False), "--sem-estado").returncode, 2)
 
     def test_reprova_metas_divergentes_e_medicoes_acima_da_meta(self):
         pacote = self.pacote_persistente()
