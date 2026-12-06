@@ -63,6 +63,8 @@ Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a exe
 
 O check confere estrutura, vínculo e critérios declarados. A autenticidade da execução local e a sanitização continuam sob responsabilidade de quem produz e revisa a evidência. Mantenha a revisão das alterações no workflow e nos validadores. O check precisa estar verde no candidato efetivamente promovido.
 
+O [ensaio RF14](exemplos/rf14/README.md) liga o executor ao passo instalado em um Git temporário com dados sintéticos.
+
 ## Ambiente efêmero de estabilidade (RF13)
 
 `aplicar-template-projeto.py --com-estabilidade` instala `scripts/ci/ambiente-efemero.py`. Chame a CLI num runner Linux com Docker Engine local em `/var/run/docker.sock`, com a imagem Linux do candidato já construída. Use a [skill de estabilidade](../../skills/validar-estabilidade/SKILL.md) para os ensaios de recuperação e carga.
