@@ -84,6 +84,8 @@ Um contêiner por execução, sem portas publicadas ou acesso externo à rede. A
 
 `--prazo` define de 1 a 300 segundos por etapa (padrão 60), incluindo um prazo único para aguardar saúde e um por comando de limpeza. Com argumentos válidos a CLI emite JSON com `versao_esquema`, `commit`, `imagem` e `etapas`, sem dados dos comandos internos. As etapas começam como `nao_executada` e podem registrar `ok`, `falhou`, `tempo_esgotado`, `interrompida` ou `erro_infraestrutura`. Saída **0** aprova todas as etapas e a limpeza. Saída **1** indica uma etapa da aplicação sem sucesso. Saída **2** indica entrada, infraestrutura, interrupção, timeout ou limpeza sem confirmação.
 
+Antes de aprovar a limpeza, o executor exige que o Docker confirme a ausência de contêineres com a label daquela execução. Após uma remoção bem-sucedida, consulta novamente a mesma label. Contêiner residual, erro ou timeout na consulta impedem a saída zero.
+
 Após SIGKILL, falha do daemon ou limpeza sem confirmação, inspecione somente os recursos com a label `org.puck.estabilidade.execucao` e o identificador da execução antes de remover o contêiner descartável correspondente. O executor não remove imagens ou recursos de outras execuções.
 
 ## Carga HTTP local (RP08)

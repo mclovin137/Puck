@@ -80,8 +80,11 @@ class Docker:
             time.sleep(max(0, min(0.25, limite - time.monotonic())))
         raise subprocess.TimeoutExpired("saude", self.prazo)
 
+    def listar_conteineres(self):
+        return self.rodar("ps", "-aq", "--no-trunc", "--filter", f"label={ROTULO}={self.nome}", capturar=True)
+
     def limpar(self, subida_incerta):
-        busca = self.rodar("ps", "-aq", "--no-trunc", "--filter", f"label={ROTULO}={self.nome}", capturar=True)
+        busca = self.listar_conteineres()
         if busca.returncode:
             return False
         ids = busca.stdout.split()
@@ -89,7 +92,10 @@ class Docker:
             return not subida_incerta
         if len(ids) != 1 or not re.fullmatch(r"[0-9a-f]{64}", ids[0]):
             return False
-        return self.rodar("rm", "-f", ids[0]).returncode == 0
+        if self.rodar("rm", "-f", ids[0]).returncode:
+            return False
+        confirmacao = self.listar_conteineres()
+        return confirmacao.returncode == 0 and not confirmacao.stdout.split()
 
 
 def tentar(acao):
