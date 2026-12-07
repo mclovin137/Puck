@@ -274,6 +274,35 @@ class MetricasQualidadeScriptTests(unittest.TestCase):
         self.assertEqual(valor(r.stdout, "Cobertura de linhas"), "sem relatório")
 
     # --- cobertura ---------------------------------------------------------------------------------
+    def test_cobertura_lcov_pondera_linhas_e_preserva_precedencia_do_xml(self):
+        (self.raiz / "coverage.lcov").write_text(
+            "TN:\nSF:src/a.js\nDA:1,1\nLH:1\nLF:1\nend_of_record\n"
+            "SF:src/b.js\nDA:1,1\nDA:2,0\nDA:3,0\nLH:1\nLF:3\nend_of_record\n",
+            encoding="utf-8",
+        )
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(valor(r.stdout, "Cobertura de linhas"), "50.0% (coverage.lcov)")
+
+        (self.raiz / "coverage.xml").write_text(COBERTURA.format(rate="0.7"), encoding="utf-8")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(valor(r.stdout, "Cobertura de linhas"), "70.0% (coverage.xml)")
+
+    def test_cobertura_lcov_invalida_fica_indisponivel(self):
+        for dados in (
+            "",
+            "SF:src/a.js\nLH:1\nLF:3\n",
+            "SF:src/a.js\nLH:99\nLF:3\nend_of_record\n",
+            "SF:src/a.js\nLH:1\nLH:2\nLF:3\nend_of_record\n",
+            "SF:src/a.js\nLH:1\nLF:-3\nend_of_record\n",
+        ):
+            with self.subTest(dados=dados):
+                (self.raiz / "coverage.lcov").write_text(dados, encoding="utf-8")
+                r = self.rodar()
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("indisponível", linha_com(r.stdout, "cobertura"))
+
     def test_cobertura_sem_relatorio_nao_e_erro(self):
         r = self.rodar("--raiz", str(self.raiz))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
