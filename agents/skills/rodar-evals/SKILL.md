@@ -1,11 +1,20 @@
 ---
 name: rodar-evals
-description: Use ao medir se uma skill, agente ou a base de conhecimento melhora o resultado — define casos e rubrica de erro crítico, roda com e sem a base em pelo menos duas rodadas e entrega relatório comparável.
+description: Use para medir o efeito de uma skill, agente ou base de conhecimento, ou para verificar regressões críticas antes de promover uma versão. Use casos reproduzíveis, rubrica de erros críticos e pelo menos duas rodadas.
 ---
 
 # rodar-evals
 
 Mede efeito, não impressão. Complementa `escrever-skills` (teste com e sem a skill) e `planejar-testes`. Rodar consome assinatura/tokens: informe o custo estimado antes de rodadas grandes.
+
+## Regressão de uma versão
+
+1. Fixe o commit candidato e valide o dataset sanitizado com `validar-evals.py`. Use casos versionados com fontes e critérios reproduzíveis. Para comparar com uma versão anterior, mantenha os mesmos bytes do dataset, cliente, modelos, esforço e número de rodadas.
+2. Com as chamadas autorizadas, execute `executar-evals.py` sobre o candidato com pelo menos duas rodadas e limite explícito de chamadas. Use o [contrato e os comandos do executor](../../scripts/README.md#execução-local-de-regressão-executar-evalspy). O avaliador recebe a rubrica sem a identificação da versão avaliada.
+3. Confira o JSON com `verificar-evidencia-evals.py` usando o SHA completo do candidato. Saída `0` significa execução completa sem falha crítica. Saída `1` bloqueia a promoção por falha crítica. Saída `2` deixa a prova pendente por erro ou evidência inválida, incompleta ou divergente. Registre a variação de rodadas aprovadas quando as condições coincidirem.
+4. Em projeto com `--com-evals`, siga o [gate de promoção](../../templates/ci/README.md#gate-de-evals-em-promoções). O último commit altera apenas `evals/evidencia.json` e tem como pai o candidato avaliado. Confira o check `evidencia-evals` no PR.
+
+## Comparação com e sem contexto
 
 1. **Casos:** 5–15 tarefas realistas, cada uma com entrada fixa, resultado esperado e fonte da resposta correta. Inclua casos em que a base não deve ser usada.
 2. **Rubrica:** critérios binários ou 0–2 por caso, mais a lista de **erros críticos** (resposta inventada, regra errada aplicada, vazamento de segredo, ação fora do escopo). Um erro crítico reprova o caso, qualquer que seja a nota.
