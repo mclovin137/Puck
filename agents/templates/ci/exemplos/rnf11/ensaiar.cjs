@@ -61,6 +61,11 @@ async function conferirPagina(page, largura, tema, modo, url, pasta) {
     assert.equal(medidas.rolagem, 'auto', `${cenario}: rolagem com movimento reduzido`);
     assert.deepEqual(erros, [], `${cenario}: erro de JavaScript`);
 
+    // A preferência encurta a animação, mas ainda há atrasos na entrada do herói.
+    await page.waitForFunction(() => {
+      const entradas = document.querySelectorAll('#inicio .anim-entrar');
+      return [...entradas].every((entrada) => getComputedStyle(entrada).opacity === '1');
+    }, undefined, { timeout: 10000 });
     await page.screenshot({ path: join(pasta, `${cenario}.png`), fullPage: true });
     console.log(`Passou: ${cenario}`);
   } finally {
