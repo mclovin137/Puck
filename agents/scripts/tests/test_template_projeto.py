@@ -448,7 +448,12 @@ class ContratoEsqueletoTests(unittest.TestCase):
         scripts = pkg.get("scripts", {})
         for ciclo in ("preinstall", "install", "postinstall", "prepare", "prepublish", "preprepare", "postprepare"):
             self.assertNotIn(ciclo, scripts)
-        self.assertEqual(scripts["test"], "node --test --experimental-test-coverage --test-coverage-lines=70")
+        self.assertEqual(
+            scripts["test"],
+            "node --test --experimental-test-coverage --test-coverage-lines=70 "
+            "--test-reporter=spec --test-reporter-destination=stdout "
+            "--test-reporter=lcov --test-reporter-destination=coverage.lcov",
+        )
         self.assertIs(pkg["private"], True)
         self.assertEqual(pkg["engines"]["node"], ">=22.8")
         self.assertEqual(self.esq("node", ".nvmrc").strip(), "24")
