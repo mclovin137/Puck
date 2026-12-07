@@ -29,6 +29,17 @@ Devcontainer opcional para rodar a sessão orquestradora (Claude Code ou Codex) 
 
 Para mudar a allowlist ou as versões das CLIs, edite `dominios-permitidos.txt` ou `build.args` e reconstrua a imagem (ação do dono). Versões novas saem de `npm view @anthropic-ai/claude-code version` e `npm view @openai/codex version`, sempre em semver exato. Mudança em `iniciar-firewall.sh` ou `conferir-canais-host.sh` exige revisar o script e atualizar o SHA-256 fixado no verificador.
 
+## Ensaio de partida e reinício
+
+Use um projeto descartável vazio, sem credenciais. Aplique o template com `--com-sandbox` e confira a configuração com `python3 -I scripts/ci/verificar-sandbox.py .devcontainer`. A partir da raiz do consumidor:
+
+1. Rode `devcontainer up --workspace-folder .` e guarde o `containerId` da resposta. Confira que o `postStartCommand` bloqueia `example.com` e permite `api.github.com` na autoverificação.
+2. Com `docker exec --user dev`, coloque `touch /home/dev/.puck-ensaio-bashrc` na primeira linha de `/home/dev/.bashrc`. Execute `/bin/bash -ic true` como `dev`, confirme que o marcador foi criado e apague o marcador. A linha deve permanecer no `.bashrc`.
+3. Rode `docker stop <containerId>` e novamente `devcontainer up --workspace-folder .`. Exija o mesmo `containerId` e outra execução bem-sucedida de `postStartCommand`. Use `docker exec --user dev <containerId> /usr/bin/test ! -e /home/dev/.puck-ensaio-bashrc` para conferir a ausência do marcador sem abrir um shell interativo.
+4. Identifique com `docker inspect` os dois volumes nomeados do contêiner. Remova o contêiner de ensaio e apenas os volumes vazios criados para ele.
+
+O controle positivo do passo 2 evita interpretar um marcador defeituoso como sucesso. A autoverificação do firewall cobre os dois destinos testados e a conferência de canais cobre o ambiente da partida.
+
 ## Garantias
 
 - O contêiner roda como `dev`, não root. O sudo vale só para `/usr/local/bin/iniciar-firewall.sh`, sem argumentos (arquivo em `/etc/sudoers.d/`, modo 0440).
@@ -44,7 +55,7 @@ Para mudar a allowlist ou as versões das CLIs, edite `dominios-permitidos.txt` 
 - As credenciais das CLIs ficam em volumes do contêiner: o código alvo executado na mesma sessão consegue lê-las. O isolamento completo exige o sandbox da proxy (v2.0.0).
 - A liberação é por IP, não por domínio: qualquer host servido pelo mesmo IP de CDN (Cloudflare do npm, Fastly do PyPI, GitHub) fica alcançável, inclusive serviços de terceiros hospedados ali. Os próprios domínios liberados (GitHub, npm, PyPI) são canais de exfiltração com uma conta do atacante (gist, push, publish). A mitigação é um proxy com allowlist por SNI/Host, prevista para a v2.0.0.
 - O DNS liberado para o resolvedor permite exfiltração por consulta DNS.
-- Os dotfiles de `dev` (`~/.bashrc`, `~/.profile`) ficam na camada do contêiner e persistem entre stop e start; a cada start o namespace de rede volta sem as regras do iptables. Com `userEnvProbe` `none` o cliente não roda esses arquivos antes do `postStartCommand`, e os scripts da partida usam bash e git por caminho absoluto. Qualquer outro processo que abra um shell de login de `dev` antes do firewall ainda os executaria. A prova no devcontainer CLI (marcador em `~/.bashrc`, stop e start, marcador não executado antes do firewall) segue pendente com o dono.
+- Os dotfiles de `dev` (`~/.bashrc`, `~/.profile`) ficam na camada do contêiner e persistem entre stop e start. A cada start, o namespace de rede volta sem as regras do iptables. Com `userEnvProbe` `none`, o cliente não roda esses arquivos antes do `postStartCommand`, e os scripts da partida usam bash e git por caminho absoluto. O [ensaio de reinício](#ensaio-de-partida-e-reinício) cobre o `.bashrc` no Dev Container CLI. Outro processo que abra um shell de login de `dev` antes do firewall ainda pode executar os dotfiles.
 - IPs de CDN mudam: a liberação por IP resolvido na partida pode ficar desatualizada. Rode o script de novo.
 - O agente pode rodar o script de novo com sudo; durante a recarga a rede fica fechada, não aberta. Ele não muda a cópia da allowlist na imagem, mas pode editar `.devcontainer/dominios-permitidos.txt` no workspace, e a edição entra no próximo rebuild: por isso a revisão do dono antes do rebuild.
 - Com o VS Code, a extensão fala com o contêiner por `docker exec`, fora do firewall. As configurações do host e a conferência na partida fecham os canais conhecidos (agente SSH, abridor de URL, askpass do git, credential helper), mas a conferência roda no ambiente do `postStartCommand`, não no do terminal integrado, e o canal da extensão em si continua fora do alcance do iptables. Esse caminho não foi provado no cliente; o devcontainer CLI é o caminho suportado.
