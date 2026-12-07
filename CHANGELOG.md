@@ -2,6 +2,15 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## v1.9.0 — 2026-12-07 · projeto, CI e padrão visual
+
+- `criar-projeto` prepara projetos com esqueletos em Python, Node ou Java. O perfil declara skills locais e protege o núcleo. O instalador fixa a versão do Puck por projeto. O hash da composição muda com o novo hook e passa a refletir a pasta inteira de cada skill declarada.
+- Os templates de CI exigem os checks declarados e verificam fronteiras de importação na CI rápida. A CI completa informa complexidade, duplicação e cobertura. O esqueleto Node grava LCOV e exige ao menos 70% de cobertura de linhas. A auditoria Python instala o pip-audit e suas dependências por hash.
+- O fluxo de arquitetura registra a decisão e aplica restrições verificáveis. O design inclui tokens e um verificador de cores, fontes e contraste. O [ensaio visual](agents/templates/ci/exemplos/rnf11/README.md) cobre a demonstração em Chromium.
+- O [sandbox opcional](agents/templates/sandbox/README.md) passou pelo ensaio de partida e reinício com Dev Container CLI e volumes sem login. O código da mesma sessão ainda pode ler os volumes de credenciais. O isolamento completo depende da proxy. O ensaio registrou um aviso de compatibilidade entre a versão de Node da imagem e a exigida pelo pacote do Claude Code.
+
+Para adotar os novos hooks e skills, reinstale a configuração a partir desta tag. Projetos existentes podem adotar os templates gradualmente. Para recuperar a configuração anterior, reinstale a partir da `v1.8.0` e reverta as alterações aplicadas em cada consumidor.
+
 ## v1.8.0 — 2026-12-06 · especificação até o card
 
 Esta versão completa os fluxos de descoberta e planejamento com as skills de especificação, a política local do Plane e a correção B2 das guardas. Os validadores e os gates documentais já foram publicados na v1.7.1.
@@ -22,14 +31,6 @@ Esta versão completa os fluxos de descoberta e planejamento com as skills de es
 
 - **Mudou:** `escrever-card` usa o molde e os validadores locais, sem integração com Plane; o planejamento usa essa skill e propõe até 10 cards com roadmap em `.contexto/`. A `gerar-prd` usa `docs/prd/` e inclui modo de descoberta; `gerar-hld` pede C4 níveis 1 e 2 quando sustentados e restrições verificáveis `RA-001`. O Sherlock pode escrever em `docs/cards/`.
 - **Limites:** a proposta de roadmap não altera `docs/roadmap.md`; o Oráculo decide essa mudança. Os validadores conferem estrutura e rastreabilidade, não qualidade semântica nem implementação.
-
-## Em desenvolvimento — v1.9.0 · sandbox da sessão orquestradora (RNF03)
-
-- **Validação do Dockerfile do sandbox:** continuações de linha usam espaços e tabulações ASCII. `COPY` exige destino absoluto e literal e só aceita as cópias do template para os arquivos protegidos. A suíte também verifica a rejeição de nomes de variável de `ENV` fora da allowlist com valores simples.
-- **Mudou:** `aplicar-template-projeto.py --com-sandbox` copia um devcontainer opcional para `.devcontainer/` (usuário `dev`, firewall de saída por allowlist que fecha a rede antes de ler a lista e se autoverifica na partida, conferência de canais do host — `SSH_AUTH_SOCK`, `BROWSER`, `GIT_ASKPASS`, `VSCODE_GIT_IPC_HANDLE`, credential helper — e credenciais das CLIs em volumes nomeados) e `scripts/ci/verificar-sandbox.py`, que reprova configuração que quebre o isolamento (sai 0, 1 ou 2): chaves de topo, `containerEnv`/`remoteEnv`, `runArgs`, chaves e alvos de `mounts` e variáveis `${...}` por allowlist, alvo do `workspaceMount` sob `/workspaces/`, configuração alternativa, linhas de privilégio do Dockerfile e SHA-256 fixado dos scripts. Sem a opção, nada muda.
-- **Correções da r3 (Neo N9–N12, Patrick Jane N1):** `userEnvProbe: "none"` no template, exigido pelo verificador, para que os dotfiles de `dev` não rodem antes do firewall a cada partida; os dois scripts passam a `#!/bin/bash` e a conferência chama `/usr/bin/git` (hashes atualizados) (N9). O Dockerfile só aceita `FROM`, `ARG`, `ENV` (só `DEBIAN_FRONTEND`), `RUN`, `COPY`, `USER` e `WORKDIR`; `HEALTHCHECK`, `ENTRYPOINT`, `CMD`, `ONBUILD`, `VOLUME`, `SHELL`, `ADD` e `ENV PATH` reprovam (N10). `remoteUser` e `containerUser` têm de ser exatamente `dev`, sem root numérico nem grupo root (N11). O `source` de cada volume é o exato do template para o alvo (N12). Teste para variável proibida depois de uma permitida na mesma string (N1). Residual: os dotfiles persistem entre stop e start; a prova no devcontainer CLI fica com o dono.
-- **Riscos e limites:** o código alvo executado na mesma sessão lê as credenciais das CLIs nos volumes (isolamento completo só com o sandbox da proxy, v2.0.0); a liberação é por IP, então qualquer host da mesma CDN fica alcançável, e GitHub, npm e PyPI são canais de exfiltração (proxy SNI/Host na v2.0.0); DNS liberado permite exfiltração; IPs de CDN mudam e exigem rodar o script de novo; com o VS Code, exige `dev.containers.copyGitConfig: false`, `dev.containers.gitCredentialHelperConfigLocation: "none"`, `git.terminalAuthentication: false` e `github.gitAuthentication: false` no host, o canal da extensão (`docker exec`) fica fora do firewall e o caminho não foi provado no cliente (o devcontainer CLI é o caminho suportado); se o `sudo` ou o primeiro `iptables` falharem, a rede fica aberta; falha do `postStartCommand` não derruba o contêiner e precisa ser observada; mudanças em `.devcontainer/**` exigem revisão do dono antes do rebuild; o verificador é estático e não prova o firewall ativo. Sem passo na CI do template.
-- **Recuperação:** reverter o PR; projetos que aplicaram a opção removem `.devcontainer/` e `scripts/ci/verificar-sandbox.py`.
 
 ## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
 
