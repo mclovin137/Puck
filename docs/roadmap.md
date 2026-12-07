@@ -119,6 +119,8 @@ Entregas e aceite no [plano](plano-fluxo-puck-ia.md). Cada fatia passa por refin
 
 - **Correções do RNF11 (QA do #125):** `verificar-visual.py` diferencia violação visual (saída 1) de falha ao carregar ou executar o verificador de contraste (saída 2). Os testes cobrem a falta de permissão de leitura de `tokens.css` e as falhas do verificador.
 
+- **Ensaio visual RNF11:** o [roteiro local](../agents/templates/ci/exemplos/rnf11/README.md) instala o design num consumidor temporário e gera capturas da demonstração em Chromium nos cinco temas, em claro e escuro, a 360 e 1280 px. Confere contraste dos tokens, rolagem horizontal, foco inicial, tamanho do botão primário e movimento reduzido. A prova de promoção usa as páginas do consumidor da versão.
+
 ## Conexão com o MCP do Figma para documentação do produto · status: proposto, sem versão e não iniciado (registrado em 28/11/2026)
 
 Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. **Nada deste bloco está autorizado a implementar**; versão e ordem são decisão do dono.
