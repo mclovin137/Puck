@@ -10,8 +10,8 @@ do job. Não decide gate: só números. O lizard (complexidade e duplicação) r
 nenhum módulo da raiz analisada seja importado no lugar do lizard; o lizard só lê texto, não executa o
 código analisado. Exclusões (-x) ancoradas na raiz absoluta. Nomes vindos do repositório são escapados
 (HTML, Markdown, controle) e truncados antes de entrar na tabela.
-Cobertura: primeiro relatório existente entre coverage.xml, coverage/cobertura-coverage.xml (Cobertura)
-e target/site/jacoco/jacoco.xml (JaCoCo). Relatório que é (ou passa por) link simbólico ou maior que
+Cobertura: primeiro relatório existente entre coverage.xml, coverage/cobertura-coverage.xml (Cobertura),
+target/site/jacoco/jacoco.xml (JaCoCo) e coverage.lcov (LCOV). Relatório que é (ou passa por) link simbólico ou maior que
 50 MB fica indisponível. O XML é lido com ElementTree (expat da stdlib, que não busca DTD externa e
 limita expansão de entidades).
 
@@ -37,7 +37,7 @@ from pathlib import Path
 
 IGNORADOS = (".git", "node_modules", ".venv", "venv", "target", "build", "dist", "vendor", "__pycache__")
 RELATORIOS = (("coverage.xml", "cobertura"), ("coverage/cobertura-coverage.xml", "cobertura"),
-              ("target/site/jacoco/jacoco.xml", "jacoco"))
+              ("target/site/jacoco/jacoco.xml", "jacoco"), ("coverage.lcov", "lcov"))
 LIMITE_RELATORIO = 50 * 1024 * 1024
 TIMEOUT_LIZARD = 900
 TOP = 5
@@ -154,23 +154,53 @@ def ler_relatorio(caminho: Path, rel: str) -> bytes:
     return dados
 
 
+def taxa_lcov(dados: bytes) -> float:
+    """Soma LH/LF dos registros completos sem interpretar os caminhos SF."""
+    atingidas = encontradas = registros = 0
+    contagens = None
+    for linha in io.BytesIO(dados):
+        linha = linha.rstrip(b"\r\n")
+        campo, _, valor = linha.partition(b":")
+        if campo == b"SF":
+            if contagens is not None or not valor.strip():
+                raise ValueError
+            contagens = {}
+        elif campo in (b"LH", b"LF"):
+            if contagens is None or campo in contagens or not re.fullmatch(rb"[0-9]{1,12}", valor):
+                raise ValueError
+            contagens[campo] = int(valor)
+        elif linha == b"end_of_record":
+            if contagens is None or len(contagens) != 2 or contagens[b"LH"] > contagens[b"LF"]:
+                raise ValueError
+            atingidas += contagens[b"LH"]
+            encontradas += contagens[b"LF"]
+            registros += 1
+            contagens = None
+    if contagens is not None or registros == 0:
+        raise ValueError
+    return 100 * atingidas / encontradas if encontradas else 0.0
+
+
+def taxa_xml(dados: bytes, formato: str) -> float:
+    xml = ET.fromstring(dados)
+    if formato == "cobertura":
+        if xml.tag != "coverage":
+            raise ValueError
+        return float(xml.attrib["line-rate"]) * 100
+    if xml.tag != "report":
+        raise ValueError
+    linha = next(c for c in xml.findall("counter") if c.get("type") == "LINE")
+    cob, perd = int(linha.attrib["covered"]), int(linha.attrib["missed"])
+    return 100 * cob / (cob + perd) if cob + perd else 0.0
+
+
 def cobertura(raiz: Path) -> dict | None:
     for rel, formato in RELATORIOS:
         if not _sem_link(raiz, rel):
             continue
         dados = ler_relatorio(raiz / rel, rel)
         try:
-            xml = ET.fromstring(dados)
-            if formato == "cobertura":
-                if xml.tag != "coverage":
-                    raise ValueError
-                pct = float(xml.attrib["line-rate"]) * 100
-            else:
-                if xml.tag != "report":
-                    raise ValueError
-                linha = next(c for c in xml.findall("counter") if c.get("type") == "LINE")
-                cob, perd = int(linha.attrib["covered"]), int(linha.attrib["missed"])
-                pct = 100 * cob / (cob + perd) if cob + perd else 0.0
+            pct = taxa_lcov(dados) if formato == "lcov" else taxa_xml(dados, formato)
         except (ET.ParseError, ValueError, KeyError, StopIteration) as exc:
             raise Indisponivel(f"{rel}: formato não reconhecido") from exc
         if not 0 <= pct <= 100:
