@@ -12,7 +12,24 @@ Este template é um ponto de partida que exige adaptação por projeto. Ele fech
 - `scripts/ci/code-review.sh`, `security-review.sh`, `test-review.sh` e `architecture-review.sh`: executáveis, revisados e implementados para a stack do consumidor. Code review verifica consistência entre manifests/lockfiles e `docs/lib.md`; arquitetura usa análise adequada à stack declarada e pode publicar métricas informativas. Cada script termina com código diferente de zero quando a verificação falhar ou não puder ser executada. Não use `|| true`, caminhos opcionais nem saída de sucesso em caso de ferramenta ausente.
 - `.gitleaks.toml`: configuração auditável (pode estender as regras padrão); Gitleaks roda sobre o histórico completo por imagem `ghcr.io/gitleaks/gitleaks:v8.30.1`. Não suprima alertas sem justificativa verificável.
 
-Adapte o branch de integração e os comandos antes de ativar. Mantenha permissões somente leitura, SHA imutável para Actions, `persist-credentials: false`, cancelamento apenas para execuções concorrentes da CI e o job `gate` como check obrigatório da proteção de branch. Falha, cancelamento e job ignorado não equivalem a sucesso.
+Adapte o branch de integração e os comandos antes de ativar. Mantenha permissões somente leitura, SHA imutável para Actions, `persist-credentials: false`, cancelamento apenas para execuções concorrentes da CI e o job de gate como check obrigatório da proteção de branch (`gate-rapida` em `dev`, `gate` em `main`; ver "Gate obrigatório"). Falha, cancelamento e job ignorado não equivalem a sucesso.
+
+## Gate obrigatório
+
+O job `gate` (nome fixo, `if: ${{ always() }}`, sem `permissions` próprio) existe em `ci.yml` (`code-review`, `security-review`, `test-review`, `architecture-review`); `ci-rapida.yml` tem o job `gate-rapida` (`testes-e-segredos`), com nome distinto para não colidir com o `gate` da CI completa. Ele roda `python3 scripts/ci/verificar-gate.py <jobs>`, instalado pelo template, com `NEEDS: ${{ toJSON(needs) }}` por `env` (nunca interpolado no `run`).
+
+- Aprova só quando todo job listado está em `needs` com resultado `success`. Recusa (saída 1) `NEEDS` ausente, vazio ou malformado, job ausente, `skipped`, `cancelled`, `failure`, resultado desconhecido e job em `needs` fora da lista (lista desatualizada). Argumentos inválidos ou duplicados saem com 2.
+- `needs` e os argumentos do script devem ser o mesmo conjunto; ao adicionar um job obrigatório, atualize os dois.
+- Exigir `gate-rapida` na proteção de `dev` e `gate` na de `main` é configuração do dono, fora do repositório. Recomenda-se CODEOWNERS para `.github/workflows/` e `scripts/ci/`, para que mudança no gate exija revisão do dono.
+- O script imprime nomes e resultados não `success` com `repr()`, sem quebra de linha crua nem comando de workflow interpretável.
+- Limite conhecido: remover um job e o argumento correspondente no mesmo PR passa no script; a defesa é a revisão (mudança em CI) e a proteção de branch.
+- Exclusões: os workflows do próprio Puck (`.github/workflows/`) não usam este script; `verificar_resultado_testes.py` (teste pulado/prova nomeada no JUnit) está fora deste bloco.
+
+### Primeiro PR de um consumidor novo
+
+Se o template completo passar de 30 arquivos, divida a instalação em PRs para `dev`. Inclua no primeiro a `ci-rapida.yml`, o esqueleto e seus manifests, a configuração do Gitleaks, `scripts/ci/requisitos-metricas.txt` e os scripts que a CI rápida chama. Inclua também os contratos, a versão fixada e, se escolhido, o controle detectivo com a base inicial gerada pelo fluxo de criação.
+
+Confira o tamanho pelo diff entre a base e o candidato. Aguarde `gate-rapida` e confira a execução do passo de instalação por hash antes de integrar o primeiro PR. Abra os PRs restantes a partir da `dev` atualizada. Depois de instalar a CI completa e adaptar os scripts de revisão do consumidor, confira a saída do passo informativo de métricas no PR de promoção. O gate da CI completa pode ficar verde mesmo quando esse passo falha.
 
 ## Arquitetura
 
@@ -20,9 +37,27 @@ O gate inclui `architecture-review` e exige um adaptador declarado em cada consu
 
 Este adaptador foi desenvolvido para a configuração Python deste repositório. A avaliação somente leitura do projeto `jonatasfernandespimenta/arch-fitness-review` (commit `a07ea4184b431308d6379ec5df2f5245b8590c63`, licença MIT) identificou análise estática acoplada a TypeScript/JavaScript e um interpretador LLM; o pacote não foi instalado nem executado e nenhum código foi copiado. O repositório de origem descrevia caminhos que poderiam converter erro de configuração/analisador em saída vazia, então não foi usado diretamente como gate. Consumidores Java, TypeScript e outras stacks precisam implementar e declarar um adaptador próprio; o template falha sem ele.
 
+### Fronteiras de import (`verificar-arquitetura.py`)
+
+O aplicador copia `scripts/ci/verificar-arquitetura.py` (cópia idêntica de `agents/scripts/`, com teste de paridade) e a `ci-rapida.yml` o executa antes dos testes. O passo exige `docs/arquitetura/restricoes.json` quando o arquivo existe no commit base do PR. Para projetos que ainda não declararam restrições, `--se-existir` permite a ausência do arquivo e exibe um aviso. Violações saem com código 1. Erros de entrada, arquivos não analisáveis e regras sem origens ou destinos correspondentes saem com código 2. Regras e limites da v1 estão na skill `verificar-arquitetura`.
+
+A CI verifica a presença do arquivo existente na base. Alterações no conteúdo das regras, no verificador ou no workflow continuam sujeitas à revisão do PR e ao gate `fronteiras` do fluxo `arquitetura`.
+
+## Métricas de qualidade
+
+O job `test-review` do `ci.yml` tem, depois dos testes, o passo `Métricas de qualidade (informativo)` com `continue-on-error: true`. Ele instala `scripts/ci/requisitos-metricas.txt` por hash num venv em `$RUNNER_TEMP` e imprime complexidade, duplicação e cobertura no resumo do job. É só informação: não entra no `gate` nem reprova o job. `ci-rapida.yml` não roda métricas; só quando o PR altera `scripts/ci/requisitos-metricas.txt` (por exemplo, PR do Dependabot) o passo `Dependências das métricas (só se alteradas)` instala o arquivo por hash e reprova se a instalação falhar. Detalhes em `metricas/README.md`.
+
 ## CD
 
 Template opcional em [`cd/`](cd/README.md) (`aplicar-template-projeto.py --com-cd`): `cd-production.yml` por tag, `rollback.yml` manual e scripts `scripts/cd/*.sh` que falham até serem adaptados; referência Cloud Run em `cd/adaptadores/`. Não copie publicação fictícia: sem alvo, processo de recuperação, ambiente protegido e SHA imutável, não há CD. A configuração deste repositório não instala nem ativa publicação.
+
+## Controle detectivo de merges
+
+Template opcional em [`detectivo/`](detectivo/) (`aplicar-template-projeto.py --com-detectivo`), portado do Puck IA (ADR 014, commit `101ca1d`): instala `.github/workflows/historico-merges.yml` e `scripts/ci/verificar-merges-pr.py`. Serve a repositório privado no plano Free, que não tem branch protection nem rulesets. Não impede push direto: a cada push em `dev`/`main`, toda segunda-feira e por disparo manual, reprova commit da cadeia de primeiro pai que não seja o `merge_commit_sha` de um PR mesclado naquela base, PR mesclado que deixou de ser ancestral (ramo rebobinado), histórico reescrito e ramo `dev`/`main` sem base configurada. Permissões só leitura, actions por SHA e `persist-credentials: false`.
+
+Contrato do consumidor: `.github/merges-base.json` = `{"desde": {"main": "<sha>", "dev": "<sha>"}}`, com o sha a partir do qual o histórico é conferido. Sem ele o workflow falha (saída 2), como os `*-review.sh` até serem adaptados; a skill `criar-projeto` grava o arquivo no primeiro PR. Limite: merge por rebase com vários commits gera falso vermelho; use merge commit ou squash.
+
+Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a execução agendada parte da branch padrão (`dev`), então um push direto em `dev` que altere `scripts/ci/verificar-merges-pr.py`, `.github/merges-base.json` ou o próprio workflow (ou o apague) passa a rodar o código alterado ou elimina as execuções, sem alerta. Monitore fora do repositório: falha do workflow e ausência de execução (nenhuma rodada na última semana) contam como alerta; mudança nesses três arquivos só por PR revisado.
 
 ## Pentest (`pentest.yml`)
 

@@ -17,6 +17,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Situação | Skill |
 |---|---|
 | Adotar/migrar o fluxo num projeto | `adequar-projeto` |
+| Criar repositório novo do zero (após autorização do dono) | `criar-projeto` |
 | Repositório desconhecido ou refatoração ampla | `mapear-codebase` |
 | Mudança crítica, ambígua, com dependências ou 3+ passos | `refinar-tarefa` (inclui planejar) |
 | Intenção ou aceite ambíguo; estressar plano ou decisão ("grill") | `explorar-ideia` |
@@ -40,6 +41,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Pentest em ambiente efêmero | `pentest` |
 | Promoção `dev → main` (revisão do bloco) | `fechar-versao` → `pr-audit` |
 | Novo módulo/integração; decisão de arquitetura; funcionalidade a especificar | `gerar-hld`; `gerar-adr`; `gerar-prd` |
+| Fronteira de arquitetura vira teste | `verificar-arquitetura` |
 | Criar ou revisar card a partir de PRD | `escrever-card` |
 | Gerir projeto, cards e eventos no Plane configurado | `gerir-quadro` |
 | Meta numérica com iterações | `loop-engineering` |

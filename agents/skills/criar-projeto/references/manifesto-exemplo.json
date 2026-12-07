@@ -1,0 +1,14 @@
+{
+  "versao_esquema": 1,
+  "dono": "exemplo",
+  "nome": "meu-projeto",
+  "visibilidade": "private",
+  "descricao": "Projeto de exemplo criado pelo fluxo do Puck",
+  "labels": [
+    {"nome": "tipo:bug", "cor": "d73a4a", "descricao": "Defeito"},
+    {"nome": "tipo:feature", "cor": "a2eeef", "descricao": "Funcionalidade nova"},
+    {"nome": "tipo:docs", "cor": "0075ca", "descricao": "Documentação"}
+  ],
+  "codeowners": ["@exemplo"],
+  "protecao": "detectiva"
+}

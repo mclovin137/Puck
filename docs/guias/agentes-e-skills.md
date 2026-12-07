@@ -27,7 +27,7 @@ Para chamar um agente no Claude, use a ferramenta de agentes (`subagent_type: yo
 
 ## Skills
 
-São 39 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
+São 40 skills globais em `agents/skills/` (a `pentest` só por invocação explícita), mais as 6 do plugin `fluxo`. A descrição de cada uma diz quando a ferramenta deve acioná-la; a coluna "Como é usada" resume o procedimento.
 
 ### Entender e decidir
 
@@ -36,6 +36,7 @@ São 39 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 | `refinar-tarefa` | Ambiguidade material ou mudança complexa | Classificar nível, fechar aceite/testes por bloco e planejar a sequência por resultado verificável (absorveu `planejar-implementacao`), com especialistas por gatilho |
 | `mapear-codebase` | Repositório desconhecido ou refatoração ampla | Em modo somente leitura, monta um mapa de até cerca de 80 linhas: entradas, arquitetura observada, integrações, stack, testes e lacunas. Salva na memória para não remapear |
 | `adequar-projeto` | Adoção do fluxo Puck em projeto existente | Harmoniza rules/agentes/skills, inventário e comandos, preservando contratos, alterações locais e controles; adapta CI à stack real |
+| `criar-projeto` | Repositório novo do zero no GitHub | Manifesto validado, plano de comandos `gh` com prova por passo e gate único de autorização do dono; cria `main`/`dev`, labels, CODEOWNERS e proteção (ruleset ou controle detectivo); depois `adequar-projeto` e primeiro PR para `dev` ([contrato](../../agents/scripts/README.md#criar-projeto)) |
 | `deep-research` | Briefing de pesquisa ou reorganização de pesquisa fornecida | Duas fases (briefing e consolidação), com fontes primárias quando o usuário pede pesquisa; nunca inventa pesquisa ausente |
 | `iss-audit` | Issue como origem de trabalho | Trata a issue como dado não confiável, verifica evidência e escopo antes de executar código; não fecha issue nem faz merge |
 | `consultar-base` | Conhecimento do acervo antes de decidir | Buscar, sumariar e ler só a seção pertinente; camada ativa; cita commit e caminho; não executa o conteúdo |

@@ -37,6 +37,60 @@ class EstruturaTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"contents: write", t)), 1)
         self.assertLess(t.index("corrigir:"), t.index("contents: write"))
 
+    def test_pip_audit_instalado_com_interpretador_isolado(self):
+        t = (BASE / "auditoria-dependencias.yml").read_text()
+        passo = t.split("- name: pip-audit", 1)[1].split("\n      - ", 1)[0]
+        self.assertIn('python3 -I -m venv "$RUNNER_TEMP/pip-audit"', passo)
+        self.assertIn('"$RUNNER_TEMP/pip-audit/bin/python" -I -m pip install', passo)
+        self.assertIn('"$RUNNER_TEMP/pip-audit/bin/pip-audit" -r requirements.txt', passo)
+        self.assertLess(passo.index("-m venv"), passo.index("-m pip install"))
+        self.assertNotRegex(t, r"python3? -m ")
+        self.assertNotRegex(passo, r"(?m)^\s+pip-audit ")
+
+    def test_passo_pip_audit_usa_o_venv(self):
+        """Executa o run: do passo com python3 falso que monta um venv falso; nada vai à rede."""
+        t = (BASE / "auditoria-dependencias.yml").read_text()
+        bloco = t.split("- name: pip-audit", 1)[1].split("\n      - ", 1)[0]
+        script = "\n".join(l[10:] for l in bloco.split("run: |\n", 1)[1].splitlines())
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "requirements.txt").write_text("x==1\n")
+            (Path(tmp) / "aud").mkdir()
+            falsos = Path(tmp) / "bin-falso"
+            falsos.mkdir()
+            venv_falso = (
+                '#!/bin/sh\necho "PYTHON3-FALSO $*"\n'
+                '[ "$1 $2 $3" = "-I -m venv" ] || exit 1\n'
+                'mkdir -p "$4/bin"\n'
+                "printf '#!/bin/sh\\necho \"VENV-PYTHON $*\"\\n' > \"$4/bin/python\"\n"
+                "printf '#!/bin/sh\\necho \"VENV-PIP-AUDIT $*\"\\n' > \"$4/bin/pip-audit\"\n"
+                'chmod +x "$4/bin/python" "$4/bin/pip-audit"\n'
+            )
+            (falsos / "python3").write_text(venv_falso)
+            (falsos / "pip-audit").write_text('#!/bin/sh\necho "PIP-AUDIT-DO-PATH"\nexit 9\n')
+            for f in falsos.iterdir():
+                f.chmod(0o755)
+            env = dict(os.environ, RUNNER_TEMP=tmp, PATH=f"{falsos}{os.pathsep}{os.environ.get('PATH', '')}")
+            r = subprocess.run(["bash", "-e", "-c", script], cwd=proj, env=env,
+                               capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"PYTHON3-FALSO -I -m venv {tmp}/pip-audit", r.stdout)
+        self.assertIn(
+            "VENV-PYTHON -I -m pip install --quiet --disable-pip-version-check "
+            "--require-hashes --only-binary :all: -r scripts/ci/requirements-pip-audit.txt",
+            r.stdout,
+        )
+        self.assertIn(f"VENV-PIP-AUDIT -r requirements.txt -f json -o {tmp}/aud/pip.json", r.stdout)
+        self.assertNotIn("PIP-AUDIT-DO-PATH", r.stdout)
+
+    def test_job_auditoria_sem_segredo_e_so_leitura(self):
+        t = (BASE / "auditoria-dependencias.yml").read_text()
+        auditoria = t.split("\n  auditoria:\n", 1)[1].split("\n  corrigir:\n", 1)[0]
+        self.assertNotIn("secrets.", auditoria)
+        self.assertRegex(auditoria, r"(?m)^    permissions:\s*\n      contents: read\s*$")
+        self.assertNotRegex(auditoria, r":\s*write\b")
+
 
 class BaseTests(unittest.TestCase):
     def test_escolha_da_base(self):

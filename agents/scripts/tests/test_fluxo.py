@@ -464,7 +464,8 @@ class ValidarFluxosTest(unittest.TestCase):
 
     def test_todos_os_fluxos_mantem_as_garantias(self):
         definicoes = self.f.definicoes()
-        self.assertEqual(set(definicoes), {"correcao-rapida", "desenvolvimento", "descoberta", "planejamento"})
+        self.assertEqual(set(definicoes), {"arquitetura", "correcao-rapida", "desenvolvimento", "descoberta",
+                                            "planejamento"})
         for nome, definicao in definicoes.items():
             with self.subTest(nome):
                 etapas = definicao["etapas"]
@@ -493,6 +494,52 @@ class ValidarFluxosTest(unittest.TestCase):
         mudar(lambda d, e: e[4].update(papeis=["severino"]))
         mudar(lambda d, e: e[3].update(permite=["tag"]))
         mudar(lambda d, e: e.pop())
+
+
+class FluxoArquiteturaTest(Repo):
+    """v1.9.0 D5: fluxo `arquitetura` com gates `fronteiras` e `adr-aceito`."""
+
+    ETAPAS = [
+        {"id": "desenhar", "papel": "yoda", "skill": "gerar-hld", "gates": ["fronteiras"], "tentativas": 3,
+         "autor": True},
+        {"id": "entregar", "papel": "oraculo", "skill": "entregar-tarefa", "gates": ["ci-rapida"],
+         "permite": ["push", "pr-create"]},
+        {"id": "revisar", "papeis": ["neo", "mcqueen", "patrick-jane"], "gates": ["parecer-sem-bloqueante"],
+         "permite": ["push", "pr-create"]},
+        {"id": "aceitar", "papel": "oraculo", "skill": "gerar-adr", "gates": ["adr-aceito"]},
+        {"id": "integrar", "papel": "oraculo", "gates": [], "permite": ["push", "pr-create", "pr-merge"]}]
+
+    def test_definicao_valida_e_listada(self):
+        r = subprocess.run([sys.executable, "-B", str(FLUXO), "validar-fluxos"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("arquitetura", r.stdout.partition(":")[2].strip().split(", "))
+        modulo = carregar("fluxo_arq_def", FLUXO)
+        definicao = modulo.definicoes()["arquitetura"]
+        self.assertEqual((definicao["versao_esquema"], definicao["nome"]), (1, "arquitetura"))
+        self.assertEqual(definicao["etapas"], self.ETAPAS)
+        self.assertEqual((modulo.CATALOGO["fronteiras"], modulo.CATALOGO["adr-aceito"]), ("arvore", "arvore"))
+
+    def test_iniciar_com_o_gates_padrao(self):
+        self.iniciar("arquitetura")
+        estado = self.estado()
+        self.assertEqual((estado["fluxo_def"]["nome"], estado["etapa_atual"]), ("arquitetura", "desenhar"))
+
+
+class FluxoArquiteturaRevisoresTest(Repo):
+    gates = {**Repo.gates, "revisores_criticos": ["neo", "mcqueen", "patrick-jane"]}
+
+    def test_iniciar_com_os_revisores_criticos(self):
+        self.iniciar("arquitetura")
+        self.assertEqual(self.estado()["etapa_atual"], "desenhar")
+
+
+class FluxoArquiteturaRevisorForaTest(Repo):
+    gates = {**Repo.gates, "revisores_criticos": ["neo", "yoda"]}
+
+    def test_revisor_critico_fora_da_revisao_recusa(self):
+        r = self.rodar(FLUXO, "iniciar", "--task", "T-1", "--fluxo", "arquitetura")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("revisor crítico fora dos papéis da revisão", r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

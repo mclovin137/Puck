@@ -29,6 +29,8 @@ REMOVIDO = "000000"
 LIMITE_DOCUMENTOS = 50
 INDICES = ("docs/prd/README.md", "docs/cards/README.md")
 INSTRUCOES_DE_AGENTE = ("agents.md", "claude.md", "gemini.md", "skill.md")
+RESTRICOES = "docs/arquitetura/restricoes.json"
+CI_RAPIDA = ".github/workflows/ci-rapida.yml"
 
 
 def abrir_log(pasta, task, gate):
@@ -222,20 +224,25 @@ def listar_problemas(titulo, itens):
     print(f"{titulo} ({len(itens)}):\n  " + "\n  ".join(repr(i)[1:-1] for i in itens[:20]))
 
 
-def documento_permitido(caminho, planejamento):
+def documento_permitido(caminho, modo):
+    """Modo prd, planejamento ou arquitetura: o que cada fluxo documental pode alterar."""
     partes = caminho.split("/")
     nome = partes[-1].casefold()
     # Documento que uma ferramenta pode carregar como instrução não passa pelo fluxo documental.
     if (fluxo.plano_mod.sensivel(caminho) or any(p.startswith(".") for p in partes)
             or nome in INSTRUCOES_DE_AGENTE or nome.endswith((".override.md", ".local.md"))):
         return False
+    if modo == "arquitetura":
+        adr = len(partes) == 3 and partes[:2] == ["docs", "adr"] and caminho.endswith(".md")
+        desenho = len(partes) >= 3 and partes[:2] == ["docs", "arquitetura"] and caminho.endswith(".md")
+        return adr or desenho or caminho == RESTRICOES
     if caminho.startswith("docs/prd/") and caminho.endswith(".md"):
         return True
     card = len(partes) == 3 and partes[:2] == ["docs", "cards"] and caminho.endswith(".md")
-    return planejamento and (card or caminho == "docs/roadmap.md")
+    return modo == "planejamento" and (card or caminho == "docs/roadmap.md")
 
 
-def escopo_documental(ctx, planejamento):
+def escopo_documental(ctx, modo):
     """(merge-base, [(caminho, modo antigo, modo novo)]) ou None quando o diff não é só documento."""
     raiz = ctx["raiz"]
     ctx["registro"].update(espera="interno")
@@ -251,7 +258,7 @@ def escopo_documental(ctx, planejamento):
         print(f"diff com {len(mudancas)} arquivos; o máximo é {LIMITE_DOCUMENTOS}")
         return None
     fora = [c for c, _, novo in mudancas
-            if novo not in (*REGULARES, REMOVIDO) or not documento_permitido(c, planejamento)]
+            if novo not in (*REGULARES, REMOVIDO) or not documento_permitido(c, modo)]
     if fora:
         listar_problemas("fora do escopo documental", fora)
         return None
@@ -281,7 +288,7 @@ def validar_alvos(ctx, script, alvos):
 
 
 def gate_prd(ctx):
-    escopo = escopo_documental(ctx, False)
+    escopo = escopo_documental(ctx, "prd")
     if escopo is None:
         return False
     prds = alterados(escopo[1], "docs/prd/")
@@ -296,7 +303,7 @@ def gate_prd(ctx):
 
 
 def gate_cards(ctx):
-    escopo = escopo_documental(ctx, True)
+    escopo = escopo_documental(ctx, "planejamento")
     if escopo is None:
         return False
     cards = [c for c, _, novo in alterados(escopo[1], "docs/cards/") if novo != REMOVIDO]
@@ -361,7 +368,7 @@ def prds_a_conferir(ctx, origem, mudancas):
 
 
 def gate_rastreabilidade(ctx):
-    escopo = escopo_documental(ctx, True)
+    escopo = escopo_documental(ctx, "planejamento")
     if escopo is None:
         return False
     prds, problemas = prds_a_conferir(ctx, *escopo)
@@ -372,9 +379,82 @@ def gate_rastreabilidade(ctx):
                          [["--prd", p, "--cards", "docs/cards"] for p in prds])
 
 
+# --- Fluxo arquitetura --------------------------------------------------------------------------------
+
+def gate_fronteiras(ctx):
+    """Verificador instalado (nunca a cópia do PR): 0 no repositório e 1 com --semear; 2 é erro."""
+    if escopo_documental(ctx, "arquitetura") is None:
+        return False
+    raiz, head, registro = ctx["raiz"], ctx["registro"]["head"], ctx["registro"]
+    if not fluxo.existe_no_commit(raiz, head, RESTRICOES):
+        print(f"{RESTRICOES} ausente no commit")
+        return False
+    if not fluxo.existe_no_commit(raiz, head, CI_RAPIDA):
+        print(f"{CI_RAPIDA} ausente no commit; aplique o template de CI")
+        return False
+    if "verificar-arquitetura.py" not in fluxo.git(raiz, "cat-file", "blob", f"{head}:{CI_RAPIDA}"):
+        print(f"{CI_RAPIDA} sem o passo verificar-arquitetura.py; aplique o template de CI")
+        return False
+    base = [sys.executable, "-I", "-B", str(AQUI / "verificar-arquitetura.py"), "--raiz", str(raiz)]
+    hashes, ultimo, reprovado = [], None, None
+    for extra, esperado in (([], 0), (["--semear"], 1)):
+        comando(ctx, base + extra, 120)
+        # comando() aceita qualquer código; aqui só 0 e 1 são resultado, 2 é erro sem registro.
+        exigir(registro["codigo_saida"] in (0, 1), "verificar-arquitetura terminou com erro; nada registrado")
+        hashes.append(registro["saida_sha256"])
+        ultimo = {c: registro[c] for c in ("argv", "codigo_saida", "log")}
+        if registro["codigo_saida"] != esperado and reprovado is None:
+            reprovado = ultimo
+    registro.update(reprovado or ultimo, espera="interno",
+                    saida_sha256=hashlib.sha256("\n".join(hashes).encode("ascii")).hexdigest())
+    return reprovado is None
+
+
+def status_do_adr(texto):
+    """Valor de `status:` no frontmatter do topo; None sem frontmatter ou sem a chave."""
+    linhas = texto.removeprefix("﻿").splitlines()
+    if not linhas or linhas[0].strip() != "---":
+        return None
+    for linha in linhas[1:]:
+        if linha.strip() == "---":
+            return None
+        achado = re.fullmatch(r"status\s*:\s*['\"]?([\w-]+)['\"]?\s*", linha)
+        if achado:
+            return achado[1].casefold()
+    return None
+
+
+def gate_adr(ctx):
+    """ADR alterado com status aceita e confirmação digitada pelo dono no terminal; sem TTY é erro (2)."""
+    escopo = escopo_documental(ctx, "arquitetura")
+    if escopo is None:
+        return False
+    raiz, head = ctx["raiz"], ctx["registro"]["head"]
+    adrs = [c for c, _, novo in escopo[1]
+            if c.startswith("docs/adr/") and c != "docs/adr/README.md" and novo != REMOVIDO]
+    if not adrs:
+        print("nenhum ADR alterado em docs/adr/")
+        return False
+    conteudos = {c: fluxo.git(raiz, "cat-file", "blob", f"{head}:{c}") for c in sorted(adrs)}
+    situacao = {c: status_do_adr(t) for c, t in conteudos.items()}
+    sem_decisao = [f"{c}: status {s or 'ausente'}" for c, s in situacao.items() if s in (None, "proposta")]
+    if sem_decisao:
+        listar_problemas("ADR sem decisão do dono", sem_decisao)
+        return False
+    if "aceita" not in situacao.values():
+        print("nenhum ADR alterado com status: aceita")
+        return False
+    linhas = [f"{c} {hashlib.sha256(t.encode('utf-8')).hexdigest()} {situacao[c]}" for c, t in conteudos.items()]
+    print(f"ADRs a aceitar ({len(linhas)}; caminho, sha256, status):\n  "
+          + "\n  ".join(repr(x)[1:-1] for x in linhas))
+    fluxo.confirmar_no_terminal(ctx["estado"]["task_id"])  # sem TTY ou resposta errada: Recusa, saída 2
+    ctx["registro"].update(relatorio_sha256=hashlib.sha256("\n".join(linhas).encode("utf-8")).hexdigest())
+    return True
+
+
 INTERNOS = {"plano-valido": gate_plano, "escopo-do-plano": gate_escopo, "ci-rapida": gate_ci,
             "parecer-sem-bloqueante": gate_parecer, "prd-valido": gate_prd, "cards-validos": gate_cards,
-            "rastreabilidade": gate_rastreabilidade}
+            "rastreabilidade": gate_rastreabilidade, "fronteiras": gate_fronteiras, "adr-aceito": gate_adr}
 
 
 def registrar(args):

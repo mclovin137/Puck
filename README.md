@@ -27,7 +27,7 @@ Puck/
 ├── agents/                 → instalado em ~/.agents (fonte única para Claude e Codex)
 │   ├── AGENTS.md, rules.md   instruções globais e política canônica
 │   ├── agentes/              12 papéis; neo/, jarvis/ e spock/ com material de apoio sob demanda
-│   ├── skills/               39 skills globais (SKILL.md autossuficiente)
+│   ├── skills/               41 skills globais (SKILL.md autossuficiente)
 │   ├── plugins/fluxo/        plugin fluxo@pessoal (6 skills de processo)
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime: classificador, coletor de tokens, auditoria semanal,
@@ -54,7 +54,7 @@ Toda pasta tem um `README.md` curto com o resumo dos arquivos.
 ```bash
 git clone https://github.com/mclovin137/Puck.git && cd Puck
 manutencao/instalar.sh                                    # repositório → máquina (com backup)
-python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design]
+python3 ~/.agents/scripts/aplicar-template-projeto.py <projeto> [--com-pentest] [--com-design] [--com-sandbox]
 ```
 
 O aplicador **nunca sobrescreve** arquivo existente e lista o que manteve para revisão manual. Instalação e pré-requisitos: [guia](docs/guias/instalacao-e-sincronizacao.md). Depois de instalar, reinicie o Claude Code e o Codex.
@@ -115,7 +115,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 
 ![Skills](docs/assets/skills.svg)
 
-39 skills globais e 6 do plugin `fluxo`. `refinar-tarefa` também planeja a sequência, `explorar-ideia` cobre o modo estressar decisão, `consultar-base` e `curar-fonte` são a porta de leitura e de entrada do acervo e `rodar-evals` mede com e sem a base. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
+41 skills globais e 6 do plugin `fluxo`. `refinar-tarefa` também planeja a sequência, `explorar-ideia` cobre o modo estressar decisão, `consultar-base` e `curar-fonte` são a porta de leitura e de entrada do acervo e `rodar-evals` mede com e sem a base. `documentar-projeto` explica requisitos, implementação e motivos registrados; `planejar-testes` define cenários, categorias, massa e quantidade por risco. O hook documental é opcional por projeto e solicita a skill à sessão principal. Só a descrição fica no contexto e o corpo carrega sob demanda. A `performance-audit` audita consultas, N+1, concorrência, resiliência e latência com medida (sem medida, o achado é hipótese); a `pentest` só roda por invocação explícita; a `fechar-versao` fecha o bloco; a `contexto-tarefa` mantém o quadro temporário `.contexto/<id>.md`, lido por várias sessões e subagentes, que vira handoff do ai-memory ao encerrar a tarefa; a `padrao-visual` aplica o padrão de interface.
 
 ## Hooks
 
@@ -123,6 +123,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 |---|---|---|
 | ai-memory | Sessão, prompt, ferramentas, compactação, subagentes | Captura observações sanitizadas e entrega o handoff pendente |
 | `marcar-memoria.sh` | SessionStart | Cria o `.ai-memory.toml` do repositório aberto |
+| `expor-composicao.py` | SessionStart | Em projeto com `.puck/`, mostra o hash da composição do perfil ou o motivo da recusa; nunca bloqueia |
 | `guarda-push-gitleaks.sh` | PreToolUse (Bash) | Bloqueia `git push` com segredo nos commits a enviar |
 | `guarda-acionamento-pentest.sh` | PreToolUse (Bash) | Impede agentes de autorizar o próprio pentest ou de mexer em `vars`/`secrets` (melhor esforço) |
 | `sincronizar-config.sh` | SessionEnd | Só coleta métricas locais de tokens |

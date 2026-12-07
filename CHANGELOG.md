@@ -2,6 +2,15 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## v1.9.0 — 2026-12-07 · projeto, CI e padrão visual
+
+- `criar-projeto` prepara projetos com esqueletos em Python, Node ou Java. O perfil declara skills locais e protege o núcleo. O instalador fixa a versão do Puck por projeto. O hash da composição muda com o novo hook e passa a refletir a pasta inteira de cada skill declarada.
+- Os templates de CI exigem os checks declarados e verificam fronteiras de importação na CI rápida. A CI completa informa complexidade, duplicação e cobertura. O esqueleto Node grava LCOV e exige ao menos 70% de cobertura de linhas. A auditoria Python instala o pip-audit e suas dependências por hash.
+- O fluxo de arquitetura registra a decisão e aplica restrições verificáveis. O design inclui tokens e um verificador de cores, fontes e contraste. O [ensaio visual](agents/templates/ci/exemplos/rnf11/README.md) cobre a demonstração em Chromium.
+- O [sandbox opcional](agents/templates/sandbox/README.md) passou pelo ensaio de partida e reinício com Dev Container CLI e volumes sem login. O código da mesma sessão ainda pode ler os volumes de credenciais. O isolamento completo depende da proxy. O ensaio registrou um aviso de compatibilidade entre a versão de Node da imagem e a exigida pelo pacote do Claude Code.
+
+Para adotar os novos hooks e skills, reinstale a configuração a partir desta tag. Projetos existentes podem adotar os templates gradualmente. Para recuperar a configuração anterior, reinstale a partir da `v1.8.0` e reverta as alterações aplicadas em cada consumidor.
+
 ## v1.8.0 — 2026-12-06 · especificação até o card
 
 Esta versão completa os fluxos de descoberta e planejamento com as skills de especificação, a política local do Plane e a correção B2 das guardas. Os validadores e os gates documentais já foram publicados na v1.7.1.

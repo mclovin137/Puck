@@ -31,7 +31,7 @@ permissions:
 jobs:
   auditoria:
     name: auditoria
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Python 3.12 do sistema, alvo do lock do pip-audit
     timeout-minutes: 20
     permissions:
       contents: read
@@ -55,9 +55,12 @@ jobs:
       - name: pip-audit
         run: |
           if [ -f requirements.txt ]; then
-            python3 -m pip install --quiet "pip-audit==2.9.0"
+            # venv fora da árvore: o python3 do sistema não aceita instalação global e, com -I, perde o user site.
+            python3 -I -m venv "$RUNNER_TEMP/pip-audit"
+            "$RUNNER_TEMP/pip-audit/bin/python" -I -m pip install --quiet --disable-pip-version-check \
+              --require-hashes --only-binary :all: -r scripts/ci/requirements-pip-audit.txt
             rc=0
-            pip-audit -r requirements.txt -f json -o "$RUNNER_TEMP/aud/pip.json" || rc=$?
+            "$RUNNER_TEMP/pip-audit/bin/pip-audit" -r requirements.txt -f json -o "$RUNNER_TEMP/aud/pip.json" || rc=$?
             [ "$rc" -le 1 ] || { echo "pip-audit falhou (rc=$rc)"; exit "$rc"; }
           fi
 

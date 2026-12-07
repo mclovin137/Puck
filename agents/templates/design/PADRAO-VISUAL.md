@@ -23,7 +23,7 @@ Cinco temas via `<html data-tema="1..5">`, cada um com modo claro e escuro (`dat
 | 4 Grafite | #171717, #06110C, #A31C1B | derivado / #06110C / #A31C1B | #171717 (#06110C em superfície rebaixada) / #6fd0a0 (derivada) / #c8332f (derivada) |
 | 5 Argila | #A5A79B, #E8D2B5, #590907 | #f3e9da (tinta de #E8D2B5) / #590907 / #A5A79B | #1b1211 (derivado de #590907) / #E8D2B5 / #A5A79B |
 
-Papéis (tokens `--cor-*`): `fundo`, `superficie`, `superficie-2`, `borda`, `borda-forte` (campos, ≥ 3:1), `texto`, `texto-suave`, `primaria` + `sobre-primaria`, `primaria-texto` (links, foco, ícones), `acento` + `sobre-acento`, `acento-texto`, e estados `sucesso`, `erro`, `aviso` (texto/ícone/borda; fundos suaves via `color-mix`). Estado nunca depende só de cor: sempre há texto ou ícone.
+Papéis (tokens `--cor-*`): `fundo`, `superficie`, `superficie-2`, `borda`, `borda-forte` (campos, ≥ 3:1), `texto`, `texto-suave`, `primaria` + `sobre-primaria`, `primaria-texto` (links, foco, ícones), `acento` + `sobre-acento`, `acento-texto`, e estados `sucesso`, `erro`, `aviso` (texto/ícone/borda; fundos suaves via `color-mix`). Estado nunca depende só de cor: sempre há texto ou ícone. Fora desta pasta, cor e fonte vêm só dos tokens; `verificar-visual.py` aponta o que escapar.
 
 Pares base que não passam sozinhos (tratados com tons derivados): #6c5636 sobre #090907 = 2,87:1; #255DCE sobre #021861 = 2,71:1; #DE1110 como texto sobre claro < 4,5:1; #06110C sobre #171717 = 1,07:1; #A31C1B sobre #171717 = 2,34:1; #A5A79B como texto sobre fundo claro. Regra: base como preenchimento com `sobre-*` de contraste ≥ 4,5:1; base como texto só quando passa, senão usar o derivado `*-texto`. Rode `python3 contraste.py` após qualquer mudança de cor.
 
@@ -61,7 +61,7 @@ Botão (primário, secundário, fantasma, acento, perigo, carregando), campo com
 4. Ações destrutivas têm "Desfazer" em vez de confirmação (modal só se irreversível)?
 5. Estados cobertos: carregando (skeleton/botão), vazio, erro, sucesso, desabilitado?
 6. Tudo alcançável por teclado, com foco visível e ordem lógica?
-7. Só tokens (sem cor/medida solta); `python3 contraste.py` passa se mexeu em cor?
+7. Só tokens (sem cor/medida solta); `python3 design/verificar-visual.py` passa (cor, fonte e contraste)?
 8. Movimento 120–300 ms, só transform/opacity, e `prefers-reduced-motion` respeitado?
 9. Funciona em 360 px e em 1280 px sem rolagem horizontal?
 10. Testado em pelo menos dois temas, claro e escuro?

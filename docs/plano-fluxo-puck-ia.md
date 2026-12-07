@@ -42,8 +42,8 @@ Fonte: `Projeto/Atores e requisitos.md` do acervo do Puck IA, lock `12503f8`. Le
 | RF13 | Validar em containers efêmeros com relatório determinístico | CI | template `ambiente-efemero` + skill `validar-estabilidade` | v1.10.0 |
 | RF14 | Suíte de evals que bloqueia regressão crítica | Ambos | `rodar-evals` em modo regressão com o executor e o validador trazidos do Puck IA; CI confere o dataset e a evidência | v1.10.0 |
 | RF15 | `task_id`, fase e resultado em toda execução | Ambos | fase já existe na telemetria (v1.5.0); `task_id` exigido pela ficha e pelo `delegar` | v1.7.0 |
-| RF16 | Template de agentes e skills fixado por versão | Puck | tag do Puck gravada no projeto (`.puck/versao`) e conferida pelo instalador | v1.9.0 |
-| RF17 | Perfil do projeto: desligar, adicionar, sobrescrever | Puck | `.puck/perfil.yaml` + `verificar-perfil.py` + instalador | v1.9.0 |
+| RF16 | Template de agentes e skills fixado por versão | Puck | tag do Puck gravada no projeto (`.puck/versao`) e conferida pelo instalador; `--atualizar` só troca a versão e avisa em rebaixamento | v1.9.0 |
+| RF17 | Perfil do projeto: desligar, adicionar, sobrescrever | Puck | `.puck/perfil.json` + `verificar-perfil.py` + instalador; skill local em `.agents/skills/` ou `.claude/skills/` | v1.9.0 |
 | RF18 | Mais de um fluxo, escolhido pelo tipo de tarefa | Puck | fluxos declarados em `agents/fluxos/*.yaml` + `fluxo.py` | v1.7.0 |
 | RF19 | Validar o perfil, mostrar a composição e gravar o hash | Puck | `verificar-perfil.py --composicao`; hash enviado ao `delegar` | v1.9.0 |
 | RF20 | Página de conversa | Proxy | existente, vira painel de traces e gates | — |
@@ -265,8 +265,8 @@ Todos em `agents/scripts/`, com teste em `agents/scripts/tests/` e sem chamar mo
 - `templates/ci/carga/`: cenário reproduzível por stack, com as metas lidas do PRD; ferramenta registrada no `lib.md` antes de usar.
 - `templates/ci/evals.yml`: **não roda modelo** (a CI não tem assinatura e API paga está fora da política). Valida o dataset com `validar-evals.py` e confere a evidência gerada localmente: commit do candidato, SHA-256 dos casos, rodadas mínimas e nenhum caso crítico reprovado. Evidência ausente, de outro commit ou com caso crítico reprovado reprova a promoção.
 - `templates/ci/gate-obrigatorio`: job que falha se um check exigido não rodou, foi cancelado ou foi pulado (RNF09).
-- `templates/projeto/.puck/`: `perfil.yaml`, `versao` (tag do Puck) e `.gitignore` para `estado/`.
-- `templates/projeto/sandbox/`: devcontainer da sessão orquestradora, com rede restrita e sem credenciais de produção (RNF03).
+- `templates/projeto/.puck/`: `perfil.json`, `versao` (tag do Puck) e `.gitignore` para `estado/`.
+- `agents/templates/sandbox/` → `.devcontainer/` do projeto (opção `--com-sandbox` do aplicador; o verificador vai para `scripts/ci/verificar-sandbox.py`): devcontainer da sessão orquestradora, com rede restrita e sem credenciais de produção (RNF03). Fica fora de `templates/projeto/` porque tudo ali vai para todo projeto.
 - `templates/docs/ficha-delegacao.md` e `templates/docs/card.md`.
 
 ## 5. Onde fica cada tipo de dado
