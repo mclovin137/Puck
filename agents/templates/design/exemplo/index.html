@@ -24,6 +24,9 @@
     .duas { display: grid; gap: var(--espaco-5); grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); align-items: start; }
     .destaque-texto { background: linear-gradient(90deg, var(--cor-primaria-texto), var(--cor-acento-texto)); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .teste-hover { height: 100%; }
+    @media (max-width: 25rem) {
+      .topo kbd { display: none; }
+    }
   </style>
 </head>
 <body>

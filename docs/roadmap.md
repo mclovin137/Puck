@@ -153,6 +153,7 @@ A avaliação técnica identificou lacunas que complementam os blocos já planej
 ### Evidências de promoção na v1.10.0
 
 - A skill [`fechar-versao`](../agents/skills/fechar-versao/SKILL.md#evidências-da-promoção) exige aprovação das provas aplicáveis de estabilidade, carga, visual, segurança e evals antes da revisão humana. Cada prova fica vinculada ao candidato. A execução em um projeto consumidor continua pendente no aceite da versão.
+- **Ensaio visual RNF11:** o [roteiro local](../agents/templates/ci/exemplos/rnf11/README.md) instala o design num consumidor temporário e gera capturas da demonstração em Chromium nos cinco temas, em claro e escuro, a 360 e 1280 px. Confere contraste dos tokens, rolagem horizontal, foco inicial, tamanho do botão primário e movimento reduzido. A prova de promoção usa as páginas do consumidor da versão.
 
 ### Orçamento de sessão na v1.10.0
 
