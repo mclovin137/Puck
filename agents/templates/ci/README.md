@@ -25,6 +25,12 @@ O job `gate` (nome fixo, `if: ${{ always() }}`, sem `permissions` próprio) exis
 - Limite conhecido: remover um job e o argumento correspondente no mesmo PR passa no script; a defesa é a revisão (mudança em CI) e a proteção de branch.
 - Exclusões: os workflows do próprio Puck (`.github/workflows/`) não usam este script; `verificar_resultado_testes.py` (teste pulado/prova nomeada no JUnit) está fora deste bloco.
 
+### Primeiro PR de um consumidor novo
+
+Se o template completo passar de 30 arquivos, divida a instalação em PRs para `dev`. Inclua no primeiro a `ci-rapida.yml`, o esqueleto e seus manifests, a configuração do Gitleaks, `scripts/ci/requisitos-metricas.txt` e os scripts que a CI rápida chama. Inclua também os contratos, a versão fixada e, se escolhido, o controle detectivo com a base inicial gerada pelo fluxo de criação.
+
+Confira o tamanho pelo diff entre a base e o candidato. Aguarde `gate-rapida` e confira a execução do passo de instalação por hash antes de integrar o primeiro PR. Abra os PRs restantes a partir da `dev` atualizada. Depois de instalar a CI completa e adaptar os scripts de revisão do consumidor, confira a saída do passo informativo de métricas no PR de promoção. O gate da CI completa pode ficar verde mesmo quando esse passo falha.
+
 ## Arquitetura
 
 O gate inclui `architecture-review` e exige um adaptador declarado em cada consumidor. A CI pode verificar contratos e publicar métricas informativas; não deve executar LLM nem impor limite numérico sem decisão do projeto.
