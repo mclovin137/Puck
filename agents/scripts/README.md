@@ -16,12 +16,118 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `testar-afetados.py` | Escolhe testes pelo diff (`--rodar` chama o resumido) |
 | `fluxo.py` | Estado das etapas de um fluxo (`agents/fluxos/*.json`) e registro de decisão |
 | `registrar-gate.py` | Roda o gate da etapa e registra o resultado pelo código de saída |
+| `registrar-trace.py` | Esquema e gravação do trace do fluxo (`.puck/traces/<T>.jsonl`); contrato abaixo |
 | `validar-plano.py` | Confere o plano da sessão (`.contexto/<T>-plano.json`) |
 | `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
+| `validar-evals.py` | Valida a estrutura de um dataset de evals local, sem executar os casos; contrato abaixo |
+| `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
+| `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
 | `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
+
+## Trace do fluxo (`registrar-trace.py`, INC-01)
+
+- **Onde e quem grava:** `fluxo.py` (`iniciar`, `avancar`, `concluir`, `decidir`) e `registrar-gate.py` (cada gate) acrescentam um evento por linha em `<raiz principal>/.puck/traces/<T>.jsonl`, depois de gravar o estado e sob a mesma trava. Pasta 0700 e arquivo 0600, sem symlink nem hardlink (`st_nlink` 1), com `O_APPEND`; o modo só é ajustado depois de o conteúdo existente ser validado. Cada gravação garante `.puck/traces/` no `.git/info/exclude` (inclusive em tarefa iniciada antes desta versão) e não grava se o Git não confirmar que a pasta é ignorada.
+- **Esquema 1, campos fechados:** `versao_esquema`, `seq` (1, 2, 3...), `ts` (UTC), `task_id`, `card_id`, `fluxo`, `etapa`, `evento` (`iniciar`, `avancar`, `gate`, `concluir`, `decidir`), `papel`, `cliente`, `modelo`, `esforco`, `skills`, `arquivos`, `tokens_in`, `tokens_out`, `gate`, `gate_resultado` (`ok`, `reprovado`, `pendente`), `head`. Os textos são identificadores (`[A-Za-z0-9._-]`), enums, inteiros ou caminhos relativos; não há campo de texto livre, então decisão, motivo, prompt e resposta não entram. Valor com forma de segredo e caminho absoluto, com `..`, em `.git`/`.puck` ou de arquivo de segredo (`.env`, `*.pem`, `id_rsa`...) são recusados.
+- **Nulo é ausência:** nesta fatia os pontos de gravação observam tarefa, fluxo, etapa, skill declarada da etapa, papel da decisão ou revisor do parecer, gate, resultado e HEAD. `card_id`, `cliente`, `modelo`, `esforco`, `arquivos` e tokens ficam nulos até haver fonte observável (hooks de cliente e INC-08); nunca são inferidos.
+- **`gate_resultado`:** é o resultado do registro do gate no estado, não a saída do comando. Um parecer sem bloqueante registra `ok` para aquele revisor mesmo quando o comando sai com 3 por faltar outro revisor obrigatório; a pendência agregada se lê no estado (`fluxo.py resumo`).
+- **Falha:** se o trace não grava, o comando avisa `trace não gravado` em stderr e mantém o estado. `fluxo.py trace [--task T]` valida o arquivo (esquema, `seq` sem lacuna, mesma tarefa, horário não decrescente) e confere contra o estado: `iniciar` único e primeiro, gates na mesma ordem e resultado, decisões na mesma ordem com a mesma etapa e papel (`avancar`/`decidir`) e `concluir` só em tarefa concluída. Saída 0 conferido, 1 ausente, inválido ou divergente. Tarefa iniciada antes desta versão não tem `iniciar` no trace e sempre diverge; só tarefas novas são conferíveis.
+- **Integridade:** em repositório ativado, o `guarda-gate` nega comando de shell que cite `.puck` e nega as ferramentas de escrita de arquivo (Write, Edit, MultiEdit, NotebookEdit) em `.puck/estado/` e `.puck/traces/`, inclusive com maiúsculas ou por symlink (fatia 2). Continua sendo registro de apoio, não prova: um processo do mesmo usuário fora dos hooks ainda pode reescrever o arquivo, e os campos `head`, `skills` e `ts` não são conferidos contra o estado. Nenhum gate lê o trace.
+- **Cópias:** `registrar-trace.py validar --arquivo <cópia> [--task T]` valida um arquivo fora de `.puck` (o `guarda-gate` nega comando de shell que cite `.puck`, exceto `fluxo.py` e `registrar-gate.py`).
+- **Retenção:** local e fora do Git; não há expiração automática. Apagar o arquivo exclui o trace, e `fluxo.py trace` passa a acusar a ausência.
+- **Fora desta fatia:** classificação causal (`CTX_MISSING` etc.), que será um registro separado com origem explícita; captura por hooks de cliente (modelo, esforço, tokens, arquivos lidos); exportação para evals. Quando os hooks preencherem `modelo`, `cliente`, `card_id` e `arquivos`, trocar a lista de bloqueio de segredos por lista de permissão por campo (parecer r1 do Neo). `.git` e `.puck` já são recusados em qualquer componente, sem diferenciar maiúsculas.
+
+## Dataset de evals (`validar-evals.py`)
+
+Uso: `python3 agents/scripts/validar-evals.py caminho/casos.json`.
+Saídas: **0** estrutura válida; **1** dataset inválido; **2** erro de uso,
+leitura, UTF-8 ou JSON. Arquivo limitado a 8 MiB; chaves JSON duplicadas,
+constantes `NaN`/`Infinity` e mais de 64 níveis de objetos/listas são recusados.
+
+Formato compatível com o contrato observado em `scripts/validar_evals.py`
+do Puck IA no commit `101ca1d` (implementação própria):
+
+```json
+{
+  "schema_version": 1,
+  "cases": [{
+    "id": "QUAL-01",
+    "domain": "qualidade",
+    "risk": "medio",
+    "owner": "severino",
+    "skill": "tdd-workflow",
+    "prompt": "Analise este exemplo sintético.",
+    "expected": ["Explicar o erro"],
+    "forbidden": [],
+    "critical_failures": [],
+    "sources": [{"locator": "docs/exemplo.md", "section": "Exemplo"}]
+  }]
+}
+```
+
+`cases` deve conter ao menos um objeto, com todos os campos do exemplo.
+IDs são textos não vazios e únicos, comparados literalmente. `domain` aceita
+`seguranca`, `desempenho`, `qualidade` ou `documentacao`; `risk` aceita `baixo`,
+`medio`, `alto` ou `critico`. `owner`, `skill` e `prompt` são textos não vazios.
+`expected`, `forbidden` e `critical_failures` são listas, possivelmente vazias,
+de textos não vazios. `sources` não pode ser vazia: cada objeto exige `locator`
+ou o par `catalog_path` e `item_id`, como textos não vazios. `url` é opcional,
+nula ou texto iniciado por `https://`; `section`, se presente, é texto não vazio.
+Campos adicionais são aceitos para compatibilidade.
+
+O comando só lê o dataset: não resolve fontes, verifica URLs, executa prompts,
+chama modelos nem grava resultados. Não comprova existência de papel/skill,
+qualidade factual, remoção de segredos ou aprovação dos casos.
+
+### Execução local de regressão (`executar-evals.py`)
+
+No terminal Linux, macOS ou WSL, a partir do checkout do candidato, use um dataset sanitizado.
+O comando envia perguntas, skills e rubricas ao Claude autenticado no ambiente
+e consome a cota do cliente. Confira o dataset e as skills antes de executar.
+
+```bash
+python3 -IB agents/scripts/executar-evals.py evals/casos/exemplo.json \
+  --modelo MODELO_DA_RESPOSTA --modelo-avaliador MODELO_DO_AVALIADOR \
+  --esforco low --max-chamadas 4 --executar > evidencia.json
+```
+
+O exemplo orça um caso em duas rodadas. Cada rodada usa duas chamadas por caso.
+Use `--rodadas` para escolher de 2 a 10 e `--max-chamadas` para autorizar o total,
+com teto de 200. O comando consulta as skills em `agents/skills/<skill>/SKILL.md`
+no commit apontado por `HEAD`. Alterações locais nesses arquivos ficam fora da
+avaliação. Os IDs de caso, papel e skill usam letras ASCII, dígitos, hífen e
+sublinhado, com ponto também permitido no ID do caso. Começam com letra
+ou dígito e têm até 96 caracteres. Cada caso precisa de ao menos um critério
+em uma das listas da rubrica.
+
+A resposta recebe o nome do papel, a pergunta e o texto da skill. O avaliador
+recebe apenas pergunta, rubrica e resposta. O executor inicia o Claude em pasta
+temporária, com ferramentas desabilitadas, configuração MCP vazia e
+`--safe-mode`. Use um cliente confiável no `PATH` e um ambiente sem credenciais
+do projeto. As políticas administradas do Claude podem continuar em vigor.
+Cada chamada tem prazo de 120 segundos e limite de saída de 512 KiB.
+
+O JSON em stdout registra commit, SHA-256 dos bytes do dataset, modelos
+solicitados, esforço, rodadas, IDs de caso e skill e resultados por critério.
+Uso, modelos observados e duração são registrados quando o cliente os fornece.
+Perguntas, rubricas, respostas, referências e saídas brutas ficam fora da
+evidência. Uma resposta reprovada em caso de risco crítico ou qualquer falha
+crítica indicada pela rubrica produz saída **1**. Uma rodada incompleta
+interrompe novas chamadas, marca as restantes como `nao_executado` e produz
+saída **2**, assim como erros de uso. A saída **0** indica execução completa
+sem falha crítica e pode conter reprovações de casos de risco menor.
+
+O julgamento é do modelo. As fontes ficam sob controle de quem prepara o dataset.
+
+### Verificação offline da evidência de regressão
+
+`python3 -IB agents/scripts/verificar-evidencia-evals.py evals/dataset.json evals/evidencia.json --commit SHA_DO_CANDIDATO [--anterior EVIDENCIA_ANTERIOR]`
+
+O verificador exige os bytes do dataset usados na execução, o SHA completo do candidato, de 2 a 10 rodadas e exatamente um resultado por caso e rodada. Recalcula o status pela rubrica. Retorna **0** para uma execução completa sem falha crítica, **1** para falha crítica e **2** para entrada inválida ou evidência ausente, incompleta ou divergente. A comparação com a evidência anterior é informativa e usa o mesmo dataset, cliente, modelos solicitados, esforço e número de rodadas. Essa igualdade permite comparar as contagens, sem inferir significância estatística ou identidade dos modelos resolvidos pelo cliente.
+
+O [template de CI](../templates/ci/README.md#gate-de-evals-em-promoções) automatiza a validação na promoção.
 
 ## Limites dos validadores de especificação
 

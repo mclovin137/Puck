@@ -17,6 +17,7 @@ python3 ~/.agents/scripts/fluxo.py etapa-atual
 python3 ~/.agents/scripts/registrar-gate.py --task <T> <gate> [--relatorio <arquivo>]
 python3 ~/.agents/scripts/fluxo.py avancar --decisao "..." --papel <papel|dono> [--motivo "..."] [--alternativa "..."] [--custo "..."] [--aprovado-por "..."] [--fonte "..."]
 python3 ~/.agents/scripts/fluxo.py resumo
+python3 ~/.agents/scripts/fluxo.py trace
 python3 ~/.agents/scripts/fluxo.py concluir
 ```
 
@@ -43,7 +44,7 @@ Os fluxos `descoberta` e `planejamento` são só de documentos: o diff aceita `d
 4. Parecer: relatório em `<raiz principal>/.contexto/`, escrito pelo revisor (sem escrita, a sessão principal salva o texto sem alterar), com as linhas `Ficha: tarefa=<T> agente=<papel>`, `Commit: <sha completo do HEAD>` e `Bloqueantes: <n>`. O autor não revisa; nível crítica exige os `revisores_criticos`. Nunca editar contagem ou commit.
 5. Commit novo depois de um gate: refazer os gates de árvore, push, `ci-rapida` e o parecer do novo commit.
 6. Merge só em `integrar` com base `dev`, dentro da autorização: `gh pr merge --squash --match-head-commit <sha literal>`. Base `main`/`master`: o dono mescla pela interface. Depois do merge, `concluir`.
-7. Entregar a saída de `resumo` no PR.
+7. Entregar a saída de `resumo` no PR. Cada comando acima grava um evento em `.puck/traces/<T>.jsonl` (sem texto livre); `trace` confere o arquivo contra o estado e acusa evento perdido, por exemplo depois de um aviso `trace não gravado`.
 
 Se o projeto usar Plane, consultar [gerir-quadro](../gerir-quadro/SKILL.md) para refletir o evento realmente alcançado, com política local antes de MCP. O fluxo não instala listener nem escreve no quadro automaticamente; CI/merge/versão isolados não concluem card. Sem conexão ou prova, registrar a operação pendente.
 

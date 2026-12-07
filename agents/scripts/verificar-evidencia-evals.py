@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Confere offline se a evidência de evals sustenta a promoção do candidato."""
+import argparse
+from collections import Counter
+import hashlib
+import importlib.util
+from pathlib import Path
+import sys
+
+
+def carregar_contrato():
+    caminho = Path(__file__).with_name("contrato_evals.py")
+    spec = importlib.util.spec_from_file_location("contrato_evals", caminho)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+CONTRATO = carregar_contrato()
+CONDICOES = ("dataset_sha256", "cliente", "modelo", "modelo_avaliador", "esforco", "rodadas")
+CAMPOS = {*CONDICOES, "schema_version", "commit", "resultados"}
+CAMPOS_RODADA = {"id", "skill", "rodada", "status", "resposta", "avaliador", "criterios"}
+ERROS_LEITURA = (OSError, ValueError, RecursionError)
+
+
+def ler_json(validador, caminho):
+    try:
+        return validador.ler_dataset(caminho)
+    except ERROS_LEITURA:
+        raise ValueError("não foi possível ler JSON UTF-8 válido") from None
+
+
+def identificador(valor, formato):
+    return isinstance(valor, str) and formato.fullmatch(valor) is not None
+
+
+def conferir_cabecalho(evidencia):
+    if not isinstance(evidencia, dict) or evidencia.keys() != CAMPOS:
+        raise ValueError("campos da evidência divergem do esquema")
+    if type(evidencia["schema_version"]) is not int or evidencia["schema_version"] != 1:
+        raise ValueError("versão do esquema da evidência inválida")
+    if not identificador(evidencia["commit"], CONTRATO.COMMIT):
+        raise ValueError("commit da evidência inválido")
+    if not all(identificador(evidencia[campo], CONTRATO.NOME)
+               for campo in ("modelo", "modelo_avaliador")):
+        raise ValueError("identificadores de modelo inválidos")
+    if evidencia["cliente"] != "claude" or evidencia["esforco"] not in ("low", "medium"):
+        raise ValueError("cliente ou esforço inválido")
+    if type(evidencia["rodadas"]) is not int or not 2 <= evidencia["rodadas"] <= 10:
+        raise ValueError("são necessárias de 2 a 10 rodadas")
+
+
+def natural(valor):
+    return type(valor) is int and valor >= 0
+
+
+def conferir_metricas(metricas):
+    if not isinstance(metricas, dict) or metricas.keys() != {"uso", "modelos_observados", "duracao_ms"}:
+        raise ValueError("campos de métricas inválidos")
+    uso = metricas["uso"]
+    modelos = metricas["modelos_observados"]
+    duracao = metricas["duracao_ms"]
+    if (not isinstance(uso, dict) or not uso.keys() <= set(CONTRATO.METRICAS)
+            or not all(natural(valor) for valor in uso.values())
+            or not isinstance(modelos, list)
+            or not all(identificador(modelo, CONTRATO.NOME) for modelo in modelos)
+            or len(modelos) != len(set(modelos))
+            or (duracao is not None and not natural(duracao))):
+        raise ValueError("métricas fora do esquema")
+
+
+def conferir_resultado(resultado, caso):
+    if resultado.get("status") in ("incompleto", "nao_executado"):
+        raise ValueError("evidência incompleta")
+    if resultado.keys() != CAMPOS_RODADA:
+        raise ValueError("campos do resultado fora do esquema")
+    if resultado["skill"] != caso["skill"]:
+        raise ValueError("skill divergente do dataset")
+    rubrica = {campo: caso[chave] for campo, chave in CONTRATO.RUBRICA.items()}
+    criterios = resultado["criterios"]
+    CONTRATO.conferir_criterios(criterios, rubrica)
+    status = CONTRATO.status_da_rodada(criterios, caso["risk"])
+    if resultado["status"] != status:
+        raise ValueError("status diverge do resultado da rubrica")
+    conferir_metricas(resultado["resposta"])
+    conferir_metricas(resultado["avaliador"])
+    return status
+
+
+def conferir_grade(evidencia, casos):
+    rodadas = evidencia["rodadas"]
+    total = len(casos) * rodadas
+    resultados = evidencia["resultados"]
+    if total > 100 or not isinstance(resultados, list) or len(resultados) != total:
+        raise ValueError("grade de casos e rodadas incompleta ou fora do limite")
+    vistos = set()
+    aprovados = Counter()
+    criticos = set()
+    for resultado in resultados:
+        if not isinstance(resultado, dict):
+            raise ValueError("campos do resultado fora do esquema")
+        caso_id = resultado.get("id")
+        numero = resultado.get("rodada")
+        if (not isinstance(caso_id, str) or caso_id not in casos
+                or type(numero) is not int or not 1 <= numero <= rodadas
+                or (caso_id, numero) in vistos):
+            raise ValueError("grade de casos e rodadas contém entrada inválida ou repetida")
+        vistos.add((caso_id, numero))
+        status = conferir_resultado(resultado, casos[caso_id])
+        if status == "aprovado":
+            aprovados[caso_id] += 1
+        if status == "falha_critica":
+            criticos.add((caso_id, numero))
+    return aprovados, criticos
+
+
+def comparar(validador, caminho, candidata, casos, aprovados):
+    if caminho is None:
+        print("Comparação indisponível: versão anterior sem evidência.")
+        return
+    try:
+        _, anterior = ler_json(validador, caminho)
+        conferir_cabecalho(anterior)
+        if (anterior["commit"] == candidata["commit"]
+                or any(anterior[campo] != candidata[campo] for campo in CONDICOES)):
+            print("Versão anterior não comparável: candidato repetido ou condições diferentes.")
+            return
+        aprovados_antes, _ = conferir_grade(anterior, casos)
+    except ValueError:
+        print("Comparação indisponível: evidência anterior inválida ou incompleta.")
+        return
+    rodadas = candidata["rodadas"]
+    for caso_id in sorted(casos):
+        print(f"{caso_id}: {aprovados_antes[caso_id]}/{rodadas} → {aprovados[caso_id]}/{rodadas}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("dataset", type=Path)
+    parser.add_argument("evidencia", type=Path)
+    parser.add_argument("--commit", required=True, help="SHA completo do candidato obtido do Git")
+    parser.add_argument("--anterior", type=Path, help="evidência da versão anterior para comparação")
+    args = parser.parse_args(argv)
+
+    validador = CONTRATO.validador()
+    try:
+        bruto, dataset = ler_json(validador, args.dataset)
+        if validador.validar(dataset):
+            raise ValueError("dataset inválido")
+        casos = {caso["id"]: caso for caso in dataset["cases"]}
+        if not all(CONTRATO.CASO.fullmatch(caso_id) and CONTRATO.NOME.fullmatch(caso["skill"])
+                   and CONTRATO.NOME.fullmatch(caso["owner"])
+                   and any(caso[campo] for campo in CONTRATO.RUBRICA.values())
+                   for caso_id, caso in casos.items()):
+            raise ValueError("identificador ou rubrica de caso inválido")
+        _, candidata = ler_json(validador, args.evidencia)
+        conferir_cabecalho(candidata)
+        if candidata["commit"] != args.commit:
+            raise ValueError("commit da evidência difere do candidato")
+        if candidata["dataset_sha256"] != hashlib.sha256(bruto).hexdigest():
+            raise ValueError("SHA-256 do dataset diverge da evidência")
+        aprovados, criticos = conferir_grade(candidata, casos)
+    except ValueError as erro:
+        print(f"Evidência recusada: {erro}.", file=sys.stderr)
+        return 2
+
+    print(f"Rodadas aprovadas: {sum(aprovados.values())}/{len(casos) * candidata['rodadas']}.")
+    for caso_id, numero in sorted(criticos):
+        print(f"Falha crítica em {caso_id}, rodada {numero}.")
+    comparar(validador, args.anterior, candidata, casos, aprovados)
+    return int(bool(criticos))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

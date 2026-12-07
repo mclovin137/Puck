@@ -72,13 +72,23 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 __HOME__/.agents/scripts/alerta-sessao-longa.py",
+            "command": "python3 -I __HOME__/.agents/hooks/guarda-orcamento-sessao.py --cliente claude",
             "timeout": 5
           }
         ]
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I __HOME__/.agents/hooks/guarda-orcamento-sessao.py --cliente claude",
+            "timeout": 5
+          }
+        ]
+      },
       {
         "matcher": "",
         "hooks": [
