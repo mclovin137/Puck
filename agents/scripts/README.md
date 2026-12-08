@@ -109,20 +109,6 @@ temporária, com ferramentas desabilitadas, configuração MCP vazia e
 do projeto. As políticas administradas do Claude podem continuar em vigor.
 Cada chamada tem prazo de 120 segundos e limite de saída de 512 KiB.
 
-**Condição `com-base` (v1.11.0, T1).** `--condicao com-base` mede o agente com as
-ferramentas que ele usa. O candidato precisa versionar `scripts/acervo.py` e
-`.acervo.json`; sem eles, nada é chamado. O executor extrai o commit (sem `.git`)
-numa pasta temporária, e só a resposta roda nela, com `--tools Bash,Read,Grep,Glob`
-e `--allowedTools` restrito a `python3 scripts/acervo.py buscar|ler`, `Read`, `Grep`
-e `Glob`; no modo `--print`, outro comando é negado sem pergunta. O avaliador continua
-sem ferramentas. A evidência passa ao esquema 2, com `condicao`, `acervo_lock` (o
-`commit` do `.acervo.json`) e, por rodada, `resposta.leituras`: arquivos lidos
-(relativos à cópia), documentos do acervo lidos (`acervo:<caminho>`) e o número de
-buscas, sem os termos buscados. O leitor do acervo usa o vault da máquina
-(`PUCK_ACERVO_DIR` ou o padrão dele). Compare `sem-base` e `com-base` com o mesmo
-dataset, modelos, esforço e rodadas; o verificador só compara evidências da mesma
-condição.
-
 O JSON em stdout registra commit, SHA-256 dos bytes do dataset, modelos
 solicitados, esforço, rodadas, IDs de caso e skill e resultados por critério.
 Uso, modelos observados e duração são registrados quando o cliente os fornece.

@@ -138,7 +138,7 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 
 - **Objetivo:** medir o agente com as ferramentas que ele usa (e não só o texto da skill), provar a autoria do parecer que o gate lê, endurecer o vermelho do TDD e alinhar a documentação ao código antes de crescer a base de conhecimento.
 - **Aceite da versão:** aceite de cada task abaixo; CI completa verde no PR de promoção; rodada do Neo nas tasks críticas; `fechar-versao`. Tasks P2 sem implementação (T9, T11, T12) fecham com a decisão registrada.
-- **Ordem:** T6 primeiro (coerência, sem efeito em runtime); depois T5, T1, T8, T4, T7, T3, T2 e T10. Cada PR com até 30 arquivos para `dev`; as críticas passam pelo teste de prontidão do brief antes de codar.
+- **Ordem:** T6, T5 e T4 no #159. T1 e T8 seguem juntos para validar o leitor e o isolamento de ponta a ponta. Depois seguem T7, T3, T2 e T10. Cada PR com até 30 arquivos para `dev`; as críticas passam pelo teste de prontidão do brief antes de codar.
 
 | ID | Prioridade | Nível | Task | Aceite |
 | --- | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 | T11 | P2 | — | Notas de entrada `Engenharia/Papeis/*.md` citadas pelos 12 papéis: criar no lote da v1.12.0 ou retirar a referência | Decisão no refinamento da v1.12.0 |
 | T12 | P2 | — | Cliente primário (INC-05) | Decisão do dono |
 
-- **Situação (07/12/2026):** T6, T5, T1 e T4 implementados na branch `melhorias-v1-11-0`, aguardando CI, revisão do Neo e do Patrick Jane e merge em `dev`. T8, T7, T3, T2 e T10 seguem em PRs próprios da mesma versão (limite de 30 arquivos por PR). T9, T11 e T12 aguardam decisão.
+- **Situação:** o #159 entrega T6, T5 e T4. Por decisão do dono, T1 e T8 ficam numa entrega conjunta da v1.11.0. O aceite dessa entrega exige leitor confiável, isolamento da cópia do candidato e evidência de leituras concluídas. T7, T3, T2 e T10 seguem em PRs próprios. T9, T11 e T12 aguardam decisão.
 - **Fora do bloco:** implementações no Puck IA; redução de revisores (depende do baseline do INC-03); API paga.
 - **Superfícies de risco:** hooks (T3), gates do fluxo (T4), template de CI (T7) e conteúdo externo do acervo que chega ao agente (T1, T8). Gate: rodada do Neo no PR de cada uma.
 - **Recuperação:** reverter o PR da task; hooks e gates só valem depois de o dono reinstalar.

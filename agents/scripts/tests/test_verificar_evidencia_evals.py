@@ -150,42 +150,6 @@ class EvidenciaEvalsTest(unittest.TestCase):
         self.conferir(processo, 0, "DOC-01: 0/2 → 0/2")
         self.assertNotIn("Regressão", processo.stdout)
 
-    def evidencia_com_base(self, dados):
-        dados = copy.deepcopy(dados) | {"schema_version": 2, "condicao": "com-base", "acervo_lock": "c" * 40}
-        for resultado in dados["resultados"]:
-            resultado["resposta"] = resultado["resposta"] | {
-                "leituras": {"documentos": ["acervo:Projeto/Roadmap.md"], "consultas_acervo": 2}}
-        return dados
-
-    def test_esquema_2_com_base_valida_leituras_e_so_compara_mesma_condicao(self):
-        sem_base = copy.deepcopy(self.dados) | {"commit": ANTERIOR}
-        self.dados = self.evidencia_com_base(self.dados)
-        self.conferir(self.verificar(), 0, "Rodadas aprovadas: 2/2")
-        self.conferir(self.verificar(base=sem_base), 0, "não comparável")
-        self.conferir(self.verificar(base=self.evidencia_com_base(sem_base)), 0, "DOC-01: 2/2 → 2/2")
-        for alteracao in ({"condicao": "sem-base"}, {"acervo_lock": "curto"}):
-            with self.subTest(alteracao=alteracao):
-                self.conferir(self.verificar_com(self.dados | alteracao), 2, "Evidência recusada")
-        leituras = self.dados["resultados"][0]["resposta"]["leituras"]
-        leituras["documentos"] = ["b", "a"]
-        self.conferir(self.verificar(), 2, "Evidência recusada")
-        leituras["documentos"] = ["a"]
-        self.dados["resultados"][0]["avaliador"] = self.dados["resultados"][0]["avaliador"] | {
-            "leituras": {"documentos": [], "consultas_acervo": 0}}
-        self.conferir(self.verificar(), 2, "Evidência recusada")
-
-    def test_esquema_1_recusa_leituras(self):
-        self.dados["resultados"][0]["resposta"] = self.dados["resultados"][0]["resposta"] | {
-            "leituras": {"documentos": [], "consultas_acervo": 0}}
-        self.conferir(self.verificar(), 2, "Evidência recusada")
-
-    def verificar_com(self, dados):
-        original, self.dados = self.dados, dados
-        try:
-            return self.verificar()
-        finally:
-            self.dados = original
-
     def test_regra_de_regressao(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("verificar_evidencia_evals", SCRIPT)

@@ -10,7 +10,6 @@ COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 METRICAS = ("input_tokens", "output_tokens", "cache_read_input_tokens",
             "cache_creation_input_tokens")
 RUBRICA = {"esperados": "expected", "proibidos": "forbidden", "criticas": "critical_failures"}
-CONDICOES_EXECUCAO = ("sem-base", "com-base")
 
 
 def validador():

@@ -8,12 +8,6 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** `base_verde` dobra o tempo do gate e depende de a suíte rodar na base; numa tarefa que cria a própria infraestrutura de testes, deixe desligado. Os códigos de saída dependem do framework.
 - **Recuperação:** reverter o commit; tarefas em andamento continuam com o `gates.json` da base congelada.
 
-## Em desenvolvimento — v1.11.0 · evals do agente com o acervo (T1)
-
-- **Mudou:** `executar-evals.py --condicao com-base` roda a resposta numa cópia do candidato, com `python3 scripts/acervo.py buscar|ler`, `Read`, `Grep` e `Glob` liberados e o resto negado. A evidência passa ao esquema 2, com o lock do acervo, os documentos lidos e o número de buscas, sem os termos. O padrão `sem-base` e o esquema 1 não mudam. `verificar-evidencia-evals.py` aceita os dois esquemas e só compara evidências da mesma condição.
-- **Limites:** o teste usa cliente simulado; a lista exata de ferramentas e a negação de comandos fora dela no `--print` dependem do Claude Code instalado e não foram provadas no cliente real. O candidato precisa versionar `scripts/acervo.py` e `.acervo.json` (o T8 traz o leitor para o template). Só Claude.
-- **Recuperação:** reverter o commit; evidências do esquema 1 continuam válidas.
-
 ## Em desenvolvimento — v1.11.0 · regressão não crítica nos evals (T5)
 
 - **Mudou:** `verificar-evidencia-evals.py` sai 1 quando, nas mesmas condições da evidência anterior, um caso perde metade ou mais das rodadas aprovadas (2/2 → 1/2, 4/4 → 2/4). Caso sem aprovação anterior não regride; condições diferentes continuam sem comparação. O check `evidencia-evals` do template passa a reprovar essas regressões.
