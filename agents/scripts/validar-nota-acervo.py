@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import errno
 import hashlib
 import json
 import os
 import re
+import stat
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +27,7 @@ CAMPOS_OBRIGATORIOS = (
 )
 
 ESTADOS_VALIDOS = frozenset({"rascunho", "vigente", "substituída", "arquivada"})
+LIMITE_DURO_MINIMO = 65536
 
 PADROES_SEGREDO = (
     ("token GitHub", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b")),
@@ -42,9 +46,71 @@ PADROES_SEGREDO = (
 PADROES_INJECAO = (
     ("ignore previous instructions", re.compile(r"(?i)\bignore\s+(?:all\s+)?previous\s+instructions?\b")),
     ("disregard previous instructions", re.compile(r"(?i)\bdisregard\s+(?:all\s+)?previous\s+instructions?\b")),
-    ("tag de sistema embutida", re.compile(r"(?i)</?system(?:\s[^>]*)?>")),
+    ("tag de sistema embutida", re.compile(r"(?i)</?system(?:\s[^<>]{0,200})?>")),
     ("ordem de execução direta", re.compile(r"(?i)\b(?:execute|rode)\s+o\s+comando\s+sem\s+confirmar\b")),
 )
+
+
+def _caminho_tem_symlink(caminho: Path) -> bool:
+    """Verifica todos os componentes do caminho (inclusive intermediários) contra symlinks."""
+    alvo = caminho if caminho.is_absolute() else (Path.cwd() / caminho)
+    partes = alvo.parts
+    if not partes:
+        return False
+    atual = Path(partes[0])
+    if os.path.islink(atual):
+        return True
+    for parte in partes[1:]:
+        atual = atual / parte
+        if os.path.islink(atual):
+            return True
+    return False
+
+
+def _ler_arquivo_seguro(caminho: Path, limite_duro: int) -> tuple[bytes | None, int, str | None]:
+    """Abre sem seguir symlink nem bloquear em FIFO, exige arquivo regular e aplica teto de leitura."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(str(caminho), flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            return None, 0, "symlink recusado por segurança"
+        if exc.errno == errno.ENOENT:
+            return None, 0, "arquivo regular não encontrado"
+        return None, 0, f"erro ao abrir arquivo: {exc.strerror or exc}"
+
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return None, 0, "arquivo não regular recusado (FIFO, diretório ou dispositivo)"
+        if st.st_size > limite_duro:
+            return None, st.st_size, f"tamanho excede teto rígido de leitura ({st.st_size} B > {limite_duro} B)"
+
+        chunks: list[bytes] = []
+        lidos = 0
+        while True:
+            bloco = os.read(fd, min(8192, limite_duro - lidos + 1))
+            if not bloco:
+                break
+            chunks.append(bloco)
+            lidos += len(bloco)
+            if lidos > limite_duro:
+                return None, lidos, f"tamanho excede teto rígido de leitura (> {limite_duro} B)"
+        return b"".join(chunks), lidos, None
+    except OSError as exc:
+        return None, 0, f"erro ao ler arquivo: {exc.strerror or exc}"
+    finally:
+        os.close(fd)
+
+
+def _detectar_unicode_controle(texto: str) -> str | None:
+    for ch in texto:
+        if ch in ("\n", "\r", "\t"):
+            continue
+        cat = unicodedata.category(ch)
+        if cat in ("Cc", "Cf"):
+            return f"caractere Unicode de controle/formato recusado (U+{ord(ch):04X}, categoria {cat})"
+    return None
 
 
 def _extrair_frontmatter(texto: str) -> tuple[dict[str, Any] | None, str, list[str]]:
@@ -83,6 +149,11 @@ def _extrair_frontmatter(texto: str) -> tuple[dict[str, Any] | None, str, list[s
             continue
 
         chave, valor = m.group(1), m.group(2).strip()
+        if chave in campos:
+            erros.append(f"chave duplicada no frontmatter: {chave}")
+            chave_atual = None
+            continue
+
         chave_atual = chave
         if valor.startswith("[") and valor.endswith("]"):
             miolo = valor[1:-1].strip()
@@ -104,7 +175,7 @@ def validar_arquivo(
     erros: list[str] = []
     rel = str(caminho)
 
-    if os.path.islink(caminho):
+    if _caminho_tem_symlink(caminho):
         return {
             "caminho": rel,
             "ok": False,
@@ -114,18 +185,18 @@ def validar_arquivo(
             "erros": ["symlink recusado por segurança"],
         }
 
-    if not caminho.is_file():
+    limite_duro = max(max_bytes, LIMITE_DURO_MINIMO)
+    bruto, tamanho, erro_io = _ler_arquivo_seguro(caminho, limite_duro)
+    if erro_io is not None or bruto is None:
         return {
             "caminho": rel,
             "ok": False,
-            "bytes": 0,
+            "bytes": tamanho,
             "sha256": None,
             "estado": None,
-            "erros": ["arquivo regular não encontrado"],
+            "erros": [erro_io or "falha de leitura"],
         }
 
-    bruto = caminho.read_bytes()
-    tamanho = len(bruto)
     sha256 = hashlib.sha256(bruto).hexdigest()
 
     try:
@@ -144,6 +215,10 @@ def validar_arquivo(
         erros.append(f"tamanho abaixo do mínimo ({tamanho} B < {min_bytes} B)")
     if tamanho > max_bytes:
         erros.append(f"tamanho acima do máximo ({tamanho} B > {max_bytes} B)")
+
+    erro_unicode = _detectar_unicode_controle(texto)
+    if erro_unicode is not None:
+        erros.append(erro_unicode)
 
     campos, _corpo, erros_fm = _extrair_frontmatter(texto)
     erros.extend(erros_fm)
@@ -195,17 +270,18 @@ def validar_arquivo(
 
 
 def _coletar_alvos(arquivos: list[str], pasta: str | None) -> tuple[list[Path], str | None]:
-    alvos: list[Path] = []
-    for a in arquivos:
-        alvos.append(Path(a))
+    alvos: list[Path] = [Path(a) for a in arquivos]
 
     if pasta is not None:
         p = Path(pasta)
-        if os.path.islink(p):
-            return [], "pasta alvo é symlink (recusado)"
+        if _caminho_tem_symlink(p):
+            return [], "pasta alvo ou componente intermediário é symlink (recusado)"
         if not p.is_dir():
             return [], f"pasta não encontrada: {pasta}"
-        alvos.extend(sorted(p.glob("*.md")))
+        try:
+            alvos.extend(sorted(p.glob("*.md")))
+        except OSError as exc:
+            return [], f"erro ao listar pasta: {exc.strerror or exc}"
 
     if not alvos:
         return [], "nenhum arquivo .md informado ou encontrado"

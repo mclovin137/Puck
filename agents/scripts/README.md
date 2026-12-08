@@ -353,6 +353,6 @@ python3 -B agents/scripts/validar-nota-acervo.py <arquivo.md> [--json]
 python3 -B agents/scripts/validar-nota-acervo.py --pasta <dir> [--min-bytes 2048] [--max-bytes 6144] [--json]
 ```
 
-- **Contrato verificado:** recusa symlinks (arquivo ou pasta); exige UTF-8 válido e tamanho dentro da faixa (padrão 2–6 KiB); valida frontmatter YAML com campos obrigatórios (`dono`, `dominio`, `papeis` como lista não vazia, `estado` em `rascunho|vigente|substituída|arquivada`, `camada`, `fonte`, `revisado_em` em `AAAA-MM-DD`); reprova padrões óbvios de segredo e de injeção de instrução.
+- **Contrato verificado:** recusa symlinks (arquivo, pasta ou componente intermediário) e abre o arquivo com `O_NOFOLLOW`/`O_NONBLOCK` exigindo arquivo regular e teto rígido de leitura; exige UTF-8 válido, ausência de caracteres Unicode de controle/formato (`Cc`/`Cf`, exceto `\n`, `\r`, `\t`) e tamanho dentro da faixa (padrão 2–6 KiB); valida frontmatter YAML sem chaves duplicadas com campos obrigatórios (`dono`, `dominio`, `papeis` como lista não vazia, `estado` em `rascunho|vigente|substituída|arquivada`, `camada`, `fonte`, `revisado_em` em `AAAA-MM-DD`); reprova padrões óbvios de segredo e de injeção de instrução.
 - **Saídas:** `0` todas as notas aprovadas; `1` uma ou mais violações de contrato; `2` argumentos ou caminhos inválidos.
 - **Limites:** conferência estática local, sem chamada de rede ou LLM; não substitui revisão editorial, conferência jurídica de licença nem promoção do lock do acervo.

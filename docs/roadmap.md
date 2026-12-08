@@ -220,7 +220,7 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 
 ## Base de conhecimento — alimentar o acervo (T-155) · status: em andamento na v1.12.0 (refinada e lote 1 validado em 08/12/2026)
 
-Refinada e iniciada com autorização do dono em 08/12/2026 ([análise, fontes e evidências](analises/v1-12-0-base-conhecimento.md)). **Padronização editorial (08/12/2026):** a base é referenciada operacionalmente como **Base do Puck** (vault `SecondBrain/Bases/Puck`), preservando "Puck IA" apenas como proveniência histórica.
+Refinada e iniciada com autorização do dono em 08/12/2026 ([análise, fontes e evidências](analises/v1-12-0-base-conhecimento.md)); cada lote passa por refinamento antes de começar. **Padronização editorial (08/12/2026):** a base é referenciada operacionalmente como **Base do Puck** (vault `SecondBrain/Bases/Puck`), preservando "Puck IA" apenas como proveniência histórica.
 
 - **Entregue no lote 1 (`V112-BASE`):** (1) reconciliação das lacunas (11 casos distintos / 15 registros); (2) diagnóstico visual de `docs/referencias/livros.pdf` (JPEG 600 DPI sem camada de texto, 13 obras catalogadas pela pág. 1) e identificação dos 22 ADRs de `Cris042/Prospero` @ `398130d`; (3) validador determinístico `agents/scripts/validar-nota-acervo.py` com testes TDD; (4) **12 cartões atômicos** em `SecondBrain/Bases/Puck/Engenharia/Cartoes/` (`estado: rascunho`, 2,4–3,0 KB, 12/12 aprovados pelo validador, sem expor dados privados de `PuckBenchmark`).
 - **Pendente na v1.12.0:** revisão editorial e promoção do novo commit/lock do vault pelo dono; rodada comparativa de evals (`sem-base` vs `com-base`) após a integração de T1+T8 da v1.11.0 na `dev`.

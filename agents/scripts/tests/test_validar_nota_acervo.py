@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -50,6 +51,7 @@ class TestValidarNotaAcervo(unittest.TestCase):
             capture_output=True,
             text=True,
             check=False,
+            timeout=10,
         )
 
     def test_nota_valida_passa_e_retorna_json(self):
@@ -92,19 +94,23 @@ class TestValidarNotaAcervo(unittest.TestCase):
             self.assertIn("revisado_em", erros)
             self.assertIn("papeis", erros)
 
-    def test_tamanho_fora_da_faixa_reprova(self):
+    def test_tamanho_fora_da_faixa_e_teto_rigido_reprovam(self):
         with tempfile.TemporaryDirectory() as tmp:
             curta = Path(tmp) / "curta.md"
-            curta.write_text(_nota_valida(tamanho_alvo=400), encoding="utf-8")
-            # Garante tamanho < 2048 cortando o corpo gerado
-            curta.write_text(curta.read_text(encoding="utf-8")[:450], encoding="utf-8")
+            curta.write_text(_nota_valida(tamanho_alvo=400)[:450], encoding="utf-8")
             longa = Path(tmp) / "longa.md"
             longa.write_text(_nota_valida(tamanho_alvo=7000), encoding="utf-8")
+            gigante = Path(tmp) / "gigante.md"
+            gigante.write_bytes(b"a" * 100_000)
 
-            p1 = self._rodar(str(curta), "--json")
-            p2 = self._rodar(str(longa), "--json")
-            self.assertEqual(p1.returncode, 1)
-            self.assertEqual(p2.returncode, 1)
+            self.assertEqual(self._rodar(str(curta), "--json").returncode, 1)
+            self.assertEqual(self._rodar(str(longa), "--json").returncode, 1)
+
+            pg = self._rodar(str(gigante), "--json")
+            self.assertEqual(pg.returncode, 1)
+            item = json.loads(pg.stdout)["arquivos"][0]
+            self.assertIsNone(item["sha256"])
+            self.assertTrue(any("teto" in e.lower() for e in item["erros"]))
 
     def test_segredo_e_injecao_reprovam(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -129,19 +135,70 @@ class TestValidarNotaAcervo(unittest.TestCase):
                 any("inje" in e.lower() for e in json.loads(p2.stdout)["arquivos"][0]["erros"])
             )
 
-    def test_symlink_e_recusado(self):
+    def test_redos_tag_system_nao_trava(self):
         with tempfile.TemporaryDirectory() as tmp:
-            alvo = Path(tmp) / "real.md"
-            alvo.write_text(_nota_valida(), encoding="utf-8")
-            link = Path(tmp) / "link.md"
-            os.symlink(alvo, link)
-            proc = self._rodar(str(link), "--json")
+            nota = Path(tmp) / "redos.md"
+            nota.write_text(_nota_valida(corpo_extra=("<system " * 5000) + "\n"), encoding="utf-8")
+            t0 = time.monotonic()
+            proc = self._rodar(str(nota), "--json")
+            duracao = time.monotonic() - t0
+            self.assertLess(duracao, 2.0)
             self.assertEqual(proc.returncode, 1)
-            self.assertTrue(
-                any("symlink" in e.lower() for e in json.loads(proc.stdout)["arquivos"][0]["erros"])
-            )
 
-    def test_modo_pasta_valida_lote(self):
+    def test_symlinks_direto_intermediario_e_em_pasta_recusados(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            real_dir = base / "real"
+            real_dir.mkdir()
+            alvo = real_dir / "nota.md"
+            alvo.write_text(_nota_valida(), encoding="utf-8")
+
+            link_arquivo = base / "link.md"
+            os.symlink(alvo, link_arquivo)
+            p1 = self._rodar(str(link_arquivo), "--json")
+            self.assertEqual(p1.returncode, 1)
+            self.assertTrue(any("symlink" in e.lower() for e in json.loads(p1.stdout)["arquivos"][0]["erros"]))
+
+            link_dir = base / "dir_link"
+            os.symlink(real_dir, link_dir)
+            p2 = self._rodar(str(link_dir / "nota.md"), "--json")
+            self.assertEqual(p2.returncode, 1)
+            self.assertTrue(any("symlink" in e.lower() for e in json.loads(p2.stdout)["arquivos"][0]["erros"]))
+
+            p3 = self._rodar("--pasta", str(link_dir), "--json")
+            self.assertEqual(p3.returncode, 2)
+
+            pasta_mista = base / "mista"
+            pasta_mista.mkdir()
+            os.symlink(alvo, pasta_mista / "externa.md")
+            p4 = self._rodar("--pasta", str(pasta_mista), "--json")
+            self.assertEqual(p4.returncode, 1)
+
+    def test_fifo_recusado_sem_travar(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("mkfifo indisponível nesta plataforma")
+        with tempfile.TemporaryDirectory() as tmp:
+            fifo = Path(tmp) / "canal.md"
+            os.mkfifo(fifo)
+            proc = self._rodar(str(fifo), "--json")
+            self.assertEqual(proc.returncode, 1)
+            self.assertTrue(any("não regular" in e.lower() for e in json.loads(proc.stdout)["arquivos"][0]["erros"]))
+
+    def test_unicode_invisivel_e_chave_duplicada_reprovam(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            uni = Path(tmp) / "bidi.md"
+            uni.write_text(_nota_valida(corpo_extra="texto com \u202e bidi\n"), encoding="utf-8")
+            p1 = self._rodar(str(uni), "--json")
+            self.assertEqual(p1.returncode, 1)
+            self.assertTrue(any("unicode" in e.lower() for e in json.loads(p1.stdout)["arquivos"][0]["erros"]))
+
+            dup = Path(tmp) / "dup.md"
+            dup.write_text(_nota_valida().replace("estado: rascunho\n", "estado: rascunho\nestado: vigente\n"), encoding="utf-8")
+            p2 = self._rodar(str(dup), "--json")
+            self.assertEqual(p2.returncode, 1)
+            self.assertTrue(any("duplicada" in e.lower() for e in json.loads(p2.stdout)["arquivos"][0]["erros"]))
+
+    def test_modo_pasta_e_codigo_saida_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             (p / "a.md").write_text(_nota_valida(), encoding="utf-8")
@@ -156,6 +213,9 @@ class TestValidarNotaAcervo(unittest.TestCase):
             fail_proc = self._rodar("--pasta", str(p), "--json")
             self.assertEqual(fail_proc.returncode, 1)
             self.assertFalse(json.loads(fail_proc.stdout)["ok"])
+
+            self.assertEqual(self._rodar("--pasta", str(p / "inexistente"), "--json").returncode, 2)
+            self.assertEqual(self._rodar("--min-bytes", "5000", "--max-bytes", "1000", str(p / "a.md")).returncode, 2)
 
 
 if __name__ == "__main__":
