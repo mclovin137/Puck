@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.11.0 · regressão não crítica nos evals (T5)
+
+- **Mudou:** `verificar-evidencia-evals.py` sai 1 quando, nas mesmas condições da evidência anterior, um caso perde metade ou mais das rodadas aprovadas (2/2 → 1/2, 4/4 → 2/4). Caso sem aprovação anterior não regride; condições diferentes continuam sem comparação. O check `evidencia-evals` do template passa a reprovar essas regressões.
+- **Limites:** compara contagens, sem teste estatístico; com 2 rodadas, uma reprovação nova já reprova. O dono decide seguir com a promoção.
+- **Recuperação:** reverter o commit; projetos que copiaram o verificador mantêm a versão copiada.
+
 ## Em desenvolvimento — v1.11.0 · registro da versão e coerência da documentação (T6)
 
 - **Mudou:** o roadmap registra a v1.11.0 com as 12 melhorias da análise de 07/12/2026 e renumera a Base de conhecimento para v1.12.0 e o MCP do Figma para v1.13.0. A tabela de hooks do README passa a seguir o registro dos clientes (`guarda-orcamento-sessao`, `guarda-gate`, `guarda-escrita-papel`, `guarda-ficha-delegacao` e o Stop do `documentar-projeto`), conferida por teste. O Severino usa o teto de 100 mil tokens da guarda; a governança descreve a sincronização como o script faz (só `fetch`, integração e reinstalação manuais); o plano do Puck IA fica como histórico; duas âncoras quebradas voltam a resolver.
