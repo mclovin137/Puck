@@ -10,7 +10,6 @@ import hashlib
 import os
 from pathlib import Path
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -95,24 +94,16 @@ def comando(ctx, argv, prazo, espera="zero"):
 
 def suite_na_base(ctx, testes):
     """Roda a suíte numa worktree temporária da base congelada; devolve (código, sha256 da saída)."""
-    pasta = Path(tempfile.mkdtemp(prefix="puck-base-"))
-    destino = pasta / "base"
-    caminho, log = abrir_log(ctx["pasta"], ctx["estado"]["task_id"], f"{ctx['gate']}-base")
-    try:
-        fluxo.git(ctx["raiz"], "worktree", "add", "--detach", "--force", str(destino), ctx["estado"]["base_sha"])
+    with tempfile.TemporaryDirectory(prefix="puck-base-") as pasta:
+        destino = Path(pasta) / "base"
+        caminho, log = abrir_log(ctx["pasta"], ctx["estado"]["task_id"], f"{ctx['gate']}-base")
         with log:
-            codigo = rodar(destino, testes["argv"], testes["timeout_s"], log)
-            soma, final = resumir_log(log)
-    finally:
-        try:
-            fluxo.git(ctx["raiz"], "worktree", "remove", "--force", str(destino))
-        except ErroFluxo:
-            pass
-        shutil.rmtree(pasta, ignore_errors=True)
-        try:
-            fluxo.git(ctx["raiz"], "worktree", "prune")
-        except ErroFluxo:
-            pass
+            fluxo.git(ctx["raiz"], "worktree", "add", "--detach", str(destino), ctx["estado"]["base_sha"])
+            try:
+                codigo = rodar(destino, testes["argv"], testes["timeout_s"], log)
+                soma, final = resumir_log(log)
+            finally:
+                fluxo.git(ctx["raiz"], "worktree", "remove", "--force", str(destino))
     if final:
         print(final)
     exigir(codigo is None or (codigo >= 0 and codigo not in SEM_COMANDO),
@@ -542,7 +533,8 @@ def registrar(args):
         if gate == "testes-falham-antes" and extra is None:
             ok = gate_vermelho(ctx, config["testes"])
         else:
-            ok = comando(ctx, alvo["argv"], alvo["timeout_s"], "zero")
+            espera = "nao-zero" if gate == "testes-falham-antes" else "zero"
+            ok = comando(ctx, alvo["argv"], alvo["timeout_s"], espera)
     fluxo.exigir_arvore_limpa(raiz, "depois do gate")
     exigir(fluxo.cabeca(raiz) == (head, arvore), "HEAD mudou durante o gate; nada registrado")
     registro.update(ok=ok is True, pendente=ok is None, fim=fluxo.agora())

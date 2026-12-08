@@ -133,7 +133,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 | `documentar-projeto.py` | Stop | Hook documental opcional por projeto: pede a skill `documentar-projeto` à sessão principal |
 | `sincronizar-config.sh` | SessionEnd | Só coleta métricas locais de tokens |
 
-Os hooks deixam passar em timeout, Python ausente ou erro de sintaxe; só erro dentro do Python nega. Por isso cada garantia tem um check equivalente na CI. No Codex, a fronteira por papel e a ficha de delegação não têm hook. O `alerta-sessao-longa.py` foi substituído pelo `guarda-orcamento-sessao.py` na v1.10.0 e não é registrado; a tabela é conferida contra o registro dos clientes por `test_readme_hooks.py`.
+Os hooks dependem do cliente e do ambiente local. A CI rápida verifica testes, sintaxe e segredos no PR. Consulte o guia abaixo para os limites de cada guarda e as diferenças entre Claude e Codex. O `alerta-sessao-longa.py` foi substituído pelo `guarda-orcamento-sessao.py` na v1.10.0. O `test_readme_hooks.py` confere a lista de scripts da tabela com os registros dos clientes.
 
 Detalhes e servidor de memória: [hooks e memória](docs/guias/hooks-e-memoria.md).
 

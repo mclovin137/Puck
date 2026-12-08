@@ -214,10 +214,11 @@ def config_gates(raiz, base_sha, bootstrap, conhecidos):
     # v1.11.0 (T4): vermelho só por asserção (códigos declarados) e suíte verde na base, ambos opcionais.
     if "codigos_falha" in testes:
         codigos = testes["codigos_falha"]
-        exigir(isinstance(codigos, list) and codigos and len(codigos) == len(set(codigos))
-               and all(type(c) is int and 1 <= c <= 255 and c not in (126, 127) for c in codigos),
+        exigir(isinstance(codigos, list) and codigos
+               and all(type(c) is int and 1 <= c <= 255 and c not in (126, 127) for c in codigos)
+               and len(codigos) == len(set(codigos)),
                "gates.json: codigos_falha deve listar códigos de 1 a 255, sem 126 e 127")
-    exigir(testes.get("base_verde", False) in (True, False) and type(testes.get("base_verde", False)) is bool,
+    exigir(type(testes.get("base_verde", False)) is bool,
            "gates.json: base_verde deve ser booleano")
     revisores = dados["revisores_criticos"]
     exigir(isinstance(revisores, list) and revisores
