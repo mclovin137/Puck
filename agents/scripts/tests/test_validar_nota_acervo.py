@@ -215,7 +215,59 @@ class TestValidarNotaAcervo(unittest.TestCase):
             self.assertFalse(json.loads(fail_proc.stdout)["ok"])
 
             self.assertEqual(self._rodar("--pasta", str(p / "inexistente"), "--json").returncode, 2)
-            self.assertEqual(self._rodar("--min-bytes", "5000", "--max-bytes", "1000", str(p / "a.md")).returncode, 2)
+            p_lim = self._rodar("--min-bytes", "5000", "--max-bytes", "1000", "--json", str(p / "a.md"))
+            self.assertEqual(p_lim.returncode, 2)
+            self.assertFalse(json.loads(p_lim.stdout)["ok"])
+            self.assertEqual(self._rodar(str(p / "nao-existe.md"), "--json").returncode, 2)
+            self.assertEqual(self._rodar(str(p), "--json").returncode, 2)
+
+    def test_contrato_completo_estados_datas_yaml_e_saida_texto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            # Estados substituída e arquivada + lista YAML multilinha sem indentação
+            multilinha = (
+                "---\n"
+                "dono: tyrion\n"
+                "dominio: arquitetura\n"
+                "papeis:\n"
+                "- yoda\n"
+                "- neo\n"
+                "estado: substituída\n"
+                "camada: Engenharia/Cartoes\n"
+                "fonte: Fonte verificada (CC-BY-SA-4.0)\n"
+                "revisado_em: 2026-12-08\n"
+                "---\n\n"
+                + ("Conteúdo técnico validado para teste contratual. " * 55)
+            )
+            f_sub = p / "sub.md"
+            f_sub.write_text(multilinha, encoding="utf-8")
+            p_txt = self._rodar(str(f_sub))
+            self.assertEqual(p_txt.returncode, 0, p_txt.stderr + p_txt.stdout)
+            self.assertIn("[OK]", p_txt.stdout)
+
+            f_arq = p / "arq.md"
+            f_arq.write_text(_nota_valida(estado="arquivada"), encoding="utf-8")
+            self.assertEqual(self._rodar(str(f_arq), "--min-bytes", "2048", "--max-bytes", "6144").returncode, 0)
+
+            # Data calendário inválida e campo obrigatório omitido
+            f_data = p / "data.md"
+            f_data.write_text(_nota_valida(revisado_em="2026-02-30").replace("dono: neo\n", ""), encoding="utf-8")
+            p_data = self._rodar(str(f_data), "--json")
+            self.assertEqual(p_data.returncode, 1)
+            erros_data = " ".join(json.loads(p_data.stdout)["arquivos"][0]["erros"]).lower()
+            self.assertIn("data válida", erros_data)
+            self.assertIn("dono", erros_data)
+
+            # Frontmatter sem fechamento e arquivo não UTF-8
+            f_aberto = p / "aberto.md"
+            f_aberto.write_text("---\ndono: neo\n" + ("x" * 2200), encoding="utf-8")
+            self.assertEqual(self._rodar(str(f_aberto), "--json").returncode, 1)
+
+            f_bin = p / "bin.md"
+            f_bin.write_bytes(b"\xff\xfe" + (b"a" * 2200))
+            p_bin = self._rodar(str(f_bin), "--json")
+            self.assertEqual(p_bin.returncode, 1)
+            self.assertTrue(any("utf-8" in e.lower() for e in json.loads(p_bin.stdout)["arquivos"][0]["erros"]))
 
 
 if __name__ == "__main__":

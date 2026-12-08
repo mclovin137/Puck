@@ -45,7 +45,7 @@ Todas as 12 notas foram gravadas em `SecondBrain/Bases/Puck/Engenharia/Cartoes/`
 | `SEC02-autorizacao-posse-recurso.md` | 2689 | `cbe6276dddca` | `SEC-01` (`SEC02`) |
 | `SEC04-sql-parametrizado-allowlist.md` | 2631 | `a882d80712c4` | `SEC-03` (`SEC04`) |
 | `SEC12-SEC13-D02-ciclo-segredos-git.md` | 2673 | `8b08f4564357` | `SEC-06` (`SEC12`/`SEC13`/`D02`) |
-| `SEC25-SEC26-D03-lgpd-retencao-mascaramento.md` | 2737 | `414bfe903a7b` | `SEC-07` (`SEC25`/`SEC26`/`D03`) |
+| `SEC25-SEC26-D03-lgpd-retencao-mascaramento.md` | 2737 | `414bfe903a7b` | `SEC-07` (`SEC25`/`SEC26`/`D03`/`G01`) |
 | `PERF-D03-python-cpu-bound-gil-free-threaded.md` | 2765 | `f00bca805842` | `PERF-01` (`D03`) |
 | `PERF-D06-indices-explain-analyze.md` | 2565 | `b2720e56170e` | `PERF-04` (`D06`) |
 | `PERF-D15-retentativa-http-idempotencia.md` | 2458 | `9434b6005f6d` | `PERF-05` (`D15`) |

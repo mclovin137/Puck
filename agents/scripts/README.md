@@ -21,6 +21,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
 | `validar-evals.py` | Valida a estrutura de um dataset de evals local, sem executar os casos; contrato abaixo |
+| `validar-nota-acervo.py` | Valida notas atômicas da base de conhecimento conforme o contrato `curar-fonte`; contrato abaixo |
 | `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
 | `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |

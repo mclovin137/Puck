@@ -134,8 +134,8 @@ def _extrair_frontmatter(texto: str) -> tuple[dict[str, Any] | None, str, list[s
     for linha in bloco:
         if not linha.strip() or linha.lstrip().startswith("#"):
             continue
-        if re.match(r"^\s+-\s+", linha) and chave_atual is not None:
-            item = re.sub(r"^\s+-\s+", "", linha).strip().strip("'\"")
+        if re.match(r"^\s*-\s+", linha) and chave_atual is not None:
+            item = re.sub(r"^\s*-\s+", "", linha).strip().strip("'\"")
             if not isinstance(campos.get(chave_atual), list):
                 campos[chave_atual] = []
             if item:
@@ -270,7 +270,14 @@ def validar_arquivo(
 
 
 def _coletar_alvos(arquivos: list[str], pasta: str | None) -> tuple[list[Path], str | None]:
-    alvos: list[Path] = [Path(a) for a in arquivos]
+    alvos: list[Path] = []
+    for a in arquivos:
+        p_arg = Path(a)
+        if not os.path.lexists(p_arg):
+            return [], f"caminho não encontrado: {a}"
+        if not os.path.islink(p_arg) and p_arg.is_dir():
+            return [], f"diretório informado sem --pasta: {a}"
+        alvos.append(p_arg)
 
     if pasta is not None:
         p = Path(pasta)
@@ -300,7 +307,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.min_bytes < 0 or args.max_bytes < args.min_bytes:
-        print("erro: limites de bytes inválidos", file=sys.stderr)
+        erro_lim = "limites de bytes inválidos"
+        if args.json:
+            print(json.dumps({"ok": False, "erro": erro_lim, "arquivos": []}, ensure_ascii=False))
+        else:
+            print(f"erro: {erro_lim}", file=sys.stderr)
         return 2
 
     alvos, erro_coleta = _coletar_alvos(args.arquivos, args.pasta)
