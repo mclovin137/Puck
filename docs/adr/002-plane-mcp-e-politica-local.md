@@ -4,7 +4,7 @@ Status: aceita para a decisão D4 (dono, 28/11/2026). Detalhamento de implementa
 
 ## Contexto
 
-O [roadmap](../roadmap.md#v180--especificação-até-o-card--status-em-andamento-refinada-em-28112026) separa texto de card no repositório e estado no Plane. A D4 escolheu MCP oficial com script local, sem fachada. O [plano](../plano-fluxo-puck-ia.md#gerir-quadro--fronteira-pr4) descreve a fronteira; o [contrato da CLI](../../agents/scripts/README.md#política-do-quadro) define pacotes e decisões.
+O [roadmap](../roadmap.md) separa texto de card no repositório e estado no Plane. A D4 escolheu MCP oficial com script local, sem fachada. O [plano](../plano-fluxo-puck-ia.md#gerir-quadro--fronteira-pr4) descreve a fronteira; o [contrato da CLI](../../agents/scripts/README.md#política-do-quadro) define pacotes e decisões.
 
 ## Alternativas e decisão
 

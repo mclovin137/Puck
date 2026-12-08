@@ -121,13 +121,19 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 
 | Hook | Evento | O que faz |
 |---|---|---|
-| ai-memory | Sessão, prompt, ferramentas, compactação, subagentes | Captura observações sanitizadas e entrega o handoff pendente |
+| ai-memory | Sessão, prompt, ferramentas, compactação, parada e subagentes (estes só no Claude) | Captura observações sanitizadas e entrega o handoff pendente |
 | `marcar-memoria.sh` | SessionStart | Cria o `.ai-memory.toml` do repositório aberto |
 | `expor-composicao.py` | SessionStart | Em projeto com `.puck/`, mostra o hash da composição do perfil ou o motivo da recusa; nunca bloqueia |
-| `guarda-push-gitleaks.sh` | PreToolUse (Bash) | Bloqueia `git push` com segredo nos commits a enviar |
-| `guarda-acionamento-pentest.sh` | PreToolUse (Bash) | Impede agentes de autorizar o próprio pentest ou de mexer em `vars`/`secrets` (melhor esforço) |
+| `guarda-orcamento-sessao.py` | UserPromptSubmit e PreToolUse; também Stop no Codex | Avisa de 80 mil a 100 mil tokens de entrada e restringe as ferramentas acima de 100 mil; no Codex recusa pedidos novos acima do teto e pede o handoff na parada |
+| `guarda-gate.py` | PreToolUse (Claude: Bash, Monitor, PowerShell e escrita; Codex: Bash) | Em repositório ativado (`.puck/gates.json`), push, `gh pr create` e `gh pr merge` dependem dos gates do fluxo; protege `.puck/estado`, os traces e a configuração dos clientes |
+| `guarda-escrita-papel.py` | PreToolUse (Claude) | Fronteira de escrita, Bash e memória por papel; papel desconhecido fica somente leitura |
+| `guarda-ficha-delegacao.py` | PreToolUse em Agent e Task (Claude) | Em repositório ativado, delegar a um papel exige a ficha completa, com a tarefa ativa da branch |
+| `guarda-push-gitleaks.sh` | PreToolUse (Claude: Bash, Monitor e PowerShell; Codex: Bash) | Bloqueia `git push` com segredo nos commits a enviar |
+| `guarda-acionamento-pentest.sh` | PreToolUse (Claude: Bash, Monitor e PowerShell; Codex: Bash) | Impede agentes de autorizar o próprio pentest ou de mexer em `vars`/`secrets` (melhor esforço) |
+| `documentar-projeto.py` | Stop | Hook documental opcional por projeto: pede a skill `documentar-projeto` à sessão principal |
 | `sincronizar-config.sh` | SessionEnd | Só coleta métricas locais de tokens |
-| `alerta-sessao-longa.py` | UserPromptSubmit (Claude) | Alerta escalonado: lembrete a partir de 120k de contexto e recomendação de handoff e sessão nova a partir de 150k, uma vez por faixa; nunca bloqueia |
+
+Os hooks dependem do cliente e do ambiente local. A CI rápida verifica testes, sintaxe e segredos no PR. Consulte o guia abaixo para os limites de cada guarda e as diferenças entre Claude e Codex. O `alerta-sessao-longa.py` foi substituído pelo `guarda-orcamento-sessao.py` na v1.10.0. O `test_readme_hooks.py` confere a lista de scripts da tabela com os registros dos clientes.
 
 Detalhes e servidor de memória: [hooks e memória](docs/guias/hooks-e-memoria.md).
 

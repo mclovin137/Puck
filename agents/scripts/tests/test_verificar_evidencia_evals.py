@@ -116,9 +116,50 @@ class EvidenciaEvalsTest(unittest.TestCase):
         resultado = self.dados["resultados"][0]
         resultado["criterios"]["esperados"] = [False]
         resultado["status"] = "reprovado"
-        self.conferir(self.verificar(base=anterior), 0, "DOC-01: 2/2 → 1/2")
+        self.conferir(self.verificar(base=anterior), 1, "Regressão em DOC-01")
         anterior["modelo"] = "outro"
         self.conferir(self.verificar(base=anterior), 0, "não comparável")
+
+    def reprovar_rodada(self, dados, indice):
+        resultado = dados["resultados"][indice]
+        resultado["criterios"]["esperados"] = [False]
+        resultado["status"] = "reprovado"
+
+    def test_regressao_nao_critica_reprova_so_com_queda_de_metade(self):
+        self.caso["risk"] = "baixo"
+        self.escrever_dataset()
+        self.sincronizar_hash()
+        anterior = copy.deepcopy(self.dados) | {"commit": ANTERIOR}
+        self.conferir(self.verificar(base=anterior), 0, "DOC-01: 2/2 → 2/2")
+        self.reprovar_rodada(self.dados, 0)
+        self.conferir(self.verificar(base=anterior), 1, "DOC-01: 2/2 → 1/2")
+        self.reprovar_rodada(self.dados, 1)
+        self.conferir(self.verificar(base=anterior), 1, "Regressão em DOC-01")
+
+    def test_melhora_e_empate_sem_aprovacao_nao_reprovam(self):
+        self.caso["risk"] = "baixo"
+        self.escrever_dataset()
+        self.sincronizar_hash()
+        anterior = copy.deepcopy(self.dados) | {"commit": ANTERIOR}
+        self.reprovar_rodada(anterior, 0)
+        self.conferir(self.verificar(base=anterior), 0, "DOC-01: 1/2 → 2/2")
+        self.reprovar_rodada(anterior, 1)
+        self.reprovar_rodada(self.dados, 0)
+        self.reprovar_rodada(self.dados, 1)
+        processo = self.verificar(base=anterior)
+        self.conferir(processo, 0, "DOC-01: 0/2 → 0/2")
+        self.assertNotIn("Regressão", processo.stdout)
+
+    def test_regra_de_regressao(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("verificar_evidencia_evals", SCRIPT)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        casos = {(4, 2): True, (4, 3): False, (3, 1): True, (3, 2): False, (1, 0): True, (0, 0): False,
+                 (2, 3): False}
+        for (antes, agora), esperado in casos.items():
+            with self.subTest(antes=antes, agora=agora):
+                self.assertIs(modulo.regrediu(antes, agora), esperado)
 
     def test_template_opcional_e_fluxo_de_promocao(self):
         raiz = self.dataset.parent

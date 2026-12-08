@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Confere offline se a evidência de evals sustenta a promoção do candidato."""
+"""Confere offline se a evidência de evals sustenta a promoção do candidato.
+
+Saída: 0 aprovada; 1 falha crítica ou regressão (queda de metade ou mais das rodadas aprovadas de um caso
+frente à evidência anterior nas mesmas condições); 2 evidência inválida, incompleta ou divergente.
+"""
 import argparse
 from collections import Counter
 import hashlib
@@ -114,24 +118,36 @@ def conferir_grade(evidencia, casos):
     return aprovados, criticos
 
 
+def regrediu(antes, agora):
+    """Queda de metade ou mais das rodadas aprovadas antes; sem aprovação anterior não há regressão."""
+    return antes > 0 and 2 * (antes - agora) >= antes
+
+
 def comparar(validador, caminho, candidata, casos, aprovados):
+    """Imprime a variação por caso e devolve os casos que regrediram nas mesmas condições."""
     if caminho is None:
         print("Comparação indisponível: versão anterior sem evidência.")
-        return
+        return []
     try:
         _, anterior = ler_json(validador, caminho)
         conferir_cabecalho(anterior)
         if (anterior["commit"] == candidata["commit"]
                 or any(anterior[campo] != candidata[campo] for campo in CONDICOES)):
             print("Versão anterior não comparável: candidato repetido ou condições diferentes.")
-            return
+            return []
         aprovados_antes, _ = conferir_grade(anterior, casos)
     except ValueError:
         print("Comparação indisponível: evidência anterior inválida ou incompleta.")
-        return
+        return []
     rodadas = candidata["rodadas"]
+    regressoes = []
     for caso_id in sorted(casos):
         print(f"{caso_id}: {aprovados_antes[caso_id]}/{rodadas} → {aprovados[caso_id]}/{rodadas}")
+        if regrediu(aprovados_antes[caso_id], aprovados[caso_id]):
+            regressoes.append(caso_id)
+    for caso_id in regressoes:
+        print(f"Regressão em {caso_id}: queda de metade ou mais das rodadas aprovadas.")
+    return regressoes
 
 
 def main(argv=None):
@@ -167,8 +183,8 @@ def main(argv=None):
     print(f"Rodadas aprovadas: {sum(aprovados.values())}/{len(casos) * candidata['rodadas']}.")
     for caso_id, numero in sorted(criticos):
         print(f"Falha crítica em {caso_id}, rodada {numero}.")
-    comparar(validador, args.anterior, candidata, casos, aprovados)
-    return int(bool(criticos))
+    regressoes = comparar(validador, args.anterior, candidata, casos, aprovados)
+    return int(bool(criticos) or bool(regressoes))
 
 
 if __name__ == "__main__":
