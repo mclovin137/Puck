@@ -1,5 +1,7 @@
 import json
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -59,6 +61,22 @@ class ComandosTest(base.Repo):
         self.assertEqual((g["ok"], g["codigo_saida"]), (False, 1))
         self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
 
+    def test_base_verde_preserva_registro_de_outra_worktree(self):
+        marcador = "import os,sys; sys.exit(1 if os.path.exists('novo_teste') else 0)"
+        self.trocar_testes({**py(marcador), "base_verde": True, "codigos_falha": [1]})
+        self.ate_testes()
+        self.escrever("novo_teste")
+        self.commit("Teste novo")
+        with tempfile.TemporaryDirectory() as pasta:
+            outra = Path(pasta) / "outra"
+            self.git("worktree", "add", "--detach", str(outra), "HEAD")
+            self.git("config", "gc.worktreePruneExpire", "now")
+            shutil.rmtree(outra)
+            antes = self.git("worktree", "list", "--porcelain")
+            self.assertIn(str(outra), antes)
+            self.gate("testes-falham-antes")
+            self.assertEqual(self.git("worktree", "list", "--porcelain"), antes)
+
     def test_codigos_falha_separa_assercao_de_erro_de_coleta(self):
         self.trocar_testes({**py("import os,sys; sys.exit(int(open('codigo').read()))"), "codigos_falha": [1]})
         self.ate_testes()
@@ -78,6 +96,13 @@ class ComandosTest(base.Repo):
             with self.subTest(ruim=ruim):
                 self.trocar_testes({**py("import sys; sys.exit(1)"), **ruim})
                 self.iniciar(codigo=2)
+
+    def test_codigos_falha_recusa_elemento_que_nao_e_inteiro(self):
+        for valor in ({}, []):
+            with self.subTest(valor=valor):
+                self.trocar_testes({**py("pass"), "codigos_falha": [valor]})
+                proc = self.iniciar(codigo=2)
+                self.assertIn("codigos_falha deve listar códigos", proc.stderr)
 
     def test_nao_existe_opcao_de_resultado(self):
         self.ate_testes()
