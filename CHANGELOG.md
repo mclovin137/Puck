@@ -2,6 +2,13 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## v1.10.0 — 2026-12-07 · versão, orçamento e evals
+
+- `--com-estabilidade` instala as ferramentas para conferir partida, migração, saúde, E2E, restauração, rollback e carga HTTP em ambiente efêmero.
+- `--com-evals` instala o gate de evidência de regressão da promoção. O executor local liga cada resultado ao commit do candidato e ao dataset sanitizado. A skill `fechar-versao` orienta a conferência conjunta das provas.
+- A guarda de sessão avisa a partir de 80 mil tokens de entrada e restringe ferramentas acima de 100 mil nos clientes configurados. A decisão usa a última medida registrada na transcrição. O monitor de tokens pode atribuir fase pelo trace do fluxo quando o turno tem identificador de tarefa.
+- Para adotar os hooks, reinstale a configuração a partir da versão publicada. Os templates são opcionais. Para voltar, reinstale a configuração da `v1.9.0` e reverta as alterações aplicadas no consumidor.
+
 ## v1.9.0 — 2026-12-07 · projeto, CI e padrão visual
 
 - `criar-projeto` prepara projetos com esqueletos em Python, Node ou Java. O perfil declara skills locais e protege o núcleo. O instalador fixa a versão do Puck por projeto. O hash da composição muda com o novo hook e passa a refletir a pasta inteira de cada skill declarada.

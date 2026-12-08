@@ -59,6 +59,130 @@ Contrato do consumidor: `.github/merges-base.json` = `{"desde": {"main": "<sha>"
 
 Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a execução agendada parte da branch padrão (`dev`), então um push direto em `dev` que altere `scripts/ci/verificar-merges-pr.py`, `.github/merges-base.json` ou o próprio workflow (ou o apague) passa a rodar o código alterado ou elimina as execuções, sem alerta. Monitore fora do repositório: falha do workflow e ausência de execução (nenhuma rodada na última semana) contam como alerta; mudança nesses três arquivos só por PR revisado.
 
+## Gate de evals em promoções
+
+`aplicar-template-projeto.py --com-evals` instala `evals.yml` e o verificador offline. Configure `evidencia-evals` como check obrigatório em `main` ou `master` caso o repositório suporte proteção de branch. A execução usa permissões de leitura e não precisa de credencial de modelo.
+
+1. Versione o dataset sanitizado em `evals/dataset.json`. Atualize o candidato com a branch de destino e faça a execução local com `executar-evals.py`.
+2. Se a execução concluir sem falha crítica, faça um último commit que altere exclusivamente `evals/evidencia.json`, na branch do PR de promoção. Se o código ou o dataset mudar, gere nova evidência no novo candidato. O pai desse último commit é o candidato validado.
+3. Confira o check `evidencia-evals` no PR. Evidência ausente, incompleta, divergente ou com falha crítica reprova. O workflow lê a evidência anterior da branch de destino. Se as condições forem equivalentes, informa a variação de rodadas aprovadas por caso. Reprovação comum e falta de comparação são informativas.
+
+O check confere estrutura, vínculo e critérios declarados. A autenticidade da execução local e a sanitização continuam sob responsabilidade de quem produz e revisa a evidência. Mantenha a revisão das alterações no workflow e nos validadores. O check precisa estar verde no candidato efetivamente promovido.
+
+O [ensaio RF14](exemplos/rf14/README.md) liga o executor ao passo instalado em um Git temporário com dados sintéticos.
+
+## Ambiente efêmero de estabilidade (RF13)
+
+`aplicar-template-projeto.py --com-estabilidade` instala `scripts/ci/ambiente-efemero.py`. Chame a CLI num runner Linux com Docker Engine local em `/var/run/docker.sock`, com a imagem Linux do candidato já construída. Use a [skill de estabilidade](../../skills/validar-estabilidade/SKILL.md) para os ensaios de recuperação e carga.
+
+```bash
+python3 -IB scripts/ci/ambiente-efemero.py --imagem sha256:ID_LOCAL_COMPLETO --commit SHA_COMPLETO > estabilidade.json
+```
+
+A imagem deve ter a label `org.opencontainers.image.revision` com o SHA, `/bin/sleep` compatível com `infinity` e quatro executáveis em `/puck-estabilidade/`:
+
+| Arquivo | Comportamento |
+| --- | --- |
+| `migrar` | Cria o estado sintético e migra a partir de `/dados` vazio |
+| `servir` | Inicia em primeiro plano e disponibiliza a aplicação no loopback |
+| `saude` | Retorna 0 somente quando a aplicação estiver pronta |
+| `e2e` | Usa a interface real no loopback e confere o efeito observável em dados sintéticos |
+
+Um contêiner por execução, sem portas publicadas ou acesso externo à rede. A imagem roda com UID/GID 65532, sem capabilities, com raiz somente leitura, 1 CPU, 512 MiB e 128 processos. Use `/tmp` e `/dados` para escrita temporária. A imagem não pode declarar `VOLUME`. Para serviços separados, adote a alternativa da skill. Use somente imagens confiáveis, com dependências empacotadas e sem credenciais de produção. A label vincula a declaração de revisão e o ID identifica a imagem local. A origem da imagem depende do processo de build do consumidor.
+
+`--prazo` define de 1 a 300 segundos por etapa (padrão 60), incluindo um prazo único para aguardar saúde e um por comando de limpeza. Com argumentos válidos a CLI emite JSON com `versao_esquema`, `commit`, `imagem` e `etapas`, sem dados dos comandos internos. As etapas começam como `nao_executada` e podem registrar `ok`, `falhou`, `tempo_esgotado`, `interrompida` ou `erro_infraestrutura`. Saída **0** aprova todas as etapas e a limpeza. Saída **1** indica uma etapa da aplicação sem sucesso. Saída **2** indica entrada, infraestrutura, interrupção, timeout ou limpeza sem confirmação.
+
+Antes de aprovar a limpeza, o executor exige que o Docker confirme a ausência de contêineres com a label daquela execução. Após uma remoção bem-sucedida, consulta novamente a mesma label. Contêiner residual, erro ou timeout na consulta impedem a saída zero.
+
+Após SIGKILL, falha do daemon ou limpeza sem confirmação, inspecione somente os recursos com a label `org.puck.estabilidade.execucao` e o identificador da execução antes de remover o contêiner descartável correspondente. O executor não remove imagens ou recursos de outras execuções.
+
+### Medir a restauração (RPO e RTO)
+
+`--com-estabilidade` também instala `scripts/ci/medir-restauracao.py`. O adaptador do consumidor executa o backup e a restauração no ambiente descartável e coleta as observações. A CLI compara os valores restaurados e as metas do PRD com os dados coletados.
+
+```bash
+python3 -IB scripts/ci/medir-restauracao.py < observacoes.json > restauracao.json
+```
+
+Use um objeto JSON UTF-8 de até 16 KiB com os seguintes campos obrigatórios.
+
+| Campo | Valor |
+| --- | --- |
+| `versao_esquema` | Inteiro `1` |
+| `commit` e `imagem` | SHA completo do candidato e ID local completo da imagem testada, no mesmo formato do relatório RF13 |
+| `ultima_confirmada` | Objeto com `sequencia` e `instante_ms` da última escrita sintética confirmada antes da perda |
+| `ponto_recuperado` | Objeto com `sequencia`, `instante_ms` e o `sha256` esperado para o estado completo até a última escrita recuperada |
+| `perda_ms` e `pronto_ms` | Instantes da interrupção simulada e do fim da verificação de prontidão e leitura dos valores restaurados |
+| `sha256_restaurado` | SHA-256 observado, em hexadecimal minúsculo, da mesma projeção dos valores lidos após restaurar |
+| `metas` | Objeto com `rpo_ms` e `rto_ms` do PRD |
+
+Numere as escritas confirmadas consecutivamente a partir de 1, com um registro por escrita. Faça pelo menos uma escrita recuperável. Use o mesmo relógio monotônico e inteiros não negativos de até 64 bits com sinal para sequências, instantes e metas. Guarde o checksum esperado antes da perda, sobre uma representação determinística que inclua os identificadores e valores de todos os registros da fixture, ordenados por sequência. Calcule o checksum observado da leitura da aplicação restaurada com a mesma representação.
+
+O RPO observado é a diferença entre os instantes das duas escritas. O RTO é o tempo entre perda e prontidão verificada. A diferença entre as sequências informa quantos registros foram perdidos. O relatório vincula as medições ao commit e à imagem, sem incluir os checksums ou dados da fixture. A saída é **0** quando os valores conferem e as duas metas são atendidas, **1** quando há divergência ou alguma meta é excedida e **2** quando a entrada está ausente, incompleta ou inválida. Checksum divergente deixa as medições nulas.
+
+Anexe o relatório à evidência do RF13 junto da prova do adaptador e do rollback. A CLI confere a consistência das observações fornecidas pelo adaptador. A coleta de prontidão, os ensaios com a aplicação consumidora e a prova de rollback seguem o roteiro da [skill de estabilidade](../../skills/validar-estabilidade/SKILL.md).
+
+### Conferir o rollback (RF13)
+
+`--com-estabilidade` instala `scripts/ci/conferir-rollback.py`. O adaptador executa o rollback no ambiente descartável e coleta a identidade da aplicação, o resultado de saúde e as observações de leitura e escrita após a troca.
+
+```sh
+python3 -IB scripts/ci/conferir-rollback.py < observacoes-rollback.json > rollback.json
+```
+
+O objeto JSON UTF-8 (até 16 KiB, esquema 1, sem campos extras ou chaves duplicadas) contém:
+
+| Campo | Valor |
+| --- | --- |
+| `versao_esquema` | Inteiro `1` |
+| `candidato`, `anterior`, `observado` | Objetos com `commit` (40 hex minúsculos) e `imagem` (ID ou digest no formato `sha256:` seguido de 64 hex minúsculos) |
+| `estrategia_dados` | `manter`, `restaurar` ou `reverter_migracao` |
+| `saude` | Booleano coletado depois do rollback |
+| `leitura` | `esperado` para os dados que devem sobreviver ao procedimento e `observado` para os valores lidos após o rollback |
+| `escrita` | `chave_ausente_antes` (booleano), `esperado` para o valor novo e `relido` para o valor obtido em uma leitura separada após a confirmação da escrita |
+
+Fixe a versão anterior esperada antes da troca e colete a versão observada da aplicação que atendeu aos testes. Consulte uma chave sintética nova antes de escrevê-la. Calcule os checksums SHA-256 em 64 hex minúsculos sobre a mesma representação de cada valor esperado e coletado. Use `null` em `leitura.observado` ou `escrita.relido` se a leitura falhar ou o valor estiver ausente.
+
+A saída `0` exige que a identidade observada coincida com a anterior, que o commit e a imagem tenham mudado, que a saúde passe e que os valores batam na leitura e na releitura da chave nova. A saída `1` indica prova reprovada. Ambas emitem JSON com identidades, estratégia e verificações, sem conteúdo ou checksums da fixture. A saída `2` indica entrada inválida e escreve o diagnóstico em stderr. Anexe o relatório e a evidência do adaptador ao RF13, com a confirmação da limpeza.
+
+
+### Conferir o conjunto de evidências RF13
+
+Com `--com-estabilidade`, use `scripts/ci/conferir-evidencias.py` para conferir se os relatórios vieram do mesmo candidato e se cada prova passou. Informe o commit e o ID local da imagem fixados antes do ensaio, além das metas do PRD quando a aplicação tiver estado persistente.
+
+```sh
+python3 -IB scripts/ci/conferir-evidencias.py --commit "$commit" --imagem "$imagem" \
+  --rpo-ms 5000 --rto-ms 30000 < pacote-rf13.json
+```
+
+O pacote é um objeto JSON UTF-8 de até 16 KiB, sem chaves duplicadas. Inclua os relatórios v1 e os códigos de saída das ferramentas.
+
+| Chave | Relatório |
+| --- | --- |
+| `codigos` | Objeto com o código de saída capturado para cada relatório presente. Uma saída diferente de zero reprova a prova correspondente. |
+| `ambiente` | Saída de `ambiente-efemero.py`, com todas as etapas até a confirmação da limpeza |
+| `restauracao` | Saída de `medir-restauracao.py`, com valores conferidos e medições nas metas informadas |
+| `rollback` | Saída de `conferir-rollback.py`, com retorno à versão anterior e verificações após a troca |
+
+Para aplicação sem estado persistente, registre a justificativa e use `--sem-estado` no lugar das metas. Nesse modo, o pacote tem `ambiente` e `codigos.ambiente`. O resumo marca restauração e rollback como `nao_aplicavel`.
+
+O código de saída é **0** para conjunto aprovado, **1** para prova reprovada ou divergente e **2** para pacote ou parâmetros inválidos. As saídas 0 e 1 emitem um resumo JSON v1 com o candidato e o estado de cada verificação. Preserve os relatórios originais com seus hashes. A conferência offline cobre a consistência do pacote. A origem dos relatórios e o ensaio na aplicação consumidora são conferidos na promoção.
+
+## Carga HTTP local (RP08)
+
+`--com-estabilidade` também instala `scripts/ci/carga.py`. Inclua o script e o Python na imagem de teste, suba a aplicação com dados sintéticos e execute o ensaio no mesmo ambiente descartável, após a saúde passar e antes da limpeza. Use rede desabilitada, sem publicar portas. O ponto de entrada do RF13 encerra o contêiner ao final do E2E. Use o ciclo de subida e limpeza do consumidor para a execução de carga e capture o JSON no host.
+
+Exemplo de comando dentro do ambiente local. Troque taxa, rota e metas pelos valores do PRD.
+
+```bash
+python3 -IB scripts/ci/carga.py --porta 8080 --caminho /fixture \
+  --taxa 5 --p95-ms 40 --p99-ms 80 --erros-pct 1
+```
+
+O ensaio faz GET em `127.0.0.1` com caminho literal ASCII de até 256 caracteres. Aceita letras, dígitos, `/._~-`, com uma única barra inicial. A janela padrão é de 1800 segundos e pode ser encurtada com `--duracao` para verificar o cenário. A taxa é de 1 a 20 requisições por segundo, com uma em andamento por vez e prazo máximo de dois segundos por tentativa dentro da janela. Slots vencidos são contados como perdidos. Respostas fora de 2xx, falhas de rede e cabeçalhos incompletos ou acima de 16 KiB contam como falhas. Redirecionamentos não são seguidos.
+
+O JSON v1 registra cenário, metas, medições e resultado. Mede p95 e p99 por posto mais próximo até o cabeçalho completo das respostas 2xx. A taxa de erro soma falhas e perdas e divide pelo total previsto. Zero respostas 2xx reprova. O código de saída é **0** se as metas passarem, **1** se o resultado reprovar e **2** em entrada inválida ou interrupção. Preserve o JSON com a identificação do candidato e a confirmação da limpeza. Se o PRD exigir múltiplas rotas, concorrência, taxas maiores ou medir até o corpo da resposta, use o seu adaptador no ambiente descartável.
+
 ## Pentest (`pentest.yml`)
 
 Pipeline de segurança pesado, separado da CI de toda PR: roda **somente** por `workflow_dispatch` (perfil `baseline` ou `completo`) ou ao aplicar a label `pentest` numa PR. Etapas: `preflight` (escopo, scripts, imagem DAST por digest, alvos só locais salvo `autorizacao_externa`) → `gates-estaticos` (security-review do projeto e Gitleaks) → `pentest` (ambiente efêmero, seed, testes de segurança pela tela com Playwright, ZAP baseline e, no perfil completo, varredura ativa; gate de achados; artefatos com retenção de 7 dias; teardown sempre) → `gate-pentest`. Procedimento e checklist na skill `pentest`; dono: agente Mr. Robot, com mapa de superfície e triagem do Neo.

@@ -1279,7 +1279,7 @@ def verificar_escrita(ferramenta, entrada, cwd):
             raise Negar("o agente não escreve em ~/.claude/settings*.json, ~/.codex nem ~/.agents",
                         "mudança nessa configuração é do dono")
         literal = os.path.normpath(os.path.join(cwd, os.path.expanduser(caminho)))
-        estado = "/.puck/estado/" in real.casefold() + "/"
+        estado = any(p in real.casefold() + "/" for p in ("/.puck/estado/", "/.puck/traces/"))
         config = config_de_cliente(literal) or config_de_cliente(real)
         mexe = config and (desliga or cita_desligamento(t for t in antigos if isinstance(t, str))
                            or ferramenta != "write" and arquivo_cita(real))
@@ -1292,7 +1292,8 @@ def verificar_escrita(ferramenta, entrada, cwd):
         if mexe:
             raise Negar("configuração de cliente citando o desligamento das guardas", "essa configuração é do dono")
         if estado:
-            raise Negar(".puck/estado só é escrito por fluxo.py e registrar-gate.py", "fluxo.py resumo")
+            raise Negar(".puck/estado e .puck/traces só são escritos por fluxo.py e registrar-gate.py",
+                        "fluxo.py resumo")
         if desliga and os.path.commonpath([raiz, real]) != raiz:
             raise Negar("escrita fora do repositório citando o desligamento das guardas",
                         "essa configuração é do dono")

@@ -23,6 +23,7 @@ SCRIPTS = {
     "hooks/guarda-escrita-papel.py": "",
     "hooks/guarda-gate.py": "",
     "hooks/guarda-ficha-delegacao.py": "",
+    "hooks/guarda-orcamento-sessao.py": r" --cliente (?:claude|codex)",
     "scripts/alerta-sessao-longa.py": "",
     "scripts/documentar-projeto.py": r" --cliente (?:claude|codex)",
 }

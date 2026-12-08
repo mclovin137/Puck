@@ -747,6 +747,7 @@ class AtivacaoTest(Guarda):
             with self.subTest(comando):
                 self.passa(comando)
         self.assertEqual(self.escrita(self.repo / ".puck/estado/T.json"), 0)
+        self.assertEqual(self.escrita(self.repo / ".puck/traces/T.jsonl"), 0)
         self.assertEqual(self.escrita(self.tmp / ".bashrc", "disableAllHooks"), 0)
         self.assertEqual(self.hook("Bash", {}, bruto='{"x": "git push", ').returncode, 0)
         fora = self.tmp / "sem-git"
@@ -867,8 +868,12 @@ class AnaliseTest(Guarda):
             with self.subTest(ferramenta):
                 self.assertEqual(self.escrita(self.repo / ".puck/estado/T.json", ferramenta=ferramenta), 2)
                 self.assertEqual(self.escrita(".Puck/Estado/T.json", ferramenta=ferramenta), 2)
+                self.assertEqual(self.escrita(self.repo / ".puck/traces/T.jsonl", ferramenta=ferramenta), 2)
+                self.assertEqual(self.escrita(".Puck/TRACES/T.jsonl", ferramenta=ferramenta), 2)
         (self.repo / "atalho").symlink_to(self.repo / ".puck")
         self.assertEqual(self.escrita(self.repo / "atalho/estado/T.json"), 2)
+        self.assertEqual(self.escrita(self.repo / "atalho/traces/T.jsonl"), 2)
+        self.assertEqual(self.escrita(self.repo / "docs/traces/T.jsonl"), 0)
         self.assertEqual(self.escrita(self.repo / ".puck/gates.json"), 0)
 
     def test_nomes_de_desligamento(self):

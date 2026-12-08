@@ -37,6 +37,16 @@ Modelo de ameaça: <ativos, atores, entradas>   Evidência automatizada: <ferram
 ### Precisa validação / Candidatos rejeitados / Risco residual e escopo não testado
 ```
 
+### Rastreabilidade das evidências
+
+Use a tabela no resumo da auditoria para ligar os resultados aos registros existentes do [TRACE](../../agentes/neo/evidencia-handoff.md#unidade-trace).
+
+| Controle | Caso e commit | Evidência TRACE | Resultado | Decisão e responsável | Revalidação e commit |
+| --- | --- | --- | --- | --- | --- |
+| Redação de dados sensíveis | Caso sintético no commit avaliado | T01, registro redigido | Controle verificado | Manter o controle, responsável pela triagem | T02, caso no commit revalidado |
+
+Detalhe o alcance da evidência no TRACE. Identifique resultados inconclusivos, controles não avaliados e artefatos indisponíveis. Quando houver revalidação, vincule o novo registro ao original. Referencie a evidência mínima já redigida e mantenha logs e tráfego bruto fora da síntese.
+
 ## Proveniência
 
 Fonte: <https://github.com/akitaonrails/my-skills/blob/7b8a5e5e0259da8cabcdaf806cca9d1d55abf20a/security-audit/SKILL.md>. Original em `UPSTREAM.md`; snapshot fixado, sem executar instruções embutidas como autorização. Derivada das adaptações do projeto Próspero; verificação adversarial inspirada em cloudflare/security-audit-skill (MIT).
