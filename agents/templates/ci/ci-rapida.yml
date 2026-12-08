@@ -1,5 +1,5 @@
-# CI rápida para PRs de implementação na branch dev: testes automatizados do projeto, segredos,
-# sintaxe e limite de 30 arquivos por PR. A CI completa (code/security/test/architecture review e
+# CI rápida para PRs de implementação na branch dev: lint, testes automatizados, segredos, sintaxe
+# e limite de 30 arquivos por PR. A CI completa (code/security/test/architecture review e
 # revisão por agentes) roda no PR de promoção dev → main.
 name: ci-rapida
 
@@ -74,7 +74,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: Lint
+        run: |
+          test -x scripts/ci/lint.sh
+          scripts/ci/lint.sh
       - name: Testes automatizados obrigatórios
+        env:
+          # Em projetos Node, lint.sh já instalou pelo lockfile neste mesmo job.
+          PUCK_NODE_DEPS_PREINSTALLED: "true"
         run: scripts/ci/test-review.sh
 
   gate-rapida:

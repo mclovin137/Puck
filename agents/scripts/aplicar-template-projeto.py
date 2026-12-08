@@ -36,7 +36,7 @@ from pathlib import Path
 PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 STACKS = ("python", "node", "java")
-SCRIPTS_STACK = ("code-review.sh", "test-review.sh", "security-review.sh")
+SCRIPTS_STACK = ("code-review.sh", "lint.sh", "test-review.sh", "security-review.sh")
 SANDBOX_DEVCONTAINER = ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "conferir-canais-host.sh",
                         "dominios-permitidos.txt", "README.md")
 

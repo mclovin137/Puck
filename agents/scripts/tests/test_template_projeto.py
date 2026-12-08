@@ -24,7 +24,7 @@ def carregar(caminho, nome):
 aplicador = carregar(SCRIPT, "aplicar_template")
 metricas = carregar(METRICAS, "metricas_fluxo")
 BASE = ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/config.toml", ".agents/skills/README.md",
-        ".gitleaks.toml", "scripts/ci/code-review.sh", "scripts/ci/security-review.sh", "scripts/ci/test-review.sh",
+        ".gitleaks.toml", "scripts/ci/code-review.sh", "scripts/ci/lint.sh", "scripts/ci/security-review.sh", "scripts/ci/test-review.sh",
         "scripts/ci/architecture-review.sh", "docs/rules.md", "docs/lib.md", "docs/verificacao.md", "docs/roadmap.md", "CHANGELOG.md",
         ".github/workflows/ci.yml", ".github/workflows/ci-rapida.yml", ".github/workflows/metricas-fluxo.yml",
         "scripts/ci/metricas-fluxo.py", "scripts/ci/metricas-qualidade.py", "scripts/ci/requisitos-metricas.txt",
@@ -308,8 +308,9 @@ TEMPLATES = ROOT / "agents/templates"
 STACKS = TEMPLATES / "ci/stacks"
 SCRIPTS_STACK = ("code-review.sh", "test-review.sh", "security-review.sh")
 ESQUELETOS = {
-    "python": ("pyproject.toml", "requirements-dev.txt", "src/app/__init__.py", "tests/test_app.py"),
-    "node": ("package.json", "package-lock.json", ".nvmrc", "src/index.js", "test/index.test.js"),
+    "python": ("pyproject.toml", "requirements-dev.txt", "requirements-lint.in", "requirements-lint.txt",
+               "src/app/__init__.py", "tests/test_app.py"),
+    "node": ("package.json", "package-lock.json", ".nvmrc", "eslint.config.js", "src/index.js", "test/index.test.js"),
     "java": ("pom.xml", "src/main/java/app/App.java", "src/test/java/app/AppTest.java"),
 }
 
@@ -494,10 +495,11 @@ class ContratoEsqueletoTests(unittest.TestCase):
         self.assertIn("pytest", dados["tool"])
         self.assertEqual(dados["tool"]["coverage"]["run"]["source"], ["src"])
 
-    def test_node_package_sem_dependencias_nem_ciclo_de_vida(self):
+    def test_node_package_fixa_lint_sem_scripts_de_ciclo_de_vida(self):
         pkg = json.loads(self.esq("node", "package.json"))
-        for chave in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "bundleDependencies"):
+        for chave in ("dependencies", "optionalDependencies", "peerDependencies", "bundleDependencies"):
             self.assertNotIn(chave, pkg)
+        self.assertEqual(pkg["devDependencies"], {"@eslint/js": "10.0.1", "eslint": "10.16.0"})
         scripts = pkg.get("scripts", {})
         for ciclo in ("preinstall", "install", "postinstall", "prepare", "prepublish", "preprepare", "postprepare"):
             self.assertNotIn(ciclo, scripts)
@@ -508,16 +510,20 @@ class ContratoEsqueletoTests(unittest.TestCase):
             "--test-reporter=lcov --test-reporter-destination=coverage.lcov",
         )
         self.assertIs(pkg["private"], True)
-        self.assertEqual(pkg["engines"]["node"], ">=22.8")
+        self.assertEqual(pkg["engines"]["node"], "24.x")
         self.assertEqual(self.esq("node", ".nvmrc").strip(), "24")
 
-    def test_node_lock_sem_pacotes_alem_da_raiz(self):
+    def test_node_lock_fecha_dependencias_diretas_e_transitivas(self):
         lock = json.loads(self.esq("node", "package-lock.json"))
         self.assertEqual(lock["lockfileVersion"], 3)
-        self.assertEqual(set(lock.get("packages", {})), {""})
+        self.assertIn("node_modules/eslint", lock["packages"])
+        self.assertIn("node_modules/@eslint/js", lock["packages"])
         raiz = lock["packages"][""]
-        for chave in ("dependencies", "devDependencies", "optionalDependencies"):
-            self.assertNotIn(chave, raiz)
+        self.assertEqual(raiz["devDependencies"], {"@eslint/js": "10.0.1", "eslint": "10.16.0"})
+        for caminho, pacote in lock["packages"].items():
+            if caminho:
+                self.assertRegex(pacote["integrity"], r"^sha512-")
+                self.assertTrue(pacote["resolved"].startswith("https://registry.npmjs.org/"), caminho)
 
     def test_java_pom_jacoco_check_e_versoes_literais(self):
         pom = self.esq("java", "pom.xml")
@@ -657,6 +663,70 @@ class ContratoCiDaStackTests(unittest.TestCase):
         self.assertIn('python3 -I -m venv "$venv"', texto)
         self.assertIn('"$venv/bin/python" -I -m pip install', texto)
         self.assertNotRegex(texto, r"python3? -m ")
+
+    def test_python_lint_fixa_ruff_com_hash_e_venv_isolado(self):
+        origem = STACKS / "python/esqueleto"
+        entrada = (origem / "requirements-lint.in").read_text(encoding="utf-8")
+        lock = (origem / "requirements-lint.txt").read_text(encoding="utf-8")
+        script = (STACKS / "python/lint.sh").read_text(encoding="utf-8")
+        import tomllib
+        config = tomllib.loads((origem / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["ruff"]
+        self.assertRegex(entrada, r"(?m)^ruff==0\.17\.6$")
+        self.assertIn("ruff==0.17.6 \\\n", lock)
+        self.assertGreaterEqual(lock.count("--hash=sha256:"), 1)
+        self.assertEqual(config["target-version"], "py310")
+        self.assertEqual(config["lint"]["select"], ["E4", "E7", "E9", "F"])
+        self.assertEqual(config["lint"]["ignore"], ["E731", "E741"])
+        self.assertEqual(set(config["extend-exclude"]), {
+            "scripts/atualizar-dependencias.py", "scripts/ci/metricas-fluxo.py",
+            "scripts/ci/metricas-qualidade.py", "scripts/ci/verificar-arquitetura.py",
+            "scripts/ci/verificar-gate.py",
+        })
+        self.assertIn("--require-hashes --only-binary :all:", script)
+        self.assertIn('"$venv/bin/ruff" check .', script)
+        self.assertIn('"$venv/bin/ruff" format --check .', script)
+
+    def test_node_lint_usa_eslint_fixado_no_lock_e_config(self):
+        origem = STACKS / "node/esqueleto"
+        pacote = json.loads((origem / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((origem / "package-lock.json").read_text(encoding="utf-8"))
+        config = (origem / "eslint.config.js").read_text(encoding="utf-8")
+        script = (STACKS / "node/lint.sh").read_text(encoding="utf-8")
+        self.assertEqual(pacote["devDependencies"], {"@eslint/js": "10.0.1", "eslint": "10.16.0"})
+        self.assertEqual(lock["packages"]["node_modules/@eslint/js"]["version"], "10.0.1")
+        self.assertEqual(lock["packages"]["node_modules/eslint"]["version"], "10.16.0")
+        self.assertIn('import js from "@eslint/js"', config)
+        self.assertIn("js.configs.recommended", config)
+        self.assertIn("npm ci --ignore-scripts", script)
+        self.assertIn("./node_modules/.bin/eslint .", script)
+        self.assertNotRegex(script, r"(?m)^\s*npx\b")
+
+    def test_node_test_review_reusa_instalacao_da_ci_rapida(self):
+        script = (STACKS / "node/test-review.sh").read_text(encoding="utf-8")
+        workflow = (TEMPLATES / "ci/ci-rapida.yml").read_text(encoding="utf-8")
+        self.assertIn("PUCK_NODE_DEPS_PREINSTALLED", script)
+        self.assertIn("[ ! -x node_modules/.bin/eslint ]", script)
+        self.assertIn('PUCK_NODE_DEPS_PREINSTALLED: "true"', workflow)
+
+    def test_java_lint_pina_compilador_e_falha_com_warnings(self):
+        pom = (STACKS / "java/esqueleto/pom.xml").read_text(encoding="utf-8")
+        script = (STACKS / "java/lint.sh").read_text(encoding="utf-8")
+        self.assertIn("<version>3.16.0</version>", pom)
+        self.assertIn("<release>17</release>", pom)
+        self.assertIn("<failOnWarning>true</failOnWarning>", pom)
+        self.assertIn("<arg>-Xlint:all</arg>", pom)
+        self.assertIn("<arg>-Werror</arg>", pom)
+        self.assertIn("mvn -B -ntp -C -DskipTests compile", script)
+        self.assertIn('command -v javac', script)
+
+    def test_todos_scripts_de_lint_sao_executaveis_e_stub_falha(self):
+        scripts = [TEMPLATES / "projeto/scripts/ci/lint.sh"] + [STACKS / stack / "lint.sh"
+                                                                    for stack in ESQUELETOS]
+        for script in scripts:
+            with self.subTest(script=script):
+                self.assertTrue(os.access(script, os.X_OK), f"{script} não é executável")
+        stub = subprocess.run(["bash", str(scripts[0])], capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(stub.returncode, 0, stub.stdout + stub.stderr)
 
     def test_python_test_review_cria_venv_isolado_e_falha_propaga(self):
         """Um python3 falso no PATH registra os argumentos e sai 1: nada é baixado da rede."""
