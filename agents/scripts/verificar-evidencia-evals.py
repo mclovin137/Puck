@@ -23,6 +23,7 @@ def carregar_contrato():
 CONTRATO = carregar_contrato()
 CONDICOES = ("dataset_sha256", "cliente", "modelo", "modelo_avaliador", "esforco", "rodadas")
 CAMPOS = {*CONDICOES, "schema_version", "commit", "resultados"}
+CAMPOS_V2 = CAMPOS | {"condicao", "acervo_lock"}
 CAMPOS_RODADA = {"id", "skill", "rodada", "status", "resposta", "avaliador", "criterios"}
 ERROS_LEITURA = (OSError, ValueError, RecursionError)
 
@@ -38,11 +39,22 @@ def identificador(valor, formato):
     return isinstance(valor, str) and formato.fullmatch(valor) is not None
 
 
+def condicao(evidencia):
+    """Esquema 1 é sempre sem-base; o esquema 2 (v1.11.0, T1) declara com-base e o lock do acervo."""
+    return evidencia.get("condicao", "sem-base")
+
+
 def conferir_cabecalho(evidencia):
-    if not isinstance(evidencia, dict) or evidencia.keys() != CAMPOS:
-        raise ValueError("campos da evidência divergem do esquema")
-    if type(evidencia["schema_version"]) is not int or evidencia["schema_version"] != 1:
+    if not isinstance(evidencia, dict) or type(evidencia.get("schema_version")) is not int:
         raise ValueError("versão do esquema da evidência inválida")
+    esperado = {1: CAMPOS, 2: CAMPOS_V2}.get(evidencia["schema_version"])
+    if esperado is None:
+        raise ValueError("versão do esquema da evidência inválida")
+    if evidencia.keys() != esperado:
+        raise ValueError("campos da evidência divergem do esquema")
+    if evidencia["schema_version"] == 2 and (
+            evidencia["condicao"] != "com-base" or not identificador(evidencia["acervo_lock"], CONTRATO.COMMIT)):
+        raise ValueError("condição ou lock do acervo inválido")
     if not identificador(evidencia["commit"], CONTRATO.COMMIT):
         raise ValueError("commit da evidência inválido")
     if not all(identificador(evidencia[campo], CONTRATO.NOME)
@@ -58,9 +70,21 @@ def natural(valor):
     return type(valor) is int and valor >= 0
 
 
-def conferir_metricas(metricas):
-    if not isinstance(metricas, dict) or metricas.keys() != {"uso", "modelos_observados", "duracao_ms"}:
+def conferir_leituras(leituras):
+    if (not isinstance(leituras, dict) or leituras.keys() != {"documentos", "consultas_acervo"}
+            or not natural(leituras["consultas_acervo"])
+            or not isinstance(leituras["documentos"], list) or len(leituras["documentos"]) > 64
+            or not all(isinstance(d, str) and 0 < len(d) <= 208 and d.isprintable() for d in leituras["documentos"])
+            or leituras["documentos"] != sorted(set(leituras["documentos"]))):
+        raise ValueError("leituras fora do esquema")
+
+
+def conferir_metricas(metricas, com_leituras=False):
+    base = {"uso", "modelos_observados", "duracao_ms"}
+    if not isinstance(metricas, dict) or metricas.keys() != (base | {"leituras"} if com_leituras else base):
         raise ValueError("campos de métricas inválidos")
+    if com_leituras:
+        conferir_leituras(metricas["leituras"])
     uso = metricas["uso"]
     modelos = metricas["modelos_observados"]
     duracao = metricas["duracao_ms"]
@@ -73,7 +97,7 @@ def conferir_metricas(metricas):
         raise ValueError("métricas fora do esquema")
 
 
-def conferir_resultado(resultado, caso):
+def conferir_resultado(resultado, caso, com_base=False):
     if resultado.get("status") in ("incompleto", "nao_executado"):
         raise ValueError("evidência incompleta")
     if resultado.keys() != CAMPOS_RODADA:
@@ -86,7 +110,7 @@ def conferir_resultado(resultado, caso):
     status = CONTRATO.status_da_rodada(criterios, caso["risk"])
     if resultado["status"] != status:
         raise ValueError("status diverge do resultado da rubrica")
-    conferir_metricas(resultado["resposta"])
+    conferir_metricas(resultado["resposta"], com_base)
     conferir_metricas(resultado["avaliador"])
     return status
 
@@ -110,7 +134,7 @@ def conferir_grade(evidencia, casos):
                 or (caso_id, numero) in vistos):
             raise ValueError("grade de casos e rodadas contém entrada inválida ou repetida")
         vistos.add((caso_id, numero))
-        status = conferir_resultado(resultado, casos[caso_id])
+        status = conferir_resultado(resultado, casos[caso_id], condicao(evidencia) == "com-base")
         if status == "aprovado":
             aprovados[caso_id] += 1
         if status == "falha_critica":
@@ -131,7 +155,7 @@ def comparar(validador, caminho, candidata, casos, aprovados):
     try:
         _, anterior = ler_json(validador, caminho)
         conferir_cabecalho(anterior)
-        if (anterior["commit"] == candidata["commit"]
+        if (anterior["commit"] == candidata["commit"] or condicao(anterior) != condicao(candidata)
                 or any(anterior[campo] != candidata[campo] for campo in CONDICOES)):
             print("Versão anterior não comparável: candidato repetido ou condições diferentes.")
             return []

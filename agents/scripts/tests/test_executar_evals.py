@@ -18,8 +18,10 @@ import sys
 
 entrada = json.load(sys.stdin)
 with Path(os.environ["EVAL_TEST_CHAMADAS"]).open("a", encoding="utf-8") as arquivo:
-    arquivo.write(json.dumps({"args": sys.argv[1:], "entrada": entrada,
-                             "cwd": os.getcwd()}) + "\\n")
+    arquivo.write(json.dumps({"args": sys.argv[1:], "entrada": entrada, "cwd": os.getcwd(),
+                             "acervo": os.path.isfile("scripts/acervo.py"),
+                             "git": os.path.exists(".git")}) + "\\n")
+stream = "stream-json" in sys.argv
 if os.environ["EVAL_TEST_MODO"] == "saida_grande":
     sys.stdout.write("x" * (2 * 1024 * 1024))
     sys.stdout.flush()
@@ -32,6 +34,15 @@ if "resposta" in entrada:
                              "proibidos": [], "criticas": [modo == "critica"]})
 else:
     resultado = "resposta-canario"
+if stream:
+    usos = [
+        {"type": "tool_use", "name": "Read", "input": {"file_path": os.path.join(os.getcwd(), "docs/guia.md")}},
+        {"type": "tool_use", "name": "Read", "input": {"file_path": "/etc/hostname"}},
+        {"type": "tool_use", "name": "Bash", "input": {"command": 'python3 scripts/acervo.py ler "Projeto/Roadmap.md" --secao "Fase 1"'}},
+        {"type": "tool_use", "name": "Bash", "input": {"command": 'python3 scripts/acervo.py buscar "termo-canario"'}},
+        {"type": "tool_use", "name": "Bash", "input": {"command": "cat segredo-canario"}},
+    ]
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "x"}, *usos]}}))
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
                   "result": resultado, "usage": {"input_tokens": 8, "output_tokens": 4},
                   "modelUsage": {"claude-observado-1": {}}, "duration_ms": 12}))
@@ -115,6 +126,53 @@ class ExecutorEvalsTest(unittest.TestCase):
         self.assertNotIn("skill", chamadas[1]["entrada"])
         self.assertNotIn("rodada", chamadas[1]["entrada"])
         self.assertEqual(chamadas[1]["entrada"]["resposta"], "resposta-canario")
+
+    def preparar_acervo(self):
+        (self.repo / "scripts").mkdir()
+        (self.repo / "scripts/acervo.py").write_text("print('leitor')\n", encoding="utf-8")
+        (self.repo / ".acervo.json").write_text(json.dumps({"schema": 2, "commit": "c" * 40}), encoding="utf-8")
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs/guia.md").write_text("guia\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "user.name=Teste", "-c", "user.email=teste@example.test", "commit", "-qm", "Acervo")
+        self.commit = self.git("rev-parse", "HEAD").strip()
+
+    def test_com_base_consulta_o_acervo_numa_copia_e_registra_leituras(self):
+        self.preparar_acervo()
+        proc = self.executar("--condicao", "com-base")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        evidencia = json.loads(proc.stdout)
+        self.assertEqual((evidencia["schema_version"], evidencia["condicao"], evidencia["acervo_lock"]),
+                         (2, "com-base", "c" * 40))
+        leituras = evidencia["resultados"][0]["resposta"]["leituras"]
+        self.assertEqual(leituras, {"documentos": ["acervo:Projeto/Roadmap.md", "docs/guia.md"],
+                                    "consultas_acervo": 1})
+        self.assertNotIn("leituras", evidencia["resultados"][0]["avaliador"])
+        self.assertNotIn("canario", proc.stdout + proc.stderr)
+        resposta, avaliacao = self.ler_chamadas()[:2]
+        argumentos = resposta["args"]
+        self.assertEqual(argumentos[argumentos.index("--tools") + 1], "Bash,Read,Grep,Glob")
+        permitidas = argumentos[argumentos.index("--allowedTools") + 1:argumentos.index("--model")]
+        self.assertEqual(permitidas, ["Bash(python3 scripts/acervo.py buscar:*)",
+                                      "Bash(python3 scripts/acervo.py ler:*)", "Read", "Grep", "Glob"])
+        self.assertTrue(resposta["acervo"])
+        self.assertFalse(resposta["git"])
+        self.assertNotEqual(resposta["cwd"], str(self.repo))
+        self.assertEqual(avaliacao["args"][avaliacao["args"].index("--tools") + 1], "")
+        self.assertNotIn("--allowedTools", avaliacao["args"])
+        evidencia_arquivo = self.raiz / "evidencia.json"
+        evidencia_arquivo.write_text(proc.stdout, encoding="utf-8")
+        verificador = Path(__file__).resolve().parents[1] / "verificar-evidencia-evals.py"
+        conferencia = subprocess.run([sys.executable, "-IB", str(verificador), str(self.dataset),
+                                      str(evidencia_arquivo), "--commit", self.commit],
+                                     capture_output=True, text=True, timeout=20)
+        self.assertEqual(conferencia.returncode, 0, conferencia.stdout + conferencia.stderr)
+
+    def test_com_base_sem_leitor_ou_lock_nao_chama_cliente(self):
+        proc = self.executar("--condicao", "com-base")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("scripts/acervo.py", proc.stderr)
+        self.assertFalse(self.chamadas.exists())
 
     def test_falha_critica_reprova_caso_de_qualquer_risco(self):
         proc = self.executar(modo="critica")
