@@ -155,6 +155,7 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 | T11 | P2 | — | Notas de entrada `Engenharia/Papeis/*.md` citadas pelos 12 papéis: criar no lote da v1.12.0 ou retirar a referência | Decisão no refinamento da v1.12.0 |
 | T12 | P2 | — | Cliente primário (INC-05) | Decisão do dono |
 
+- **Situação (07/12/2026):** T6, T5, T1 e T4 implementados na branch `melhorias-v1-11-0`, aguardando CI, revisão do Neo e do Patrick Jane e merge em `dev`. T8, T7, T3, T2 e T10 seguem em PRs próprios da mesma versão (limite de 30 arquivos por PR). T9, T11 e T12 aguardam decisão.
 - **Fora do bloco:** implementações no Puck IA; redução de revisores (depende do baseline do INC-03); API paga.
 - **Superfícies de risco:** hooks (T3), gates do fluxo (T4), template de CI (T7) e conteúdo externo do acervo que chega ao agente (T1, T8). Gate: rodada do Neo no PR de cada uma.
 - **Recuperação:** reverter o PR da task; hooks e gates só valem depois de o dono reinstalar.
