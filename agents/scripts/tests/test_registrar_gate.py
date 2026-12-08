@@ -37,6 +37,48 @@ class ComandosTest(base.Repo):
         self.assertEqual(log.stat().st_mode & 0o777, 0o600)
         self.assertEqual(log.parent, self.repo / ".puck/estado/logs")
 
+    def test_base_verde_exige_suite_verde_na_base(self):
+        marcador = "import os,sys; sys.exit(1 if os.path.exists('novo_teste') else 0)"
+        self.trocar_testes({**py(marcador), "base_verde": True})
+        self.ate_testes()
+        self.escrever("novo_teste")
+        self.commit("Teste novo")
+        self.gate("testes-falham-antes")
+        r = self.estado()["gates"][-1]
+        self.assertEqual((r["codigo_saida"], r["ok"]), (1, True))
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
+        logs = sorted(p.name for p in (self.repo / ".puck/estado/logs").iterdir())
+        self.assertTrue(any("testes-falham-antes-base" in n for n in logs), logs)
+
+    def test_base_vermelha_reprova_sem_rodar_o_head(self):
+        self.trocar_testes({**py("import sys; sys.exit(1)"), "base_verde": True})
+        self.ate_testes()
+        r = self.gate("testes-falham-antes", codigo=1)
+        self.assertIn("já falha na base", r.stdout)
+        g = self.estado()["gates"][-1]
+        self.assertEqual((g["ok"], g["codigo_saida"]), (False, 1))
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
+
+    def test_codigos_falha_separa_assercao_de_erro_de_coleta(self):
+        self.trocar_testes({**py("import os,sys; sys.exit(int(open('codigo').read()))"), "codigos_falha": [1]})
+        self.ate_testes()
+        self.escrever("codigo", "2")
+        self.commit("Erro de coleta")
+        r = self.gate("testes-falham-antes", codigo=1)
+        self.assertIn("fora de codigos_falha", r.stdout)
+        self.escrever("codigo", "1")
+        self.commit("Asserção")
+        self.gate("testes-falham-antes")
+        self.assertEqual(self.estado()["gates"][-1]["codigo_saida"], 1)
+
+    def test_configuracao_do_vermelho_validada(self):
+        for ruim in ({"codigos_falha": []}, {"codigos_falha": [0]}, {"codigos_falha": [127]},
+                     {"codigos_falha": ["1"]}, {"codigos_falha": [1, 1]}, {"base_verde": "sim"},
+                     {"base_verde": 1}):
+            with self.subTest(ruim=ruim):
+                self.trocar_testes({**py("import sys; sys.exit(1)"), **ruim})
+                self.iniciar(codigo=2)
+
     def test_nao_existe_opcao_de_resultado(self):
         self.ate_testes()
         for opcao in ("--ok", "--resultado=ok", "--codigo-saida=0"):

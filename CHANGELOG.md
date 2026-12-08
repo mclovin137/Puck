@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.11.0 · vermelho do TDD por asserção e base verde (T4)
+
+- **Mudou:** o `testes` do `.puck/gates.json` aceita duas chaves opcionais. `"base_verde": true` faz o `testes-falham-antes` rodar a suíte na base congelada, numa worktree temporária removida ao fim, e reprovar se ela já falha. `"codigos_falha": [1]` só aceita esses códigos no vermelho, o que separa asserção de erro de coleta ou de import (no pytest, 1 é falha de teste e 2, 4 e 5 são erros). Sem as chaves, o gate se comporta como antes. Valores inválidos recusam `iniciar`.
+- **Limites:** `base_verde` dobra o tempo do gate e depende de a suíte rodar na base; numa tarefa que cria a própria infraestrutura de testes, deixe desligado. Os códigos de saída dependem do framework.
+- **Recuperação:** reverter o commit; tarefas em andamento continuam com o `gates.json` da base congelada.
+
 ## Em desenvolvimento — v1.11.0 · evals do agente com o acervo (T1)
 
 - **Mudou:** `executar-evals.py --condicao com-base` roda a resposta numa cópia do candidato, com `python3 scripts/acervo.py buscar|ler`, `Read`, `Grep` e `Glob` liberados e o resto negado. A evidência passa ao esquema 2, com o lock do acervo, os documentos lidos e o número de buscas, sem os termos. O padrão `sem-base` e o esquema 1 não mudam. `verificar-evidencia-evals.py` aceita os dois esquemas e só compara evidências da mesma condição.

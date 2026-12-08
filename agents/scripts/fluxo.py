@@ -208,7 +208,17 @@ def config_gates(raiz, base_sha, bootstrap, conhecidos):
     exigir(isinstance(dados, dict) and set(dados) == {"versao_esquema", "testes", "extras",
            "revisores_criticos", "politica_classificacao", "checks"}, "gates.json: chaves inválidas")
     exigir(type(dados["versao_esquema"]) is int and dados["versao_esquema"] == 1, "gates.json: versão")
-    validar_comando(dados["testes"], "testes", {"argv", "timeout_s"})
+    testes = dados["testes"]
+    opcionais = {"codigos_falha", "base_verde"} & set(testes) if isinstance(testes, dict) else set()
+    validar_comando(testes, "testes", {"argv", "timeout_s"} | opcionais)
+    # v1.11.0 (T4): vermelho só por asserção (códigos declarados) e suíte verde na base, ambos opcionais.
+    if "codigos_falha" in testes:
+        codigos = testes["codigos_falha"]
+        exigir(isinstance(codigos, list) and codigos and len(codigos) == len(set(codigos))
+               and all(type(c) is int and 1 <= c <= 255 and c not in (126, 127) for c in codigos),
+               "gates.json: codigos_falha deve listar códigos de 1 a 255, sem 126 e 127")
+    exigir(testes.get("base_verde", False) in (True, False) and type(testes.get("base_verde", False)) is bool,
+           "gates.json: base_verde deve ser booleano")
     revisores = dados["revisores_criticos"]
     exigir(isinstance(revisores, list) and revisores
            and all(isinstance(r, str) and r in conhecidos for r in revisores),

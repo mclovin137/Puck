@@ -10,9 +10,11 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 AQUI = Path(__file__).resolve().parent
@@ -89,6 +91,58 @@ def comando(ctx, argv, prazo, espera="zero"):
     exigir(codigo >= 0 and codigo not in SEM_COMANDO,
            f"comando não chegou a um resultado (código {codigo}); nada registrado. Log: {caminho}")
     return codigo == 0 if espera == "zero" else codigo != 0
+
+
+def suite_na_base(ctx, testes):
+    """Roda a suíte numa worktree temporária da base congelada; devolve (código, sha256 da saída)."""
+    pasta = Path(tempfile.mkdtemp(prefix="puck-base-"))
+    destino = pasta / "base"
+    caminho, log = abrir_log(ctx["pasta"], ctx["estado"]["task_id"], f"{ctx['gate']}-base")
+    try:
+        fluxo.git(ctx["raiz"], "worktree", "add", "--detach", "--force", str(destino), ctx["estado"]["base_sha"])
+        with log:
+            codigo = rodar(destino, testes["argv"], testes["timeout_s"], log)
+            soma, final = resumir_log(log)
+    finally:
+        try:
+            fluxo.git(ctx["raiz"], "worktree", "remove", "--force", str(destino))
+        except ErroFluxo:
+            pass
+        shutil.rmtree(pasta, ignore_errors=True)
+        try:
+            fluxo.git(ctx["raiz"], "worktree", "prune")
+        except ErroFluxo:
+            pass
+    if final:
+        print(final)
+    exigir(codigo is None or (codigo >= 0 and codigo not in SEM_COMANDO),
+           f"suíte na base não chegou a um resultado (código {codigo}); nada registrado. Log: {caminho}")
+    return codigo, soma
+
+
+def gate_vermelho(ctx, testes):
+    """testes-falham-antes: o teste novo falha no HEAD; opcionalmente a base passa e o código é de asserção."""
+    base = None
+    if testes.get("base_verde"):
+        codigo_base, soma_base = suite_na_base(ctx, testes)
+        if codigo_base != 0:
+            ctx["registro"].update(argv=testes["argv"], espera="nao-zero", codigo_saida=codigo_base,
+                                   saida_sha256=soma_base)
+            print("a suíte já falha na base congelada" + (" (timeout)" if codigo_base is None else
+                                                          f" (código {codigo_base})") +
+                  ": o vermelho não prova o teste novo")
+            return False
+        base = soma_base
+    ok = comando(ctx, testes["argv"], testes["timeout_s"], "nao-zero")
+    registro = ctx["registro"]
+    if base is not None:
+        registro["saida_sha256"] = hashlib.sha256(f"{base}\n{registro['saida_sha256']}".encode("ascii")).hexdigest()
+    codigos = testes.get("codigos_falha")
+    if ok and codigos and registro["codigo_saida"] not in codigos:
+        print(f"código {registro['codigo_saida']} fora de codigos_falha {codigos}: "
+              "falha de coleta ou de ambiente, não de asserção")
+        return False
+    return ok
 
 
 def gate_plano(ctx):
@@ -485,8 +539,10 @@ def registrar(args):
     else:
         extra = next((x for x in config["extras"].get(dona, []) if x["id"] == gate), None)
         alvo = extra or config["testes"]
-        ok = comando(ctx, alvo["argv"], alvo["timeout_s"],
-                     "nao-zero" if gate == "testes-falham-antes" else "zero")
+        if gate == "testes-falham-antes" and extra is None:
+            ok = gate_vermelho(ctx, config["testes"])
+        else:
+            ok = comando(ctx, alvo["argv"], alvo["timeout_s"], "zero")
     fluxo.exigir_arvore_limpa(raiz, "depois do gate")
     exigir(fluxo.cabeca(raiz) == (head, arvore), "HEAD mudou durante o gate; nada registrado")
     registro.update(ok=ok is True, pendente=ok is None, fim=fluxo.agora())
