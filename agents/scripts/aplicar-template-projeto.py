@@ -2,7 +2,8 @@
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
-     [--com-cd] [--com-detectivo] [--com-sandbox] [--stack {python,node,java,php,go}] [--dry-run] [--templates DIR]
+     [--com-cd] [--com-detectivo] [--com-sandbox]
+     [--stack {python,node,java,java-spring,java-quarkus,php,go}] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -14,9 +15,10 @@ Sem versão resolvível, recusa. `.puck` que não seja diretório é recusado an
 Pasta intermediária link simbólico (ex.: `docs` → fora), pasta fora do destino ou `.gitignore` link
 recusam a execução inteira antes de qualquer escrita (#101).
 
-`--stack` (opcional): troca `scripts/ci/{code,test,security}-review.sh` pelos de `ci/stacks/<stack>/` e
-copia o esqueleto mínimo de `ci/stacks/<stack>/esqueleto/` para a raiz do projeto (mesmas regras: nunca
-sobrescreve e confere links antes de escrever). `architecture-review.sh` continua o placeholder que falha.
+`--stack` (opcional): troca `scripts/ci/lint.sh` e `scripts/ci/{code,test,security}-review.sh` e copia o
+esqueleto mínimo para a raiz do projeto (mesmas regras: nunca sobrescreve e confere links antes de escrever).
+`java-spring` e `java-quarkus` reutilizam os scripts Maven de `java`; `java` continua sendo o esqueleto
+genérico legado. `architecture-review.sh` continua o placeholder que falha.
 
 `--com-sandbox` (opcional, RNF03): copia o devcontainer do sandbox da sessão orquestradora de
 `sandbox/` para `.devcontainer/` (devcontainer.json, Dockerfile, iniciar-firewall.sh,
@@ -35,7 +37,8 @@ from pathlib import Path
 
 PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
-STACKS = ("python", "node", "java", "php", "go")
+STACKS_JAVA_FRAMEWORK = ("java-spring", "java-quarkus")
+STACKS = ("python", "node", "java", *STACKS_JAVA_FRAMEWORK, "php", "go")
 SCRIPTS_STACK = ("code-review.sh", "lint.sh", "test-review.sh", "security-review.sh")
 SANDBOX_DEVCONTAINER = ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "conferir-canais-host.sh",
                         "dominios-permitidos.txt", "README.md")
@@ -112,10 +115,10 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     if stack is not None:
         if stack not in STACKS:
             raise SystemExit(f"stack inválida {stack!r}: use {', '.join(STACKS)}")
-        pasta = templates / "ci/stacks" / stack
+        pasta = templates / "ci/stacks" / ("java" if stack in STACKS_JAVA_FRAMEWORK else stack)
         trocas = {f"scripts/ci/{n}": pasta / n for n in SCRIPTS_STACK}
         itens = [(trocas.get(d, o), d) for o, d in itens]
-        esqueleto = pasta / "esqueleto"
+        esqueleto = templates / "ci/stacks" / stack / "esqueleto"
         itens += [(f, f.relative_to(esqueleto).as_posix()) for f in sorted(esqueleto.rglob("*")) if f.is_file()]
     itens += [(templates / "docs" / n, f"docs/{n}") for n in ("rules.md", "lib.md", "verificacao.md", "roadmap.md")]
     itens += [(templates / "docs/CHANGELOG.md", "CHANGELOG.md")]
