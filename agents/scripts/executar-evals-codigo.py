@@ -35,7 +35,8 @@ def ler_json(caminho):
     caminho = Path(caminho)
     if caminho.is_symlink() or not caminho.is_file():
         raise ValueError("arquivo JSON deve ser regular e não ser link")
-    bruto = caminho.read_bytes()
+    with caminho.open("rb") as arquivo:
+        bruto = arquivo.read(MAX_JSON + 1)
     if len(bruto) > MAX_JSON:
         raise ValueError("JSON excede limite de tamanho")
     return json.loads(bruto.decode("utf-8"), object_pairs_hook=json_unico,
@@ -84,7 +85,8 @@ def carregar_fixture(raiz):
         if (any(parte.is_symlink() for parte in componentes) or not caminho.is_file()
                 or not caminho.resolve(strict=True).is_relative_to(raiz)):
             raise ValueError("fixture contém link ou arquivo não regular")
-        conteudo = caminho.read_bytes()
+        with caminho.open("rb") as arquivo:
+            conteudo = arquivo.read(MAX_BYTES_ARQUIVO + 1)
         if len(conteudo) > MAX_BYTES_ARQUIVO:
             raise ValueError("limite de tamanho por arquivo excedido")
         total += len(conteudo)
@@ -105,6 +107,47 @@ def carregar_aceite(caminho):
         if not isinstance(caso, dict) or set(caso) != {"entrada", "esperado"}:
             raise ValueError("caso de aceite deve conter entrada e esperado")
     return documento["casos"]
+
+
+def conferir_aceite_externo(caminho, raiz_fixture, arquivos):
+    caminho = Path(caminho)
+    raiz_fixture = Path(raiz_fixture).resolve(strict=True)
+    if caminho.is_symlink():
+        raise ValueError("aceite não pode ser link simbólico")
+    aceite = caminho.resolve(strict=True)
+    if aceite.is_relative_to(raiz_fixture):
+        raise ValueError("aceite deve ficar fora da fixture")
+    candidatos = [raiz_fixture / "fixture.json"] + [
+        raiz_fixture.joinpath(*PurePosixPath(nome).parts) for nome in arquivos
+    ]
+    if any(os.path.samefile(aceite, candidato) for candidato in candidatos):
+        raise ValueError("aceite compartilha arquivo declarado da fixture")
+
+
+def validar_diretorio_temporario():
+    entrada = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
+    if "," in os.fspath(entrada):
+        raise ValueError("TMPDIR não pode conter vírgula por causa da sintaxe CSV do Docker")
+    raiz = entrada.resolve(strict=True)
+    if not raiz.is_dir() or not os.access(raiz, os.W_OK | os.X_OK):
+        raise ValueError("diretório temporário deve existir e ser gravável")
+    return raiz
+
+
+def json_igual(esperado, recebido):
+    numero_esperado = isinstance(esperado, (int, float)) and not isinstance(esperado, bool)
+    numero_recebido = isinstance(recebido, (int, float)) and not isinstance(recebido, bool)
+    if numero_esperado or numero_recebido:
+        return numero_esperado and numero_recebido and esperado == recebido
+    if type(esperado) is not type(recebido):
+        return False
+    if isinstance(esperado, dict):
+        return (esperado.keys() == recebido.keys()
+                and all(json_igual(esperado[chave], recebido[chave]) for chave in esperado))
+    if isinstance(esperado, list):
+        return (len(esperado) == len(recebido)
+                and all(json_igual(e, r) for e, r in zip(esperado, recebido)))
+    return esperado == recebido
 
 
 def executar_limitado(comando, entrada, timeout, env, cwd):
@@ -241,13 +284,12 @@ def cli(argv=None):
         if args.rodadas < 2 or args.max_chamadas < args.rodadas:
             raise ValueError("max-chamadas explícito deve cobrir ao menos duas rodadas")
         tarefa, arquivos, editaveis = carregar_fixture(args.fixture)
+        conferir_aceite_externo(args.aceite, args.fixture, arquivos)
         casos = carregar_aceite(args.aceite)
+        raiz_workspace = validar_diretorio_temporario()
         alteracoes_por_rodada = [executar_cliente(args.cliente, tarefa, arquivos, editaveis)
                                  for _ in range(args.rodadas)]
         conferir_imagem(args.docker, args.imagem)
-        raiz_workspace = Path(os.environ.get("TMPDIR", tempfile.gettempdir())).resolve()
-        if not raiz_workspace.is_dir():
-            raise ValueError("diretório temporário inválido")
         aprovadas = 0
         for alteracoes in alteracoes_por_rodada:
             with tempfile.TemporaryDirectory(prefix="eval-codigo-", dir=raiz_workspace) as temporario:
@@ -265,7 +307,7 @@ def cli(argv=None):
                 passou = True
                 for caso in casos:
                     saida = rodar_caso(args.docker, args.imagem, copia, caso["entrada"])
-                    if saida != caso["esperado"]:
+                    if not json_igual(caso["esperado"], saida):
                         passou = False
                 aprovadas += int(passou)
         resultado = "aprovado" if aprovadas else "reprovado"

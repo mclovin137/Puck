@@ -123,9 +123,9 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
                                encoding="utf-8")
         self.docker.chmod(0o700)
 
-    def executar(self, *args, max_chamadas="2", rodadas="2", segredo=True):
+    def executar(self, *args, max_chamadas="2", rodadas="2", segredo=True, tmpdir=None):
         ambiente = os.environ | {"PATH": f"{self.raiz}{os.pathsep}{os.environ['PATH']}",
-                                 "TMPDIR": str(self.workspace)}
+                                 "TMPDIR": str(tmpdir or self.workspace)}
         if segredo:
             ambiente["EVAL_TEST_SEGREDO"] = SEGREDO
         comando = [sys.executable, "-IB", str(SCRIPT), "--fixture", str(self.fixture),
@@ -214,6 +214,48 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
         processo = self.executar()
         self.assertEqual(processo.returncode, 1, processo.stderr)
         self.assertEqual(json.loads(processo.stdout)["resultado"], "reprovado")
+
+    def test_comparacao_json_nao_confunde_booleano_com_numero_e_aceita_numero_equivalente(self):
+        self.aceite_obj["casos"][0]["esperado"] = {"resultado": {"itens": [1, {"valor": 0}]}}
+        self.escrever_aceite()
+        self.escrever_docker([{"resultado": {"itens": [True, {"valor": False}]}},
+                              {"resultado": {"itens": [True, {"valor": False}]}}])
+        processo = self.executar()
+        self.assertEqual(processo.returncode, 1, processo.stderr)
+        self.assertEqual(json.loads(processo.stdout)["resultado"], "reprovado")
+
+        self.aceite_obj["casos"][0]["esperado"] = {"resultado": 42}
+        self.escrever_aceite()
+        self.escrever_docker([{"resultado": 42.0}, {"resultado": 42.0}])
+        self.log_docker.unlink(missing_ok=True)
+        processo = self.executar()
+        self.assertEqual(processo.returncode, 0, processo.stderr)
+
+    def test_aceite_dentro_da_fixture_ou_hardlink_e_recusado_antes_do_cliente(self):
+        interno = self.fixture / "aceite.json"
+        interno.write_text(self.aceite.read_text(encoding="utf-8"), encoding="utf-8")
+        self.fixture_publica["arquivos"].append("aceite.json")
+        self.escrever_fixture()
+
+        processo = self.executar("--aceite", str(interno))
+        self.assert_incompleto(processo)
+        self.assertFalse(self.log_cliente.exists())
+        self.assertFalse(self.log_docker.exists())
+
+        hardlink = self.raiz / "aceite-hardlink.json"
+        os.link(interno, hardlink)
+        processo = self.executar("--aceite", str(hardlink))
+        self.assert_incompleto(processo)
+        self.assertFalse(self.log_cliente.exists())
+        self.assertFalse(self.log_docker.exists())
+
+    def test_tmpdir_com_virgula_e_recusado_antes_do_cliente_e_docker(self):
+        tmpdir = self.raiz / "workspace,quebrado"
+        tmpdir.mkdir()
+        processo = self.executar(tmpdir=tmpdir)
+        self.assert_incompleto(processo)
+        self.assertFalse(self.log_cliente.exists())
+        self.assertFalse(self.log_docker.exists())
 
     def test_aceite_declarativo_externo_compara_entrada_e_saida(self):
         self.escrever_docker([{"resultado": "parcial"}, {"resultado": ESPERADO}])
@@ -306,6 +348,12 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
         self.assertFalse(self.log_cliente.exists())
         self.assertFalse(self.log_docker.exists())
         (self.fixture / "solution.py").write_text(conteudo_original, encoding="utf-8")
+
+        self.aceite.write_bytes(b"{" * (8 * 1024 * 1024 + 1))
+        processo = self.executar()
+        self.assert_cli_recusa(processo, "aceite", "limite", "tamanho")
+        self.assertFalse(self.log_cliente.exists())
+        self.assertFalse(self.log_docker.exists())
 
     def test_resposta_nao_edita_arquivo_fora_da_allowlist(self):
         resposta = '{"arquivos":{"solution.py":"def solve(x): return x + 1\\n",' \
