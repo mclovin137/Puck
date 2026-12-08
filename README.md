@@ -126,6 +126,7 @@ Definições em [agents/agentes/](agents/agentes/); adaptadores em `clientes/`. 
 | `expor-composicao.py` | SessionStart | Em projeto com `.puck/`, mostra o hash da composição do perfil ou o motivo da recusa; nunca bloqueia |
 | `guarda-orcamento-sessao.py` | UserPromptSubmit e PreToolUse; também Stop no Codex | Avisa de 80 mil a 100 mil tokens de entrada e restringe as ferramentas acima de 100 mil; no Codex recusa pedidos novos acima do teto e pede o handoff na parada |
 | `guarda-gate.py` | PreToolUse (Claude: Bash, Monitor, PowerShell e escrita; Codex: Bash) | Em repositório ativado (`.puck/gates.json`), push, `gh pr create` e `gh pr merge` dependem dos gates do fluxo; protege `.puck/estado`, os traces e a configuração dos clientes |
+| `registrar-autoria-parecer.py` | SubagentStart e SubagentStop (Claude) | Opt-in `autoria_parecer: true`: vincula por hash o corpo do parecer a papel, tarefa e HEAD; o gate recusa hash ou recibo ausente/incompatível. Codex não captura essa autoria |
 | `guarda-escrita-papel.py` | PreToolUse (Claude) | Fronteira de escrita, Bash e memória por papel; papel desconhecido fica somente leitura |
 | `guarda-ficha-delegacao.py` | PreToolUse em Agent e Task (Claude) | Em repositório ativado, delegar a um papel exige a ficha completa, com a tarefa ativa da branch |
 | `guarda-push-gitleaks.sh` | PreToolUse (Claude: Bash, Monitor e PowerShell; Codex: Bash) | Bloqueia `git push` com segredo nos commits a enviar |
