@@ -21,6 +21,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |
 | `validar-evals.py` | Valida a estrutura de um dataset de evals local, sem executar os casos; contrato abaixo |
+| `validar-nota-acervo.py` | Valida notas atômicas da base de conhecimento conforme o contrato `curar-fonte`; contrato abaixo |
 | `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
 | `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
@@ -343,3 +344,16 @@ Contrato de `criar-projeto.py`, usado pela [skill criar-projeto](../skills/criar
 - **Plano:** passos `P1..Pn` em ordem fixa (repositório ausente, criação, visibilidade, captura do sha de `main`, criação de `dev`, `dev` padrão, conferência, criação e conferência de cada label, proteção). Cada passo traz `comando` como lista de argumentos, `shell` (`shlex.join(comando)`, a única string a executar num shell; `shlex.split(shell) == comando`), `esperado` (`codigo` `zero`/`nao_zero`, `contem` por substring, `regex` por `re.search`), `negativa` e `captura`. `gh label create` leva `--` antes do nome. Conferências exatas: P7 `^dev\s*$`, label `(?m)^<nome escapado>$`. Negativas exigem o texto da resposta: P1 contém `Could not resolve to a Repository`; proteção detectiva casa `Branch not protected|Upgrade to GitHub Pro`. O único marcador é `{sha_main}` (só no P5, entre aspas simples no `shell`), preenchido pela skill. `arquivos` traz `.github/CODEOWNERS` e, conforme a proteção, `.github/merges-base.json` ou o objeto `ruleset` (gravado em `.contexto/<nome>-ruleset.json`, não vai ao repositório).
 - **Provas:** `{"versao_esquema":1,"provas":[{"id","comando","codigo","saida"}]}`, chaves exatas na raiz e em cada prova; `saida` é stdout e stderr juntos. Id desconhecido, repetido ou não texto, tipo errado (inclusive `versao_esquema` 1.0) ou `saida` acima de 20 000 caracteres → 2. Cada passo exige prova com o comando idêntico ao do plano (com `{sha_main}` substituído pela captura validada, 40 hex minúsculos), código e saída conformes; captura inválida reprova o passo de captura e todo passo que a usa (motivo "captura sha_main ausente ou inválida"). Na tabela, `\` vira `\\`, `|` vira `\|`, toda categoria Unicode `C*` (controle, formato/bidi e afins) vira `\n`/`\xNN`/`\uNNNN`, e a saída real vai entre crases (crase como `\x60`), truncada em 200 caracteres.
 - **Limites:** o script não prova que os comandos rodaram; confere o que a skill registrou (provas auto-registradas). Por isso a skill lista no PR as conferências só leitura repetíveis (P3, P7, labels, proteção). A prova real contra o GitHub depende de autorização do dono para criar repositório. O registro na proxy (RF04) fica para a v2.0.0.
+
+## Validador de notas do acervo (`validar-nota-acervo.py`)
+
+Validador determinístico offline para notas atômicas produzidas com a skill `curar-fonte` (v1.12.0).
+
+```bash
+python3 -B agents/scripts/validar-nota-acervo.py <arquivo.md> [--json]
+python3 -B agents/scripts/validar-nota-acervo.py --pasta <dir> [--min-bytes 2048] [--max-bytes 6144] [--json]
+```
+
+- **Contrato verificado:** recusa symlinks (arquivo, pasta ou componente intermediário) e abre o arquivo com `O_NOFOLLOW`/`O_NONBLOCK` exigindo arquivo regular e teto rígido de leitura; exige UTF-8 válido, ausência de caracteres Unicode de controle/formato (`Cc`/`Cf`, exceto `\n`, `\r`, `\t`) e tamanho dentro da faixa (padrão 2–6 KiB); valida frontmatter YAML sem chaves duplicadas com campos obrigatórios (`dono`, `dominio`, `papeis` como lista não vazia, `estado` em `rascunho|vigente|substituída|arquivada`, `camada`, `fonte`, `revisado_em` em `AAAA-MM-DD`); reprova padrões óbvios de segredo e de injeção de instrução.
+- **Saídas:** `0` todas as notas aprovadas; `1` uma ou mais violações de contrato; `2` argumentos ou caminhos inválidos.
+- **Limites:** conferência estática local, sem chamada de rede ou LLM; não substitui revisão editorial, conferência jurídica de licença nem promoção do lock do acervo.

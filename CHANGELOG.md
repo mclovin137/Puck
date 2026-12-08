@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)
+
+- **Mudou:** adiciona `agents/scripts/validar-nota-acervo.py` (com testes TDD e contrato em `agents/scripts/README.md`) para validar offline o formato de notas atômicas da skill `curar-fonte` (frontmatter obrigatório, faixa 2–6 KiB, recusa de symlinks, detecção de segredos óbvios e padrões de injeção). Registra o refinamento, a reconciliação das 11 lacunas de "fonte ausente", o catálogo dos 22 ADRs do Prospero, o índice visual das 13 obras de `livros.pdf` e os hashes SHA-256 dos 12 cartões atômicos gerados em `SecondBrain/Bases/Puck/Engenharia/Cartoes/` em `docs/analises/v1-12-0-base-conhecimento.md`, padronizando as referências operacionais da base para **Puck**.
+- **Limites:** o validador é estático (não substitui revisão editorial nem licença); os 12 cartões nascem em `estado: rascunho` no vault local e exigem revisão/promoção de lock pelo dono; a rodada comparativa de evals aguarda T1+T8 da v1.11.0.
+- **Recuperação:** reverter o PR no Puck; no vault, os cartões novos ficam isolados em `Engenharia/Cartoes/` sem alterar o lock vigente.
+
 ## Em desenvolvimento — v1.11.0 · vermelho do TDD por asserção e base verde (T4)
 
 - **Mudou:** o `testes` do `.puck/gates.json` aceita duas chaves opcionais. `"base_verde": true` faz o `testes-falham-antes` rodar a suíte na base congelada, numa worktree temporária removida ao fim, e reprovar se ela já falha. `"codigos_falha": [1]` só aceita esses códigos no vermelho, o que separa asserção de erro de coleta ou de import (no pytest, 1 é falha de teste e 2, 4 e 5 são erros). Sem as chaves, o gate se comporta como antes. Valores inválidos recusam `iniciar`.
