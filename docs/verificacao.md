@@ -1,5 +1,8 @@
 # Comandos de verificação
 
+`python3 -B -m unittest agents.scripts.tests.test_stacks_php_go` confere a aplicação dos
+esqueletos PHP e Go, a presença dos scripts executáveis e a preservação de manifestos existentes.
+
 Este arquivo guarda comandos e alcance, não histórico de resultados. Evidências executadas pertencem ao PR, com SHA e limitações. Pré-requisitos: Python >= 3.11, Bash, Git e gitleaks; clientes autenticados só para instalação e rotina semanal efetiva.
 
 | Comando, na raiz | O que comprova | Limite |

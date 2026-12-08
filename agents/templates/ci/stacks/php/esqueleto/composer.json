@@ -1,0 +1,7 @@
+{
+  "name": "app/esqueleto",
+  "description": "Esqueleto PHP do Puck",
+  "require": {
+    "php": ">=8.2"
+  }
+}
