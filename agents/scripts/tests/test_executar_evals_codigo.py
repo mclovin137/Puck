@@ -24,8 +24,8 @@ from pathlib import Path
 pedido = json.load(sys.stdin)
 with Path(__LOG_CLIENTE__).open("a", encoding="utf-8") as f:
     f.write(json.dumps({"pedido": pedido, "args": sys.argv[1:],
-                        "segredo": os.environ.get("EVAL_TEST_SEGREDO")}) + "\\n")
-print(json.dumps({"arquivos": {"solution.py": "def solve(x): return x + 1\\n"}}))
+                        "segredo": os.environ.get("EVAL_TEST_SEGREDO")}) + "\n")
+print(json.dumps({"arquivos": {"solution.py": "def solve(x): return x + 1\n"}}))
 '''
 
 
@@ -165,7 +165,7 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
             self.assertIn(IMAGEM, args)
             self.assertFalse(any(arg.startswith("--env") for arg in args))
             self.assertNotIn(ESPERADO, " ".join(args))
-            mounts = [arg for arg in args if "--mount" in arg]
+            mounts = [args[indice + 1] for indice, arg in enumerate(args[:-1]) if arg == "--mount"]
             self.assertEqual(len(mounts), 1)
             self.assertIn("readonly", mounts[0])
             self.assertNotIn(str(self.aceite), mounts[0])

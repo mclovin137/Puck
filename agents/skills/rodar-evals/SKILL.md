@@ -7,6 +7,23 @@ description: Use para medir o efeito de uma skill, agente ou base de conheciment
 
 Mede efeito, não impressão. Complementa `escrever-skills` (teste com e sem a skill) e `planejar-testes`. Rodar consome assinatura/tokens: informe o custo estimado antes de rodadas grandes.
 
+## Avaliação de código em fixture descartável
+
+Use `agents/scripts/executar-evals-codigo.py` para avaliar tarefas de código comuns sem colocar o aceite no prompt ou na imagem. A fixture é um diretório com `fixture.json` (`versao_esquema: 1`, `tarefa`, `arquivos` e `editaveis`) e os arquivos declarados. O arquivo de aceite é JSON separado, com `versao_esquema: 1` e `casos`, cada um contendo `entrada` e `esperado`.
+
+Exemplo de execução local com cliente configurado e imagem já presente:
+
+```bash
+python3 agents/scripts/executar-evals-codigo.py \
+  --fixture evals/codigo/minha-tarefa \
+  --aceite /caminho-externo/aceite.json \
+  --cliente caminho-do-cliente \
+  --imagem sha256:<digest-local> \
+  --rodadas 2 --max-chamadas 2 --executar
+```
+
+O cliente recebe somente tarefa e conteúdo da fixture; sua resposta deve ser JSON com `arquivos`, contendo substituições apenas para os caminhos em `editaveis`. Cada resposta é aplicada a uma cópia nova. O Docker precisa estar local e ter a imagem por digest; a execução usa rede desativada, filesystem de container somente leitura, usuário sem privilégios, capacidades removidas e limites de CPU, memória e processos. A entrada do caso vai ao container; o esperado fica no executor host. Qualquer erro de validação, cliente ou infraestrutura resulta em `incompleto` (código 2); todas as rodadas reprovadas resultam em `reprovado` (código 1); ao menos uma rodada aprovada resulta em `aprovado` (código 0). O executor não instala imagem, não chama rede e não estima custos.
+
 ## Regressão de uma versão
 
 1. Fixe o commit candidato e valide o dataset sanitizado com `validar-evals.py`. Use casos versionados com fontes e critérios reproduzíveis. Para comparar com uma versão anterior, mantenha os mesmos bytes do dataset, cliente, modelos, esforço e número de rodadas.
