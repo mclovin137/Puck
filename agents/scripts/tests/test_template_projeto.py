@@ -334,6 +334,8 @@ class StackNoAplicadorTests(unittest.TestCase):
         origens = dict((d, o) for o, d in atual)
         for nome in SCRIPTS_STACK:
             self.assertEqual(origens[f"scripts/ci/{nome}"], TEMPLATES / "projeto/scripts/ci" / nome)
+        self.assertEqual(origens.get("scripts/ci/lint.sh"), TEMPLATES / "projeto/scripts/ci/lint.sh",
+                         "consumidor sem --stack precisa receber um stub de lint")
         for arquivos in ESQUELETOS.values():
             for rel in arquivos:
                 self.assertNotIn(rel, origens)
@@ -347,6 +349,8 @@ class StackNoAplicadorTests(unittest.TestCase):
                 origens = dict((d, o) for o, d in itens)
                 for nome in SCRIPTS_STACK:
                     self.assertEqual(origens[f"scripts/ci/{nome}"], STACKS / stack / nome)
+                self.assertEqual(origens.get("scripts/ci/lint.sh"), STACKS / stack / "lint.sh",
+                                 f"{stack}: aplicador sem lint da stack")
                 self.assertEqual(origens["scripts/ci/architecture-review.sh"],
                                  TEMPLATES / "projeto/scripts/ci/architecture-review.sh")
                 esqueleto = STACKS / stack / "esqueleto"
@@ -367,6 +371,11 @@ class StackNoAplicadorTests(unittest.TestCase):
                     alvo = Path(tmp) / "scripts/ci" / nome
                     self.assertEqual(alvo.read_bytes(), (STACKS / stack / nome).read_bytes(), nome)
                     self.assertTrue(os.access(alvo, os.X_OK), nome)
+                lint = Path(tmp) / "scripts/ci/lint.sh"
+                self.assertTrue(lint.is_file(), f"{stack}: aplicador não instalou lint.sh")
+                self.assertTrue(os.access(lint, os.X_OK), f"{stack}: lint.sh não é executável")
+                self.assertEqual(lint.read_bytes(), (STACKS / stack / "lint.sh").read_bytes())
+                self.assertNotIn("ainda não foi adaptado", lint.read_text(encoding="utf-8"))
                 self.assertEqual((Path(tmp) / "scripts/ci/architecture-review.sh").read_bytes(),
                                  (TEMPLATES / "projeto/scripts/ci/architecture-review.sh").read_bytes())
                 for rel in arquivos:
@@ -386,7 +395,7 @@ class StackNoAplicadorTests(unittest.TestCase):
                 r = self.executar(tmp, "--stack", stack, "--dry-run")
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn("(dry-run)", r.stdout)
-                for rel in (*arquivos, *(f"scripts/ci/{n}" for n in SCRIPTS_STACK)):
+                for rel in (*arquivos, *(f"scripts/ci/{n}" for n in SCRIPTS_STACK), "scripts/ci/lint.sh"):
                     self.assertIn(f"+ {rel}", r.stdout)
                 self.assertEqual(list(Path(tmp).iterdir()), [])
 
@@ -399,6 +408,28 @@ class StackNoAplicadorTests(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(local.read_text(), "conteudo local\n")
                 self.assertIn(f"= {arquivos[0]}", r.stdout)
+
+    def test_sem_stack_instala_stub_de_lint_executavel_e_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.executar(tmp)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            lint = Path(tmp) / "scripts/ci/lint.sh"
+            self.assertTrue(lint.is_file(), "o consumidor sem --stack precisa receber o stub explícito")
+            self.assertTrue(os.access(lint, os.X_OK), "lint.sh deve ser executável")
+            falha = subprocess.run([str(lint)], cwd=tmp, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(falha.returncode, 0, falha.stdout + falha.stderr)
+
+    def test_aplicador_preserva_lint_existente(self):
+        for stack in ESQUELETOS:
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as tmp:
+                lint = Path(tmp) / "scripts/ci/lint.sh"
+                lint.parent.mkdir(parents=True)
+                conteudo = "#!/usr/bin/env bash\necho lint local\n"
+                lint.write_text(conteudo, encoding="utf-8")
+                lint.chmod(0o755)
+                r = self.executar(tmp, "--stack", stack)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(lint.read_text(encoding="utf-8"), conteudo)
 
     def test_link_em_pasta_do_esqueleto_recusa_antes_de_escrever(self):
         for stack in ESQUELETOS:
@@ -415,6 +446,28 @@ class StackNoAplicadorTests(unittest.TestCase):
                 self.assertEqual(list(fora.iterdir()), [])
                 self.assertEqual(sorted(p.name for p in destino.iterdir()), ["src"])
 
+
+class LintRapidoTemplateTests(unittest.TestCase):
+    """v1.11.0 T7: lint obrigatório no PR rápido, com CI completa preservada."""
+
+    def test_ci_rapida_exige_lint_antes_dos_testes(self):
+        texto = (TEMPLATES / "ci/ci-rapida.yml").read_text(encoding="utf-8")
+        self.assertIsNotNone(re.search(r"(?m)^      - name: Lint$", texto),
+                             "passo Lint ausente na CI rápida")
+        m = re.search(r"(?ms)^      - name: Lint\n(.*?)(?=^      - name: |\Z)", texto)
+        self.assertIsNotNone(m, "passo Lint ausente na CI rápida")
+        passo = m.group(1)
+        self.assertIn("test -x scripts/ci/lint.sh", passo)
+        self.assertIn("scripts/ci/lint.sh", passo)
+        self.assertLess(texto.index("scripts/ci/lint.sh"), texto.index("scripts/ci/test-review.sh"))
+
+    def test_ci_completa_preserva_code_review_e_security_review(self):
+        completa = (TEMPLATES / "ci/ci.yml").read_text(encoding="utf-8")
+        rapida = (TEMPLATES / "ci/ci-rapida.yml").read_text(encoding="utf-8")
+        self.assertRegex(completa, r"(?ms)^  code-review:.*?scripts/ci/code-review\.sh")
+        self.assertRegex(completa, r"(?ms)^  security-review:.*?scripts/ci/security-review\.sh")
+        self.assertNotIn("scripts/ci/security-review.sh", rapida)
+        self.assertTrue((TEMPLATES / "ci/dependencias/auditoria-dependencias.yml").is_file())
 
 class ContratoEsqueletoTests(unittest.TestCase):
     def esq(self, stack, rel):
