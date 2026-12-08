@@ -2,12 +2,6 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.11.0 · leitor do acervo e evals com consultas (T1/T8)
-
-- `--com-acervo` instala um leitor que valida o commit, o manifesto e os hashes do acervo antes de buscar termos ou ler seções.
-- `--condicao com-base` permite que o agente solicite consultas sobre o conteúdo versionado. O executor controla as leituras, limita chamadas e registra apenas metadados e consultas concluídas. O ambiente usa a cota existente do cliente, após autorização explícita de envio dos trechos consultados.
-- Para recuperar o comportamento anterior, use `sem-base` e retire o leitor opcional dos projetos que o instalaram.
-
 ## Em desenvolvimento — v1.11.0 · vermelho do TDD por asserção e base verde (T4)
 
 - **Mudou:** o `testes` do `.puck/gates.json` aceita duas chaves opcionais. `"base_verde": true` faz o `testes-falham-antes` rodar a suíte na base congelada, numa worktree temporária removida ao fim, e reprovar se ela já falha. `"codigos_falha": [1]` só aceita esses códigos no vermelho, o que separa asserção de erro de coleta ou de import (no pytest, 1 é falha de teste e 2, 4 e 5 são erros). Sem as chaves, o gate se comporta como antes. Valores inválidos recusam `iniciar`.
@@ -26,6 +20,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Também:** `CHANGELOG.md`, `docs/roadmap.md` e `docs/guias/hooks-e-memoria.md` da `dev` voltam a ser os da `main` (v1.10.0), que as promoções por squash tinham deixado divergentes.
 - **Limites:** sem efeito em runtime; nenhum hook, gate ou template muda.
 - **Recuperação:** reverter o PR.
+
+## Em desenvolvimento — v1.11.0 · leitor do acervo e evals com consultas (T1/T8)
+
+- `--com-acervo` instala um leitor que valida o commit, o manifesto e os hashes do acervo antes de buscar termos ou ler seções.
+- `--condicao com-base` permite que o agente solicite consultas sobre o conteúdo versionado. O executor controla as leituras, limita chamadas e registra apenas metadados e consultas concluídas. O ambiente usa a cota existente do cliente, após autorização explícita de envio dos trechos consultados.
+- Para recuperar o comportamento anterior, use `sem-base` e retire o leitor opcional dos projetos que o instalaram.
 
 ## v1.10.0 — 2026-12-07 · versão, orçamento e evals
 
