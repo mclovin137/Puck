@@ -2,19 +2,61 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.9.0 · links na composição (issue #106)
+## Em desenvolvimento — v1.11.0 · vermelho do TDD por asserção e base verde (T4)
 
-- **Mudou:** o perfil recusa links de arquivo ou pasta que escapem da raiz sem consultar o destino externo; resolve cada componente com até 40 saltos. Ao varrer um destino interno podado, recusa links aninhados e marcas de agentes. Links internos limpos e layout pnpm continuam aceitos.
-- **Compatibilidade:** também recusa links externos legítimos, como `.env` e atalhos para a pasta-mãe; laços agora recusam. Exige árvore estável durante a conferência. O carregamento real de skills em pastas ignoradas pelos clientes permanece sem prova; a poda não é sandbox do runtime.
-- **Recuperação:** reverter o PR; nenhuma instalação automática. Prazo do hook e limites de varredura mantidos; árvores grandes em `/mnt/c` podem esgotar o prazo.
+- **Mudou:** o `testes` do `.puck/gates.json` aceita duas chaves opcionais. `"base_verde": true` faz o `testes-falham-antes` rodar a suíte na base congelada, numa worktree temporária removida ao fim, e reprovar se ela já falha. `"codigos_falha": [1]` só aceita esses códigos no vermelho, o que separa asserção de erro de coleta ou de import (no pytest, 1 é falha de teste e 2, 4 e 5 são erros). Sem as chaves, o gate se comporta como antes. Valores inválidos recusam `iniciar`.
+- **Limites:** `base_verde` dobra o tempo do gate e depende de a suíte rodar na base; numa tarefa que cria a própria infraestrutura de testes, deixe desligado. Os códigos de saída dependem do framework.
+- **Recuperação:** reverter o commit; tarefas em andamento continuam com o `gates.json` da base congelada.
 
-## Em desenvolvimento — v1.9.0 · sandbox da sessão orquestradora (RNF03)
+## Em desenvolvimento — v1.11.0 · regressão não crítica nos evals (T5)
 
-- **Validação do Dockerfile do sandbox:** continuações de linha usam espaços e tabulações ASCII. `COPY` exige destino absoluto e literal e só aceita as cópias do template para os arquivos protegidos. A suíte também verifica a rejeição de nomes de variável de `ENV` fora da allowlist com valores simples.
-- **Mudou:** `aplicar-template-projeto.py --com-sandbox` copia um devcontainer opcional para `.devcontainer/` (usuário `dev`, firewall de saída por allowlist que fecha a rede antes de ler a lista e se autoverifica na partida, conferência de canais do host — `SSH_AUTH_SOCK`, `BROWSER`, `GIT_ASKPASS`, `VSCODE_GIT_IPC_HANDLE`, credential helper — e credenciais das CLIs em volumes nomeados) e `scripts/ci/verificar-sandbox.py`, que reprova configuração que quebre o isolamento (sai 0, 1 ou 2): chaves de topo, `containerEnv`/`remoteEnv`, `runArgs`, chaves e alvos de `mounts` e variáveis `${...}` por allowlist, alvo do `workspaceMount` sob `/workspaces/`, configuração alternativa, linhas de privilégio do Dockerfile e SHA-256 fixado dos scripts. Sem a opção, nada muda.
-- **Correções da r3 (Neo N9–N12, Patrick Jane N1):** `userEnvProbe: "none"` no template, exigido pelo verificador, para que os dotfiles de `dev` não rodem antes do firewall a cada partida; os dois scripts passam a `#!/bin/bash` e a conferência chama `/usr/bin/git` (hashes atualizados) (N9). O Dockerfile só aceita `FROM`, `ARG`, `ENV` (só `DEBIAN_FRONTEND`), `RUN`, `COPY`, `USER` e `WORKDIR`; `HEALTHCHECK`, `ENTRYPOINT`, `CMD`, `ONBUILD`, `VOLUME`, `SHELL`, `ADD` e `ENV PATH` reprovam (N10). `remoteUser` e `containerUser` têm de ser exatamente `dev`, sem root numérico nem grupo root (N11). O `source` de cada volume é o exato do template para o alvo (N12). Teste para variável proibida depois de uma permitida na mesma string (N1). Residual: os dotfiles persistem entre stop e start; a prova no devcontainer CLI fica com o dono.
-- **Riscos e limites:** o código alvo executado na mesma sessão lê as credenciais das CLIs nos volumes (isolamento completo só com o sandbox da proxy, v2.0.0); a liberação é por IP, então qualquer host da mesma CDN fica alcançável, e GitHub, npm e PyPI são canais de exfiltração (proxy SNI/Host na v2.0.0); DNS liberado permite exfiltração; IPs de CDN mudam e exigem rodar o script de novo; com o VS Code, exige `dev.containers.copyGitConfig: false`, `dev.containers.gitCredentialHelperConfigLocation: "none"`, `git.terminalAuthentication: false` e `github.gitAuthentication: false` no host, o canal da extensão (`docker exec`) fica fora do firewall e o caminho não foi provado no cliente (o devcontainer CLI é o caminho suportado); se o `sudo` ou o primeiro `iptables` falharem, a rede fica aberta; falha do `postStartCommand` não derruba o contêiner e precisa ser observada; mudanças em `.devcontainer/**` exigem revisão do dono antes do rebuild; o verificador é estático e não prova o firewall ativo. Sem passo na CI do template.
-- **Recuperação:** reverter o PR; projetos que aplicaram a opção removem `.devcontainer/` e `scripts/ci/verificar-sandbox.py`.
+- **Mudou:** `verificar-evidencia-evals.py` sai 1 quando, nas mesmas condições da evidência anterior, um caso perde metade ou mais das rodadas aprovadas (2/2 → 1/2, 4/4 → 2/4). Caso sem aprovação anterior não regride; condições diferentes continuam sem comparação. O check `evidencia-evals` do template passa a reprovar essas regressões.
+- **Limites:** compara contagens, sem teste estatístico; com 2 rodadas, uma reprovação nova já reprova. O dono decide seguir com a promoção.
+- **Recuperação:** reverter o commit; projetos que copiaram o verificador mantêm a versão copiada.
+
+## Em desenvolvimento — v1.11.0 · registro da versão e coerência da documentação (T6)
+
+- **Mudou:** o roadmap registra a v1.11.0 com as 12 melhorias da análise de 07/12/2026 e renumera a Base de conhecimento para v1.12.0 e o MCP do Figma para v1.13.0. A tabela de hooks do README passa a seguir o registro dos clientes (`guarda-orcamento-sessao`, `guarda-gate`, `guarda-escrita-papel`, `guarda-ficha-delegacao` e o Stop do `documentar-projeto`), conferida por teste. O Severino usa o teto de 100 mil tokens da guarda; a governança descreve a sincronização como o script faz (só `fetch`, integração e reinstalação manuais); o plano do Puck IA fica como histórico; duas âncoras quebradas voltam a resolver.
+- **Também:** `CHANGELOG.md`, `docs/roadmap.md` e `docs/guias/hooks-e-memoria.md` da `dev` voltam a ser os da `main` (v1.10.0), que as promoções por squash tinham deixado divergentes.
+- **Limites:** sem efeito em runtime; nenhum hook, gate ou template muda.
+- **Recuperação:** reverter o PR.
+
+## v1.10.0 — 2026-12-07 · versão, orçamento e evals
+
+- `--com-estabilidade` instala as ferramentas para conferir partida, migração, saúde, E2E, restauração, rollback e carga HTTP em ambiente efêmero.
+- `--com-evals` instala o gate de evidência de regressão da promoção. O executor local liga cada resultado ao commit do candidato e ao dataset sanitizado. A skill `fechar-versao` orienta a conferência conjunta das provas.
+- A guarda de sessão avisa a partir de 80 mil tokens de entrada e restringe ferramentas acima de 100 mil nos clientes configurados. A decisão usa a última medida registrada na transcrição. O monitor de tokens pode atribuir fase pelo trace do fluxo quando o turno tem identificador de tarefa.
+- Para adotar os hooks, reinstale a configuração a partir da versão publicada. Os templates são opcionais. Para voltar, reinstale a configuração da `v1.9.0` e reverta as alterações aplicadas no consumidor.
+
+## v1.9.0 — 2026-12-07 · projeto, CI e padrão visual
+
+- `criar-projeto` prepara projetos com esqueletos em Python, Node ou Java. O perfil declara skills locais e protege o núcleo. O instalador fixa a versão do Puck por projeto. O hash da composição muda com o novo hook e passa a refletir a pasta inteira de cada skill declarada.
+- Os templates de CI exigem os checks declarados e verificam fronteiras de importação na CI rápida. A CI completa informa complexidade, duplicação e cobertura. O esqueleto Node grava LCOV e exige ao menos 70% de cobertura de linhas. A auditoria Python instala o pip-audit e suas dependências por hash.
+- O fluxo de arquitetura registra a decisão e aplica restrições verificáveis. O design inclui tokens e um verificador de cores, fontes e contraste. O [ensaio visual](agents/templates/ci/exemplos/rnf11/README.md) cobre a demonstração em Chromium.
+- O [sandbox opcional](agents/templates/sandbox/README.md) passou pelo ensaio de partida e reinício com Dev Container CLI e volumes sem login. O código da mesma sessão ainda pode ler os volumes de credenciais. O isolamento completo depende da proxy. O ensaio registrou um aviso de compatibilidade entre a versão de Node da imagem e a exigida pelo pacote do Claude Code.
+
+Para adotar os novos hooks e skills, reinstale a configuração a partir desta tag. Projetos existentes podem adotar os templates gradualmente. Para recuperar a configuração anterior, reinstale a partir da `v1.8.0` e reverta as alterações aplicadas em cada consumidor.
+
+## v1.8.0 — 2026-12-06 · especificação até o card
+
+Esta versão completa os fluxos de descoberta e planejamento com as skills de especificação, a política local do Plane e a correção B2 das guardas. Os validadores e os gates documentais já foram publicados na v1.7.1.
+
+### B2 · orçamento do guarda-gate
+
+- **Mudou:** o `guarda-gate` compartilha limites e caches dentro de cada decisão, deduplica expansões e verifica manutenção sem materializar todos os alvos. Análise necessária incompleta por complexidade passa a negar com código 2, inclusive sem ativação confirmada, conforme autorização do dono em 29/11/2026. Comandos completos sem alvo protegido continuam passando.
+- **Limites:** interrupção temporal exige POSIX e thread principal; prazo interno de 8 s, sem aumentar os 10 s do cliente. Limites e ressalvas em [hooks](agents/hooks/README.md#orçamento-do-guarda-gate-b2). Smoke no cliente real relatado pelo dono em 01/12/2026, sem log anexado; chamadas diretas de ativação por outro hook conservam o comportamento anterior.
+- **Recuperação:** reverter o PR. A proteção só vale depois da reinstalação pelo dono; esta mudança não instala nem altera a configuração do cliente.
+
+### v1.8.0 PR4 · quadro com política local
+
+- **Mudou:** `gerir-quadro` orienta projeto, estados, épicos, cópia de cards e eventos pelo MCP oficial. `politica-quadro.py` valida pacotes sem rede, credenciais ou estado próprio, com autoria independente, provas do SHA e parser/entrada limitados. Contrato em `agents/scripts/README.md`; D4 registrada na ADR 002.
+- **Limites:** a política não intercepta o MCP nem autentica papéis. Consulta, releitura e reconciliação dependem da sessão; não há listener, transação distribuída ou prova de integração real neste PR. Rastro continua pendente.
+- **Recuperação:** reverter o PR; reinstalação pelo dono. Escritas remotas anteriores exigem reconciliação separada, sem exclusão automática.
+
+### v1.8.0 PR3 · skills de especificação até o card
+
+- **Mudou:** `escrever-card` usa o molde e os validadores locais, sem integração com Plane; o planejamento usa essa skill e propõe até 10 cards com roadmap em `.contexto/`. A `gerar-prd` usa `docs/prd/` e inclui modo de descoberta; `gerar-hld` pede C4 níveis 1 e 2 quando sustentados e restrições verificáveis `RA-001`. O Sherlock pode escrever em `docs/cards/`.
+- **Limites:** a proposta de roadmap não altera `docs/roadmap.md`; o Oráculo decide essa mudança. Os validadores conferem estrutura e rastreabilidade, não qualidade semântica nem implementação.
 
 ## v1.7.1 — 2026-11-28 · correções das guardas (parecer do Neo sobre a v1.7.0)
 
@@ -36,65 +78,6 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Riscos e limites:** ver "Limites dos gates documentais" em [agents/scripts/README.md](agents/scripts/README.md). O aceite do dono é só registrado, sem prova técnica. Projeto com gate extra em `gates.json` de id `prd-valido`, `cards-validos` ou `rastreabilidade` passa a ter o arquivo recusado; renomear o extra.
 - **Migrações e recuperação:** vale depois de o dono reinstalar. Para voltar, concluir ou abandonar as tarefas dos fluxos novos antes de reverter o PR: sem os gates no catálogo, o estado delas fica ilegível.
 - **Pendências da v1.8.0:** PR3 integrado no #93 e PR4 no #94; piloto Rastro e integração real com o MCP continuam pendentes.
-
-## Incluído nesta branch — v1.9.0 · fluxo `arquitetura` e `verificar-arquitetura` (D5)
-
-- **Mudou:** novo `verificar-arquitetura.py` (só stdlib) lê `docs/arquitetura/restricoes.json` e reprova import proibido entre camadas (`RA-001 caminho:linha importa destino`): Python por `ast`, JS/TS e Java por regex, só imports que resolvem para arquivo do próprio repositório. Saída 0 limpo, 1 violação ou exceção obsoleta, 2 erro (esquema estrito, symlink, arquivo grande, sintaxe inválida, mais de 20 000 arquivos). `--semear` prova em memória que cada regra pega uma violação; `--se-existir` passa sem o JSON. Novo fluxo `arquitetura` (desenhar, entregar, revisar com Neo, McQueen e Patrick Jane, aceitar, integrar) com os gates `fronteiras` (verificador instalado: 0 no repositório, 1 com `--semear`, passo presente na `ci-rapida`) e `adr-aceito` (ADR com `status: aceita` e confirmação do dono digitada no terminal). A `ci-rapida.yml` do template ganha o passo `Fronteiras de arquitetura`, e o aplicador copia o script para `scripts/ci/`. Nova skill `verificar-arquitetura` (dono Yoda) e gatilho em `AGENTS.md`.
-- **Riscos e limites:** falsos negativos aceitos na v1 (aliases de TS, pacote bare, Java sem import, outras stacks, ciclo). Um PR que apague `restricoes.json` desliga a verificação na CI (defesa: revisão, CODEOWNERS em `docs/arquitetura/` e o gate). O `adr-aceito` passa com pty forjado, como o `decidir`. Sem prova no runner de um consumidor.
-- **Migrações e recuperação:** vale para o Puck depois de o dono reinstalar; projetos já aplicados não recebem o script nem o passo (o aplicador não sobrescreve): copiar à mão. Para voltar, concluir ou abandonar tarefas do fluxo `arquitetura` antes de reverter o PR.
-
-## Incluído nesta branch — v1.9.0 · métricas de qualidade no template de CI (fatia A)
-
-- **Mudou:** o `ci.yml` do template ganha, no job `test-review` e depois dos testes, o passo `Métricas de qualidade (informativo)` (`continue-on-error: true`). Ele instala `lizard` 1.26.1 (com `pathspec` e `pygments`) por hash num venv em `$RUNNER_TEMP` e roda `scripts/ci/metricas-qualidade.py`, que imprime no resumo do job complexidade (funções, CCN médio e máximo, 5 maiores), duplicação (taxa e blocos) e cobertura de linhas (Cobertura ou JaCoCo). O aplicador copia `metricas-qualidade.py` e `requisitos-metricas.txt` para `scripts/ci/`; o Dependabot do template ganha o bloco `pip` para `/scripts/ci`; o `test-review.sh` de Python passa a gerar `coverage.xml`.
-- **Limites:** só números, sem limiar nem efeito no `gate`; `ci-rapida.yml` não muda. A instalação por hash foi provada localmente com `uv`; o `python3 -m venv` + `pip` do runner só é provado na CI real do consumidor. Node e Java precisam configurar o reporter de cobertura (ver `agents/templates/ci/stacks/README.md`). Esqueleto por stack fica para a fatia B.
-- **Recuperação:** reverter o PR. Projetos já aplicados não mudam (o aplicador não sobrescreve arquivos existentes); para adotar, copiar os dois arquivos e o passo à mão.
-
-## Incluído nesta branch — v1.9.0 · dívidas das métricas e do esqueleto (fatia B2)
-
-- **Mudou:** o resumo das métricas passa a remover dos nomes vindos do repositório todo caractere das categorias Unicode Cc, Cf, Zl e Zp (C0, C1, bidi, zero-width, ALM, BOM, tags e separadores de linha), em vez de só C0 e DEL. A `ci-rapida.yml` do template ganha o passo `Dependências das métricas (só se alteradas)`: quando o PR altera `scripts/ci/requisitos-metricas.txt` (por exemplo, PR do Dependabot), instala o arquivo por hash num venv isolado (`python3 -I`) e roda `lizard --version`, reprovando se falhar (prova que instala, não que o conteúdo do arquivo seja confiável: o diff dele segue exigindo revisão); o aviso de dívida sai do `dependabot.yml`. O teste do esqueleto node falha com `CI=true` em vez de ser pulado, e os workflows do Puck ganham `actions/setup-node` (Node 24) antes da suíte. Novo teste das exclusões do lizard com `fnmatch`.
-- **Limites:** prova local do passo novo com `bash -e` e CPython do `uv`; não rodou no runner do GitHub de um projeto consumidor.
-- **Recuperação:** reverter o PR.
-
-## Incluído nesta branch — v1.9.0 · `-I` no test-review Python e no pip-audit
-
-- **Mudou:** o `test-review.sh` da stack Python cria o venv com `python3 -I -m venv` e instala com `"$venv/bin/python" -I -m pip install`; a auditoria de dependências instala o `pip-audit` num venv em `$RUNNER_TEMP` (`python3 -I -m venv`, depois `-I -m pip install`) e o executa de lá, porque com `-I` o pip do `python3` do sistema perde o recurso de instalar no user site (parecer r1 do Neo no #117). Com `-I`, um `pip/` ou `venv.py` plantado na raiz do projeto não é importado no lugar do módulo. Testes: contrato de texto dos dois arquivos, `test-review.sh` com um `python3` falso no `PATH` (sem rede) e conferência de que o job `auditoria` só lê e não usa segredo. Pendência do Neo r1 do #115.
-- **Limites:** não rodou no runner de um projeto consumidor. O `pip-audit` segue fixado só por versão, sem hash.
-- **Recuperação:** reverter o PR.
-
-## Incluído nesta branch — v1.9.0 · pendências da revisão r2 da fatia B2
-
-- **Mudou:** o venv do passo `Métricas de qualidade (informativo)` no `ci.yml` do template passa a ser criado com `python3 -I -m venv`, como já acontecia na `ci-rapida.yml`. Ganha teste, sem rede, o caso em que o PR altera `requisitos-metricas.txt`: um `python3` falso no `PATH` prova que o passo cria o venv isolado e reprova quando a criação falha.
-- **Limites:** nenhum dos dois passos rodou no runner de um projeto consumidor.
-- **Recuperação:** reverter o PR.
-
-## Incluído nesta branch — v1.9.0 · esqueleto mínimo por stack (fatia B1)
-
-- **Mudou:** `aplicar-template-projeto.py --stack python|node|java` usa os `code/test/security-review.sh` de `templates/ci/stacks/<stack>/` e copia um esqueleto mínimo (manifesto, uma função e um teste que a cobre) para a raiz do projeto; sem `--stack`, nada muda. Python: `pyproject.toml` e `requirements-dev.txt` com pytest 9.2.0 e pytest-cov 7.1.0 fixados por hash; o `test-review.sh` instala por hash num venv fora da árvore. Node: `package.json` sem dependências, lock vazio e `.nvmrc` 24; cobertura pelo `node --test`. Java: `pom.xml` com JUnit 6.1.3, surefire 3.6.1, compiler 3.16.0 e JaCoCo 0.8.16 (`check` de linhas ≥ 0,70); o `test-review.sh` roda `mvn -C` (checksums estritos). `ci-rapida.yml` e o job `test-review` do `ci.yml` ganham `actions/setup-node` v7.2.0 fixado por SHA, só quando existe `.nvmrc`. O `.gitignore` do template passa a ignorar `coverage.xml`, `.coverage`, `coverage/`, `target/`, `node_modules/` e `.venv/`. O `criar-projeto` pergunta a stack no passo 7.
-- **Riscos e limites:** prova local por stack (ver `docs/verificacao.md`); nada rodou no runner do GitHub. Java foi provado só com JDK 25 local (`release 17`). Code/security review da stack continuam exigindo ruff/bandit/pip-audit, eslint ou checkstyle/dependency-check na CI completa. Node grava cobertura só no terminal: a métrica de cobertura sai "sem relatório".
-- **Recuperação:** reverter o PR. Projetos já aplicados não são tocados.
-
-## Incluído nesta branch — v1.9.0 bloco 2d · criar-projeto e controle detectivo
-
-- **Mudou:** skill `criar-projeto` (40 skills globais) cria repositório novo do zero após autorização explícita do dono: `criar-projeto.py` valida o manifesto, gera o plano de comandos `gh` (argv, com prova por passo, inclusive negativas) e confere as provas registradas, sem rede nem subprocess. `aplicar-template-projeto.py --com-detectivo` instala o controle detectivo de merges portado do Puck IA (ADR 014): `historico-merges.yml` e `scripts/ci/verificar-merges-pr.py`. Contrato em `agents/scripts/README.md#criar-projeto`.
-- **Limites:** sem prova real contra o GitHub (criar repositório exige autorização do dono); o script confere o que a skill registrou, não que os comandos rodaram. O detectivo não impede push direto, reprova depois; falha até existir `.github/merges-base.json`; merge por rebase com vários commits dá falso vermelho. Registro na proxy (RF04) fica para a v2.0.0.
-- **Recuperação:** reverter o PR (arquivos novos e flag opcional, sem migração nem efeito externo). Repositório já criado pela skill não é apagado automaticamente.
-
-## Incluído nesta branch — B2 · orçamento do guarda-gate
-
-- **Mudou:** o `guarda-gate` compartilha limites e caches dentro de cada decisão, deduplica expansões e verifica manutenção sem materializar todos os alvos. Análise necessária incompleta por complexidade passa a negar com código 2, inclusive sem ativação confirmada, conforme autorização do dono em 29/11/2026. Comandos completos sem alvo protegido continuam passando.
-- **Limites:** interrupção temporal exige POSIX e thread principal; prazo interno de 8 s, sem aumentar os 10 s do cliente. Limites e ressalvas em [hooks](agents/hooks/README.md#orçamento-do-guarda-gate-b2). Sem smoke no cliente real; chamadas diretas de ativação por outro hook conservam o comportamento anterior.
-- **Recuperação:** reverter o PR. A proteção só vale depois da reinstalação pelo dono; esta mudança não instala nem altera a configuração do cliente.
-
-## Incluído nesta branch — v1.8.0 PR4 · quadro com política local
-
-- **Mudou:** `gerir-quadro` orienta projeto, estados, épicos, cópia de cards e eventos pelo MCP oficial. `politica-quadro.py` valida pacotes sem rede, credenciais ou estado próprio, com autoria independente, provas do SHA e parser/entrada limitados. Contrato em `agents/scripts/README.md`; D4 registrada na ADR 002.
-- **Limites:** a política não intercepta o MCP nem autentica papéis. Consulta, releitura e reconciliação dependem da sessão; não há listener, transação distribuída ou prova de integração real neste PR. Rastro continua pendente.
-- **Recuperação:** reverter o PR; reinstalação pelo dono. Escritas remotas anteriores exigem reconciliação separada, sem exclusão automática.
-
-## Incluído nesta branch — v1.8.0 PR3 · skills de especificação até o card
-
-- **Mudou:** `escrever-card` usa o molde e os validadores locais, sem integração com Plane; o planejamento usa essa skill e propõe até 10 cards com roadmap em `.contexto/`. A `gerar-prd` usa `docs/prd/` e inclui modo de descoberta; `gerar-hld` pede C4 níveis 1 e 2 quando sustentados e restrições verificáveis `RA-001`. O Sherlock pode escrever em `docs/cards/`.
-- **Limites:** a proposta de roadmap não altera `docs/roadmap.md`; o Oráculo decide essa mudança. Os validadores conferem estrutura e rastreabilidade, não qualidade semântica nem implementação.
 
 ## Incluído na v1.7.1 — v1.8.0 PR 1 · validadores de especificação (bloco v1.8.0 ainda em andamento)
 

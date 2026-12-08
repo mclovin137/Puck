@@ -29,7 +29,7 @@ python3 ~/.agents/scripts/fluxo.py concluir
 | Etapa | Gates | Nota |
 |---|---|---|
 | `refinar` | `plano-valido` | plano da `refinar-tarefa` |
-| `reproduzir` / `testes` | `testes-falham-antes` | commitar o teste que falha |
+| `reproduzir` / `testes` | `testes-falham-antes` | commitar o teste que falha; se `testes` no `gates.json` tiver `"base_verde": true`, a suíte precisa passar na base (worktree temporária), e `"codigos_falha": [1]` (pytest) só aceita esses códigos no vermelho |
 | `implementar` / `corrigir` | `testes-passam`; `escopo-do-plano` só em `desenvolvimento` | mais os `extras` do `gates.json` |
 | `entregar` | `ci-rapida` | push e PR (`entregar-tarefa`) antes do gate |
 | `revisar` | `parecer-sem-bloqueante` | um relatório por revisor |
