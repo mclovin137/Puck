@@ -11,3 +11,17 @@ Modelos copiáveis para projetos consumidores. São ponto de partida: adapte à 
 | `sandbox/` | Devcontainer opcional da sessão orquestradora (RNF03): usuário `dev`, firewall de saída por allowlist, credenciais das CLIs em volumes nomeados e `verificar-sandbox.py`, que reprova configuração que quebre o isolamento; garantias e riscos residuais no [README](sandbox/README.md) | `--com-sandbox` copia para `.devcontainer/` e `scripts/ci/verificar-sandbox.py` |
 
 Playbooks de consulta ficam em [`../playbooks/`](../playbooks/README.md); extras opcionais de CI em [`ci/extras/`](ci/extras/README.md).
+
+## Leitor de acervo opcional
+
+Use `aplicar-template-projeto.py --com-acervo` para instalar `scripts/acervo.py`.
+Providencie o lock versionado `.acervo.json` e um checkout do acervo aprovado em
+`PUCK_ACERVO_DIR` (caminho absoluto). O leitor confere o snapshot imutável e serve
+apenas o índice e os documentos do lock.
+
+```bash
+python3 scripts/acervo.py verificar
+python3 scripts/acervo.py buscar "restauração"
+python3 scripts/acervo.py ler "Projeto/Roadmap.md" --sumario
+python3 scripts/acervo.py ler "Projeto/Roadmap.md" --secao "Objetivo"
+```
