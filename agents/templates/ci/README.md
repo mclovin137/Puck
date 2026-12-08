@@ -1,6 +1,6 @@
 # Defaults de CI para consumidores
 
-Modelo de branches: PRs de implementação vão para `dev` e rodam só `ci-rapida.yml` (segredos e sintaxe). O PR de virada de versão `dev → main` roda `ci.yml` completo, mais `pentest.yml` pela label quando aplicável. `main` só recebe versões fechadas com a skill `fechar-versao`. Configure `dev` como branch base padrão dos PRs de implementação.
+Modelo de branches: PRs de implementação vão para `dev` e rodam `ci-rapida.yml` (segredos, sintaxe, lint e testes). O PR de virada de versão `dev → main` roda `ci.yml` completo, mais `pentest.yml` pela label quando aplicável. `main` só recebe versões fechadas com a skill `fechar-versao`. Configure `dev` como branch base padrão dos PRs de implementação.
 
 Este template é um ponto de partida que exige adaptação por projeto. Ele fecha em falha: ausência dos contratos ou scripts locais não produz check verde. Não executa modelos de linguagem nem presume stack ou comando de teste.
 
@@ -9,6 +9,7 @@ Este template é um ponto de partida que exige adaptação por projeto. Ele fech
 - `docs/lib.md` (modelos em `../docs/`): inventário das bibliotecas diretas e críticas transitivas, com fonte de versão nos manifests/lockfiles e atualização na mesma alteração que modifica essas fontes.
 - `docs/rules.md`: regras vigentes do consumidor; não substitua regras locais pela configuração instalada.
 - `docs/verificacao.md`: comandos de verificação, alcance e limitações, sem logs ou dados de execução.
+- `scripts/ci/lint.sh`: executável e implementado para a stack; a CI rápida exige o arquivo e falha se ele estiver ausente ou se não executar o lint.
 - `scripts/ci/code-review.sh`, `security-review.sh`, `test-review.sh` e `architecture-review.sh`: executáveis, revisados e implementados para a stack do consumidor. Code review verifica consistência entre manifests/lockfiles e `docs/lib.md`; arquitetura usa análise adequada à stack declarada e pode publicar métricas informativas. Cada script termina com código diferente de zero quando a verificação falhar ou não puder ser executada. Não use `|| true`, caminhos opcionais nem saída de sucesso em caso de ferramenta ausente.
 - `.gitleaks.toml`: configuração auditável (pode estender as regras padrão); Gitleaks roda sobre o histórico completo por imagem `ghcr.io/gitleaks/gitleaks:v8.30.1`. Não suprima alertas sem justificativa verificável.
 
