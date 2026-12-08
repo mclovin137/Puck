@@ -126,9 +126,9 @@ def conferir_aceite_externo(caminho, raiz_fixture, arquivos):
 
 def validar_diretorio_temporario():
     entrada = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
-    if "," in os.fspath(entrada):
-        raise ValueError("TMPDIR não pode conter vírgula por causa da sintaxe CSV do Docker")
     raiz = entrada.resolve(strict=True)
+    if any(caractere in os.fspath(raiz) for caractere in ',"\r\n'):
+        raise ValueError("diretório temporário incompatível com a sintaxe CSV do Docker")
     if not raiz.is_dir() or not os.access(raiz, os.W_OK | os.X_OK):
         raise ValueError("diretório temporário deve existir e ser gravável")
     return raiz

@@ -249,13 +249,19 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
         self.assertFalse(self.log_cliente.exists())
         self.assertFalse(self.log_docker.exists())
 
-    def test_tmpdir_com_virgula_e_recusado_antes_do_cliente_e_docker(self):
-        tmpdir = self.raiz / "workspace,quebrado"
-        tmpdir.mkdir()
-        processo = self.executar(tmpdir=tmpdir)
-        self.assert_incompleto(processo)
-        self.assertFalse(self.log_cliente.exists())
-        self.assertFalse(self.log_docker.exists())
+    def test_tmpdir_incompativel_com_csv_e_recusado_antes_do_cliente_e_docker(self):
+        com_virgula = self.raiz / "workspace,quebrado"
+        com_aspas = self.raiz / 'workspace"quebrado'
+        com_virgula.mkdir()
+        com_aspas.mkdir()
+        alias = self.raiz / "alias"
+        alias.symlink_to(com_virgula, target_is_directory=True)
+        for tmpdir in (com_virgula, com_aspas, alias):
+            with self.subTest(tmpdir=tmpdir.name):
+                processo = self.executar(tmpdir=tmpdir)
+                self.assert_incompleto(processo)
+                self.assertFalse(self.log_cliente.exists())
+                self.assertFalse(self.log_docker.exists())
 
     def test_aceite_declarativo_externo_compara_entrada_e_saida(self):
         self.escrever_docker([{"resultado": "parcial"}, {"resultado": ESPERADO}])
