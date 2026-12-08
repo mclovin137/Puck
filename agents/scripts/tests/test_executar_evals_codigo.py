@@ -2,11 +2,15 @@
 import json
 import os
 from pathlib import Path
+import importlib.util
+import io
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "executar-evals-codigo.py"
@@ -29,12 +33,13 @@ print(json.dumps({"arquivos": {"solution.py": "def solve(x): return x + 1\n"}}))
 '''
 
 
-def docker_falso(log, saidas, *, codigo=0, falhar=""):
+def docker_falso(log, saidas, *, codigo=0, falhar="", flood="", hang="", volumes=None):
     """Cria uma CLI Docker que registra a fronteira e simula o processo isolado."""
     caminho = repr(str(log))
     respostas = repr(saidas)
     conteudo = f'''#!/usr/bin/env python3
 import json, os, sys
+import time
 from pathlib import Path
 argv = sys.argv[1:]
 dados = sys.stdin.read()
@@ -47,14 +52,26 @@ with Path({caminho}).open("a", encoding="utf-8") as f:
                        "solution": solution,
                        "segredo": os.environ.get("EVAL_TEST_SEGREDO")}}) + "\\n")
 if argv and argv[0] == "image":
+    print(json.dumps([{{"Config":{{"Volumes":json.loads(__VOLUMES__)}}}}]))
+    sys.exit(0)
+if argv and argv[0] == "rm":
     sys.exit(0)
 if argv and argv[0] == "run":
+    if {flood!r} == "stdout":
+        sys.stdout.write("x" * (1024 * 1024 + 1))
+        sys.exit(0)
+    if {flood!r} == "stderr":
+        sys.stderr.write("x" * (1024 * 1024 + 1))
+        sys.exit(0)
+    if {hang!r}:
+        time.sleep(5)
     rodada = sum(1 for linha in Path({caminho}).read_text().splitlines()
                  if json.loads(linha)["args"][0] == "run")
     print(json.dumps({respostas}[rodada - 1]))
     sys.exit({codigo})
 sys.exit(2)
 '''
+    conteudo = conteudo.replace("__VOLUMES__", repr(json.dumps(volumes)))
     if falhar:
         conteudo = conteudo.replace('if argv and argv[0] == "run":',
                                     f'if argv and argv[0] == "run":\n    sys.exit({falhar})\nif argv and argv[0] == "run":')
@@ -100,8 +117,9 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
     def escrever_aceite(self):
         self.aceite.write_text(json.dumps(self.aceite_obj), encoding="utf-8")
 
-    def escrever_docker(self, saidas, *, codigo=0, falhar=""):
-        self.docker.write_text(docker_falso(self.log_docker, saidas, codigo=codigo, falhar=falhar),
+    def escrever_docker(self, saidas, *, codigo=0, falhar="", flood="", hang="", volumes=None):
+        self.docker.write_text(docker_falso(self.log_docker, saidas, codigo=codigo, falhar=falhar,
+                                           flood=flood, hang=hang, volumes=volumes),
                                encoding="utf-8")
         self.docker.chmod(0o700)
 
@@ -158,11 +176,13 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
         for execucao in execucoes:
             args = execucao["args"]
             self.assertIn("--network=none", args)
+            self.assertIn("--interactive", args)
             self.assertIn("--pull=never", args)
             self.assertIn("--read-only", args)
             self.assertIn("--cap-drop=ALL", args)
             self.assertIn("--user=65532:65532", args)
             self.assertIn(IMAGEM, args)
+            self.assertIn("--name", args)
             self.assertFalse(any(arg.startswith("--env") for arg in args))
             self.assertNotIn(ESPERADO, " ".join(args))
             mounts = [args[indice + 1] for indice, arg in enumerate(args[:-1]) if arg == "--mount"]
@@ -176,6 +196,15 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
             self.assertEqual(Path(campos_mount["source"]).parent, self.workspace)
             self.assertNotEqual(Path(campos_mount["source"]), self.fixture)
             self.assertEqual(execucao["solution"], "def solve(x): return x + 1\n")
+        nomes = [execucao["args"][execucao["args"].index("--name") + 1] for execucao in execucoes]
+        self.assertEqual(len(set(nomes)), 2)
+        remocoes = [registro["args"] for registro in self.linhas(self.log_docker)
+                    if registro["args"][0] == "rm"]
+        self.assertEqual(len(remocoes), 2)
+        for remocao, nome in zip(remocoes, nomes):
+            self.assertIn("--force", remocao)
+            self.assertIn("--volumes", remocao)
+            self.assertEqual(remocao[-1], nome)
         self.assertEqual((self.fixture / "solution.py").read_text(encoding="utf-8"),
                          "def solve(x): return x\n")
         self.assertEqual(list(self.workspace.iterdir()), [])
@@ -195,6 +224,22 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
         self.assertEqual(resultado["resultado"], "aprovado")
         for chamada in self.linhas(self.log_cliente):
             self.assertNotIn(ENTRADA_OCULTA["valor"], json.dumps(chamada["pedido"]))
+
+    def test_entrada_json_null_e_preservada_e_imagem_com_volume_e_rejeitada(self):
+        self.aceite_obj["casos"] = [{"entrada": None, "esperado": {"resultado": ESPERADO}}]
+        self.escrever_aceite()
+        processo = self.executar()
+        self.assertEqual(processo.returncode, 0, processo.stderr)
+        execucoes = [registro for registro in self.linhas(self.log_docker)
+                     if registro["args"][0] == "run"]
+        self.assertEqual(json.loads(execucoes[0]["stdin"]), None)
+
+        self.log_cliente.unlink(missing_ok=True)
+        self.log_docker.unlink(missing_ok=True)
+        self.escrever_docker([{"resultado": ESPERADO}], volumes={"/dados": {}})
+        processo = self.executar()
+        self.assert_incompleto(processo)
+        self.assertFalse(any(registro["args"][0] == "run" for registro in self.linhas(self.log_docker)))
 
     def test_max_chamadas_explicito_e_suficiente_sem_chamar_cliente(self):
         processo = self.executar(max_chamadas="1")
@@ -295,6 +340,51 @@ class ExecutorEvalsCodigoTest(unittest.TestCase):
         self.assert_incompleto(processo)
         self.assertFalse(self.log_cliente.exists())
         self.assertFalse(self.log_docker.exists())
+        self.assertEqual(list(self.workspace.iterdir()), [])
+
+    def test_cliente_e_container_limitam_stdout_e_stderr_sem_captura_ilimitada(self):
+        for fluxo in ("stdout", "stderr"):
+            with self.subTest(fronteira="cliente", fluxo=fluxo):
+                self.log_cliente.unlink(missing_ok=True)
+                self.log_docker.unlink(missing_ok=True)
+                self.cliente.write_text(
+                    "#!/usr/bin/env python3\nimport sys\nsys." + fluxo + ".write('x' * (1024 * 1024 + 1))\n",
+                    encoding="utf-8")
+                self.cliente.chmod(0o700)
+                processo = self.executar()
+                self.assert_incompleto(processo)
+                self.assertFalse(self.log_docker.exists())
+
+            with self.subTest(fronteira="container", fluxo=fluxo):
+                self.cliente.write_text(
+                    CLIENTE.replace("__LOG_CLIENTE__", repr(str(self.log_cliente))), encoding="utf-8")
+                self.cliente.chmod(0o700)
+                self.log_cliente.unlink(missing_ok=True)
+                self.log_docker.unlink(missing_ok=True)
+                self.escrever_docker([{"resultado": ESPERADO}], flood=fluxo)
+                processo = self.executar()
+                self.assert_incompleto(processo)
+                chamadas = self.linhas(self.log_docker)
+                self.assertTrue(any(registro["args"][0] == "rm" for registro in chamadas))
+                self.assertEqual(list(self.workspace.iterdir()), [])
+
+    def test_timeout_docker_remove_container_nomeado(self):
+        self.escrever_docker([{"resultado": ESPERADO}], hang="sim")
+        spec = importlib.util.spec_from_file_location("executor_evals_codigo", SCRIPT)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        argumentos = ["--fixture", str(self.fixture), "--aceite", str(self.aceite),
+                      "--cliente", str(self.cliente), "--docker", str(self.docker),
+                      "--imagem", IMAGEM, "--rodadas", "2", "--max-chamadas", "2", "--executar"]
+        with patch.dict(os.environ, {"TMPDIR": str(self.workspace)}), \
+                patch.object(modulo, "TIMEOUT_DOCKER", 0.2), redirect_stdout(io.StringIO()) as saida:
+            codigo = modulo.cli(argumentos)
+        self.assertEqual(codigo, 2)
+        self.assertEqual(json.loads(saida.getvalue())["resultado"], "incompleto")
+        registros = self.linhas(self.log_docker)
+        execucao = next(registro["args"] for registro in registros if registro["args"][0] == "run")
+        remocao = next(registro["args"] for registro in registros if registro["args"][0] == "rm")
+        self.assertEqual(remocao[-1], execucao[execucao.index("--name") + 1])
         self.assertEqual(list(self.workspace.iterdir()), [])
 
 

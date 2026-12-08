@@ -4,10 +4,12 @@ import argparse
 import json
 import os
 from pathlib import Path, PurePosixPath
-import shutil
+import selectors
 import subprocess
 import sys
 import tempfile
+import time
+import uuid
 
 
 MAX_ARQUIVOS = 32
@@ -17,6 +19,7 @@ MAX_JSON = 8 * 1024 * 1024
 TIMEOUT_CLIENTE = 120
 TIMEOUT_DOCKER = 30
 LIMITE_SAIDA = 1024 * 1024
+SEM_ENTRADA = object()
 
 
 def json_unico(pares):
@@ -104,17 +107,78 @@ def carregar_aceite(caminho):
     return documento["casos"]
 
 
+def executar_limitado(comando, entrada, timeout, env, cwd):
+    """Executa processo sem acumular stdout/stderr acima do limite em memória."""
+    processo = subprocess.Popen(comando, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, env=env, cwd=cwd)
+    seletor = selectors.DefaultSelector()
+    saidas = {processo.stdout: bytearray(), processo.stderr: bytearray()}
+    enviados = memoryview(entrada)
+    prazo = time.monotonic() + timeout
+    try:
+        for fluxo in (processo.stdout, processo.stderr):
+            os.set_blocking(fluxo.fileno(), False)
+            seletor.register(fluxo, selectors.EVENT_READ)
+        if enviados:
+            os.set_blocking(processo.stdin.fileno(), False)
+            seletor.register(processo.stdin, selectors.EVENT_WRITE)
+        else:
+            processo.stdin.close()
+
+        while seletor.get_map() or processo.poll() is None:
+            restante = prazo - time.monotonic()
+            if restante <= 0:
+                raise subprocess.TimeoutExpired(comando, timeout)
+            eventos = seletor.select(min(restante, 0.1))
+            if not eventos and not seletor.get_map() and processo.poll() is None:
+                continue
+            for chave, mascara in eventos:
+                fluxo = chave.fileobj
+                if fluxo is processo.stdin:
+                    try:
+                        tamanho = os.write(fluxo.fileno(), enviados[:65536])
+                    except BrokenPipeError:
+                        tamanho = len(enviados)
+                    enviados = enviados[tamanho:]
+                    if not enviados:
+                        seletor.unregister(fluxo)
+                        fluxo.close()
+                    continue
+                trecho = os.read(fluxo.fileno(), min(65536, LIMITE_SAIDA + 1 - len(saidas[fluxo])))
+                if not trecho:
+                    seletor.unregister(fluxo)
+                    fluxo.close()
+                    continue
+                saidas[fluxo].extend(trecho)
+                if len(saidas[fluxo]) > LIMITE_SAIDA:
+                    raise ValueError("stdout/stderr excede limite de 1 MiB")
+        codigo = processo.wait(timeout=max(0, prazo - time.monotonic()))
+        return subprocess.CompletedProcess(comando, codigo,
+                                            bytes(saidas[processo.stdout]),
+                                            bytes(saidas[processo.stderr]))
+    except BaseException:
+        if processo.poll() is None:
+            processo.kill()
+        processo.wait()
+        raise
+    finally:
+        seletor.close()
+        for fluxo in (processo.stdin, processo.stdout, processo.stderr):
+            if not fluxo.closed:
+                fluxo.close()
+
+
 def executar_cliente(cliente, tarefa, arquivos, editaveis):
     caminho_cliente = Path(cliente).resolve(strict=True)
     if caminho_cliente.is_symlink() or not caminho_cliente.is_file():
         raise ValueError("cliente deve ser executável regular")
     pedido = json.dumps({"tarefa": tarefa, "arquivos": arquivos}, ensure_ascii=False)
     env = {"PATH": os.environ.get("PATH", "")}
-    proc = subprocess.run([str(caminho_cliente)], input=pedido, text=True, capture_output=True,
-                          timeout=TIMEOUT_CLIENTE, env=env, cwd=Path("/"))
-    if proc.returncode != 0 or len(proc.stdout.encode("utf-8")) > LIMITE_SAIDA:
-        raise ValueError("cliente falhou ou excedeu limite de saída")
-    resposta = json.loads(proc.stdout, object_pairs_hook=json_unico)
+    proc = executar_limitado([str(caminho_cliente)], pedido.encode("utf-8"), TIMEOUT_CLIENTE,
+                             env, Path("/"))
+    if proc.returncode != 0:
+        raise ValueError("cliente falhou")
+    resposta = json.loads(proc.stdout.decode("utf-8"), object_pairs_hook=json_unico)
     if not isinstance(resposta, dict) or set(resposta) != {"arquivos"} or not isinstance(resposta["arquivos"], dict):
         raise ValueError("resposta do cliente deve propor substituições estruturadas")
     if not resposta["arquivos"] or not set(resposta["arquivos"]) <= editaveis:
@@ -125,25 +189,37 @@ def executar_cliente(cliente, tarefa, arquivos, editaveis):
     return resposta["arquivos"]
 
 
-def chamar_docker(docker, args, entrada=None):
-    proc = subprocess.run([str(docker), *args], input=(json.dumps(entrada) if entrada is not None else ""),
-                          text=True, capture_output=True, timeout=TIMEOUT_DOCKER,
-                          env={"PATH": os.environ.get("PATH", "")})
+def chamar_docker(docker, args, entrada=SEM_ENTRADA):
+    dados = b"" if entrada is SEM_ENTRADA else json.dumps(entrada).encode("utf-8")
+    proc = executar_limitado([str(docker), *args], dados, TIMEOUT_DOCKER,
+                             {"PATH": os.environ.get("PATH", "")}, Path("/"))
     if proc.returncode:
         raise ValueError("Docker local falhou")
-    if len(proc.stdout.encode("utf-8")) > LIMITE_SAIDA:
-        raise ValueError("saída do Docker excede limite")
-    return proc.stdout
+    return proc.stdout.decode("utf-8")
 
 
 def rodar_caso(docker, imagem, copia, entrada):
     mount = f"type=bind,source={copia},target=/workspace,readonly"
-    args = ["run", "--rm", "--pull=never", "--network=none", "--read-only",
+    nome = "puck-eval-" + uuid.uuid4().hex
+    args = ["run", "--interactive", "--name", nome, "--pull=never", "--network=none", "--read-only",
             "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64",
             "--memory=256m", "--cpus=1", "--user=65532:65532", "--workdir=/workspace",
             "--mount", mount, imagem]
-    bruto = chamar_docker(docker, args, entrada)
+    try:
+        bruto = chamar_docker(docker, args, entrada)
+    finally:
+        chamar_docker(docker, ["rm", "--force", "--volumes", nome])
     return json.loads(bruto, object_pairs_hook=json_unico)
+
+
+def conferir_imagem(docker, imagem):
+    bruto = chamar_docker(docker, ["image", "inspect", imagem])
+    inspecao = json.loads(bruto, object_pairs_hook=json_unico)
+    if (not isinstance(inspecao, list) or len(inspecao) != 1
+            or not isinstance(inspecao[0], dict)
+            or not isinstance(inspecao[0].get("Config"), dict)
+            or inspecao[0]["Config"].get("Volumes")):
+        raise ValueError("imagem inválida ou declara volumes automáticos")
 
 
 def cli(argv=None):
@@ -166,12 +242,9 @@ def cli(argv=None):
             raise ValueError("max-chamadas explícito deve cobrir ao menos duas rodadas")
         tarefa, arquivos, editaveis = carregar_fixture(args.fixture)
         casos = carregar_aceite(args.aceite)
-        if args.max_chamadas < args.rodadas:
-            raise ValueError("max-chamadas insuficiente para casos e rodadas")
         alteracoes_por_rodada = [executar_cliente(args.cliente, tarefa, arquivos, editaveis)
                                  for _ in range(args.rodadas)]
-        chamar_docker(args.docker, ["image", "inspect", args.imagem])
-        raiz_fixture = args.fixture.resolve(strict=True)
+        conferir_imagem(args.docker, args.imagem)
         raiz_workspace = Path(os.environ.get("TMPDIR", tempfile.gettempdir())).resolve()
         if not raiz_workspace.is_dir():
             raise ValueError("diretório temporário inválido")
@@ -179,10 +252,16 @@ def cli(argv=None):
         for alteracoes in alteracoes_por_rodada:
             with tempfile.TemporaryDirectory(prefix="eval-codigo-", dir=raiz_workspace) as temporario:
                 copia = Path(temporario)
+                copia.chmod(0o755)
                 for nome, conteudo in arquivos.items():
                     destino = copia.joinpath(*PurePosixPath(nome).parts)
                     destino.parent.mkdir(parents=True, exist_ok=True)
                     destino.write_text(alteracoes.get(nome, conteudo), encoding="utf-8")
+                    destino.chmod(0o644)
+                    pai = destino.parent
+                    while pai != copia:
+                        pai.chmod(0o755)
+                        pai = pai.parent
                 passou = True
                 for caso in casos:
                     saida = rodar_caso(args.docker, args.imagem, copia, caso["entrada"])
