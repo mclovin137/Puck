@@ -61,6 +61,7 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
   - **v1.11.0:** melhorias da análise de 07/12/2026; o executor da linha de base (`scripts/rodar_linha_base.py`) e o leitor `scripts/acervo.py` são as referências do T1 e do T8 da seção "v1.11.0 — evals do agente, prova de autoria e coerência" abaixo.
   - **v1.12.0:** Base de conhecimento (T-155); referências de reuso na seção "Base de conhecimento — alimentar o acervo (T-155)" abaixo (pedido do dono de 02/12/2026; versão renumerada de v1.11.0 em 07/12/2026).
   - **v1.13.0:** conexão com o MCP do Figma para documentação do produto; sem referência no Puck IA, ver a seção "Conexão com o MCP do Figma" abaixo (pedido do dono de 02/12/2026; versão renumerada de v1.12.0 em 07/12/2026).
+  - **v1.14.0:** análise de evals, consumo de tokens por categoria, esforço por etapa e retrabalho do fluxo nos clientes Claude, Codex e Gemini; ver a seção "v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo" abaixo (pedido do dono de 08/12/2026).
   - **v2.0.0:** [`src/puck_ia/service.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/service.py) e [`src/puck_ia/api.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/api.py) permanecem na proxy; o Puck consome por MCP.
 - **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
 
@@ -217,6 +218,28 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 - **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.
 - **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
 - **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
+
+## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
+
+Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
+
+- **Objetivo:** transformar os dados de evals e traces em meios práticos de análise para responder quanto de tokens está sendo gasto, para onde esse consumo vai, qual etapa do projeto dá mais trabalho e qual é o nível de retrabalho — chegando com evidência à conclusão de quais partes do fluxo funcionam bem e onde há gargalo.
+- **Dimensões de coleta ampliada:**
+  - **Por agente de IA (cliente):** ampliar coleta e comparação para **Claude**, **Codex** e **Gemini**, distinguindo dado ausente de zero quando um cliente não expuser determinado campo.
+  - **Por agente especializado do projeto (papel):** consolidar execuções, aprovação, tokens, latência e retrabalho por papel (ex.: Neo, Yoda, Patrick Jane, Sherlock, Tyrion, Spock).
+  - **Por skill:** uso, taxa de aprovação/regressão, custo observável e retrabalho por skill, sinalizando sobreposição quando tokens forem compartilhados na sessão (alinhado ao INC-02).
+  - **Destino dos tokens por tipo de trabalho:** quebrar o consumo de tokens entre **geração de documentação**, **código**, **análise/revisão** e **testes**.
+  - **Esforço por etapa do fluxo:** evidenciar qual etapa do projeto consome mais tokens, chamadas e tempo (`refinar`, `testes`, `implementar`, `entregar`, `revisar`, `integrar`, descoberta e planejamento).
+  - **Nível de retrabalho e saúde do fluxo:** medir reprovações em gates, rodadas extras de revisão com bloqueantes, falhas recorrentes e taxa de aprovação de primeira, produzindo diagnóstico objetivo de quais partes do fluxo estão saudáveis e quais precisam de ajuste.
+- **Meios de análise das evals:**
+  - Ferramenta/relatório comparável (JSON/Markdown/CSV) cruzando evidências de evals (`evals/evidencia.json`), traces do fluxo (`.puck/traces/*.jsonl`) e medições do `monitor-tokens.py`.
+  - Comparação histórica de **tokens** (`input`, `output`, cache) e **latência** (`duracao_ms`) entre versões, aproveitando os campos já gravados na evidência e hoje não analisados pelo verificador.
+- **A definir no refinamento:**
+  - Adaptadores de execução/coleta para `codex` e `gemini` (além de `claude`), preservando isolamento e execução sem credenciais indevidas.
+  - Regra determinística para classificar tokens entre documentação, código, análise e testes usando apenas metadados (etapa, skill, papel e caminhos relativos), sem ler prompts, respostas ou conteúdo de arquivos.
+  - Definição operacional das métricas de retrabalho e tamanho mínimo de amostra antes de concluir sobre eficiência de etapas ou skills.
+  - Integração com INC-01, INC-02 e INC-04 para evitar duplicação de coletores e esquemas.
+- **Superfícies de risco:** adaptadores de CLI (`claude`, `codex`, `gemini`), leitura de traces/transcrições locais e exportação de relatórios sem vazamento de segredos ou conteúdo privado (Neo).
 
 ## Base de conhecimento — alimentar o acervo (T-155) · status: em andamento na v1.12.0 (refinada e lote 1 validado em 08/12/2026)
 
