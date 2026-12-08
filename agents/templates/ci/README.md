@@ -65,7 +65,7 @@ Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a exe
 
 1. Versione o dataset sanitizado em `evals/dataset.json`. Atualize o candidato com a branch de destino e faça a execução local com `executar-evals.py`.
 2. Se a execução concluir sem falha crítica, faça um último commit que altere exclusivamente `evals/evidencia.json`, na branch do PR de promoção. Se o código ou o dataset mudar, gere nova evidência no novo candidato. O pai desse último commit é o candidato validado.
-3. Confira o check `evidencia-evals` no PR. Evidência ausente, incompleta, divergente ou com falha crítica reprova. O workflow lê a evidência anterior da branch de destino. Se as condições forem equivalentes, informa a variação de rodadas aprovadas por caso. Reprovação comum e falta de comparação são informativas.
+3. Confira o check `evidencia-evals` no PR. Evidência ausente, incompleta, divergente ou com falha crítica reprova. O workflow lê a evidência anterior da branch de destino. Se as condições forem equivalentes, informa a variação de rodadas aprovadas por caso e reprova o caso que perdeu metade ou mais das rodadas aprovadas antes. Reprovação comum sem queda e falta de comparação são informativas.
 
 O check confere estrutura, vínculo e critérios declarados. A autenticidade da execução local e a sanitização continuam sob responsabilidade de quem produz e revisa a evidência. Mantenha a revisão das alterações no workflow e nos validadores. O check precisa estar verde no candidato efetivamente promovido.
 

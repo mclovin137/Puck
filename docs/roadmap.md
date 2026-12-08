@@ -58,8 +58,9 @@ Origem: conferência do plano da equipe (artefato Equipe e skills, 18/11) contra
   - **v1.8.0:** [`.agents/skills/escrever-card/SKILL.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/.agents/skills/escrever-card/SKILL.md), [`docs/padrao-cards.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/padrao-cards.md), [`config/gestao.yaml.exemplo`](https://github.com/mclovin137/puck-ia/blob/101ca1d/config/gestao.yaml.exemplo), [`docs/arquitetura/integracao-plane.md`](https://github.com/mclovin137/puck-ia/blob/101ca1d/docs/arquitetura/integracao-plane.md), [`scripts/plane_politica.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_politica.py), [`scripts/plane_qa.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_qa.py), [`scripts/plane_rastreio.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_rastreio.py), [`scripts/plane_contexto.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_contexto.py). Decidir MCP oficial do Plane ou fachada própria.
   - **v1.9.0:** [`src/puck_ia/router/profile.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/profile.py), [`src/puck_ia/router/template.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/router/template.py), [`scripts/verificar_resultado_testes.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_resultado_testes.py), [`.github/workflows/ci-completa.yml`](https://github.com/mclovin137/puck-ia/blob/101ca1d/.github/workflows/ci-completa.yml), [`scripts/verificar_merges_pr.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/verificar_merges_pr.py).
   - **v1.10.0:** [`scripts/rodar_linha_base.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/rodar_linha_base.py), [`scripts/validar_evals.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/validar_evals.py), [`scripts/preparar_validacao.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/preparar_validacao.py), [`security/ferramentas.json`](https://github.com/mclovin137/puck-ia/blob/101ca1d/security/ferramentas.json), [`src/puck_ia/token_report.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/token_report.py), [`config/papeis.yaml`](https://github.com/mclovin137/puck-ia/blob/101ca1d/config/papeis.yaml), [`scripts/plane_versao.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_versao.py), [`scripts/plane_notificador.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/scripts/plane_notificador.py). Inclui a avaliação do ARTEX, na seção "Avaliar o ARTEX nos testes de segurança" abaixo (decisão do dono de 01/12/2026).
-  - **v1.11.0:** Base de conhecimento (T-155); referências de reuso na seção "Base de conhecimento — alimentar o acervo (T-155)" abaixo (pedido do dono de 02/12/2026).
-  - **v1.12.0:** conexão com o MCP do Figma para documentação do produto; sem referência no Puck IA, ver a seção "Conexão com o MCP do Figma" abaixo (pedido do dono de 02/12/2026).
+  - **v1.11.0:** melhorias da análise de 07/12/2026; o executor da linha de base (`scripts/rodar_linha_base.py`) e o leitor `scripts/acervo.py` são as referências do T1 e do T8 da seção "v1.11.0 — evals do agente, prova de autoria e coerência" abaixo.
+  - **v1.12.0:** Base de conhecimento (T-155); referências de reuso na seção "Base de conhecimento — alimentar o acervo (T-155)" abaixo (pedido do dono de 02/12/2026; versão renumerada de v1.11.0 em 07/12/2026).
+  - **v1.13.0:** conexão com o MCP do Figma para documentação do produto; sem referência no Puck IA, ver a seção "Conexão com o MCP do Figma" abaixo (pedido do dono de 02/12/2026; versão renumerada de v1.12.0 em 07/12/2026).
   - **v2.0.0:** [`src/puck_ia/service.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/service.py) e [`src/puck_ia/api.py`](https://github.com/mclovin137/puck-ia/blob/101ca1d/src/puck_ia/api.py) permanecem na proxy; o Puck consome por MCP.
 - **Superfícies de risco:** hooks, permissões de agentes, templates de CI e criação de repositório (Neo e Patrick Jane).
 
@@ -127,9 +128,37 @@ Entregas e aceite no [plano](plano-fluxo-puck-ia.md). Cada fatia passa por refin
 
 - **Correções do RNF11 (QA do #125):** `verificar-visual.py` diferencia violação visual (saída 1) de falha ao carregar ou executar o verificador de contraste (saída 2). Os testes cobrem a falta de permissão de leitura de `tokens.css` e as falhas do verificador.
 
-## v1.10.0 — versão, orçamento e evals · status: em revisão
+## v1.10.0 — versão, orçamento e evals · status: lançado (v1.10.0; prova no consumidor pendente)
 
 O [plano](plano-fluxo-puck-ia.md#7-versões-propostas) define o aceite. A promoção reúne os ensaios de estabilidade (RF13), carga (RP08), visual (RNF11), segurança e regressão (RF14) de uma versão consumidora. Inclui a prova do limite de contexto nos clientes e a nova rodada comparável do PuckBenchmark, com repetições e controle de cache.
+
+## v1.11.0 — evals do agente, prova de autoria e coerência · status: em andamento (registrado em 07/12/2026)
+
+Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e evals). **Decisões do dono de 07/12/2026:** as melhorias formam uma única versão, antes da Base de conhecimento (renumerada para v1.12.0) e do MCP do Figma (v1.13.0); registrar e implementar; o Puck IA não recebe implementações novas, e as referências de reuso a ele continuam válidas.
+
+- **Objetivo:** medir o agente com as ferramentas que ele usa (e não só o texto da skill), provar a autoria do parecer que o gate lê, endurecer o vermelho do TDD e alinhar a documentação ao código antes de crescer a base de conhecimento.
+- **Aceite da versão:** aceite de cada task abaixo; CI completa verde no PR de promoção; rodada do Neo nas tasks críticas; `fechar-versao`. Tasks P2 sem implementação (T9, T11, T12) fecham com a decisão registrada.
+- **Ordem:** T6, T5 e T4 no #159. T1 e T8 seguem juntos para validar o leitor e o isolamento de ponta a ponta. Depois seguem T7, T3, T2 e T10. Cada PR com até 30 arquivos para `dev`; as críticas passam pelo teste de prontidão do brief antes de codar.
+
+| ID | Prioridade | Nível | Task | Aceite |
+| --- | --- | --- | --- | --- |
+| T1 | P0 | normal | `executar-evals.py` com ferramentas de leitura: o agente consulta `scripts/acervo.py buscar\|ler`, `Read`, `Grep` e `Glob` numa cópia do candidato; a evidência registra a condição (`sem-base` ou `com-base`), os documentos lidos e o lock do acervo | Testes com cliente simulado: lista de ferramentas exata e sem escrita, documentos extraídos do stream, evidência sem texto da resposta; o verificador compara só evidências da mesma condição |
+| T2 | P0 | normal | Evals de código: tarefa num repositório-fixture, testes de aceite fora do alcance do agente, execução numa cópia descartável; resultado pelo código de saída dos testes ocultos | Runner com cliente simulado: testes ocultos ausentes da árvore do agente, aprovação só pelo código de saída, limpeza da cópia |
+| T3 | P0 | crítica | Autoria do parecer: o hook `SubagentStop` grava papel, tarefa e hash da saída do subagente; `parecer-sem-bloqueante` exige esse hash no relatório | Relatório sem hash, com hash de outro papel, tarefa ou commit reprova; no Codex, lacuna documentada |
+| T4 | P1 | crítica | `testes-falham-antes` com duas opções do `testes` no `gates.json`, desligadas por padrão para não prender o bootstrap: `base_verde` exige a suíte verde na base numa worktree temporária, e `codigos_falha` só aceita esses códigos no vermelho | Base vermelha reprova; código fora da lista (erro de coleta, import) reprova; worktree removida; configuração inválida recusa `iniciar` |
+| T5 | P1 | normal | Regressão não crítica: `verificar-evidencia-evals.py` reprova a queda de metade ou mais das rodadas aprovadas de um caso, nas mesmas condições da evidência anterior | Testes de queda, empate, melhora e condições diferentes |
+| T6 | P1 | normal | Coerência da documentação: tabela de hooks do README igual ao registro dos clientes (com teste), teto de 100 mil no Severino, âncoras quebradas, plano do Puck IA marcado como histórico, roadmap e CHANGELOG da `dev` alinhados à `main` | Teste de paridade README × `settings.json`/`hooks.json`; âncoras resolvem |
+| T7 | P1 | crítica | Lint da stack na CI rápida do template (`scripts/ci/lint.sh` por stack), mantendo SAST e auditoria de dependências na CI completa | Teste do template: passo presente, script por stack, ausência do script reprova |
+| T8 | P1 | normal | Leitor do acervo no Puck: `acervo.py` portado do Puck IA para o template de projeto (`--com-acervo`), com testes | Busca, sumário e seção; recusa de caminho fora do lock, hash divergente e lock malformado |
+| T9 | P2 | — | Busca do acervo: FTS5, radical ou glossário pt-en só se o T1 mostrar erro de vocabulário | Decisão registrada com a evidência do T1 |
+| T10 | P2 | normal | Stacks PHP e Go (esqueleto e scripts de revisão); Java separado em Spring e Quarkus | Testes do template por stack, como os de Python, Node e Java |
+| T11 | P2 | — | Notas de entrada `Engenharia/Papeis/*.md` citadas pelos 12 papéis: criar no lote da v1.12.0 ou retirar a referência | Decisão no refinamento da v1.12.0 |
+| T12 | P2 | — | Cliente primário (INC-05) | Decisão do dono |
+
+- **Situação:** o #159 entrega T6, T5 e T4. Por decisão do dono, T1 e T8 ficam numa entrega conjunta da v1.11.0. O aceite dessa entrega exige leitor confiável, isolamento da cópia do candidato e evidência de leituras concluídas. T7, T3, T2 e T10 seguem em PRs próprios. T9, T11 e T12 aguardam decisão.
+- **Fora do bloco:** implementações no Puck IA; redução de revisores (depende do baseline do INC-03); API paga.
+- **Superfícies de risco:** hooks (T3), gates do fluxo (T4), template de CI (T7) e conteúdo externo do acervo que chega ao agente (T1, T8). Gate: rodada do Neo no PR de cada uma.
+- **Recuperação:** reverter o PR da task; hooks e gates só valem depois de o dono reinstalar.
 
 ## Telemetria causal, eficiência de skills e paridade · status: proposta para refinamento (avaliação de 02/12/2026)
 
@@ -181,17 +210,17 @@ A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a ava
 4. Escolher cliente primário apenas por decisão explícita; registrar limitações conhecidas dos dois adaptadores.
 5. Reaproveitar RF13/RF14 e as tarefas de evals já listadas, evitando duplicar entregáveis no roadmap.
 
-## Conexão com o MCP do Figma para documentação do produto · status: planejado na v1.12.0, não iniciado (registrado em 28/11/2026; versão definida em 02/12/2026)
+## Conexão com o MCP do Figma para documentação do produto · status: planejado na v1.13.0, não iniciado (registrado em 28/11/2026; versão definida em 02/12/2026 e renumerada em 07/12/2026)
 
-Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.12.0, depois da Base de conhecimento (v1.11.0) e antes da v2.0.0. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
+Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.12.0, depois da Base de conhecimento (v1.11.0) e antes da v2.0.0. Em 07/12/2026 a v1.11.0 passou a ser a das melhorias da análise, e o bloco foi renumerado para v1.13.0, depois da Base de conhecimento (v1.12.0). **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.
 - **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
 - **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
 
-## Base de conhecimento — alimentar o acervo (T-155) · status: planejado na v1.11.0, não iniciado (registrado em 27/11/2026; versão definida em 02/12/2026)
+## Base de conhecimento — alimentar o acervo (T-155) · status: planejado na v1.12.0, não iniciado (registrado em 27/11/2026; versão definida em 02/12/2026 e renumerada em 07/12/2026)
 
-Registro para execução futura, por decisão do dono: **nada deste bloco está autorizado a implementar** antes do refinamento. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.11.0, depois da v1.10.0, que traz o executor e o validador de evals usados na medição, e antes da v1.12.0 (Figma) e da v2.0.0. O bloco passa por refinamento antes de começar.
+Registro para execução futura, por decisão do dono: **nada deste bloco está autorizado a implementar** antes do refinamento. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.11.0, depois da v1.10.0, que traz o executor e o validador de evals usados na medição, e antes da v1.12.0 (Figma) e da v2.0.0. Em 07/12/2026 o dono pôs antes dela a v1.11.0 (evals com ferramentas, que passam a medir a base), e o bloco foi renumerado para v1.12.0, antes do Figma (v1.13.0). O bloco passa por refinamento antes de começar.
 
 Origem: card **T-155 "Alimentar a base: fontes e lacunas priorizadas por evidência"** do Puck IA (Plane, projeto MACIN, estado Planejado, atualizado em 24/11/2026; criado em 21/11/2026 no épico E-AJ do Kanban local, arquivo `docs/historico/kanban-quadro-2026-11-24.json`).
 

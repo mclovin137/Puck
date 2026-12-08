@@ -20,7 +20,7 @@ Objetivo, critérios verificáveis, escopo e contratos pertinentes. Consultar PR
 
 ## Orçamento de sessão
 
-Respeitar o `orçamento` da ficha de delegação (padrão: ~120 respostas ou contexto acima de ~120k). Ao atingi-lo, parar, devolver ao Oráculo um handoff parcial (feito, falta, arquivos, próximo passo) e deixar a continuação para sessão nova com o quadro `.contexto`.
+Respeitar o `orçamento` da ficha de delegação (padrão: ~120 respostas ou contexto acima de ~100 mil tokens, o teto da guarda de sessão). Ao atingi-lo, parar, devolver ao Oráculo um handoff parcial (feito, falta, arquivos, próximo passo) e deixar a continuação para sessão nova com o quadro `.contexto`.
 
 ## Limites e incidente
 
