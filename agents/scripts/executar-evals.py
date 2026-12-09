@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import selectors
 import shutil
 import subprocess
@@ -26,6 +27,7 @@ CONTRATO = carregar_contrato()
 LIMITE_SKILL = 64 * 1024
 LIMITE_RESULTADO = 512 * 1024
 TIMEOUT = 120
+JSON_CERCADO = re.compile(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```[ \t]*", re.DOTALL)
 
 INSTRUCAO_RESPOSTA = (
     "Você está em uma avaliação de regressão. Responda à pergunta no papel indicado e "
@@ -144,6 +146,11 @@ def chamar_cliente(cliente, diretorio, modelo, esforco, instrucao, entrada, vali
 ERROS_CLIENTE = (OSError, ValueError, RecursionError, subprocess.SubprocessError)
 
 
+def decodificar_resposta_json(texto, validar_json):
+    cerca = JSON_CERCADO.fullmatch(texto.strip())
+    return validar_json(cerca.group(1) if cerca else texto)
+
+
 def responder_com_base(cliente, diretorio, args, entrada, validar_json, consultas):
     modulo, base = consultas
     historico = []
@@ -159,7 +166,7 @@ def responder_com_base(cliente, diretorio, args, entrada, validar_json, consulta
         modelos.update(metricas["modelos_observados"])
         tempo = metricas["duracao_ms"]
         duracao = duracao + tempo if duracao is not None and tempo is not None else None
-        pedido = validar_json(texto)
+        pedido = decodificar_resposta_json(texto, validar_json)
         if isinstance(pedido, dict) and pedido.keys() == {"resposta"}:
             resposta = pedido["resposta"]
             if not isinstance(resposta, str) or not resposta.strip():
@@ -194,7 +201,7 @@ def rodada(cliente, diretorio, args, caso, skill, validar_json, consultas=None):
             cliente, diretorio, args.modelo_avaliador, args.esforco, INSTRUCAO_AVALIADOR,
             {"pergunta": caso["prompt"], "rubrica": rubrica, "resposta": texto}, validar_json,
         )
-        pontuacao = validar_json(texto_avaliacao)
+        pontuacao = decodificar_resposta_json(texto_avaliacao, validar_json)
         CONTRATO.conferir_criterios(pontuacao, rubrica)
     except ERROS_CLIENTE:
         return resultado | {"status": "incompleto", "etapa": "avaliacao"}

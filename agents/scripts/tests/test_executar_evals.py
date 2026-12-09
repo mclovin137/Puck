@@ -47,6 +47,10 @@ elif "historico" in entrada:
     resultado = json.dumps(consultas[indice] if indice < len(consultas) else {"resposta": "resposta-canario"})
 else:
     resultado = "resposta-canario"
+if modo in {"json_cercado", "json_com_prosa"} and ("resposta" in entrada or "historico" in entrada):
+    resultado = "```json\\n" + resultado + "\\n```"
+    if modo == "json_com_prosa":
+        resultado = "Segue o resultado:\\n" + resultado
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
                   "result": resultado, "usage": {"input_tokens": 8, "output_tokens": 4},
                   "modelUsage": {"claude-observado-1": {}}, "duration_ms": 12}))
@@ -143,6 +147,21 @@ class ExecutorEvalsTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stderr)
         self.assertIn("somente com --condicao com-base", proc.stderr)
         self.assertFalse(self.chamadas.exists())
+
+    def test_com_base_e_avaliador_aceitam_json_em_uma_cerca_markdown(self):
+        fixture = self.preparar_contexto()
+        proc = self.executar("--condicao", "com-base", "--vault", str(fixture.vault),
+                             "--max-consultas", "6", "--max-chamadas", "16", modo="json_cercado")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        resultados = json.loads(proc.stdout)["resultados"]
+        self.assertEqual([r["status"] for r in resultados], ["aprovado", "aprovado"])
+        self.assertEqual(resultados[0]["resposta"]["leituras"]["consultas_acervo"], 1)
+
+    def test_avaliador_recusa_prosa_antes_do_json_cercado(self):
+        proc = self.executar(modo="json_com_prosa")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        resultado = json.loads(proc.stdout)["resultados"][0]
+        self.assertEqual((resultado["status"], resultado["etapa"]), ("incompleto", "avaliacao"))
 
     def test_com_base_mede_consultas_reais_com_cliente_sem_ferramentas(self):
         fixture = self.preparar_contexto()
