@@ -1,6 +1,6 @@
 # Paridade dos clientes
 
-Esta matriz compara os adaptadores versionados de Claude Code e Codex, sem definir um cliente primário. `registrado` indica um comando reconhecido no evento informado; o matcher condiciona seu acionamento. `ausente` indica que o registro falta ou usa um formato que o verificador não reconhece.
+Claude Code é o cliente principal do Puck. Esta matriz compara os adaptadores versionados de Claude Code e Codex. Gemini é um cliente adicional previsto na v1.14.0. O status `registrado` indica um comando reconhecido no evento informado. O matcher condiciona seu acionamento. O status `ausente` indica que o registro falta ou usa um formato que o verificador não reconhece.
 
 Antes de preparar uma versão minor, execute da raiz do Puck:
 
@@ -58,4 +58,4 @@ Para atualizar a matriz, revise a saída sem `--conferir` e substitua o bloco en
 - O Codex tem diferenças nos registros de ficha de delegação, escrita por papel e eventos de subagentes. Os dois templates registram o orçamento no pedido e nas ferramentas. O registro de parada é próprio do Codex. A matriz confere a configuração estática.
 - O reconhecimento aceita comandos diretos do catálogo com o marcador `__HOME__`, `python3` com `-I` opcional e eventos de memória identificados. Wrappers, expansões e comandos compostos ficam fora. Somente registros `type=command` são reconhecidos.
 - Configuração registrada não comprova carregamento pelo cliente, correspondência dos matchers às ferramentas reais, bloqueio efetivo ou execução. Plugins, MCPs, autenticação e fronteiras de escrita em runtime exigem provas próprias nos clientes instalados.
-- A conferência é um comando local para a preparação da minor; não está ligada automaticamente a workflow ou release. A decisão sobre cliente primário permanece aberta.
+- A conferência é um comando local para preparar a versão. A entrada de Gemini na verificação depende da implementação e da validação do adaptador.

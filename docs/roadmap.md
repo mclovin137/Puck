@@ -133,7 +133,7 @@ Entregas e aceite no [plano](plano-fluxo-puck-ia.md). Cada fatia passa por refin
 
 O [plano](plano-fluxo-puck-ia.md#7-versões-propostas) define o aceite. A promoção reúne os ensaios de estabilidade (RF13), carga (RP08), visual (RNF11), segurança e regressão (RF14) de uma versão consumidora. Inclui a prova do limite de contexto nos clientes e a nova rodada comparável do PuckBenchmark, com repetições e controle de cache.
 
-## v1.11.0 — evals do agente, prova de autoria e coerência · status: em andamento (registrado em 07/12/2026)
+## v1.11.0 — evals do agente, prova de autoria e coerência · status: em revisão
 
 Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e evals). **Decisões do dono de 07/12/2026:** as melhorias formam uma única versão, antes da Base de conhecimento (renumerada para v1.12.0) e do MCP do Figma (v1.13.0); registrar e implementar; o Puck IA não recebe implementações novas, e as referências de reuso a ele continuam válidas.
 
@@ -159,7 +159,7 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 - **PRs da versão:** T4/T5/T6 (#159), T1/T8 (#161), T7 (#166), T2 (#167), T3 (#168) e T10, com PHP/Go (#169) e Spring/Quarkus (#170).
 - **T9:** manter a busca atual. O #161 comprovou o contrato de consultas com dados sintéticos. Só reabrir a decisão sobre FTS5, radical ou glossário quando um eval representativo reproduzir uma falha de vocabulário.
 - **T11:** planejar as notas de entrada dos papéis no refinamento editorial do lote 2 da v1.12.0, junto à consolidação do acervo no vault.
-- **T12:** escolha de cliente primário aguarda decisão do dono.
+- **T12:** o dono definiu Claude Code como cliente principal e autorizou incluir Gemini como cliente adicional. Codex segue na matriz. A integração de execução e coleta do Gemini está no escopo da v1.14.0.
 - **Fora do bloco:** implementações no Puck IA; redução de revisores (depende do baseline do INC-03); API paga.
 - **Superfícies de risco:** hooks (T3), gates do fluxo (T4), template de CI (T7) e conteúdo externo do acervo que chega ao agente (T1, T8). Gate: rodada do Neo no PR de cada uma.
 - **Recuperação:** reverter o PR da task; hooks e gates só valem depois de o dono reinstalar.
@@ -179,7 +179,7 @@ A avaliação técnica identificou lacunas que complementam os blocos já planej
   - **Execução local RF14:** `executar-evals.py` usa duas ou mais rodadas com Claude sob autorização de chamadas, avaliação cega e evidência ligada ao commit e ao hash do dataset.
   - **Gate de evidências RF14:** a opção `--com-evals` instala a validação offline para o PR de promoção. Reprova evidência ausente, incompleta, divergente ou com falha crítica. Informa a variação de rodadas aprovadas por caso frente à evidência da branch de destino quando as condições coincidem. O aceite da v1.10.0 ainda requer prova de promoção no consumidor.
   - **Ensaio RF14 no consumidor de exemplo:** o [roteiro local](../agents/templates/ci/exemplos/rf14/README.md) passa evidência gerada pelo executor ao passo instalado pelo template. Confere comparação com a versão anterior, bloqueio de falha crítica e rejeição de saída incompleta ou ligada a outro commit. Usa um cliente sintético.
-- **INC-05 — matriz de paridade dos clientes (P1; complementar às pendências do Codex):** [matriz versionada](guias/paridade-clientes.md) com inventário de papéis, associações dos aliases e registros de hooks de Claude Code/Codex; `verificar-paridade-clientes.py --conferir` detecta divergência na preparação local de minor releases. Conferência estática, sem comprovar funcionamento nos clientes ou instalar compensações; não ligada automaticamente à CI/release. **Decisão em aberto:** escolher se haverá cliente primário; até decisão explícita, não presumir Claude ou Codex como referência.
+- **INC-05 — matriz de paridade dos clientes (P1):** [matriz versionada](guias/paridade-clientes.md) com papéis, aliases e registros de hooks de Claude Code e Codex. Claude Code é o cliente de referência. Codex continua acompanhado e Gemini entra como cliente adicional, com validação própria na v1.14.0. A conferência estática roda com `verificar-paridade-clientes.py --conferir`.
 - **INC-06/07 — estabilidade, ZAP e gate de evals:** manter no escopo já descrito para v1.10.0/RF13–RF14. No refinamento, acrescentar isolamento de rede e credenciais descartáveis ao ambiente efêmero, teardown garantido e baseline de supressão ZAP com justificativa, responsável e expiração. O gate deve distinguir regressão crítica de variação estatística e emitir diagnóstico com evidência, sem transformar ruído de scanner em bloqueio silencioso.
   - **Ambiente efêmero RF13:** `--com-estabilidade` instala o executor para subida, migração, saúde e E2E com imagem local e relatório JSON. A skill `validar-estabilidade` orienta também restauração, rollback e carga. O aceite da v1.10.0 requer a prova com a aplicação de um consumidor.
   - **Confirmação da limpeza (INC-06):** o executor RF13 consulta o Docker após remover o contêiner e exige que a label daquela execução fique sem contêineres. Resíduo ou consulta malsucedida impedem o aceite da limpeza. A verificação com fixture sintética é local. A prova com a aplicação consumidora segue no aceite da versão.
@@ -211,7 +211,7 @@ A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a ava
 1. Confirmar quais campos cada cliente realmente fornece e como representar ausência sem coletar transcript.
 2. Definir retenção, permissões e exclusão dos traces, além da política para identificadores e caminhos.
 3. Medir baseline de custo, retrabalho e regressões antes de alterar roteamento ou número de revisores.
-4. Escolher cliente primário apenas por decisão explícita; registrar limitações conhecidas dos dois adaptadores.
+4. Usar Claude Code como referência e registrar as limitações verificadas de Codex e Gemini à medida que cada integração for validada.
 5. Reaproveitar RF13/RF14 e as tarefas de evals já listadas, evitando duplicar entregáveis no roadmap.
 
 ## Conexão com o MCP do Figma para documentação do produto · status: planejado na v1.13.0, não iniciado (registrado em 28/11/2026; versão definida em 02/12/2026 e renumerada em 07/12/2026)

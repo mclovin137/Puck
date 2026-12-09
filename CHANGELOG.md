@@ -14,6 +14,7 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - Os evals de código aplicam as alterações permitidas em cópias descartáveis. O Docker local usa imagem fixada e rede desativada. O aceite fica no executor. O executável do cliente roda no host e precisa ser confiável.
 - O gate de parecer pode exigir um recibo vinculado à saída do revisor no Claude Code, à tarefa, ao papel e ao commit. A autoria no Codex permanece pendente. O gate de vermelho pode exigir base verde e códigos de falha explícitos.
 - A CI rápida do template exige lint. O aplicador oferece PHP, Go, Spring Boot e Quarkus e preserva o esqueleto Java genérico. O README e a documentação dos agentes foram alinhados à configuração registrada.
+- Claude Code passa a ser o cliente principal. Codex continua na matriz de paridade. Gemini entra como cliente adicional no planejamento da v1.14.0.
 - Para adotar os hooks, reinstale a configuração. Nos consumidores, atualize o workflow e o lint juntos. Para recuar, reverta as alterações no consumidor, reinstale a configuração anterior ou rode os evals na condição `sem-base`, conforme o recurso adotado.
 
 ## v1.10.0 — 2026-12-07 · versão, orçamento e evals
