@@ -187,4 +187,3 @@ class AutoriaParecerConfiguracaoTest(base.Repo):
 
     def test_opt_in_deve_ser_booleano(self):
         self.iniciar(codigo=2)
-
