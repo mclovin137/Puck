@@ -19,7 +19,8 @@ REGRAS_CRITICAS = (
     "clientes/**", "manutencao/*.sh", "manutencao/*.py", "infra/**", "agents/scripts/gateway-*.py",
     "agents/scripts/fluxo.py", "agents/scripts/registrar-gate.py", "agents/scripts/registrar-trace.py",
     "agents/scripts/validar-plano.py",
-    "agents/scripts/docflow.py", "agents/hooks/guarda-ficha-delegacao.py", "agents/fluxos/*",
+    "agents/scripts/docflow.py", "agents/hooks/guarda-ficha-delegacao.py",
+    "agents/hooks/registrar-autoria-parecer.py", "agents/fluxos/*",
     "agents/scripts/especificacao.py", "agents/scripts/validar-prd.py", "agents/scripts/validar-card.py",
     "agents/scripts/verificar-rastreabilidade.py",
 )

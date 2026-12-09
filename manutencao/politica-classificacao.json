@@ -98,6 +98,15 @@
       ]
     },
     {
+      "padrao": "agents/hooks/registrar-autoria-parecer.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
       "padrao": "agents/fluxos/*",
       "nivel": "critica",
       "area": "controles-fluxo",

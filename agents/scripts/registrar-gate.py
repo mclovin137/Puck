@@ -7,6 +7,7 @@ Saída: 0 ok; 1 reprovado (soma uma tentativa na etapa dona do gate); 3 pendente
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -255,6 +256,40 @@ def gate_parecer(ctx):
            f"{agente} não é revisor desta etapa")
     exigir(linha_unica(linhas, "Commit") == f"Commit: {ctx['registro']['head']}",
            "Commit do relatório difere do HEAD (use o sha completo)")
+    if ctx["config"].get("autoria_parecer", False):
+        exigir(type(ctx["config"].get("autoria_parecer")) is bool,
+               "gates.json: autoria_parecer deve ser booleano")
+        assinaturas = [(i, linha) for i, linha in enumerate(linhas)
+                       if re.match(r"\s*Autoria-SHA256\s*:", linha, re.IGNORECASE)]
+        exigir(len(assinaturas) == 1 and assinaturas[0][0] == len(linhas) - 1
+               and re.fullmatch(r"Autoria-SHA256: [0-9a-f]{64}", assinaturas[0][1]) is not None,
+               "relatório sem hash de autoria válido")
+        texto = bruto.decode("utf-8")
+        match = re.search(r"\nAutoria-SHA256: ([0-9a-f]{64})\n?\Z", texto)
+        exigir(match is not None, "relatório sem hash de autoria válido")
+        digest = hashlib.sha256(texto[:match.start()].encode("utf-8")).hexdigest()
+        exigir(digest == match.group(1), "hash de autoria do relatório não confere")
+        recibo = {"task_id": estado["task_id"], "agent_type": agente,
+                  "head": ctx["registro"]["head"], "sha256": digest}
+        chave = hashlib.sha256(json.dumps(recibo, sort_keys=True).encode("utf-8")).hexdigest()
+        pasta_recibos = principal / ".puck" / "estado" / "autoria-parecer" / "recibos"
+        caminho_recibo = pasta_recibos / f"{chave}.json"
+        componentes = [principal / ".puck", principal / ".puck" / "estado",
+                       principal / ".puck" / "estado" / "autoria-parecer", pasta_recibos]
+        for componente in componentes:
+            exigir(not componente.is_symlink() and componente.is_dir(),
+                   f"recibo de autoria ausente ou diretório inseguro ({componente.name})")
+        exigir(all((componente.stat().st_mode & 0o777) == 0o700 for componente in componentes[2:]),
+               "recibo de autoria em diretório com permissão insegura")
+        exigir(not caminho_recibo.is_symlink() and caminho_recibo.is_file()
+               and (caminho_recibo.stat().st_mode & 0o777) == 0o600
+               and caminho_recibo.stat().st_nlink == 1 and caminho_recibo.stat().st_size <= 1024,
+               "recibo de autoria ausente ou arquivo inseguro")
+        try:
+            registro_autoria = json.loads(caminho_recibo.read_text(encoding="utf-8"))
+        except (OSError, ValueError, UnicodeError) as erro:
+            raise ErroFluxo("recibo de autoria inválido") from erro
+        exigir(registro_autoria == recibo, "recibo de autoria incompatível com tarefa, papel ou commit")
     bloqueantes = re.fullmatch(r"Bloqueantes: ([0-9]{1,4})", linha_unica(linhas, "Bloqueantes"))
     exigir(bloqueantes, "linha Bloqueantes: <número> mal formada")
     arquivos = fluxo.arquivos_do_diff(raiz, estado["base_sha"])
