@@ -102,10 +102,12 @@ class ExecutorEvalsTest(unittest.TestCase):
     def ler_chamadas(self):
         return [json.loads(linha) for linha in self.chamadas.read_text().splitlines()]
 
-    def preparar_contexto(self):
+    def preparar_contexto(self, *, schema=2):
         fixture = test_acervo.AcervoTest()
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
+        if schema != 2:
+            fixture.criar_snapshot(schema=schema)
         (self.repo / ".acervo.json").write_text(json.dumps(fixture.lock), encoding="utf-8")
         docs = self.repo / "docs"
         docs.mkdir()
@@ -120,6 +122,27 @@ class ExecutorEvalsTest(unittest.TestCase):
         self.commit = self.git("rev-parse", "HEAD").strip()
         (docs / "guia.md").write_text("alteração local", encoding="utf-8")
         return fixture
+
+    def test_com_base_usa_origem_explicita_no_lock_schema_tres(self):
+        fixture = self.preparar_contexto(schema=3)
+        args = ("--condicao", "com-base", "--vault", str(fixture.vault),
+                "--max-consultas", "6", "--max-chamadas", "16")
+        sem_origem = self.executar(*args)
+        self.assertEqual(sem_origem.returncode, 2, sem_origem.stderr)
+        self.assertFalse(self.chamadas.exists())
+        proc = self.executar(*args, "--repositorio-acervo", test_acervo.REPOSITORIO_PUCK)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        evidencia = json.loads(proc.stdout)
+        self.assertEqual(evidencia["acervo_lock"], fixture.lock["commit"])
+        self.assertNotIn(test_acervo.REPOSITORIO_PUCK, proc.stdout)
+        retorno = [item["resultado"] for item in self.ler_chamadas()[6]["entrada"]["historico"]]
+        self.assertIn(test_acervo.DOCUMENTO_PUCK, retorno[4]["texto"])
+
+    def test_sem_base_recusa_origem_do_acervo(self):
+        proc = self.executar("--repositorio-acervo", test_acervo.REPOSITORIO_PUCK)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("somente com --condicao com-base", proc.stderr)
+        self.assertFalse(self.chamadas.exists())
 
     def test_com_base_mede_consultas_reais_com_cliente_sem_ferramentas(self):
         fixture = self.preparar_contexto()
