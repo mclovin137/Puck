@@ -125,6 +125,19 @@ class EvidenciaEvalsTest(unittest.TestCase):
         resultado["criterios"]["esperados"] = [False]
         resultado["status"] = "reprovado"
 
+    def test_com_base_compara_apenas_lock_e_limite_equivalentes(self):
+        anterior = copy.deepcopy(self.dados) | {"commit": ANTERIOR}
+        self.dados.update(schema_version=2, condicao="com-base", acervo_lock="c" * 40, limite_consultas=4)
+        for rodada in self.dados["resultados"]:
+            rodada["resposta"] = rodada["resposta"] | {"leituras": {"documentos": ["docs/guia.md"], "consultas_acervo": 1}}
+        self.conferir(self.verificar(base=anterior), 0, "não comparável")
+        anterior = copy.deepcopy(self.dados) | {"commit": ANTERIOR}
+        self.conferir(self.verificar(base=anterior), 0, "DOC-01: 2/2 → 2/2")
+        self.conferir(self.verificar(base=anterior | {"acervo_lock": "d" * 40}), 0, "não comparável")
+        self.conferir(self.verificar(base=anterior | {"limite_consultas": 3}), 0, "não comparável")
+        self.dados["resultados"][0]["resposta"]["leituras"]["consultas_acervo"] = 4
+        self.conferir(self.verificar(), 2, "leituras fora do esquema")
+
     def test_regressao_nao_critica_reprova_so_com_queda_de_metade(self):
         self.caso["risk"] = "baixo"
         self.escrever_dataset()

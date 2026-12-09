@@ -8,24 +8,14 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** o validador é estático (não substitui revisão editorial nem licença); os 12 cartões nascem em `estado: rascunho` no vault local e exigem revisão/promoção de lock pelo dono; a rodada comparativa de evals aguarda T1+T8 da v1.11.0.
 - **Recuperação:** reverter o PR no Puck; no vault, os cartões novos ficam isolados em `Engenharia/Cartoes/` sem alterar o lock vigente.
 
-## Em desenvolvimento — v1.11.0 · vermelho do TDD por asserção e base verde (T4)
+## v1.11.0 — 2026-12-09 · evals, autoria de parecer e novas stacks
 
-- **Mudou:** o `testes` do `.puck/gates.json` aceita duas chaves opcionais. `"base_verde": true` faz o `testes-falham-antes` rodar a suíte na base congelada, numa worktree temporária removida ao fim, e reprovar se ela já falha. `"codigos_falha": [1]` só aceita esses códigos no vermelho, o que separa asserção de erro de coleta ou de import (no pytest, 1 é falha de teste e 2, 4 e 5 são erros). Sem as chaves, o gate se comporta como antes. Valores inválidos recusam `iniciar`.
-- **Limites:** `base_verde` dobra o tempo do gate e depende de a suíte rodar na base; numa tarefa que cria a própria infraestrutura de testes, deixe desligado. Os códigos de saída dependem do framework.
-- **Recuperação:** reverter o commit; tarefas em andamento continuam com o `gates.json` da base congelada.
-
-## Em desenvolvimento — v1.11.0 · regressão não crítica nos evals (T5)
-
-- **Mudou:** `verificar-evidencia-evals.py` sai 1 quando, nas mesmas condições da evidência anterior, um caso perde metade ou mais das rodadas aprovadas (2/2 → 1/2, 4/4 → 2/4). Caso sem aprovação anterior não regride; condições diferentes continuam sem comparação. O check `evidencia-evals` do template passa a reprovar essas regressões.
-- **Limites:** compara contagens, sem teste estatístico; com 2 rodadas, uma reprovação nova já reprova. O dono decide seguir com a promoção.
-- **Recuperação:** reverter o commit; projetos que copiaram o verificador mantêm a versão copiada.
-
-## Em desenvolvimento — v1.11.0 · registro da versão e coerência da documentação (T6)
-
-- **Mudou:** o roadmap registra a v1.11.0 com as 12 melhorias da análise de 07/12/2026 e renumera a Base de conhecimento para v1.12.0 e o MCP do Figma para v1.13.0. A tabela de hooks do README passa a seguir o registro dos clientes (`guarda-orcamento-sessao`, `guarda-gate`, `guarda-escrita-papel`, `guarda-ficha-delegacao` e o Stop do `documentar-projeto`), conferida por teste. O Severino usa o teto de 100 mil tokens da guarda; a governança descreve a sincronização como o script faz (só `fetch`, integração e reinstalação manuais); o plano do Puck IA fica como histórico; duas âncoras quebradas voltam a resolver.
-- **Também:** `CHANGELOG.md`, `docs/roadmap.md` e `docs/guias/hooks-e-memoria.md` da `dev` voltam a ser os da `main` (v1.10.0), que as promoções por squash tinham deixado divergentes.
-- **Limites:** sem efeito em runtime; nenhum hook, gate ou template muda.
-- **Recuperação:** reverter o PR.
+- `--com-acervo` instala o leitor com validação de commit, manifesto e hashes. Com `--condicao com-base`, o executor medeia as consultas e registra a condição, o lock e as leituras concluídas. A regressão compara condições equivalentes e reprova quando um caso perde metade ou mais das rodadas aprovadas.
+- Os evals de código aplicam as alterações permitidas em cópias descartáveis. O Docker local usa imagem fixada e rede desativada. O aceite fica no executor. O executável do cliente roda no host e precisa ser confiável.
+- O gate de parecer pode exigir um recibo vinculado à saída do revisor no Claude Code, à tarefa, ao papel e ao commit. A autoria no Codex permanece pendente. O gate de vermelho pode exigir base verde e códigos de falha explícitos.
+- A CI rápida do template exige lint. O aplicador oferece PHP, Go, Spring Boot e Quarkus e preserva o esqueleto Java genérico. O README e a documentação dos agentes foram alinhados à configuração registrada.
+- Claude Code passa a ser o cliente principal. Codex continua na matriz de paridade. Gemini entra como cliente adicional no planejamento da v1.14.0.
+- Para adotar os hooks, reinstale a configuração. Nos consumidores, atualize o workflow e o lint juntos. Para recuar, reverta as alterações no consumidor, reinstale a configuração anterior ou rode os evals na condição `sem-base`, conforme o recurso adotado.
 
 ## v1.10.0 — 2026-12-07 · versão, orçamento e evals
 

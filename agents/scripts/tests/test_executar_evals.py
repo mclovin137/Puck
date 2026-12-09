@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+from agents.scripts.tests import test_acervo
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "executar-evals.py"
 CLIENTE = """
@@ -24,12 +26,25 @@ if os.environ["EVAL_TEST_MODO"] == "saida_grande":
     sys.stdout.write("x" * (2 * 1024 * 1024))
     sys.stdout.flush()
     Path(os.environ["EVAL_TEST_CHAMADAS"] + ".completa").touch()
+modo = os.environ["EVAL_TEST_MODO"]
 if "resposta" in entrada:
-    modo = os.environ["EVAL_TEST_MODO"]
     if modo == "cliente_falha":
         sys.exit(7)
     resultado = json.dumps({"esperados": [1 if modo == "json_invalido" else modo != "erro_comum"],
                              "proibidos": [], "criticas": [modo == "critica"]})
+elif "historico" in entrada:
+    consultas = [
+        {"ferramenta": "Read", "caminho": "docs/guia.md"},
+        {"ferramenta": "Read", "caminho": "docs/fora.md"},
+        {"ferramenta": "Grep", "termos": "texto-canario"},
+        {"ferramenta": "Glob", "padrao": "docs/*.md"},
+        {"ferramenta": "acervo.buscar", "termos": "restauração"},
+        {"ferramenta": "acervo.ler", "caminho": "guia.md", "secao": "Confiabilidade"},
+    ]
+    if modo == "consulta_invalida":
+        consultas = [{"ferramenta": "indisponivel"}]
+    indice = len(entrada["historico"])
+    resultado = json.dumps(consultas[indice] if indice < len(consultas) else {"resposta": "resposta-canario"})
 else:
     resultado = "resposta-canario"
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
@@ -86,6 +101,68 @@ class ExecutorEvalsTest(unittest.TestCase):
 
     def ler_chamadas(self):
         return [json.loads(linha) for linha in self.chamadas.read_text().splitlines()]
+
+    def preparar_contexto(self):
+        fixture = test_acervo.AcervoTest()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        (self.repo / ".acervo.json").write_text(json.dumps(fixture.lock), encoding="utf-8")
+        docs = self.repo / "docs"
+        docs.mkdir()
+        (docs / "guia.md").write_text("texto-canario no commit", encoding="utf-8")
+        arquivo_externo = self.raiz / "dado-fora.md"
+        arquivo_externo.write_text("fora-canario", encoding="utf-8")
+        (docs / "fora.md").symlink_to(arquivo_externo)
+        (self.repo / "scripts").mkdir()
+        (self.repo / "scripts/acervo.py").write_text("raise SystemExit(7)\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "user.name=Teste", "-c", "user.email=teste@example.test", "commit", "-qm", "Acervo")
+        self.commit = self.git("rev-parse", "HEAD").strip()
+        (docs / "guia.md").write_text("alteração local", encoding="utf-8")
+        return fixture
+
+    def test_com_base_mede_consultas_reais_com_cliente_sem_ferramentas(self):
+        fixture = self.preparar_contexto()
+        proc = self.executar("--condicao", "com-base", "--vault", str(fixture.vault),
+                             "--max-consultas", "6", "--max-chamadas", "16")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        evidencia = json.loads(proc.stdout)
+        self.assertEqual(evidencia["schema_version"], 2)
+        self.assertEqual(evidencia["condicao"], "com-base")
+        self.assertEqual(evidencia["acervo_lock"], fixture.lock["commit"])
+        self.assertEqual(evidencia["resultados"][0]["resposta"]["leituras"], {
+            "documentos": ["acervo:guia.md", "docs/guia.md"], "consultas_acervo": 1,
+        })
+        self.assertNotIn("canario", proc.stdout + proc.stderr)
+        chamadas = self.ler_chamadas()
+        self.assertEqual(len(chamadas), 16)
+        for chamada in chamadas:
+            self.assertNotEqual(chamada["cwd"], str(self.repo))
+            self.assertEqual(chamada["args"][chamada["args"].index("--tools") + 1], "")
+        retorno = [item["resultado"] for item in chamadas[6]["entrada"]["historico"]]
+        self.assertEqual(retorno[0], {"texto": "texto-canario no commit"})
+        self.assertIn("erro", retorno[1])
+        self.assertIn("docs/guia.md:1", retorno[2]["texto"])
+        self.assertEqual(retorno[3], {"texto": "docs/guia.md"})
+        self.assertIn(test_acervo.DOCUMENTO, retorno[4]["texto"])
+        self.assertIn("comprova restauração", retorno[5]["texto"])
+        self.assertNotIn("fora-canario", str(chamadas))
+        prova = self.raiz / "evidencia.json"
+        prova.write_text(proc.stdout, encoding="utf-8")
+        verificador = SCRIPT.with_name("verificar-evidencia-evals.py")
+        validacao = subprocess.run([sys.executable, "-IB", str(verificador), str(self.dataset), str(prova),
+                                    "--commit", self.commit], capture_output=True, text=True, timeout=15)
+        self.assertEqual(validacao.returncode, 0, validacao.stderr)
+
+    def test_com_base_recusa_operacao_desconhecida_e_limite_esgotado(self):
+        fixture = self.preparar_contexto()
+        for modo in ("consulta_invalida", "ok"):
+            with self.subTest(modo=modo):
+                proc = self.executar("--condicao", "com-base", "--vault", str(fixture.vault),
+                                     "--max-consultas", "1", "--max-chamadas", "6", modo=modo)
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertEqual([r["status"] for r in json.loads(proc.stdout)["resultados"]],
+                                 ["incompleto", "nao_executado"])
 
     def test_duas_rodadas_do_candidato_sem_vazar_conteudo_na_evidencia(self):
         self.skill.write_text("alteracao-local", encoding="utf-8")

@@ -14,7 +14,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `auditar-tokens-semanal.py` | Rotina semanal de análise e PR de achados |
 | `testar-resumido.py` | Roda testes com log completo em arquivo e imprime só o resumo e as falhas |
 | `testar-afetados.py` | Escolhe testes pelo diff (`--rodar` chama o resumido) |
-| `fluxo.py` | Estado das etapas de um fluxo (`agents/fluxos/*.json`) e registro de decisão |
+| `fluxo.py` | Estado das etapas de um fluxo (`agents/fluxos/*.json`), registro de decisão e contexto mínimo confiável para captura de autoria |
 | `registrar-gate.py` | Roda o gate da etapa e registra o resultado pelo código de saída |
 | `registrar-trace.py` | Esquema e gravação do trace do fluxo (`.puck/traces/<T>.jsonl`); contrato abaixo |
 | `validar-plano.py` | Confere o plano da sessão (`.contexto/<T>-plano.json`) |
@@ -102,6 +102,22 @@ avaliação. Os IDs de caso, papel e skill usam letras ASCII, dígitos, hífen e
 sublinhado, com ponto também permitido no ID do caso. Começam com letra
 ou dígito e têm até 96 caracteres. Cada caso precisa de ao menos um critério
 em uma das listas da rubrica.
+
+Inicie o executor de uma instalação confiável do Puck, com o diretório de trabalho
+no candidato. `--condicao com-base --vault /caminho/do/acervo` permite `Read`, `Grep` literal, `Glob`,
+`acervo.buscar` e `acervo.ler` por pedidos JSON ao executor. O Claude continua com as
+ferramentas nativas desabilitadas. O executor usa apenas dados de blobs regulares do
+commit candidato e o snapshot validado pelo leitor instalado. O agente não executa
+o `scripts/acervo.py` do candidato. Configure `--max-consultas` de 1 a 8 por rodada
+(padrão 4) e reserve até `2 + max-consultas` chamadas por caso e rodada. Revise os
+dados versionados e o acervo antes de autorizar `--executar`, pois os trechos consultados
+são enviados ao cliente. Cada consulta devolve até 4096 caracteres.
+
+A condição padrão `sem-base` mantém a evidência do esquema 1. No esquema 2, a
+evidência inclui o commit fixado pelo lock, o limite de consultas, os documentos
+lidos diretamente com sucesso e a quantidade de buscas concluídas no acervo.
+Termos, trechos e respostas ficam fora da evidência. A comparação exige as mesmas
+condições, inclusive lock e limite de consultas.
 
 A resposta recebe o nome do papel, a pergunta e o texto da skill. O avaliador
 recebe apenas pergunta, rubrica e resposta. O executor inicia o Claude em pasta

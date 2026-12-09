@@ -4,9 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.8"
+    "node": "24.x"
   },
   "scripts": {
     "test": "node --test --experimental-test-coverage --test-coverage-lines=70 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage.lcov"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0"
   }
 }

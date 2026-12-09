@@ -2,7 +2,8 @@
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
-     [--com-cd] [--com-detectivo] [--com-sandbox] [--stack {python,node,java}] [--dry-run] [--templates DIR]
+     [--com-cd] [--com-detectivo] [--com-sandbox]
+     [--stack {python,node,java,java-spring,java-quarkus,php,go}] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -14,9 +15,10 @@ Sem versão resolvível, recusa. `.puck` que não seja diretório é recusado an
 Pasta intermediária link simbólico (ex.: `docs` → fora), pasta fora do destino ou `.gitignore` link
 recusam a execução inteira antes de qualquer escrita (#101).
 
-`--stack` (opcional): troca `scripts/ci/{code,test,security}-review.sh` pelos de `ci/stacks/<stack>/` e
-copia o esqueleto mínimo de `ci/stacks/<stack>/esqueleto/` para a raiz do projeto (mesmas regras: nunca
-sobrescreve e confere links antes de escrever). `architecture-review.sh` continua o placeholder que falha.
+`--stack` (opcional): troca `scripts/ci/lint.sh` e `scripts/ci/{code,test,security}-review.sh` e copia o
+esqueleto mínimo para a raiz do projeto (mesmas regras: nunca sobrescreve e confere links antes de escrever).
+`java-spring` e `java-quarkus` reutilizam os scripts Maven de `java`; `java` continua sendo o esqueleto
+genérico legado. `architecture-review.sh` continua o placeholder que falha.
 
 `--com-sandbox` (opcional, RNF03): copia o devcontainer do sandbox da sessão orquestradora de
 `sandbox/` para `.devcontainer/` (devcontainer.json, Dockerfile, iniciar-firewall.sh,
@@ -35,8 +37,9 @@ from pathlib import Path
 
 PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
-STACKS = ("python", "node", "java")
-SCRIPTS_STACK = ("code-review.sh", "test-review.sh", "security-review.sh")
+STACKS_JAVA_FRAMEWORK = ("java-spring", "java-quarkus")
+STACKS = ("python", "node", "java", *STACKS_JAVA_FRAMEWORK, "php", "go")
+SCRIPTS_STACK = ("code-review.sh", "lint.sh", "test-review.sh", "security-review.sh")
 SANDBOX_DEVCONTAINER = ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "conferir-canais-host.sh",
                         "dominios-permitidos.txt", "README.md")
 
@@ -102,7 +105,7 @@ def gravar_versao(destino: Path, versao: str) -> None:
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
          com_detectivo: bool = False, stack: str | None = None,
          com_sandbox: bool = False, com_evals: bool = False,
-         com_estabilidade: bool = False) -> list[tuple[Path, str]]:
+         com_estabilidade: bool = False, com_acervo: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto). Com `stack`, os scripts de review da stack substituem os
     placeholders (um destino nunca aparece duas vezes) e o esqueleto entra na raiz."""
     proj = templates / "projeto"
@@ -112,10 +115,10 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
     if stack is not None:
         if stack not in STACKS:
             raise SystemExit(f"stack inválida {stack!r}: use {', '.join(STACKS)}")
-        pasta = templates / "ci/stacks" / stack
+        pasta = templates / "ci/stacks" / ("java" if stack in STACKS_JAVA_FRAMEWORK else stack)
         trocas = {f"scripts/ci/{n}": pasta / n for n in SCRIPTS_STACK}
         itens = [(trocas.get(d, o), d) for o, d in itens]
-        esqueleto = pasta / "esqueleto"
+        esqueleto = templates / "ci/stacks" / stack / "esqueleto"
         itens += [(f, f.relative_to(esqueleto).as_posix()) for f in sorted(esqueleto.rglob("*")) if f.is_file()]
     itens += [(templates / "docs" / n, f"docs/{n}") for n in ("rules.md", "lib.md", "verificacao.md", "roadmap.md")]
     itens += [(templates / "docs/CHANGELOG.md", "CHANGELOG.md")]
@@ -162,6 +165,8 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
                   (templates / "ci/ambiente-efemero/conferir-rollback.py", "scripts/ci/conferir-rollback.py"),
                   (templates / "ci/ambiente-efemero/conferir-evidencias.py", "scripts/ci/conferir-evidencias.py"),
                   (templates / "ci/carga/executar.py", "scripts/ci/carga.py")]
+    if com_acervo:
+        itens.append((templates / "acervo/acervo.py", "scripts/acervo.py"))
     return itens
 
 
@@ -222,11 +227,11 @@ def _ler_gitignore(caminho: Path) -> str | None:
 
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
             com_detectivo: bool = False, stack: str | None = None, com_sandbox: bool = False,
-            com_evals: bool = False, com_estabilidade: bool = False) -> dict:
+            com_evals: bool = False, com_estabilidade: bool = False, com_acervo: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
     itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack, com_sandbox, com_evals,
-                 com_estabilidade)
+                 com_estabilidade, com_acervo)
     faltando = [str(o) for o, _ in itens if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
@@ -267,6 +272,7 @@ def main() -> int:
                     help="inclui o devcontainer do sandbox da sessão orquestradora em .devcontainer/ e scripts/ci/verificar-sandbox.py")
     ap.add_argument("--com-evals", action="store_true", help="inclui o workflow de evidências de evals na promoção")
     ap.add_argument("--com-estabilidade", action="store_true", help="inclui ferramentas locais de estabilidade, restauração, rollback e carga")
+    ap.add_argument("--com-acervo", action="store_true", help="instala o leitor offline do acervo fixado em .acervo.json")
     ap.add_argument("--stack", choices=STACKS,
                     help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
@@ -282,7 +288,7 @@ def main() -> int:
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
     rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack,
-                  a.com_sandbox, a.com_evals, a.com_estabilidade)
+                  a.com_sandbox, a.com_evals, a.com_estabilidade, a.com_acervo)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
