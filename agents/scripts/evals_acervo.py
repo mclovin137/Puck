@@ -29,7 +29,7 @@ def carregar_leitor():
 LEITOR = carregar_leitor()
 
 
-def copiar_textos(repo, commit):
+def copiar_textos(repo, commit, *, repositorio_acervo=None):
     """Cópia em memória dos blobs regulares UTF-8. Links e metadados ficam de fora."""
     prazo = time.monotonic() + LEITOR.RUN_TIMEOUT
     arvore = LEITOR._git(repo, ["ls-tree", "-r", "-z", "--long", commit], prazo)
@@ -55,7 +55,7 @@ def copiar_textos(repo, commit):
         if len(caminhos) > LEITOR.MAX_BATCH_RECORDS or total + len(caminhos) * 80 > LEITOR.MAX_TOTAL:
             raise LEITOR.AcervoError("candidato excede a capacidade da cópia de leitura")
     bruto = LEITOR._git_batch_blobs(repo, commit, caminhos, prazo) if caminhos else {}
-    lock = LEITOR.ler_lock(bruto.pop(".acervo.json", b""))
+    lock = LEITOR.ler_lock(bruto.pop(".acervo.json", b""), repositorio_acervo=repositorio_acervo)
     textos = {}
     for caminho, conteudo in bruto.items():
         if b"\0" not in conteudo:
@@ -66,9 +66,9 @@ def copiar_textos(repo, commit):
     return textos, lock
 
 
-def preparar(repo, commit, vault):
+def preparar(repo, commit, vault, *, repositorio_acervo=None):
     try:
-        textos, lock = copiar_textos(repo, commit)
+        textos, lock = copiar_textos(repo, commit, repositorio_acervo=repositorio_acervo)
         conteudo = LEITOR.ler_snapshot(lock, vault)
     except LEITOR.AcervoError as erro:
         raise ValueError("snapshot indisponível ou inválido") from erro

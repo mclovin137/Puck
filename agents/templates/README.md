@@ -19,6 +19,13 @@ Providencie o lock versionado `.acervo.json` e um checkout do acervo aprovado em
 `PUCK_ACERVO_DIR` (caminho absoluto). O leitor confere o snapshot imutável e serve
 apenas o índice e os documentos do lock.
 
+Para a Base do Puck (schema 3), informe a origem HTTPS aprovada com
+`--repositorio-acervo https://github.com/ORGANIZACAO/BASE.git` antes do subcomando.
+O lock precisa declarar a mesma origem, a branch `main`, o manifesto
+`manifesto.json` e o índice `00 - Puck.md`. Os documentos canônicos ficam sob
+`Engenharia/` ou `Caderno/`. Passe a mesma opção ao executor de evals em
+`--condicao com-base`. Os locks legados continuam com a origem já definida.
+
 ```bash
 python3 scripts/acervo.py verificar
 python3 scripts/acervo.py buscar "restauração"

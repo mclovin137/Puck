@@ -230,6 +230,7 @@ def main(argv=None):
     parser.add_argument("--max-chamadas", type=int, required=True)
     parser.add_argument("--condicao", choices=("sem-base", "com-base"), default="sem-base")
     parser.add_argument("--vault", type=Path, help="acervo local aprovado em caminho absoluto")
+    parser.add_argument("--repositorio-acervo", help="origem HTTPS esperada para o lock da Base do Puck (schema 3)")
     parser.add_argument("--max-consultas", type=int, choices=range(1, 9), default=4)
     parser.add_argument("--executar", action="store_true",
                         help="autoriza enviar os casos e, em com-base, os trechos consultados ao cliente Claude")
@@ -241,6 +242,8 @@ def main(argv=None):
     com_base = args.condicao == "com-base"
     if com_base != (args.vault is not None):
         parser.error("informe --vault somente com --condicao com-base")
+    if args.repositorio_acervo is not None and not com_base:
+        parser.error("informe --repositorio-acervo somente com --condicao com-base")
 
     validar_evals = CONTRATO.validador()
     try:
@@ -260,7 +263,8 @@ def main(argv=None):
             spec = importlib.util.spec_from_file_location("puck_evals_acervo", Path(__file__).with_name("evals_acervo.py"))
             modulo = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(modulo)
-            consultas = modulo, modulo.preparar(Path.cwd(), commit, args.vault)
+            consultas = modulo, modulo.preparar(Path.cwd(), commit, args.vault,
+                                                 repositorio_acervo=args.repositorio_acervo)
         resultados = executar(str(Path(cliente).resolve()), args, casos, skills,
                               validar_evals.decodificar_json, consultas)
     except ERROS_CLIENTE:
