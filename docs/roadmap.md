@@ -156,7 +156,7 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 | T11 | P2 | — | Notas de entrada `Engenharia/Papeis/*.md` citadas pelos 12 papéis: criar no lote da v1.12.0 ou retirar a referência | Decisão no refinamento da v1.12.0 |
 | T12 | P2 | — | Cliente primário (INC-05) | Decisão do dono |
 
-- **Entregas em `dev`:** T4/T5/T6 (#159), T1/T8 (#161), T7 (#166), T2 (#167), T3 (#168) e PHP/Go, primeira parte de T10 (#169). Spring e Quarkus estão em validação.
+- **PRs da versão:** T4/T5/T6 (#159), T1/T8 (#161), T7 (#166), T2 (#167), T3 (#168) e T10, com PHP/Go (#169) e Spring/Quarkus (#170).
 - **T9:** manter a busca atual. O #161 comprovou o contrato de consultas com dados sintéticos. Só reabrir a decisão sobre FTS5, radical ou glossário quando um eval representativo reproduzir uma falha de vocabulário.
 - **T11:** planejar as notas de entrada dos papéis no refinamento editorial do lote 2 da v1.12.0, junto à consolidação do acervo no vault.
 - **T12:** escolha de cliente primário aguarda decisão do dono.
