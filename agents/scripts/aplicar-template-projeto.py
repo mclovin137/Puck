@@ -2,7 +2,7 @@
 """Aplica o template de projeto do puck (arquivos base para Claude Code e Codex) num repositório.
 
 Uso: aplicar-template-projeto.py <projeto> [--versao vX.Y.Z] [--atualizar] [--com-pentest] [--com-design]
-     [--com-cd] [--com-detectivo] [--com-sandbox] [--stack {python,node,java}] [--dry-run] [--templates DIR]
+     [--com-cd] [--com-detectivo] [--com-sandbox] [--stack {python,node,java,php,go}] [--dry-run] [--templates DIR]
 
 Nunca sobrescreve: arquivo existente é mantido e listado para revisão manual. No `.gitignore` só
 acrescenta as linhas que faltam. Não executa nada do projeto, não faz commit nem push.
@@ -35,7 +35,7 @@ from pathlib import Path
 
 PADRAO_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
-STACKS = ("python", "node", "java")
+STACKS = ("python", "node", "java", "php", "go")
 SCRIPTS_STACK = ("code-review.sh", "lint.sh", "test-review.sh", "security-review.sh")
 SANDBOX_DEVCONTAINER = ("devcontainer.json", "Dockerfile", "iniciar-firewall.sh", "conferir-canais-host.sh",
                         "dominios-permitidos.txt", "README.md")

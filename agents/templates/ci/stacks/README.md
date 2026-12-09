@@ -10,7 +10,15 @@ Exemplos prontos de `scripts/ci/*.sh` para o consumidor copiar e ajustar (o temp
 
 ## Esqueleto mínimo (`--stack`)
 
-`aplicar-template-projeto.py --stack <python|node|java>` instala os quatro scripts desta pasta e copia `<stack>/esqueleto/` para a raiz do projeto, para o primeiro PR passar na `ci-rapida` sem adaptação (sintaxe, lint e `test-review.sh`). O template sem `--stack` instala `scripts/ci/lint.sh`, um stub que falha até a adaptação; por isso ausência do script também reprova. Cada esqueleto tem uma função e um teste que a cobre.
+`aplicar-template-projeto.py --stack <python|node|java|php|go>` instala os quatro scripts desta pasta e copia `<stack>/esqueleto/` para a raiz do projeto. O template sem `--stack` instala `scripts/ci/lint.sh`, um stub que falha até a adaptação. A CI rápida exige lint e testes executáveis.
+
+PHP e Go incluem lint e testes de saudação sem bibliotecas de runtime externas.
+PHP usa PHP CLI 8.2 ou superior, com `php -l` e teste executável. Na revisão de segurança,
+o Composer 2 valida o manifesto e audita o lock. Go usa `gofmt`, `go vet` e `go test -cover`.
+A revisão de segurança Go exige `govulncheck` provisionado no runner.
+
+Use `--stack php` ou `--stack go` para instalar as duas opções. O aplicador preserva
+manifestos e scripts existentes.
 
 - **Python:** `pyproject.toml` (`app`, `requires-python >=3.10`, pytest com `pythonpath = ["src"]`, `[tool.coverage.run] source = ["src"]`) e `requirements-dev.txt` com pytest e pytest-cov e transitivas fixados por hash (`uv pip compile --generate-hashes --universal --python-version 3.10`). `requirements-lint.in` fixa Ruff 0.17.6 e `requirements-lint.txt` contém hashes das wheels; `lint.sh` instala em venv temporário isolado com `--require-hashes --only-binary :all:`. As regras e o alvo Python ficam fixos no `pyproject.toml`; os cinco scripts Python do toolkit copiados pelo template são excluídos para que a CI do consumidor concentre o lint no código e nos testes do projeto. O `test-review.sh` cria seu próprio venv isolado e instala o lock de desenvolvimento da mesma forma.
 - **Node:** `package.json` fixa ESLint 10.16.0 e `@eslint/js` 10.0.1, e exige Node 24.x; `package-lock.json` fixa a árvore transitiva e `eslint.config.js` usa as regras recomendadas. `lint.sh` instala com `npm ci --ignore-scripts` e executa o binário local diretamente, sem `npx` nem busca de versão. Na CI rápida o `test-review.sh` reutiliza a instalação feita pelo lint quando o executável local existe; fora desse fluxo instala normalmente. O executor nativo exige 70% de cobertura de linhas, exibe o resumo no terminal e grava `coverage.lcov`. `.nvmrc` fixa a linha Node 24; as CIs usam `actions/setup-node` por SHA e sem cache (`package-manager-cache: false`).
