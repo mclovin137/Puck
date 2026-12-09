@@ -27,6 +27,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** sem efeito em runtime; nenhum hook, gate ou template muda.
 - **Recuperação:** reverter o PR.
 
+## Em desenvolvimento — v1.11.0 · leitor do acervo e evals com consultas (T1/T8)
+
+- `--com-acervo` instala um leitor que valida o commit, o manifesto e os hashes do acervo antes de buscar termos ou ler seções.
+- `--condicao com-base` permite que o agente solicite consultas sobre o conteúdo versionado. O executor controla as leituras, limita chamadas e registra apenas metadados e consultas concluídas. O ambiente usa a cota existente do cliente, após autorização explícita de envio dos trechos consultados.
+- Para recuperar o comportamento anterior, use `sem-base` e retire o leitor opcional dos projetos que o instalaram.
+
 ## v1.10.0 — 2026-12-07 · versão, orçamento e evals
 
 - `--com-estabilidade` instala as ferramentas para conferir partida, migração, saúde, E2E, restauração, rollback e carga HTTP em ambiente efêmero.

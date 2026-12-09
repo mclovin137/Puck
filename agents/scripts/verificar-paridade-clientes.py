@@ -35,6 +35,7 @@ CAPACIDADES = (
     ("coleta", "coleta", "SessionEnd", "hooks/sincronizar-config.sh"),
     ("memoria-subagent-start", "memória ao iniciar subagente", "SubagentStart", "subagent-start"),
     ("memoria-subagent-stop", "memória ao encerrar subagente", "SubagentStop", "subagent-stop"),
+    ("autoria-parecer", "autoria do parecer", "SubagentStop", "hooks/registrar-autoria-parecer.py"),
 )
 
 

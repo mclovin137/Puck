@@ -49,6 +49,7 @@ Para atualizar a matriz, revise a saída sem `--conferir` e substitua o bloco en
 | coleta | registrado: clientes/claude/settings.json:SessionEnd (matcher=todos) | registrado: clientes/codex/hooks.json:SessionEnd (matcher=todos) |
 | memória ao iniciar subagente | registrado: clientes/claude/settings.json:SubagentStart (matcher=todos) | ausente |
 | memória ao encerrar subagente | registrado: clientes/claude/settings.json:SubagentStop (matcher=todos) | ausente |
+| autoria do parecer | registrado: clientes/claude/settings.json:SubagentStop (matcher=todos) | ausente |
 <!-- paridade:fim -->
 
 ## Limites e pendências

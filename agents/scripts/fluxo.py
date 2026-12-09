@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Máquina de estados do fluxo, sem modelo. Estado em <raiz principal>/.puck/estado/ (fora do Git).
 
-Subcomandos: iniciar, etapa-atual, avancar, resumo, concluir, decidir, trace, validar-fluxos.
+Subcomandos: iniciar, etapa-atual, autoria-contexto, avancar, resumo, concluir, decidir, trace, validar-fluxos.
 Cada mudança de estado acrescenta um evento a <raiz principal>/.puck/traces/<task>.jsonl (registrar-trace.py).
 Sem --task, usa a tarefa ativa da branch atual. Saída: 0 ok, 1 recusado, 2 erro.
 """
@@ -205,8 +205,11 @@ def validar_comando(item, rotulo, campos):
 
 def config_gates(raiz, base_sha, bootstrap, conhecidos):
     dados = ler_json(ler_versionado(raiz, base_sha, ".puck/gates.json", bootstrap), ".puck/gates.json")
-    exigir(isinstance(dados, dict) and set(dados) == {"versao_esquema", "testes", "extras",
-           "revisores_criticos", "politica_classificacao", "checks"}, "gates.json: chaves inválidas")
+    chaves = {"versao_esquema", "testes", "extras", "revisores_criticos", "politica_classificacao", "checks"}
+    exigir(isinstance(dados, dict) and chaves <= set(dados) <= chaves | {"autoria_parecer"},
+           "gates.json: chaves inválidas")
+    exigir(type(dados.get("autoria_parecer", False)) is bool,
+           "gates.json: autoria_parecer deve ser booleano")
     exigir(type(dados["versao_esquema"]) is int and dados["versao_esquema"] == 1, "gates.json: versão")
     testes = dados["testes"]
     opcionais = {"codigos_falha", "base_verde"} & set(testes) if isinstance(testes, dict) else set()
@@ -683,6 +686,27 @@ def etapa_atual(args):
         "permite": etapa.get("permite", [])}, ensure_ascii=False))
 
 
+def autoria_contexto(args):
+    """Contexto mínimo para o hook instalado validar um recibo sem ler o candidato."""
+    raiz, principal = raizes()
+    with trava(principal) as pasta:
+        estado = tarefa_pedida(pasta, args.task, raiz)
+    exigir(estado["status"] in ATIVOS, "tarefa não está ativa")
+    config, _ = configuracao(raiz, estado)
+    etapa_revisao = next(e for e in estado["fluxo_def"]["etapas"]
+                         if "parecer-sem-bloqueante" in e["gates"])
+    etapa_atual_estado = etapa_de(estado, estado["etapa_atual"])
+    revisores = papeis_da_etapa(etapa_revisao)
+    autor = next(e["papel"] for e in estado["fluxo_def"]["etapas"] if e.get("autor"))
+    head, _ = cabeca(raiz)
+    print(json.dumps({"task_id": estado["task_id"], "status": estado["status"],
+                      "etapa": etapa_atual_estado["id"], "etapa_parecer": etapa_revisao["id"],
+                      "revisores": revisores, "autor": autor,
+                      "head": head, "base_sha": estado["base_sha"],
+                      "autoria_parecer": config.get("autoria_parecer", False),
+                      "principal": str(principal)}, ensure_ascii=False))
+
+
 def exigir_em_andamento(estado):
     if estado["status"] != "em_andamento":
         dica = " (só o dono: fluxo.py decidir)" if estado["status"] == "needs_decision" else ""
@@ -898,6 +922,7 @@ def main(argv=None):
     p.add_argument("--fluxo", required=True)
     p.add_argument("--base", default="dev")
     novo("etapa-atual", etapa_atual)
+    p = novo("autoria-contexto", autoria_contexto)
     p = novo("avancar", avancar)
     for opcao in ("--decisao", "--papel", "--motivo", "--custo", "--aprovado-por", "--trace"):
         p.add_argument(opcao)
