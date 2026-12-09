@@ -144,19 +144,22 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 | ID | Prioridade | Nível | Task | Aceite |
 | --- | --- | --- | --- | --- |
 | T1 | P0 | crítica | `executar-evals.py` com consultas de leitura mediadas pelo executor: o agente solicita `Read`, `Grep`, `Glob`, busca no acervo ou leitura do acervo sobre dados dos snapshots fixados; a evidência registra condição, leituras concluídas e lock | Cliente simulado prova consultas legítimas, recusa de operação fora do escopo e de leitura de links, orçamento, evidência sem texto e comparação somente em condições equivalentes |
-| T2 | P0 | normal | Evals de código: tarefa num repositório-fixture, testes de aceite fora do alcance do agente, execução numa cópia descartável; resultado pelo código de saída dos testes ocultos | Runner com cliente simulado: testes ocultos ausentes da árvore do agente, aprovação só pelo código de saída, limpeza da cópia |
-| T3 | P0 | crítica | Autoria do parecer: o hook `SubagentStop` grava papel, tarefa e hash da saída do subagente; `parecer-sem-bloqueante` exige esse hash no relatório | Relatório sem hash, com hash de outro papel, tarefa ou commit reprova; no Codex, lacuna documentada |
+| T2 | P0 | normal | Evals de código: alterações estruturadas numa cópia descartável, saída da execução em Docker comparada ao aceite externo pelo executor | Cliente simulado e Docker local com aceite ausente da fixture, rejeição de propostas fora da lista e limpeza das cópias |
+| T3 | P0 | crítica | Autoria do parecer: o hook `SubagentStop` grava recibo com papel, tarefa, commit e hash da saída do subagente; o gate confere o hash do corpo | Ausência do recibo, alteração do corpo e divergência de papel, tarefa ou commit reprovam com autoria habilitada; lacuna do Codex documentada |
 | T4 | P1 | crítica | `testes-falham-antes` com duas opções do `testes` no `gates.json`, desligadas por padrão para não prender o bootstrap: `base_verde` exige a suíte verde na base numa worktree temporária, e `codigos_falha` só aceita esses códigos no vermelho | Base vermelha reprova; código fora da lista (erro de coleta, import) reprova; worktree removida; configuração inválida recusa `iniciar` |
 | T5 | P1 | normal | Regressão não crítica: `verificar-evidencia-evals.py` reprova a queda de metade ou mais das rodadas aprovadas de um caso, nas mesmas condições da evidência anterior | Testes de queda, empate, melhora e condições diferentes |
 | T6 | P1 | normal | Coerência da documentação: tabela de hooks do README igual ao registro dos clientes (com teste), teto de 100 mil no Severino, âncoras quebradas, plano do Puck IA marcado como histórico, roadmap e CHANGELOG da `dev` alinhados à `main` | Teste de paridade README × `settings.json`/`hooks.json`; âncoras resolvem |
 | T7 | P1 | crítica | Lint da stack na CI rápida do template (`scripts/ci/lint.sh` por stack), mantendo SAST e auditoria de dependências na CI completa | Teste do template: passo presente, script por stack, ausência do script reprova |
 | T8 | P1 | normal | Leitor do acervo no Puck: `acervo.py` portado do Puck IA para o template de projeto (`--com-acervo`), com testes | Busca, sumário e seção; recusa de caminho fora do lock, hash divergente e lock malformado |
 | T9 | P2 | — | Busca do acervo: FTS5, radical ou glossário pt-en só se o T1 mostrar erro de vocabulário | Decisão registrada com a evidência do T1 |
-| T10 | P2 | normal | Stacks PHP e Go (esqueleto e scripts de revisão); Java separado em Spring e Quarkus | Testes do template por stack, como os de Python, Node e Java |
+| T10 | P2 | crítica | Stacks PHP e Go (esqueleto e scripts de revisão); Java separado em Spring e Quarkus | Testes do template por stack, como os de Python, Node e Java |
 | T11 | P2 | — | Notas de entrada `Engenharia/Papeis/*.md` citadas pelos 12 papéis: criar no lote da v1.12.0 ou retirar a referência | Decisão no refinamento da v1.12.0 |
 | T12 | P2 | — | Cliente primário (INC-05) | Decisão do dono |
 
-- **Situação:** o #159 entrega T6, T5 e T4. Por decisão do dono, T1 e T8 ficam numa entrega conjunta da v1.11.0. O aceite dessa entrega exige leitor confiável, isolamento da cópia do candidato e evidência de leituras concluídas. T7, T3, T2 e T10 seguem em PRs próprios. T9, T11 e T12 aguardam decisão.
+- **Entregas em `dev`:** T4/T5/T6 (#159), T1/T8 (#161), T7 (#166), T2 (#167), T3 (#168) e PHP/Go, primeira parte de T10 (#169). Spring e Quarkus estão em validação.
+- **T9:** manter a busca atual. O #161 comprovou o contrato de consultas com dados sintéticos. Só reabrir a decisão sobre FTS5, radical ou glossário quando um eval representativo reproduzir uma falha de vocabulário.
+- **T11:** planejar as notas de entrada dos papéis no refinamento editorial do lote 2 da v1.12.0, junto à consolidação do acervo no vault.
+- **T12:** escolha de cliente primário aguarda decisão do dono.
 - **Fora do bloco:** implementações no Puck IA; redução de revisores (depende do baseline do INC-03); API paga.
 - **Superfícies de risco:** hooks (T3), gates do fluxo (T4), template de CI (T7) e conteúdo externo do acervo que chega ao agente (T1, T8). Gate: rodada do Neo no PR de cada uma.
 - **Recuperação:** reverter o PR da task; hooks e gates só valem depois de o dono reinstalar.
