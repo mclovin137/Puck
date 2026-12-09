@@ -133,7 +133,7 @@ Entregas e aceite no [plano](plano-fluxo-puck-ia.md). Cada fatia passa por refin
 
 O [plano](plano-fluxo-puck-ia.md#7-versões-propostas) define o aceite. A promoção reúne os ensaios de estabilidade (RF13), carga (RP08), visual (RNF11), segurança e regressão (RF14) de uma versão consumidora. Inclui a prova do limite de contexto nos clientes e a nova rodada comparável do PuckBenchmark, com repetições e controle de cache.
 
-## v1.11.0 — evals do agente, prova de autoria e coerência · status: em revisão
+## v1.11.0 — evals do agente, prova de autoria e coerência · status: lançado (v1.11.0)
 
 Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e evals). **Decisões do dono de 07/12/2026:** as melhorias formam uma única versão, antes da Base de conhecimento (renumerada para v1.12.0) e do MCP do Figma (v1.13.0); registrar e implementar; o Puck IA não recebe implementações novas, e as referências de reuso a ele continuam válidas.
 
