@@ -1020,15 +1020,22 @@ class SemTarefaTest(Guarda):
     def merge(self, extra="--squash", head=None):
         return f"gh pr merge {extra} --match-head-commit {head or self.git('rev-parse', 'HEAD')}"
 
-    def remoto(self):
-        """Remoto local com a dev igual à origin/dev, para o ls-remote do merge sem tarefa."""
-        nu = self.tmp / "remoto.git"
-        subprocess.run(["git", "init", "-q", "--bare", str(nu)], check=True, env=self.env, capture_output=True)
-        self.git("remote", "add", "origin", str(nu))
-        self.git("push", "-q", "origin", f"{self.base}:refs/heads/dev")
+    def gh(self, *args, dev=None, **kw):
+        """gh falso que também responde a dev do servidor (`gh api .../git/ref/heads/dev --jq .object.sha`)."""
+        super().gh(*args, **kw)
+        (self.bin / "dev.sha").write_text(dev or self.base, encoding="utf-8")
+        (self.bin / "gh").write_text(
+            "#!/usr/bin/env python3\n"
+            "import json,sys,pathlib\n"
+            "p=pathlib.Path(__file__).parent\n"
+            "if sys.argv[1:]==['api','repos/{owner}/{repo}/git/ref/heads/dev','--jq','.object.sha']:\n"
+            "    print(p.joinpath('dev.sha').read_text().strip()); sys.exit(0)\n"
+            "d=json.loads(p.joinpath('gh.json').read_text())\n"
+            "if sys.argv[1:3]!=['pr','view'] or '--json' not in sys.argv: sys.exit(1)\n"
+            "campos=sys.argv[sys.argv.index('--json')+1].split(',')\n"
+            "print(json.dumps({c:d[c] for c in campos}))\n", encoding="utf-8")
 
     def test_merge_sem_tarefa_leve_com_ci_verde(self):
-        self.remoto()
         self.escrever("docs/a.md")
         self.commit()
         self.gh()
@@ -1042,7 +1049,6 @@ class SemTarefaTest(Guarda):
                 self.nega(self.merge(extra))
 
     def test_merge_sem_tarefa_exige_pr_e_ci(self):
-        self.remoto()
         self.escrever("docs/a.md")
         self.commit()
         for kw in ({"checks": ("fail",)}, {"checks": ("pending",)}, {"checks": ("pass", "fail")}, {"rollup": []},
@@ -1060,7 +1066,6 @@ class SemTarefaTest(Guarda):
 
     def test_merge_sem_tarefa_com_origin_dev_forjada_negado(self):
         """Regressão do B1 do Neo no #178: mover a origin/dev local não libera diff crítico."""
-        self.remoto()
         self.escrever("agents/hooks/x.py")
         self.escrever("src/a.py")
         self.commit()
@@ -1070,12 +1075,21 @@ class SemTarefaTest(Guarda):
         self.nega(self.merge(), "servidor")
         self.git("update-ref", "-d", "refs/remotes/origin/dev")
         self.nega(self.merge())
-        self.git("remote", "remove", "origin")
-        self.git("update-ref", "refs/remotes/origin/dev", self.base)
+
+    def test_merge_sem_tarefa_com_remoto_trocado_negado(self):
+        """Regressão do B2 do Neo no #178: a dev vem do mesmo repositório em que o gh mescla."""
+        self.escrever("agents/hooks/x.py")
+        self.commit()
+        head = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/dev", head)  # set-url/insteadOf + fetch de remoto forjado
+        self.gh(dev=self.base)
         self.nega(self.merge(), "servidor")
+        for dev in (" ", "x" * 40, head[:12]):
+            with self.subTest(dev=dev):
+                self.gh(dev=dev)
+                self.nega(self.merge(), "servidor")
 
     def test_merge_sem_tarefa_so_leve_e_fora_da_base(self):
-        self.remoto()
         self.escrever("src/a.py")
         self.commit()
         self.gh()

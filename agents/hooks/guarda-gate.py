@@ -1218,17 +1218,14 @@ def pendencia_checks(checks, exigidos):
 
 
 def exigir_dev_do_servidor(f, raiz):
-    """A origin/dev local decide diff, política e checks: precisa ser a dev do servidor (Neo, B1 do #178)."""
-    import subprocess
-    try:
-        r = subprocess.run([f.git_executavel(), "ls-remote", "--", "origin", "refs/heads/dev"], cwd=raiz,
-                           env=f.ambiente_usuario(), stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                           timeout=5)
-    except (OSError, subprocess.SubprocessError) as erro:
-        raise Negar(f"consulta à dev do servidor falhou ({type(erro).__name__})", "repita o merge") from erro
-    partes = r.stdout.split()
-    if r.returncode != 0 or len(partes) != 2 or partes[1] != "refs/heads/dev":
+    """A origin/dev local decide diff, política e checks: precisa ser a dev do repositório em que o gh
+    vai mesclar (Neo, B1 e B2 do #178). Consultar o mesmo gh evita checar um remoto e mesclar em outro."""
+    codigo, saida, _ = f.consultar_gh(raiz, "api", "repos/{owner}/{repo}/git/ref/heads/dev",
+                                      "--jq", ".object.sha", prazo=4)
+    remoto = saida.decode("ascii", errors="replace").strip() if codigo == 0 else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", remoto):
         raise Negar("não foi possível ler a dev do servidor", "repita o merge; persistindo, o dono mescla")
+    partes = [remoto]
     try:
         local = f.git(raiz, "rev-parse", "--verify", "refs/remotes/origin/dev^{commit}").strip()
     except Exception as erro:
