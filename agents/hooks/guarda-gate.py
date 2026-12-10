@@ -1169,7 +1169,8 @@ def verificar_pr_create(argumentos, raiz):
                     "peça ao dono para abrir o PR")
     if "--head" in flags and flags["--head"] != branch:
         raise Negar("--head só pode ser a branch atual", f"gh pr create --head {branch} ou sem --head")
-    esperadas = (estado["base"],) if estado else BASES
+    # Sem tarefa, só dev: um PR para main da mesma branch confundiria o merge sem tarefa (Neo, N1 do #178).
+    esperadas = (estado["base"],) if estado else ("dev",)
     if flags.get("--base") not in esperadas:
         raise Negar("--base obrigatória", "gh pr create --base " + "|".join(esperadas))
     if estado:
@@ -1216,12 +1217,33 @@ def pendencia_checks(checks, exigidos):
     return "check exigido ausente: " + ", ".join(ausentes) if ausentes else None
 
 
+def exigir_dev_do_servidor(f, raiz):
+    """A origin/dev local decide diff, política e checks: precisa ser a dev do servidor (Neo, B1 do #178)."""
+    import subprocess
+    try:
+        r = subprocess.run([f.git_executavel(), "ls-remote", "--", "origin", "refs/heads/dev"], cwd=raiz,
+                           env=f.ambiente_usuario(), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           timeout=5)
+    except (OSError, subprocess.SubprocessError) as erro:
+        raise Negar(f"consulta à dev do servidor falhou ({type(erro).__name__})", "repita o merge") from erro
+    partes = r.stdout.split()
+    if r.returncode != 0 or len(partes) != 2 or partes[1] != "refs/heads/dev":
+        raise Negar("não foi possível ler a dev do servidor", "repita o merge; persistindo, o dono mescla")
+    try:
+        local = f.git(raiz, "rev-parse", "--verify", "refs/remotes/origin/dev^{commit}").strip()
+    except Exception as erro:
+        raise Negar("sem refs/remotes/origin/dev local", "git fetch origin") from erro
+    if local != partes[0]:
+        raise Negar("origin/dev local difere da dev do servidor", "git fetch origin e repita o merge")
+
+
 def verificar_merge_sem_tarefa(f, raiz, flags):
     """Autorização do dono (10/12/2026): PR leve, sem tarefa, entra em dev com a CI do PR verde."""
     head = f.git(raiz, "rev-parse", "HEAD").strip()
     if flags.get("--match-head-commit") != head:
         raise Negar("--match-head-commit obrigatória e igual ao HEAD",
                     f"gh pr merge --squash --match-head-commit {head}")
+    exigir_dev_do_servidor(f, raiz)
     config = exigir_leve(f, raiz)
     codigo, saida, _ = f.consultar_gh(raiz, "pr", "view", "--json",
                                       "number,headRefOid,baseRefName,state,statusCheckRollup", prazo=4)

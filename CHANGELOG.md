@@ -5,7 +5,8 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
-- **Limites:** a consulta ao PR usa `gh pr view` com prazo de 4 s; falha ou resposta inesperada nega. O nível leve é calculado contra a `origin/dev` local; `origin/dev` desatualizada só deixa a conta mais restritiva. Base `main`/`master` e diffs normal ou crítica continuam como antes.
+- **Revisão do Neo (B1 e N1):** antes do merge sem tarefa, o hook confere por `git ls-remote` que a `origin/dev` local é a `dev` do servidor. Assim, mover a referência local não libera um diff crítico. Sem tarefa, `gh pr create` passa a aceitar só `--base dev`.
+- **Limites:** a consulta ao PR (`gh pr view`, 4 s) e à `dev` do servidor (`ls-remote`, 5 s) negam em falha ou resposta inesperada. Com `origin/dev` desatualizada, o merge pede `git fetch origin`. **Risco residual (N2, anterior a este PR):** `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.origin.pushurl` e `push.followTags` não são conferidos, porque o uso legítimo global de `insteadOf` é comum. Fica para a próxima rodada. Base `main`/`master` e diffs normal ou crítica continuam como antes.
 - **Recuperação:** reverter o PR e reinstalar a configuração; o hook só muda depois de o dono instalar.
 
 ## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)

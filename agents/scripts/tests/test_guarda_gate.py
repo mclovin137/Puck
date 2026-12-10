@@ -1020,7 +1020,15 @@ class SemTarefaTest(Guarda):
     def merge(self, extra="--squash", head=None):
         return f"gh pr merge {extra} --match-head-commit {head or self.git('rev-parse', 'HEAD')}"
 
+    def remoto(self):
+        """Remoto local com a dev igual à origin/dev, para o ls-remote do merge sem tarefa."""
+        nu = self.tmp / "remoto.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(nu)], check=True, env=self.env, capture_output=True)
+        self.git("remote", "add", "origin", str(nu))
+        self.git("push", "-q", "origin", f"{self.base}:refs/heads/dev")
+
     def test_merge_sem_tarefa_leve_com_ci_verde(self):
+        self.remoto()
         self.escrever("docs/a.md")
         self.commit()
         self.gh()
@@ -1034,6 +1042,7 @@ class SemTarefaTest(Guarda):
                 self.nega(self.merge(extra))
 
     def test_merge_sem_tarefa_exige_pr_e_ci(self):
+        self.remoto()
         self.escrever("docs/a.md")
         self.commit()
         for kw in ({"checks": ("fail",)}, {"checks": ("pending",)}, {"checks": ("pass", "fail")}, {"rollup": []},
@@ -1049,11 +1058,30 @@ class SemTarefaTest(Guarda):
         (self.bin / "gh").write_text("#!/bin/sh\nexit 1\n")
         self.nega(self.merge())
 
-    def test_merge_sem_tarefa_so_leve_e_fora_da_base(self):
+    def test_merge_sem_tarefa_com_origin_dev_forjada_negado(self):
+        """Regressão do B1 do Neo no #178: mover a origin/dev local não libera diff crítico."""
+        self.remoto()
+        self.escrever("agents/hooks/x.py")
         self.escrever("src/a.py")
         self.commit()
         self.gh()
         self.nega(self.merge(), "exige o fluxo")
+        self.git("update-ref", "refs/remotes/origin/dev", "HEAD")
+        self.nega(self.merge(), "servidor")
+        self.git("update-ref", "-d", "refs/remotes/origin/dev")
+        self.nega(self.merge())
+        self.git("remote", "remove", "origin")
+        self.git("update-ref", "refs/remotes/origin/dev", self.base)
+        self.nega(self.merge(), "servidor")
+
+    def test_merge_sem_tarefa_so_leve_e_fora_da_base(self):
+        self.remoto()
+        self.escrever("src/a.py")
+        self.commit()
+        self.gh()
+        self.nega(self.merge(), "exige o fluxo")
+        self.nega("gh pr create --base main --title t")
+        self.nega("gh pr create --base master --title t")
         head = self.git("rev-parse", "HEAD")
         self.git("switch", "-qC", "dev")
         self.nega(self.merge(head=head), "dono")
