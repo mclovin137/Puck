@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
+
+- **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
+- **Limites:** a consulta ao PR usa `gh pr view` com prazo de 4 s; falha ou resposta inesperada nega. O nível leve é calculado contra a `origin/dev` local; `origin/dev` desatualizada só deixa a conta mais restritiva. Base `main`/`master` e diffs normal ou crítica continuam como antes.
+- **Recuperação:** reverter o PR e reinstalar a configuração; o hook só muda depois de o dono instalar.
+
 ## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)
 
 - **Mudou:** adiciona `agents/scripts/validar-nota-acervo.py` (com testes TDD e contrato em `agents/scripts/README.md`) para validar offline o formato de notas atômicas da skill `curar-fonte` (frontmatter obrigatório, faixa 2–6 KiB, recusa de symlinks, detecção de segredos óbvios e padrões de injeção). Registra o refinamento, a reconciliação das 11 lacunas de "fonte ausente", o catálogo dos 22 ADRs do Prospero, o índice visual das 13 obras de `livros.pdf` e os hashes SHA-256 dos 12 cartões atômicos gerados em `SecondBrain/Bases/Puck/Engenharia/Cartoes/` em `docs/analises/v1-12-0-base-conhecimento.md`, padronizando as referências operacionais da base para **Puck**.
