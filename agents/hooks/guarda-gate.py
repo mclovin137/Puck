@@ -1058,16 +1058,17 @@ def exigir_leve(f, raiz):
         raise Negar("sem refs/remotes/origin/{dev,main,master} para classificar o diff", "git fetch origin")
     base_sha = f.git(raiz, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
     arquivos = f.arquivos_do_diff(raiz, base_sha)
-    if not arquivos:
-        return
     bootstrap = not f.existe_no_commit(raiz, base_sha, ".puck/gates.json")
     config = f.config_gates(raiz, base_sha, bootstrap, f.plano_mod.papeis().CONHECIDOS)
+    if not arquivos:
+        return config
     bootstrap = bootstrap or not f.existe_no_commit(raiz, base_sha, config["politica_classificacao"])
     estado = {"base_sha": base_sha, "gates_origem": "bootstrap" if bootstrap else "base"}
     nivel = f.nivel_de(arquivos, "leve", f.politica_da_base(raiz, estado, config))
     if nivel != "leve":
         raise Negar(f"branch sem tarefa com diff de nível {nivel} exige o fluxo",
                     "fluxo.py iniciar --task <id> --fluxo <nome>")
+    return config
 
 
 def exigir_push_sem_configuracao(f, raiz):
@@ -1081,17 +1082,47 @@ def exigir_push_sem_configuracao(f, raiz):
                     "o dono remove remote.origin.push, remote.origin.mirror e remote.pushDefault")
 
 
+def valor_config_git(f, raiz, chave):
+    """Valor efetivo de uma chave do git (inclusive global), ou None se ausente."""
+    import subprocess
+    r = subprocess.run([f.git_executavel(), "config", "--get", chave], cwd=raiz, env=f.ambiente_usuario(),
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
+    if r.returncode == 1:
+        return None
+    if r.returncode != 0:
+        raise Negar(f"configuração do git ilegível: {chave}", "git push [-u] origin <branch atual>")
+    return r.stdout.strip()
+
+
+def exigir_upstream_proprio(f, raiz, branch):
+    """`git push` sem argumentos só quando o destino é, sem dúvida, origin/<branch atual>."""
+    forma = "git push [-u] origin <branch atual>"
+    if (valor_config_git(f, raiz, f"branch.{branch}.remote") != "origin"
+            or valor_config_git(f, raiz, f"branch.{branch}.merge") != f"refs/heads/{branch}"):
+        raise Negar("push sem argumentos exige upstream origin/<branch atual>", forma)
+    if valor_config_git(f, raiz, f"branch.{branch}.pushRemote") not in (None, "origin"):
+        raise Negar("branch.<branch>.pushRemote desvia o push sem argumentos", forma)
+    if valor_config_git(f, raiz, "push.default") not in (None, "simple", "current", "upstream"):
+        raise Negar("push.default pode enviar outras branches no push sem argumentos", forma)
+
+
 def verificar_push(argumentos, raiz):
     f = modulo_fluxo()
     forma = "git push [-u] origin <branch atual|HEAD>"
     resto = argumentos[1:] if argumentos[:1] == ["-u"] else argumentos
-    if len(resto) != 2 or resto[0] != "origin" or resto[1].startswith(("-", "+")) or ":" in resto[1]:
+    sem_argumentos = not resto
+    if not sem_argumentos and (len(resto) != 2 or resto[0] != "origin" or resto[1].startswith(("-", "+"))
+                               or ":" in resto[1]):
         raise Negar("forma de push não aceita", forma)
-    ref = resto[1]
     exigir_push_sem_configuracao(f, raiz)
     branch, estado = estado_da_branch(f, raiz)
     if branch is None:
         raise Negar("HEAD destacado", "git switch <branch>")
+    if sem_argumentos:
+        if branch in BASES:
+            raise Negar(f"em {branch} só é aceito o push de uma tag existente", "git push origin <tag>")
+        exigir_upstream_proprio(f, raiz, branch)
+    ref = branch if sem_argumentos else resto[1]
     if branch in BASES:
         nomes = f.git(raiz, "for-each-ref", "--format=%(refname)", f"refs/tags/{ref}", f"refs/heads/{ref}",
                       f"refs/remotes/origin/{ref}").split()
@@ -1131,12 +1162,15 @@ def ler_flags(argumentos, com_valor, sem_valor):
 
 def verificar_pr_create(argumentos, raiz):
     f = modulo_fluxo()
-    flags = ler_flags(argumentos, {"--base", "--title", "--body-file"}, {"--draft"})
+    flags = ler_flags(argumentos, {"--base", "--title", "--body-file", "--head"}, {"--draft"})
     branch, estado = estado_da_branch(f, raiz)
     if branch is None or branch in BASES:
         raise Negar("PR a partir de dev, main, master ou HEAD destacado fica com o dono",
                     "peça ao dono para abrir o PR")
-    esperadas = (estado["base"],) if estado else BASES
+    if "--head" in flags and flags["--head"] != branch:
+        raise Negar("--head só pode ser a branch atual", f"gh pr create --head {branch} ou sem --head")
+    # Sem tarefa, só dev: um PR para main da mesma branch confundiria o merge sem tarefa (Neo, N1 do #178).
+    esperadas = (estado["base"],) if estado else ("dev",)
     if flags.get("--base") not in esperadas:
         raise Negar("--base obrigatória", "gh pr create --base " + "|".join(esperadas))
     if estado:
@@ -1156,6 +1190,70 @@ def conferir_pr(f, raiz, estado, head):
                     f"{head[:12]})", "confira o PR e refaça a ci-rapida")
 
 
+CONCLUSOES_VERDES = {"SUCCESS", "SKIPPED", "NEUTRAL"}
+
+
+def pendencia_checks(checks, exigidos):
+    """None quando todos os checks do PR terminaram verdes e os exigidos estão presentes."""
+    if not isinstance(checks, list) or not checks:
+        return "nenhum check no PR"
+    nomes = set()
+    for check in checks:
+        tipo = check.get("__typename") if isinstance(check, dict) else None
+        if tipo == "CheckRun":
+            nome_check = check.get("name")
+            if check.get("status") != "COMPLETED":
+                return f"check {nome_check} em andamento"
+            if check.get("conclusion") not in CONCLUSOES_VERDES:
+                return f"check {nome_check} não aprovado"
+        elif tipo == "StatusContext":
+            nome_check = check.get("context")
+            if check.get("state") != "SUCCESS":
+                return f"status {nome_check} não aprovado"
+        else:
+            return "check de tipo desconhecido"
+        nomes.add(nome_check)
+    ausentes = sorted(set(exigidos) - nomes)
+    return "check exigido ausente: " + ", ".join(ausentes) if ausentes else None
+
+
+def exigir_dev_do_servidor(f, raiz):
+    """A origin/dev local decide diff, política e checks: precisa ser a dev do repositório em que o gh
+    vai mesclar (Neo, B1 e B2 do #178). Consultar o mesmo gh evita checar um remoto e mesclar em outro."""
+    codigo, saida, _ = f.consultar_gh(raiz, "api", "repos/{owner}/{repo}/git/ref/heads/dev",
+                                      "--jq", ".object.sha", prazo=4)
+    remoto = saida.decode("ascii", errors="replace").strip() if codigo == 0 else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", remoto):
+        raise Negar("não foi possível ler a dev do servidor", "repita o merge; persistindo, o dono mescla")
+    partes = [remoto]
+    try:
+        local = f.git(raiz, "rev-parse", "--verify", "refs/remotes/origin/dev^{commit}").strip()
+    except Exception as erro:
+        raise Negar("sem refs/remotes/origin/dev local", "git fetch origin") from erro
+    if local != partes[0]:
+        raise Negar("origin/dev local difere da dev do servidor", "git fetch origin e repita o merge")
+
+
+def verificar_merge_sem_tarefa(f, raiz, flags):
+    """Autorização do dono (10/12/2026): PR leve, sem tarefa, entra em dev com a CI do PR verde."""
+    head = f.git(raiz, "rev-parse", "HEAD").strip()
+    if flags.get("--match-head-commit") != head:
+        raise Negar("--match-head-commit obrigatória e igual ao HEAD",
+                    f"gh pr merge --squash --match-head-commit {head}")
+    exigir_dev_do_servidor(f, raiz)
+    config = exigir_leve(f, raiz)
+    codigo, saida, _ = f.consultar_gh(raiz, "pr", "view", "--json",
+                                      "number,headRefOid,baseRefName,state,statusCheckRollup", prazo=4)
+    pr = f.ler_json(saida, "gh pr view") if codigo == 0 else None
+    if not (isinstance(pr, dict) and type(pr.get("number")) is int and pr.get("state") == "OPEN"
+            and pr.get("baseRefName") == "dev" and pr.get("headRefOid") == head):
+        raise Negar("o PR da branch precisa estar aberto, com base dev e head igual ao HEAD",
+                    "confira o PR e repita; base main/master fica com o dono")
+    falta = pendencia_checks(pr.get("statusCheckRollup"), (config or {}).get("checks", []))
+    if falta:
+        raise Negar(f"CI do PR: {falta}", "aguarde a CI verde e repita o merge")
+
+
 def verificar_pr_merge(argumentos, raiz):
     f = modulo_fluxo()
     flags = ler_flags(argumentos, {"--body-file", "--match-head-commit"},
@@ -1165,7 +1263,8 @@ def verificar_pr_merge(argumentos, raiz):
         raise Negar("PR de promoção e merge fora da branch da tarefa ficam com o dono",
                     "o dono faz o merge pela interface do GitHub")
     if estado is None:
-        raise Negar("merge sem tarefa na branch", "o dono faz o merge pela interface do GitHub")
+        verificar_merge_sem_tarefa(f, raiz, flags)
+        return
     if estado["base"] != "dev":
         raise Negar(f"merge em {estado['base']} fica com o dono", "o dono faz o merge pela interface do GitHub")
     config, politica, head = exigir_etapa(f, raiz, estado, "pr-merge")

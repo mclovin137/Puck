@@ -2,6 +2,13 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
+
+- **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
+- **Revisão do Neo (B1 e N1):** antes do merge sem tarefa, o hook confere que a `origin/dev` local é a `dev` do servidor. A consulta usa `gh api repos/{owner}/{repo}/git/ref/heads/dev`, no mesmo repositório em que o `gh` mescla. Assim, mover a referência local, trocar o `origin` por `set-url` ou usar `insteadOf` não libera um diff crítico (B1 e B2 do Neo). Sem tarefa, `gh pr create` passa a aceitar só `--base dev`.
+- **Limites:** a consulta ao PR (`gh pr view`, 4 s) e à `dev` do servidor (`gh api`, 4 s) negam em falha ou resposta inesperada. Com `origin/dev` desatualizada, o merge pede `git fetch origin`. **Risco residual (N2, anterior a este PR):** `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.origin.pushurl` e `push.followTags` não são conferidos, porque o uso legítimo global de `insteadOf` é comum. Fica para a próxima rodada. Base `main`/`master` e diffs normal ou crítica continuam como antes.
+- **Recuperação:** reverter o PR e reinstalar a configuração; o hook só muda depois de o dono instalar.
+
 ## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)
 
 - **Mudou:** adiciona `agents/scripts/validar-nota-acervo.py` (com testes TDD e contrato em `agents/scripts/README.md`) para validar offline o formato de notas atômicas da skill `curar-fonte` (frontmatter obrigatório, faixa 2–6 KiB, recusa de symlinks, detecção de segredos óbvios e padrões de injeção). Registra o refinamento, a reconciliação das 11 lacunas de "fonte ausente", o catálogo dos 22 ADRs do Prospero, o índice visual das 13 obras de `livros.pdf` e os hashes SHA-256 dos 12 cartões atômicos gerados em `SecondBrain/Bases/Puck/Engenharia/Cartoes/` em `docs/analises/v1-12-0-base-conhecimento.md`, padronizando as referências operacionais da base para **Puck**.
