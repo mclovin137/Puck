@@ -10,30 +10,33 @@ _spec = importlib.util.spec_from_file_location("verificar_config", ROOT / "manut
 _verificar = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_verificar)
 
-GUIAS_DO_LOCK = {
-    "Backend e APIs.md",
-    "Desempenho - concorrencia dados e SQL.md",
-    "Seguranca - fundamentos com condições.md",
-    "Qualidade - coesao arquitetura e testes.md",
-    "Automacao deterministica e qualidade.md",
-    "Entrega e continuidade operacional.md",
-    "00 - Indice.md",
+# Guias do lock ebc8683 e seções conferidas com acervo.py (ler --sumario), por guia.
+SECOES_POR_GUIA = {
+    "Backend e APIs.md": {
+        "Camadas de referência (Java, Spring Boot)",
+        "Padrão obrigatório de API",
+        "Decisões de integração e falhas parciais",
+        "Lista de revisão de backend",
+    },
+    "Desempenho - concorrencia dados e SQL.md": {
+        "Concorrência e paralelismo",
+        "Diagnóstico de consultas, transações e pool",
+    },
+    "Seguranca - fundamentos com condições.md": {"Verificar fronteiras em uma alteração"},
+    "Qualidade - coesao arquitetura e testes.md": {
+        "Escolher onde reduzir o custo de mudança",
+        "Decidir pelo problema concreto",
+    },
+    "Automacao deterministica e qualidade.md": {"Onde cada verificação roda"},
+    "Entrega e continuidade operacional.md": {
+        "Falha durante a entrega",
+        "Migração e reversão",
+        "Ensaio de restauração",
+    },
+    "00 - Indice.md": set(),
 }
-# Seções conferidas com acervo.py no lock ebc8683 (ler --sumario).
-SECOES_CONFERIDAS = {
-    "Camadas de referência (Java, Spring Boot)",
-    "Padrão obrigatório de API",
-    "Decisões de integração e falhas parciais",
-    "Diagnóstico de consultas, transações e pool",
-    "Verificar fronteiras em uma alteração",
-    "Escolher onde reduzir o custo de mudança",
-    "Decidir pelo problema concreto",
-    "Lista de revisão de backend",
-    "Onde cada verificação roda",
-    "Falha durante a entrega",
-    "Migração e reversão",
-    "Ensaio de restauração",
-}
+# Citação: `Engenharia/Guias/<guia>` seguida, opcionalmente, de “seção “X”” ou “seções “X”, “Y” e “Z””.
+CITACAO = re.compile(r"Engenharia/Guias/([^`\n]+?\.md)`?(?:,? seç(?:ão|ões) ((?:“[^”]+”(?:,? e |, )?)+))?")
 HISTORICOS = (
     "docs/roadmap.md", "docs/guias/mapeamento-referencias.md", "CHANGELOG.md",
     "docs/adr/004",  # prosa atualizada no PR B
@@ -79,15 +82,20 @@ class RetiradaPlaybooksA(unittest.TestCase):
     def test_a2_citacoes_de_guia_usam_nomes_do_lock(self):
         arquivos = list((ROOT / "agents/skills").glob("*/SKILL.md")) + list((ROOT / "agents/agentes").rglob("*.md"))
         invalidos = []
+        citadas = 0
         for path in arquivos:
             texto = path.read_text(encoding="utf-8")
-            for nome in re.findall(r"Engenharia/Guias/([^`\n]+?\.md)", texto):
-                if nome not in GUIAS_DO_LOCK:
-                    invalidos.append(f"{path.relative_to(ROOT)}: {nome}")
-            for secao in re.findall(r"seção “([^”]+)”", texto):
-                if secao not in SECOES_CONFERIDAS:
-                    invalidos.append(f"{path.relative_to(ROOT)}: seção {secao}")
+            for guia, secoes in CITACAO.findall(texto):
+                rel = path.relative_to(ROOT)
+                if guia not in SECOES_POR_GUIA:
+                    invalidos.append(f"{rel}: guia fora do lock: {guia}")
+                    continue
+                for secao in re.findall(r"“([^”]+)”", secoes):
+                    citadas += 1
+                    if secao not in SECOES_POR_GUIA[guia]:
+                        invalidos.append(f"{rel}: seção “{secao}” não pertence a {guia}")
         self.assertEqual(invalidos, [])
+        self.assertGreaterEqual(citadas, 10, "citações com seção esperadas nas skills e no Severino")
         for skill in ("padroes-backend", "performance-audit"):
             texto = (ROOT / f"agents/skills/{skill}/SKILL.md").read_text(encoding="utf-8")
             self.assertIn("Engenharia/Guias/", texto, f"{skill} deve citar os guias da base")
@@ -99,6 +107,14 @@ class RetiradaPlaybooksA(unittest.TestCase):
         secao = texto.split("## Documentação por necessidade", 1)[1].split("\n## ", 1)[0]
         for categoria in ("Segurança", "Operação", "Referência"):
             self.assertRegex(secao, rf"(?m)^\| {categoria}")
+        # Regras do playbook documental que precisam sobreviver à migração.
+        for trecho in (
+            "Prompt Spec", "Plano ou caso de teste formal separado", "Fonte de verdade por tipo",
+            "**O quê:**", "**Como:**", "**Por quê:**", "**Pendências:**", "localizador estável",
+            "aplicabilidade, custo e contraexemplo", "Fonte externa não cria regra local",
+            "Fluência textual não compensa", "cadeia interna de pensamento", "Relatórios para pessoas",
+        ):
+            self.assertIn(trecho, secao)
 
 
 if __name__ == "__main__":
