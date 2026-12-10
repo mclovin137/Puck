@@ -16,7 +16,9 @@ ADRs e regras do projeto prevalecem; isto é o padrão preferido quando o projet
 - **Anti-overengineering:** antes de adicionar camada, padrão, fila, cache ou abstração, responda "o que quebra se eu não criar isto agora?" e "qual dado prova a necessidade?". Sem resposta objetiva, não adicione.
 
 ## Consulta sob demanda (guias da base e `references/`)
+
 Guias via `consultar-base` (base global); abra só a seção necessária (`ler <guia> --secao`).
+
 | Assunto | Onde |
 |---|---|
 | Camadas, pastas, nomes, fábrica, DDD tático | `Engenharia/Guias/Backend e APIs.md`, seção “Camadas de referência (Java, Spring Boot)” |
