@@ -156,7 +156,7 @@ Medição real (7 dias): cerca de 91% das respostas não escrevem nada (leitura,
 - Ler por intervalo (`offset`/`limit`) arquivos grandes; diff em dois tempos (`--stat`, depois só arquivos de risco); nunca despejar o patch ou o log inteiro.
 - Exploração ampla (muitos arquivos, "onde está X") vai para subagente de leitura barato (Explore/Haiku no Claude, Luna no Codex), que devolve só a conclusão; o contexto dele é descartado.
 - Reutilizar o mapa do projeto (`mapear-codebase`) salvo na memória em vez de reexplorar a cada sessão; atualizar só o que mudou.
-- Skills e definições de agente são autossuficientes; material de apoio, playbooks e UPSTREAM só sob demanda e no trecho necessário.
+- Skills e definições de agente são autossuficientes; material de apoio, guias da base e UPSTREAM só sob demanda e no trecho necessário.
 
 **Subagentes e várias sessões**
 
@@ -218,7 +218,7 @@ Vale para ideação, desenho e revisão em todo projeto; regra local mais restri
 
 ## Documentação por necessidade
 
-Adotar a taxonomia do [playbook documental](playbooks/playbook-documentacao.md). Antes de criar, identificar pergunta, dono e utilidade após a entrega; atualizar seção existente se ela bastar.
+Adotar a taxonomia abaixo. Antes de criar, identificar pergunta, dono e utilidade após a entrega; atualizar seção existente se ela bastar.
 
 | Artefato | Criar/atualizar quando |
 | --- | --- |
@@ -227,12 +227,32 @@ Adotar a taxonomia do [playbook documental](playbooks/playbook-documentacao.md).
 | FDD / LLD | Detalhe complexo não estiver claro na tarefa, código ou contratos existentes |
 | RFC | Alternativas materiais ainda precisarem de debate antes da decisão |
 | ADR | Nova decisão material ou substituição de decisão aceita precisar preservar motivos e consequências |
-| README / runbook / playbook | Uso, configuração, operação ou recuperação mudar |
+| README | Uso ou configuração mudar |
+| Referência (guidelines, skill) | Prática reutilizável precisar de registro; não duplicar regra normativa |
+| Segurança (Security Design Doc) | Risco exigir desenho próprio além das fontes existentes |
+| Operação (runbook, incidente, observabilidade, capacidade, CI/CD) | Mudança afetar operação ou exigir procedimento reproduzível, inclusive recuperação |
 | Design/avaliação de IA | IA fizer parte do produto e exigir contrato/avaliação; uso incidental para programar não basta |
+
+Programar com ajuda de IA não exige Prompt Spec. Um arquivo de CI não exige documento paralelo que o transcreva. FRD/TRD e formatos RUP são legado contextual: não criar segunda cadeia com os mesmos fatos.
 
 Não exigir cadeia inteira PRD→HLD→FDD→LLD para toda tarefa. Tipo de documento não é etapa automática. Não criar relatório de refinamento, plano ou caso de teste separado por rotina. PR/tarefa guarda execução; Git guarda histórico; memória guarda continuidade útil.
 
 Ao criar documento durável, registrar brevemente pergunta/categoria, fontes, dono e revisor quando exigido pelo nível; indicar nível omitido somente quando sua ausência causar ambiguidade. Manter links recíprocos para decisões estruturais e estado atual explícito. Corrigir documento contraditório afetado; marcar legado/substituído em vez de usá-lo como verdade.
+
+### Síntese documental opcional
+
+Por padrão, não crie cadeia de documentos nem síntese adicional. Sob pedido explícito, ou quando um gatilho vigente exigir documentação, reutilize tarefa, PR e fontes já consultadas. A síntese responde:
+
+- **O quê:** requisito e critério de aceite aceitos, com origem.
+- **Como:** contrato, arquivo ou teste que implementa ou verifica o requisito, com alcance e estado da prova.
+- **Por quê:** decisão, alternativa e custo aceito, quando houver decisão material.
+- **Pendências:** incerteza, responsável e próximo passo verificável.
+
+Papéis: Sherlock esclarece problema e aceite indefinidos; Yoda cuida de estrutura e decisões dentro do aceite; Severino fornece a documentação técnica afetada; Tyrion conduz a síntese e a comunicação para pessoas; Oráculo coordena. O humanizer pode revisar prosa longa preservando fatos e links, mas não substitui conferência factual nem revisão independente.
+
+Consumo seletivo: consulte notas e fontes curadas pela pergunta e pela superfície afetada, sem carregar acervo inteiro. Confronte a nota com contrato local, código, PR e SHA pertinente. Para afirmação material, registre localizador estável (repositório, SHA, caminho, símbolo e linhas; URL, seção e data; ou PDF, SHA e página) e separe fato observado, interpretação e hipótese. Fonte externa não cria regra local, obrigação legal nem autorização. Se fonte ou hash não puder ser verificado, marque a afirmação como pendente. Quadro `.contexto` e memória servem à continuidade e são confrontados com o estado atual do Git. Fixture ou teste localizado não prova execução nem resultado: registre desenho, existência, execução e resultado separadamente.
+
+Relatórios para pessoas: Tyrion dá o resultado primeiro, em linguagem simples, texto curto e exemplo prático quando ajudar; requisito, implementação, motivo, fonte e limite continuam verificáveis. Especialistas respondem pela correção técnica de sua área; boa redação não substitui evidência.
 
 ## Arquivos padrão por projeto
 

@@ -230,7 +230,7 @@ def escopo(saida: Path):
             "entrega um template para projetos novos.")
     y = s.cabecalho("Um template de IA para vários agentes · instala na máquina · adequa projetos")
     s.secao(y, "DO REPOSITÓRIO PARA A MÁQUINA E PARA OS PROJETOS")
-    s.caixa(55, y + 28, 300, 230, "Repositório puck", ["agents/  → ~/.agents", "  agentes · skills · hooks", "  scripts · playbooks", "  templates (ci, docs, design…)",
+    s.caixa(55, y + 28, 300, 230, "Repositório puck", ["agents/  → ~/.agents", "  agentes · skills · hooks", "  scripts · fluxos", "  templates (ci, docs, design…)",
             "clientes/  → ~/.claude e ~/.codex", "manutencao/  instalar · exportar", "docs/  regras e guias"], AZUL)
     s.linha(357, y + 143, 398, y + 143)
     s.caixa(400, y + 28, 300, 230, "Máquina do dono", ["~/.agents  fonte única", "~/.claude  adaptadores e hooks", "~/.codex  adaptadores e hooks", "~/.local/lib/puck  rotinas",

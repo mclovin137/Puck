@@ -28,6 +28,7 @@ SECOES_CONFERIDAS = {
     "Verificar fronteiras em uma alteração",
     "Escolher onde reduzir o custo de mudança",
     "Decidir pelo problema concreto",
+    "Lista de revisão de backend",
     "Onde cada verificação roda",
     "Falha durante a entrega",
     "Migração e reversão",

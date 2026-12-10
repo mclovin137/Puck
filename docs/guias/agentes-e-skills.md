@@ -59,7 +59,7 @@ São 40 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 | Skill | Descrição | Como é usada |
 |---|---|---|
 | `tdd-workflow` | Funcionalidade, bug ou refatoração | Teste que falha pelo motivo certo (RED), implementação mínima (GREEN) e refatoração com testes verdes. Cobertura medida por fluxo, não por percentual. Com QA exclusivo, o Patrick Jane escreve o RED |
-| `padroes-backend` | Projetar, implementar ou revisar backend | Padrões REST → Actor → {Service, Helper, Builder, DAO}, pastas por entidade/função, nomes, DTO com allowlist, erros tipados, fábrica só com 2+ implementações e anti-overengineering. Abre só a seção necessária dos playbooks |
+| `padroes-backend` | Projetar, implementar ou revisar backend | Padrões REST → Actor → {Service, Helper, Builder, DAO}, pastas por entidade/função, nomes, DTO com allowlist, erros tipados, fábrica só com 2+ implementações e anti-overengineering. Abre só a seção necessária dos guias de Backend e APIs, Desempenho, Segurança e Qualidade da base (`consultar-base`) |
 | `e2e-testing` | Testes Playwright | Page Object Model, configuração, artefatos, CI e estratégia para testes intermitentes |
 | `agent-browser` | Automação de navegador pelo CLI | Navegar, preencher formulários, clicar, capturar tela, extrair dados e testar exploratoriamente uma aplicação web. A skill é um ponteiro: o guia real vem de `agent-browser skills get core`. Exige `npm i -g agent-browser && agent-browser install` |
 
@@ -72,7 +72,7 @@ São 40 skills globais em `agents/skills/` (a `pentest` só por invocação expl
 | `conduzir-fluxo` | Tarefa em repositório ativado | Etapas, gates por código de saída, registro de decisão e merge preso ao commit; o dono decide bloqueios e mescla a promoção |
 | `entregar-tarefa` | Implementar e entregar | Testes/revisão conforme risco, evidências pertinentes e merge/release autorizados |
 | `pr-audit` | Revisão de PR/diff (usada pelo Yoda) | Auditoria híbrida: o CI decide os itens mecânicos e não é reexecutado. Diff em dois tempos: `--stat` primeiro, depois só os arquivos de risco. Contexto mínimo; revalida só o item reprovado |
-| `performance-audit` | Desempenho e resiliência: consultas, N+1, varredura completa, concorrência, timeouts, recursos, regressão de latência (usada por Patrick Jane ou Jarvis) | Percorre categorias com os playbooks de banco, backend e SRE; mede (EXPLAIN, contagem de consultas, benchmark base × head) em ambiente efêmero; sem medida o achado é hipótese |
+| `performance-audit` | Desempenho e resiliência: consultas, N+1, varredura completa, concorrência, timeouts, recursos, regressão de latência (usada por Patrick Jane ou Jarvis) | Percorre categorias com os guias de Desempenho, Backend e APIs e Entrega e continuidade operacional da base; mede (EXPLAIN, contagem de consultas, benchmark base × head) em ambiente efêmero; sem medida o achado é hipótese |
 | `security-audit` | Segurança de código, dependências, CI e credenciais (usada pelo Neo) | Checklist pertinente ao ecossistema. Também audita a configuração dos agentes (`AGENTS.md`, `.claude/`, `.codex/`, hooks, MCPs, plugins). AgentShield `ecc-agentshield@1.6.0` é opcional e só serve como evidência auxiliar, sem `--fix` nem `--opus` |
 
 ### Falhas

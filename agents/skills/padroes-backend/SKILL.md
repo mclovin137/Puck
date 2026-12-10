@@ -15,18 +15,17 @@ ADRs e regras do projeto prevalecem; isto é o padrão preferido quando o projet
 - **Fábrica:** operações irmãs compartilham rota e uma fábrica escolhe o actor — só com 2+ implementações reais.
 - **Anti-overengineering:** antes de adicionar camada, padrão, fila, cache ou abstração, responda "o que quebra se eu não criar isto agora?" e "qual dado prova a necessidade?". Sem resposta objetiva, não adicione.
 
-## Consulta sob demanda (`~/.agents/playbooks/` e `references/`)
+## Consulta sob demanda (guias da base e `references/`)
+Guias via `consultar-base` (base global); abra só a seção necessária (`ler <guia> --secao`).
 | Assunto | Onde |
 |---|---|
-| Camadas, pastas, nomes, fábrica, DDD tático, checklist de revisão | `~/.agents/playbooks/playbook-backend.md` §A |
-| DTO, erros tipados, tabela de códigos HTTP | §B |
-| Object Calisthenics proporcional | §C |
-| OpenAPI e anti-drift | §D |
-| Checklist de arquitetura de 8 perguntas e anti-overengineering | §20–21 |
-| Idempotência, outbox/saga, consistência, backpressure, cache, rate limit, evolução de esquema, backfill | §1–19 |
-| Banco: modelagem, índices, concorrência | `~/.agents/playbooks/playbook-database.md` (migrações: skill `criar-migration`) |
-| Segurança de área sensível | `~/.agents/playbooks/playbook-security.md` |
-| Fronteira de módulo, acoplamento, extração, priorização de refatoração | `~/.agents/playbooks/playbook-coesao-acoplamento.md` |
+| Camadas, pastas, nomes, fábrica, DDD tático | `Engenharia/Guias/Backend e APIs.md`, seção “Camadas de referência (Java, Spring Boot)” |
+| DTO, erros tipados, tabela de códigos HTTP, OpenAPI | `Engenharia/Guias/Backend e APIs.md`, seção “Padrão obrigatório de API” |
+| Checklist de revisão de backend | `Engenharia/Guias/Backend e APIs.md`, seção “Lista de revisão de backend” |
+| Idempotência, outbox/saga, consistência, backpressure, cache, retry, falha parcial | `Engenharia/Guias/Backend e APIs.md`, seção “Decisões de integração e falhas parciais” |
+| Banco: consultas, índices, transações, pool (migrações: skill `criar-migration`) | `Engenharia/Guias/Desempenho - concorrencia dados e SQL.md`, seção “Diagnóstico de consultas, transações e pool” |
+| Segurança de área sensível | `Engenharia/Guias/Seguranca - fundamentos com condições.md`, seção “Verificar fronteiras em uma alteração” |
+| Fronteira de módulo, acoplamento, extração, priorização de refatoração | `Engenharia/Guias/Qualidade - coesao arquitetura e testes.md`, seção “Escolher onde reduzir o custo de mudança” |
 | Contrato de API (paginação, filtros, versionamento) | `references/api-design.md` |
 | Casos públicos de contrato (status, envelope de erro, UTF-8) executáveis por quem implementa | modelo `~/.agents/templates/contrato/` (`verificar-contrato.py`) |
 | Erros, timeouts, retries, fallback, compensação | `references/error-handling.md` |

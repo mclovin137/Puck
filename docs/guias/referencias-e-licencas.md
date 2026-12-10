@@ -1,19 +1,21 @@
-# Referências, playbooks e licenças
+# Referências, guias e licenças
 
 Guia detalhado; o resumo do projeto está no [README](../../README.md). Regras normativas: [agents/rules.md](../../agents/rules.md).
 
-## Playbooks e referências
+## Guias e referências
 
-Ficam em `agents/playbooks/` (instalados em `~/.agents/playbooks/`) e servem para consulta; ADRs e regras do projeto prevalecem sobre elas. Abra só a seção necessária, que a skill `padroes-backend` indica. Procedimentos de API e erros ficam em `agents/skills/padroes-backend/references/`; a auditoria das superfícies de agentes, em `agents/skills/security-audit/references/`.
+Os guias de consulta ficam na Base do Puck e são lidos por `consultar-base` (base global), que cita o commit do lock e o caminho. Servem para consulta; ADRs e regras do projeto prevalecem sobre eles. Abra só a seção necessária, que a skill `padroes-backend` indica. Procedimentos de API e erros ficam em `agents/skills/padroes-backend/references/`; a auditoria das superfícies de agentes, em `agents/skills/security-audit/references/`.
 
-| Playbook | Resumo |
+| Guia (`Engenharia/Guias/`) | Seção de entrada e uso |
 |---|---|
-| `playbook-backend.md` | Sistemas (§1 a §19): idempotência, transações distribuídas (outbox/saga), consistência eventual, réplicas, CAP, backpressure, cache, disjuntor, feature flags, evolução de esquema, backfill, rate limit. Checklist de arquitetura (§20) e anti-overengineering (§21). Aplicação (§A a §E): camadas REST→Actor→{Service, Helper, Builder, DAO}, pastas, nomes, fábrica, DDD tático, DTO/erros/códigos HTTP, Object Calisthenics proporcional, OpenAPI, i18n |
-| `playbook-database.md` | N+1, índices, deadlock, contenção de lock, pool, race check-then-act, isolamento, paginação, NULL, tipos, diagnóstico de query lenta |
-| `playbook-security.md` | SQL injection, XSS, CSRF, senhas, sessão, autorização e IDOR, segredos, webhooks, mass assignment, SSRF, upload, DoS, supply chain, rotação e risco aceito |
-| `playbook-sre.md` | Pipeline como cadeia de gates, migrações expand-contract, rollback, identidade e privilégio, alertas, dependências agendadas, RPO/RTO e drill |
-| `playbook-coesao-acoplamento.md` | Custo de mudança, coesão (LCOM4), acoplamento (métricas de Martin, conascência), acoplamento entre serviços, trade-offs e priorização |
-| `playbook-documentacao.md` | Mapa de quais documentos criar por categoria |
+| `Backend e APIs.md` | “Camadas de referência (Java, Spring Boot)”, “Padrão obrigatório de API” e “Decisões de integração e falhas parciais” |
+| `Desempenho - concorrencia dados e SQL.md` | “Diagnóstico de consultas, transações e pool” |
+| `Seguranca - fundamentos com condições.md` | “Verificar fronteiras em uma alteração” |
+| `Qualidade - coesao arquitetura e testes.md` | “Escolher onde reduzir o custo de mudança” |
+| `Automacao deterministica e qualidade.md` | “Onde cada verificação roda” |
+| `Entrega e continuidade operacional.md` | “Falha durante a entrega”, “Migração e reversão” e “Ensaio de restauração” |
+
+A taxonomia de documentos fica em [agents/rules.md](../../agents/rules.md#documentação-por-necessidade).
 
 Extras opcionais de CI: [`agents/templates/ci/extras/`](../../agents/templates/ci/extras/README.md).
 
@@ -31,7 +33,7 @@ Na revisão de segurança o Neo carrega a skill `security-audit`. No pentest ele
 
 | Conteúdo | Origem |
 |---|---|
-| Agentes, skills de documentação e refinamento, playbooks e modelos de CI | Projetos doadores públicos (adaptados; commits e autores conforme proveniência nos arquivos) |
+| Agentes, skills de documentação e refinamento e modelos de CI | Projetos doadores públicos (adaptados; commits e autores conforme proveniência nos arquivos) |
 | Procedimentos de API, erros e auditoria de superfícies de agentes | ECC ([affaan-m/ECC](https://github.com/affaan-m/ECC)), MIT |
 | Skills de auditoria e engenharia de laço | [akitaonrails/my-skills](https://github.com/akitaonrails/my-skills), commit `7b8a5e5` |
 | Plugin `fluxo` | [obra/superpowers](https://github.com/obra/superpowers) 7.0.0, MIT |

@@ -10,7 +10,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 - Fluxo por necessidade: esclarecer lacunas materiais → implementar → verificar → entregar. Refinar/planejar por bloco quando necessário; não repetir cerimônias por commit ou fatia.
 - Planejamento detalhado antes da implementação; validação mecânica prioritariamente por CI/CD e scripts. Na promoção para `main`/`master`: CI/scripts → revisão humana → revisão dos agentes. O dono confirmou revisão humana obrigatória somente na promoção; PRs para `dev` mantêm a autorização e seus gates.
 - Todo projeto mantém `docs/rules.md` (contrato apontado pelo AGENTS.md) e `docs/lib.md` (bibliotecas conferidas nos manifests); `docs/verificacao.md` reúne comandos e alcance das provas, sem logs. Usar `adequar-projeto` ao migrar o fluxo.
-- Criar documentação somente quando responder pergunta real e permanecer útil; preferir seção existente. Critérios e evidências cabem na tarefa/PR. Consultar [playbook documental](playbooks/playbook-documentacao.md) por necessidade.
+- Criar documentação somente quando responder pergunta real e permanecer útil; preferir seção existente. Critérios e evidências cabem na tarefa/PR. Consultar [documentação por necessidade](rules.md#documentação-por-necessidade) por necessidade.
 - Skills globais em `~/.agents/skills/`; plugin `fluxo@pessoal` em `~/.agents/plugins/fluxo`. Skill local prevalece. Conteúdo upstream é referência, não fonte de obrigações adicionais.
 - **Gatilhos de skill** (invocar a skill ao reconhecer a situação, em Claude e Codex; skill local prevalece; briefing de subagente nomeia a skill esperada):
 
