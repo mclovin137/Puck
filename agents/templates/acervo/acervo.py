@@ -162,7 +162,7 @@ def _git_env():
     env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL") if key in os.environ}
     env.update({"HOME": "/nonexistent", "GIT_CONFIG_NOSYSTEM": "1",
                 "GIT_CONFIG_GLOBAL": os.devnull, "GIT_NO_REPLACE_OBJECTS": "1",
-                "GIT_ATTR_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+                "GIT_ATTR_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0", "GIT_ALLOW_PROTOCOL": "",
                 "GIT_NO_LAZY_FETCH": "1"})
     return env
 
@@ -400,7 +400,7 @@ def _search(lock, content, query, limit):
             where = f" [{_clean(section, 60)}]" if section else ""
             out.append(f"  {number + 1}{where}: {_clean(line)}")
     if results:
-        out.append('\nLeia só o trecho: python3 scripts/acervo.py ler "<documento>" --secao "<título>"')
+        out.append('\nMantenha a configuração da consulta e use ler "<documento>" --secao "<título>".')
     return "\n".join(out) + "\n"
 
 
@@ -495,10 +495,34 @@ def _limit(value):
     return number
 
 
+def _read_lock_file(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as arquivo:
+        if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
+            raise AcervoError("lock deve ser um arquivo regular")
+        return arquivo.read(MAX_LOCK + 1)
+
+
+def _global_selection():
+    try:
+        raw = _read_lock_file(Path(".acervo.json"))
+    except FileNotFoundError:
+        fields = ("PUCK_ACERVO_GLOBAL_LOCK", "PUCK_ACERVO_GLOBAL_DIR", "PUCK_ACERVO_GLOBAL_REPOSITORIO")
+        missing = [field for field in fields if not os.environ.get(field)]
+        if missing:
+            raise AcervoError(f"acervo indisponível; configure {', '.join(missing)}")
+        lock, vault, origin = (os.environ[field] for field in fields)
+        path = _absolute_vault_path(lock, fields[0])
+        return _read_lock_file(path), _absolute_vault_path(vault, fields[1]), origin
+    return raw, os.environ.get("PUCK_ACERVO_DIR"), os.environ.get("PUCK_ACERVO_REPOSITORIO")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lock", type=Path, default=Path(".acervo.json"))
-    parser.add_argument("--vault", type=Path, default=os.environ.get("PUCK_ACERVO_DIR"),
+    parser.add_argument("--global", dest="global_mode", action="store_true",
+                        help="consultar o lock local ou a base global configurada pelo operador")
+    parser.add_argument("--lock", type=Path)
+    parser.add_argument("--vault", type=Path,
                         help="checkout local validado, em caminho absoluto")
     parser.add_argument("--repositorio-acervo", help="origem HTTPS esperada para o lock da Base do Puck (schema 3)")
     sub = parser.add_subparsers(dest="action", required=True)
@@ -512,15 +536,22 @@ def main():
     find.add_argument("consulta", help="termos literais; todos precisam constar no documento")
     find.add_argument("--limite", type=_limit, default=DEFAULT_LIMIT, help=f"documentos exibidos (1-{MAX_LIMIT})")
     args = parser.parse_args()
+    if args.global_mode:
+        for option, value in (("--lock", args.lock), ("--vault", args.vault),
+                              ("--repositorio-acervo", args.repositorio_acervo)):
+            if value is not None:
+                parser.error(f"{option} é incompatível com --global")
     try:
-        if args.vault is None:
+        if args.global_mode:
+            raw, vault, origin = _global_selection()
+        else:
+            vault = args.vault or os.environ.get("PUCK_ACERVO_DIR")
+            origin = args.repositorio_acervo
+            raw = _read_lock_file(args.lock or Path(".acervo.json")) if vault else None
+        if not vault:
             raise AcervoError("informe --vault ou PUCK_ACERVO_DIR")
-        fd = os.open(args.lock, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as arquivo:
-            if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
-                raise AcervoError("lock deve ser um arquivo regular")
-            lock = ler_lock(arquivo.read(MAX_LOCK + 1), repositorio_acervo=args.repositorio_acervo)
-        content = ler_snapshot(lock, args.vault)
+        lock = ler_lock(raw, repositorio_acervo=origin)
+        content = ler_snapshot(lock, vault)
         if args.action == "ler":
             sys.stdout.write(ler(lock, content, args.original_path, sumario=args.sumario, secao=args.secao))
         elif args.action == "buscar":
@@ -532,7 +563,7 @@ def main():
         print(f"Consulta sem resultado: {exc}.", file=sys.stderr)
         return 2
     except (AcervoError, OSError, RecursionError) as exc:
-        print(f"Erro no acervo: {exc}. Recuperação: restaure o commit/lock versionados e execute 'python3 scripts/acervo.py verificar' novamente.", file=sys.stderr)
+        print(f"Erro no acervo: {exc}. Restaure a configuração, o lock e o checkout imutável antes de repetir verificar.", file=sys.stderr)
         return 1
 
 

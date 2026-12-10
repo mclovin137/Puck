@@ -32,3 +32,27 @@ python3 scripts/acervo.py buscar "restauração"
 python3 scripts/acervo.py ler "Projeto/Roadmap.md" --sumario
 python3 scripts/acervo.py ler "Projeto/Roadmap.md" --secao "Objetivo"
 ```
+
+### Base global configurada pelo operador
+
+Na raiz do projeto, execute o leitor instalado com Python em modo isolado. Use
+o caminho absoluto da instalação no lugar de `/home/operador`.
+
+```bash
+python3 -I /home/operador/.agents/templates/acervo/acervo.py --global verificar
+python3 -I /home/operador/.agents/templates/acervo/acervo.py --global buscar "restauração"
+```
+
+Com `.acervo.json` presente, o leitor usa `PUCK_ACERVO_DIR` e, para schema 3,
+`PUCK_ACERVO_REPOSITORIO`. Se a entrada local estiver ausente, a sessão usa a configuração
+global fornecida pelo operador.
+
+| Variável | Valor |
+| --- | --- |
+| `PUCK_ACERVO_GLOBAL_LOCK` | Caminho absoluto do lock aprovado |
+| `PUCK_ACERVO_GLOBAL_DIR` | Caminho absoluto do checkout local do acervo |
+| `PUCK_ACERVO_GLOBAL_REPOSITORIO` | Origem HTTPS aprovada do lock schema 3 |
+
+Lock local inválido ou symlink de lock encerra a consulta. Em CI ou sandbox,
+configuração ausente ou checkout indisponível retorna erro sem acessar a rede.
+Restaure a configuração e o snapshot fixado para voltar a consultar.
