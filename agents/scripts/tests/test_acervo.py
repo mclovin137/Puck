@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -139,6 +140,85 @@ class AcervoTest(unittest.TestCase):
         proc = self.consultar("verificar", repositorio=REPOSITORIO_PUCK)
         self.assertEqual(proc.returncode, 1, proc.stderr)
         self.assertIn("origem", proc.stderr)
+
+    def configurar_acervo_global(self):
+        self.criar_snapshot(schema=3)
+        lock = self.raiz / "global.json"
+        lock.write_text(json.dumps(self.lock), encoding="utf-8")
+        return {
+            "PUCK_ACERVO_GLOBAL_LOCK": str(lock),
+            "PUCK_ACERVO_GLOBAL_DIR": str(self.vault),
+            "PUCK_ACERVO_GLOBAL_REPOSITORIO": REPOSITORIO_PUCK,
+        }
+
+    def consultar_global(self, config, *args):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PUCK_ACERVO_")}
+        return subprocess.run([sys.executable, "-IB", str(LEITOR), "--global", *args],
+                              cwd=self.projeto, env=env | config, capture_output=True, text=True, timeout=15)
+
+    def test_global_usa_lock_local_antes_do_fallback(self):
+        local = self.lock
+        config = self.configurar_acervo_global()
+        destino = self.projeto / ".acervo.json"
+        destino.write_text(json.dumps(local), encoding="utf-8")
+        proc = self.consultar_global(config | {"PUCK_ACERVO_DIR": str(self.vault)}, "verificar")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(local["commit"], proc.stdout)
+        destino.unlink()
+        proc = self.consultar_global(config, "verificar")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(self.lock["commit"], proc.stdout)
+
+    def test_global_respeita_origem_local_do_schema_tres(self):
+        config = self.configurar_acervo_global()
+        (self.projeto / ".acervo.json").write_text(json.dumps(self.lock), encoding="utf-8")
+        config |= {"PUCK_ACERVO_DIR": str(self.vault), "PUCK_ACERVO_REPOSITORIO": REPOSITORIO_PUCK}
+        proc = self.consultar_global(config, "verificar")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        proc = self.consultar_global(config | {"PUCK_ACERVO_REPOSITORIO": "https://github.com/exemplo/outra.git"},
+                                     "verificar")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn("origem", proc.stderr)
+        self.assertEqual(proc.stdout, "")
+
+    def test_global_nao_ignora_lock_local_invalido_ou_symlink(self):
+        config = self.configurar_acervo_global() | {"PUCK_ACERVO_DIR": str(self.vault)}
+        lock = self.projeto / ".acervo.json"
+        lock.write_text("{", encoding="utf-8")
+        proc = self.consultar_global(config, "verificar")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn("JSON", proc.stderr)
+        for alvo in (self.raiz / "global.json", self.raiz / "ausente.json"):
+            with self.subTest(alvo=alvo):
+                lock.unlink()
+                lock.symlink_to(alvo)
+                proc = self.consultar_global(config, "verificar")
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn(".acervo.json", proc.stderr)
+                self.assertEqual(proc.stdout, "")
+
+    def test_global_indisponivel_da_diagnostico_sem_executar_git(self):
+        config = self.configurar_acervo_global()
+        for alteracao, diagnostico in (
+            ({"PUCK_ACERVO_GLOBAL_LOCK": ""}, "PUCK_ACERVO_GLOBAL_LOCK"),
+            ({"PUCK_ACERVO_GLOBAL_LOCK": "relativo.json"}, "absoluto"),
+            ({"PUCK_ACERVO_GLOBAL_LOCK": str(self.raiz / "ausente.json")}, "ausente.json"),
+            ({"PUCK_ACERVO_GLOBAL_DIR": str(self.raiz / "vault-ausente")}, "indisponível"),
+            ({"PUCK_ACERVO_GLOBAL_REPOSITORIO": "https://github.com/exemplo/outra.git"}, "origem"),
+        ):
+            with self.subTest(alteracao=alteracao):
+                proc = self.consultar_global(config | alteracao | {"PATH": str(self.projeto)}, "verificar")
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn(diagnostico, proc.stderr)
+                self.assertEqual(proc.stdout, "")
+
+    def test_global_recusa_opcoes_de_selecao_na_chamada(self):
+        for opcao in ("--lock", "--vault", "--repositorio-acervo"):
+            with self.subTest(opcao=opcao):
+                proc = self.consultar_global({}, opcao, "valor", "verificar")
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn(opcao, proc.stderr)
+                self.assertIn("incompatível", proc.stderr)
 
     def test_instala_so_com_opt_in(self):
         comando = [sys.executable, "-IB", str(APLICADOR), str(self.projeto)]

@@ -14,7 +14,7 @@ Para papel restrito, TODA ferramenta fora da allowlist é negada (Monitor, Power
     em ARQUIVOS_RAIZ, menos os VETADOS); TODOS os campos de caminho presentes (file_path, notebook_path, path,
     edits[*].file_path) são validados;
   - Bash: neo livre; os demais só os comandos de BASH_POR_PAPEL (consulta ao acervo por
-    `python3 scripts/acervo.py <subcomando>`; spock também o coletor instalado em modo relatório),
+    script relativo ou leitor instalado em modo isolado; spock também o coletor em modo relatório),
     em comando único, sem metacaracteres de shell;
   - ai-memory: só os nomes literais de MEMORIA_LEITURA, sem os argumentos que ampliam o alcance
     (ARGUMENTOS_AMPLOS) e com `reasoning` só ausente, null
@@ -185,8 +185,7 @@ def checar_segredo(papel, entrada):
             negar(papel, "o conteúdo parece conter segredo; remova antes de gravar no quadro")
 
 
-def verificar_script_acervo(papel, dados):
-    """O comando é relativo: exige cwd = raiz do projeto e scripts/acervo.py regular, sem symlink, com .acervo.json."""
+def raiz_acervo(papel, dados):
     cwd = dados.get("cwd") if isinstance(dados.get("cwd"), str) else ""
     raiz_bruta = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
     if not raiz_bruta or not os.path.isabs(raiz_bruta) or not os.path.isabs(cwd):
@@ -194,6 +193,11 @@ def verificar_script_acervo(papel, dados):
     raiz = os.path.realpath(raiz_bruta)
     if os.path.realpath(cwd) != raiz:
         negar(papel, "consulta ao acervo só com o diretório atual na raiz do projeto")
+    return raiz
+
+
+def verificar_script_acervo(papel, dados):
+    raiz = raiz_acervo(papel, dados)
     script = os.path.join(raiz, "scripts", "acervo.py")
     if os.path.islink(script) or os.path.realpath(script) != script or not os.path.isfile(script):
         negar(papel, "scripts/acervo.py ausente, não regular ou com symlink")
@@ -201,22 +205,41 @@ def verificar_script_acervo(papel, dados):
         negar(papel, ".acervo.json ausente: projeto sem acervo")
 
 
-def verificar_script_monitor(papel, dados):
-    """Caminho absoluto sob o HOME, sem checagem de cwd; nenhum symlink abaixo do HOME."""
+def verificar_script_instalado(papel, relativo):
     if not os.path.isabs(HOME) or re.search("[ '\"#" + METACARACTERES + "]", HOME):
         negar(papel, "HOME indeterminado ou com caractere de shell")
-    script = os.path.join(HOME, *MONITOR)
-    if os.path.realpath(script) != os.path.join(os.path.realpath(HOME), *MONITOR) or not os.path.isfile(script):
-        negar(papel, "monitor-tokens.py instalado ausente, não regular ou com symlink")
+    script = os.path.join(HOME, *relativo)
+    if os.path.realpath(script) != os.path.join(os.path.realpath(HOME), *relativo) or not os.path.isfile(script):
+        negar(papel, f"{relativo[-1]} instalado ausente, não regular ou com symlink")
+
+
+def verificar_script_monitor(papel, dados):
+    verificar_script_instalado(papel, MONITOR)
+
+
+def verificar_acervo_global(papel, dados):
+    raiz_acervo(papel, dados)
+    verificar_script_instalado(papel, ACERVO_INSTALADO)
 
 
 def regra_acervo(*subcomandos):
     padrao = rf"python3 scripts/acervo\.py (?:{'|'.join(subcomandos)})(?: [^{METACARACTERES}]*)?"
-    return re.compile(padrao), verificar_script_acervo
+    operacoes = {
+        "verificar": "verificar",
+        "buscar": rf"buscar {TERMO_ACERVO}(?: --limite [0-9]{{1,2}})?",
+        "ler": rf"ler {TERMO_ACERVO}(?: --sumario| --secao {TERMO_ACERVO})?",
+    }
+    globais = "|".join(operacoes[sub] for sub in subcomandos if sub in operacoes)
+    global_instalado = rf"python3 -I {re.escape(CAMINHO_ACERVO_GLOBAL)} --global (?:{globais})"
+    return [(re.compile(padrao), verificar_script_acervo),
+            (re.compile(global_instalado), verificar_acervo_global)]
 
 
 HOME = os.path.expanduser("~")
 MONITOR = (".agents", "scripts", "monitor-tokens.py")
+ACERVO_INSTALADO = (".agents", "templates", "acervo", "acervo.py")
+CAMINHO_ACERVO_GLOBAL = os.path.join(HOME, *ACERVO_INSTALADO)
+TERMO_ACERVO = rf"""(?:[^ "'#{METACARACTERES}-][^ "'#{METACARACTERES}]*|"[^"{METACARACTERES}]+"|'[^'{METACARACTERES}]+')"""
 REGRA_MONITOR = (
     re.compile(rf"python3 {re.escape(os.path.join(HOME, *MONITOR))} --somente-relatorio"
                r"(?: --json)?(?: --dias (?:[1-9]|[1-8][0-9]|90))?"),
@@ -226,11 +249,11 @@ ACERVO_COMPLETO = regra_acervo("verificar", "buscar", "ler", "inicio")
 BASH_LIVRE = {"neo"}
 # {papel: [(regex, verificador)]}: vale o primeiro fullmatch e só o verificador dele.
 BASH_POR_PAPEL = {
-    "yoda": [regra_acervo("buscar", "ler", "inicio")],
-    "tyrion": [regra_acervo("verificar", "ler", "buscar")],
-    "sherlock": [ACERVO_COMPLETO],
-    "mcqueen": [ACERVO_COMPLETO],
-    "spock": [ACERVO_COMPLETO, REGRA_MONITOR],
+    "yoda": regra_acervo("buscar", "ler", "inicio"),
+    "tyrion": regra_acervo("verificar", "ler", "buscar"),
+    "sherlock": ACERVO_COMPLETO,
+    "mcqueen": ACERVO_COMPLETO,
+    "spock": [*ACERVO_COMPLETO, REGRA_MONITOR],
 }
 AJUDA_BASH = {
     "yoda": "`python3 scripts/acervo.py buscar|ler|inicio`",
@@ -252,7 +275,10 @@ def verificar_bash(papel, dados):
             if padrao.fullmatch(comando.strip()):
                 verificador(papel, dados)
                 return
-    negar(papel, f"Bash só para {AJUDA_BASH.get(papel, 'nenhum comando')} sem metacaracteres de shell")
+    ajuda = AJUDA_BASH.get(papel, "nenhum comando")
+    if papel in BASH_POR_PAPEL:
+        ajuda += f" ou Python isolado no leitor instalado ({CAMINHO_ACERVO_GLOBAL} --global)"
+    negar(papel, f"Bash só para {ajuda} sem metacaracteres de shell")
 
 
 def verificar_memoria(papel, dados):

@@ -53,10 +53,12 @@ class GuardaEscritaPapelTests(unittest.TestCase):
         self.fora = Path(self._tmp.name).resolve() / "fora"
         self.fora.mkdir()
 
-    def rodar(self, payload, env_projeto=True, bruto=None):
+    def rodar(self, payload, env_projeto=True, bruto=None, home=None):
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
         if env_projeto:
             env["CLAUDE_PROJECT_DIR"] = str(self.proj)
+        if home is not None:
+            env["HOME"] = str(home)
         entrada = bruto if bruto is not None else json.dumps(payload)
         r = subprocess.run([sys.executable, "-I", str(HOOK)], input=entrada, text=True,
                            capture_output=True, env=env, timeout=20)
@@ -198,6 +200,31 @@ class GuardaEscritaPapelTests(unittest.TestCase):
         (self.proj / "scripts").mkdir(exist_ok=True)
         (self.proj / "scripts/acervo.py").write_text("print('ok')\n")
         (self.proj / ".acervo.json").write_text("{}")
+
+    def test_bash_acervo_global_restringe_caminho_raiz_e_operacoes(self):
+        home = self.fora / "home"
+        script = home / ".agents/templates/acervo/acervo.py"
+        script.parent.mkdir(parents=True)
+        script.write_text("")
+        cmd = f"python3 -I {script} --global"
+        self.assertEqual(self.rodar(self.bash("yoda", cmd + ' buscar "teste"'), home=home)[0], 0)
+        self.assertEqual(self.rodar(self.bash("tyrion", cmd + " verificar"), home=home)[0], 0)
+        for caso in (cmd + " verificar", cmd + " buscar teste --vault outro",
+                     cmd + " buscar teste --lock outro", cmd + " ler guia --repositorio-acervo outro",
+                     cmd.replace("-I ", "") + " buscar teste", cmd.replace(str(home), str(self.proj)) + " buscar teste"):
+            with self.subTest(caso=caso):
+                self.assertEqual(self.rodar(self.bash("yoda", caso), home=home)[0], 2)
+        fora = self.bash("yoda", cmd + " buscar teste")
+        fora["cwd"] = str(self.fora)
+        self.assertEqual(self.rodar(fora, home=home)[0], 2)
+        script.unlink()
+        script.symlink_to(self.proj / "src")
+        self.assertEqual(self.rodar(self.bash("yoda", cmd + " buscar teste"), home=home)[0], 2)
+        script.unlink()
+        instalado = script.parent.rename(self.fora / "repositorio")
+        (instalado / "acervo.py").write_text("")
+        script.parent.symlink_to(instalado, target_is_directory=True)
+        self.assertEqual(self.rodar(self.bash("yoda", cmd + " buscar teste"), home=home)[0], 2)
 
     def test_yoda_bash_acervo_exige_cwd_raiz_e_script_regular(self):
         cmd = "python3 scripts/acervo.py inicio"
