@@ -241,6 +241,18 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
   - Integração com INC-01, INC-02 e INC-04 para evitar duplicação de coletores e esquemas.
 - **Superfícies de risco:** adaptadores de CLI (`claude`, `codex`, `gemini`), leitura de traces/transcrições locais e exportação de relatórios sem vazamento de segredos ou conteúdo privado (Neo).
 
+## v1.15.0 — fluxo padrão de especificação, quadro e estabilização · status: planejado na v1.15.0, não iniciado (registrado em 10/12/2026)
+
+Pedido do dono de 10/12/2026: antes de codar, o projeto já deve ter especificação, esboço do escopo e das versões. Fica depois da v1.14.0, sem renumerar as anteriores, e depende da v1.13.0 (MCP do Figma). Vem **antes da criação do projeto Rastro** (decisão do dono de 10/12/2026): o Rastro será o primeiro projeto criado já com este fluxo padrão, e a prova real do Plane acontece nele. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
+
+- **Quadro e documentação ativos por padrão:** a opção do kanban (Plane, via `gerir-quadro`) e a documentação (hook `documentar-projeto`, hoje opt-in por `.puck-documentacao.json`) passam a vir ligadas no `adequar-projeto`/`criar-projeto`, com desligamento explícito por projeto.
+- **Fluxo padrão antes do código:** arquitetura (`gerar-hld`/`gerar-adr`, Yoda) → escopo e requisitos (`gerar-prd`, Sherlock) → roadmap por versão (`escrever-card`) → design (Figma, Zima Blue) e cards no Plane. Implementação só começa com essas etapas aceitas ou dispensadas com motivo.
+- **Gatilhos por estado do quadro:** cada estado do Plane (Planejado, Refinando, Pronto para iniciar, Implementado, Testado, Entregue, Bloqueado) aciona o papel e a skill correspondentes (ex.: Refinando → `refinar-tarefa`; Implementado → testes e CI; Testado → revisão do bloco).
+- **Refinamento gera card com plano de testes:** por padrão, todo refinamento produz os cards com o plano de testes (`planejar-testes`: casos `TC-xxx`, categorias, massa e aceite), validados por `validar-card`/rastreabilidade.
+- **Etapa de estabilização em todo lançamento de versão:** entre o fim das tasks em `dev` e a promoção `dev → main`, com testes E2E via Playwright (`e2e-testing`) quando houver interface ou fluxo de navegador e pentest (`pentest`, Mr. Robot, triagem do Neo) quando a versão tocar superfície de segurança; a `fechar-versao` passa a exigir a etapa concluída ou dispensada com motivo registrado.
+- **A definir no refinamento:** como o gatilho por estado chega ao agente (consulta ao quadro no início da sessão, hook ou CI), sem escrita por agente antes da revisão do Neo (D4 da v1.8.0); critério objetivo de "pentest necessário" e de "E2E aplicável"; padrão para projetos sem interface ou sem Plane; custo do Plane e do Figma; migração dos projetos já adequados.
+- **Superfícies de risco:** credenciais e escrita externa no Plane e no Figma, hooks e gates novos, pentest em ambiente efêmero (Neo e Mr. Robot).
+
 ## Base de conhecimento — alimentar o acervo (T-155) · status: em andamento na v1.12.0 (refinada e lote 1 validado em 08/12/2026)
 
 Refinada e iniciada com autorização do dono em 08/12/2026 ([análise, fontes e evidências](analises/v1-12-0-base-conhecimento.md)); cada lote passa por refinamento antes de começar. **Padronização editorial (08/12/2026):** a base é referenciada operacionalmente como **Base do Puck** (vault `SecondBrain/Bases/Puck`), preservando "Puck IA" apenas como proveniência histórica.
@@ -370,6 +382,7 @@ Por decisão do dono, o Rastro só segue depois que os outros itens do roadmap q
 
 - **Pronto:** descoberta do PRD (`RASTRO-2`). Decisões do dono em `.contexto/rastro-prd-decisoes.md` e rascunho em `.contexto/rastro-prd.md`, ambos temporários: ao retomar, gravar o PRD em `docs/prd/` do repositório `rastro` e apagar os arquivos de `.contexto/`.
 - **Escopo do PRD:** entregas físicas de um comércio; o entregador atualiza o status pelo navegador do celular e a loja vê o painel (meta: 10 s). Cenário inventado, sem usuário real. Itens que o dono deixou à recomendação do Oráculo: compatibilidade, sessão, idioma e usabilidade (RNF-005 a RNF-008).
+- **Pré-requisito (decisão do dono de 10/12/2026):** a v1.15.0 (fluxo padrão de especificação, quadro e estabilização) é concluída antes de criar o projeto; o Rastro nasce com quadro e documentação ativos, cards com plano de testes e etapa de estabilização.
 - **Falta:** o dono criar o repositório privado `rastro` (D7) e ativá-lo (`adequar-projeto`, `.puck/gates.json`); aceite do PRD pelo dono; HLD (`RASTRO-3`), ADR (`RASTRO-4`), roadmap e cards (`RASTRO-5`, `escrever-card`) com cards no Plane; só então o desenvolvimento.
 - **Prova pendente:** a integração real do Plane com `gerir-quadro` (política local, escrita só após revisão do Neo) segue sem prova; o Rastro é o caso de uso.
 
