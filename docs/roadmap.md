@@ -243,7 +243,7 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
 
 ## v1.15.0 — fluxo padrão de especificação, quadro e estabilização · status: planejado na v1.15.0, não iniciado (registrado em 10/12/2026)
 
-Pedido do dono de 10/12/2026: antes de codar, o projeto já deve ter especificação, esboço do escopo e das versões. Fica depois da v1.14.0, sem renumerar as anteriores; depende da v1.13.0 (MCP do Figma) e da prova real MCP/Rastro do Plane. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
+Pedido do dono de 10/12/2026: antes de codar, o projeto já deve ter especificação, esboço do escopo e das versões. Fica depois da v1.14.0, sem renumerar as anteriores, e depende da v1.13.0 (MCP do Figma). Vem **antes da criação do projeto Rastro** (decisão do dono de 10/12/2026): o Rastro será o primeiro projeto criado já com este fluxo padrão, e a prova real do Plane acontece nele. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **Quadro e documentação ativos por padrão:** a opção do kanban (Plane, via `gerir-quadro`) e a documentação (hook `documentar-projeto`, hoje opt-in por `.puck-documentacao.json`) passam a vir ligadas no `adequar-projeto`/`criar-projeto`, com desligamento explícito por projeto.
 - **Fluxo padrão antes do código:** arquitetura (`gerar-hld`/`gerar-adr`, Yoda) → escopo e requisitos (`gerar-prd`, Sherlock) → roadmap por versão (`escrever-card`) → design (Figma, Zima Blue) e cards no Plane. Implementação só começa com essas etapas aceitas ou dispensadas com motivo.
@@ -382,6 +382,7 @@ Por decisão do dono, o Rastro só segue depois que os outros itens do roadmap q
 
 - **Pronto:** descoberta do PRD (`RASTRO-2`). Decisões do dono em `.contexto/rastro-prd-decisoes.md` e rascunho em `.contexto/rastro-prd.md`, ambos temporários: ao retomar, gravar o PRD em `docs/prd/` do repositório `rastro` e apagar os arquivos de `.contexto/`.
 - **Escopo do PRD:** entregas físicas de um comércio; o entregador atualiza o status pelo navegador do celular e a loja vê o painel (meta: 10 s). Cenário inventado, sem usuário real. Itens que o dono deixou à recomendação do Oráculo: compatibilidade, sessão, idioma e usabilidade (RNF-005 a RNF-008).
+- **Pré-requisito (decisão do dono de 10/12/2026):** a v1.15.0 (fluxo padrão de especificação, quadro e estabilização) é concluída antes de criar o projeto; o Rastro nasce com quadro e documentação ativos, cards com plano de testes e etapa de estabilização.
 - **Falta:** o dono criar o repositório privado `rastro` (D7) e ativá-lo (`adequar-projeto`, `.puck/gates.json`); aceite do PRD pelo dono; HLD (`RASTRO-3`), ADR (`RASTRO-4`), roadmap e cards (`RASTRO-5`, `escrever-card`) com cards no Plane; só então o desenvolvimento.
 - **Prova pendente:** a integração real do Plane com `gerir-quadro` (política local, escrita só após revisão do Neo) segue sem prova; o Rastro é o caso de uso.
 
