@@ -8,4 +8,4 @@ Scripts de CI opcionais, genéricos, para copiar e adaptar. Não são aplicados 
 | `guard-migrations-destrutivas_test.sh` | Testes do guard (bash puro) |
 | `validar-pipeline-local.sh` | `bash -n`, `git diff --check` e `actionlint` antes do push |
 
-Contexto operacional: [playbook SRE](../../../playbooks/playbook-sre.md).
+Contexto operacional (via `consultar-base`): `Engenharia/Guias/Automacao deterministica e qualidade.md`, seção “Onde cada verificação roda”; `Engenharia/Guias/Entrega e continuidade operacional.md`, seções “Falha durante a entrega” e “Ensaio de restauração”.
