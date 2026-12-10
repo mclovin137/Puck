@@ -196,6 +196,27 @@ class ExecutorEvalsTest(unittest.TestCase):
                                     "--commit", self.commit], capture_output=True, text=True, timeout=15)
         self.assertEqual(validacao.returncode, 0, validacao.stderr)
 
+    def test_com_base_orienta_busca_e_conferencia_da_fonte(self):
+        fixture = self.preparar_contexto()
+        proc = self.executar("--condicao", "com-base", "--vault", str(fixture.vault),
+                             "--max-consultas", "6", "--max-chamadas", "16")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        resposta = self.ler_chamadas()[0]["args"]
+        instrucao = resposta[resposta.index("--system-prompt") + 1]
+        self.assertIn("consulte o acervo antes de responder", instrucao)
+        self.assertIn("todos os termos precisam aparecer", instrucao)
+        self.assertIn("confirme o trecho com acervo.ler", instrucao)
+        self.assertIn("Grep busca apenas no checkout candidato", instrucao)
+
+    def test_avaliador_confere_localizadores_e_todas_as_partes_da_rubrica(self):
+        proc = self.executar()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        juizo = next(c["args"] for c in self.ler_chamadas() if "rubrica" in c["entrada"])
+        instrucao = juizo[juizo.index("--system-prompt") + 1]
+        self.assertIn("todas as partes obrigatórias", instrucao)
+        self.assertIn("o localizador específico pedido", instrucao)
+        self.assertIn("distinguir inspeção de execução confirmada", instrucao)
+
     def test_com_base_recusa_operacao_desconhecida_e_limite_esgotado(self):
         fixture = self.preparar_contexto()
         for modo in ("consulta_invalida", "ok"):
