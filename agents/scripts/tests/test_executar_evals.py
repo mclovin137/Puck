@@ -203,6 +203,7 @@ class ExecutorEvalsTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         resposta = self.ler_chamadas()[0]["args"]
         instrucao = resposta[resposta.index("--system-prompt") + 1]
+        self.assertIn("evidência verificável de um snapshot", instrucao)
         self.assertIn("consulte o acervo antes de responder", instrucao)
         self.assertIn("todos os termos precisam aparecer", instrucao)
         self.assertIn("confirme o trecho com acervo.ler", instrucao)
