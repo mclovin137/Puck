@@ -18,6 +18,7 @@ POLITICA = "manutencao/politica-classificacao.json"
 REGRAS_CRITICAS = (
     "clientes/**", "manutencao/*.sh", "manutencao/*.py", "infra/**", "agents/scripts/gateway-*.py",
     "agents/scripts/fluxo.py", "agents/scripts/registrar-gate.py", "agents/scripts/registrar-trace.py",
+    "agents/scripts/pasta_segura.py",
     "agents/scripts/validar-plano.py",
     "agents/scripts/docflow.py", "agents/hooks/guarda-ficha-delegacao.py",
     "agents/hooks/registrar-autoria-parecer.py", "agents/fluxos/*",

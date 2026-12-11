@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — INC-01 · pastas do fluxo por descritor (N5) e lista de permissão no trace (N4)
+
+- **Mudou:** `.puck/estado` e `.puck/traces` passam a ser abertas por descritor, componente a componente e sem seguir symlink (`agents/scripts/pasta_segura.py`). Trava, leitura e gravação do estado, trace e logs do gate usam o descritor, e a troca de uma pasta por symlink depois da abertura não redireciona mais a escrita (N5 do Neo). O trace aceita só `cliente` em `claude-code`, `codex` ou `gemini`, `modelo` das famílias conhecidas e `card_id` em `T-NNN` ou chave do Plane (N4).
+- **Limites:** a raiz do repositório continua aberta seguindo links, como antes. O hook `registrar-autoria-parecer.py` ainda confere `.puck/estado` por caminho. Um processo do mesmo usuário fora dos hooks continua podendo reescrever os arquivos.
+- **Recuperação:** reverter o PR e reinstalar; `pasta_segura.py` precisa ir junto com `fluxo.py` e `registrar-trace.py`, porque o instalador copia a pasta inteira.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.

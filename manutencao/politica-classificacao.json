@@ -71,6 +71,15 @@
       ]
     },
     {
+      "padrao": "agents/scripts/pasta_segura.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
       "padrao": "agents/scripts/validar-plano.py",
       "nivel": "critica",
       "area": "controles-fluxo",
