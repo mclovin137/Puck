@@ -50,6 +50,24 @@ class EsquemaTest(unittest.TestCase):
             skills=["tdd-workflow"], arquivos=["agents/scripts/fluxo.py"], tokens_in=10, tokens_out=0,
             gate="ci-rapida", gate_resultado="ok", head="a" * 40, card_id="PUCK-12"))
 
+    def test_lista_de_permissao_por_campo_n4(self):
+        """N4: cliente, modelo e card_id passam por lista de permissão própria, não só pelo formato de identificador."""
+        for cliente in ("claude-code", "codex", "gemini"):
+            self.t.validar_evento(evento(cliente=cliente))
+        for cliente in ("claude-desktop", "chatgpt", "x", "Codex"):
+            with self.subTest(cliente=cliente):
+                self.recusa(evento(cliente=cliente))
+        for modelo in ("claude-sonnet-5-5", "claude-opus-5-5", "gpt-6-luna", "gemini-3-pro", "o4-mini"):
+            self.t.validar_evento(evento(modelo=modelo))
+        for modelo in ("modelo-local", "Claude-Sonnet", "llama-3", "claude", "gpt"):
+            with self.subTest(modelo=modelo):
+                self.recusa(evento(modelo=modelo))
+        for card in ("T-001", "T-12345", "PUCK-12", "RASTRO-3"):
+            self.t.validar_evento(evento(card_id=card))
+        for card in ("t-001", "T-1", "PUCK12", "rastro-3", "owner:docs/cards/T-001.md", "A-1"):
+            with self.subTest(card=card):
+                self.recusa(evento(card_id=card))
+
     def test_campo_extra_ou_faltando_recusado(self):
         self.recusa(evento(prompt="faça X"))
         ev = evento()

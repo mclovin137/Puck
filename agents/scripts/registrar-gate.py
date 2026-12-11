@@ -36,14 +36,15 @@ CI_RAPIDA = ".github/workflows/ci-rapida.yml"
 
 
 def abrir_log(pasta, task, gate):
-    logs = pasta / "logs"
-    if not os.path.lexists(logs):
-        logs.mkdir(mode=0o700, exist_ok=True)
-    exigir(logs.is_dir() and not logs.is_symlink(), "recusado: logs não é diretório real")
-    os.chmod(logs, 0o700)
-    caminho = logs / f"{task}-{gate}-{time.time_ns()}.log"
-    fd = os.open(caminho, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    return caminho, os.fdopen(fd, "w+b")
+    """Log do gate em <estado>/logs, aberto pelo descritor da pasta de estado (N5): sem seguir link."""
+    try:
+        logs = pasta.subpasta("logs", criar=True, modo=0o700)
+    except fluxo.segura.PastaInsegura:
+        logs = None
+    exigir(logs is not None, "recusado: logs não é diretório real")
+    nome = f"{task}-{gate}-{time.time_ns()}.log"
+    fd = logs.abrir(nome, os.O_RDWR | os.O_CREAT | os.O_EXCL)
+    return logs / nome, os.fdopen(fd, "w+b")
 
 
 def rodar(raiz, argv, prazo, log):
