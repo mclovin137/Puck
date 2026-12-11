@@ -50,6 +50,7 @@ Uso: `python3 agents/scripts/analisar-fluxo.py [--traces-repo RAIZ]... [--eviden
 - **Sinais:** `retrabalho_alto`, `etapa_mais_lenta`, `escalada_ao_dono`, `evals_abaixo` e `coleta_incompleta`, com limiares provisórios em constantes. Abaixo de `--amostra-minima` (padrão 5) a métrica vai para `amostra_insuficiente`; a escalada é fato e sai sempre. Associação, não causa.
 - **Privacidade:** nenhum `task_id`, caminho, prompt ou resposta; identificadores fora da regex viram `invalido`; ausência é `null`/n/d, nunca zero. Sem rede, sem modelo, sem escrita (só saída padrão). No CSV, célula de texto iniciada por `=`, `+`, `-` ou `@` recebe `'`.
 - **Não é gate:** não substitui `verificar-evidencia-evals.py`, que confere a evidência contra o dataset e o commit.
+- **Rotina semanal (fatia 2):** `auditar-tokens-semanal.py` roda a cópia instalada sobre o relatório de 7 dias (e `--traces-repo`, quando informado) e guarda só a allowlist `analise_fluxo`; detalhes em [tokens e Spock](../../docs/guias/tokens-e-spock.md#análise-semanal-spock-de-tokens).
 
 ## Dataset de evals (`validar-evals.py`)
 

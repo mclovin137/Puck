@@ -45,6 +45,8 @@ O relatório mostra configuração por cliente/modelo/esforço/papel, agente, ta
 
 O relatório semanal também traz indicadores do fluxo de desenvolvimento: etapas/duração quando registradas, rodadas de revisão, retrabalho e tokens associados às entregas. Metadados GitHub são limitados a datas, estados e contagens de PR/CI de `mclovin137/Puck`, sem títulos, nomes de pessoas ou código. Tempo abertura→merge de PR não é lead time completo; a distinção aparece no método.
 
+Na janela de 7 dias, a rotina roda também o `analisar-fluxo.py` instalado (v1.14.0, fatia 2) sobre o relatório do monitor e, com `--traces-repo RAIZ` (repetível), sobre os traces desses repositórios. Ela guarda em `analise_fluxo` só contagens, taxas e rótulos seguros por etapa e os sinais de gargalo, e o relatório ganha a seção "Análise do fluxo". Analisador ausente, falha ou saída fora do contrato deixam a seção como indisponível, sem derrubar a rotina. O timer não passa `--traces-repo` hoje; incluir repositórios na unidade systemd é mudança de infraestrutura (crítica).
+
 Para melhorar a cobertura futura, registrar resultado e fase explicitamente ao concluir um bloco, junto ao comando de verificação já necessário. Não inferir o ID da última sessão de outro projeto. Exemplos com IDs/timestamps ilustrativos:
 
 ```bash

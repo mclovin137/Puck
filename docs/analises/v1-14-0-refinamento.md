@@ -22,7 +22,7 @@ O pedido da v1.14.0 pede para "cruzar" fontes. Boa parte da coleta já existe; f
 | Fatia | Nível | Entrega | Depende de |
 | --- | --- | --- | --- |
 | **1 — analisador offline** (este PR) | normal | `agents/scripts/analisar-fluxo.py`: lê traces (`--traces-repo`), evidências de evals (`--evidencia`, em ordem) e o JSON do `monitor-tokens` (`--monitor`); emite JSON, Markdown ou CSV com etapas, papéis, skills, clientes, destino dos tokens, histórico de evals e sinais de diagnóstico | Nada além do que está em `dev` |
-| 2 — rotina e Spock | normal | `auditar-tokens-semanal.py` anexa o relatório do analisador ao PR semanal; Spock passa a citar os sinais (associação, não causa) | Fatia 1; período de observação acordado (INC-02) |
+| 2 — rotina e Spock (rascunho em PR próprio, sobre a fatia 1) | normal | `auditar-tokens-semanal.py` anexa o relatório do analisador ao PR semanal; Spock passa a citar os sinais (associação, não causa). Incluir repositórios de traces no timer fica para uma mudança de infraestrutura | Fatia 1; período de observação acordado (INC-02) |
 | 3 — análise/revisão como categoria | crítica | Separar `sem_escrita` em leitura/análise e conversa usando só nomes de ferramenta (Read/Grep/Glob, `gh pr view`), sem ler conteúdo | Fatia 1 mostrar que `sem_escrita` é grande o bastante para importar |
 | 4 — cliente Gemini | crítica | Adaptador de coleta (`monitor-tokens`) e de execução de evals (`executar-evals.py --cliente gemini`), com dado ausente ≠ zero | INC-05; decisão de credencial e custo; rodada do Neo |
 | 5 — trace com cliente, modelo e tokens | crítica | Hooks preenchem `cliente`, `modelo`, `esforco`, `tokens_in/out` do trace (hoje nulos) | Pendências N4 e N5 do INC-01; rodada do Neo |

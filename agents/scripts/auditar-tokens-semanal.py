@@ -25,6 +25,10 @@ SUPPORT = AGENTS_ROOT / "agentes/spock/tokens-semanal"
 PROMPT = SUPPORT / "prompt.md"
 FINDINGS_SCHEMA = SUPPORT / "findings.schema.json"
 MONITOR = Path.home() / ".agents/scripts/monitor-tokens.py"
+ANALISADOR = Path.home() / ".agents/scripts/analisar-fluxo.py"
+SINAIS_FLUXO = {"retrabalho_alto", "etapa_mais_lenta", "escalada_ao_dono", "evals_abaixo", "coleta_incompleta"}
+MAX_ETAPAS_FLUXO = 40
+MAX_SINAIS_FLUXO = 20
 HOOK = Path.home() / ".agents/hooks/guarda-push-gitleaks.sh"
 GITLEAKS_CONFIG_REF = "origin/main:agents/hooks/gitleaks.toml"  # config lida como dado do git, nunca da cópia de trabalho
 NO_HOOKS = ["-c", "core.hooksPath=/dev/null"]  # hooks do repositório são código e não rodam nesta rotina
@@ -475,8 +479,56 @@ def get_week() -> tuple[str, str, str]:
     return now.strftime("%Y-%m-%d"), week, f"automation/spock-tokens-{week}"
 
 
-def collect(repo: Path) -> dict[str, Any]:
+def validate_flow(data: Any) -> dict[str, Any]:
+    """Allowlist da saída do analisar-fluxo: só contagens, taxas e rótulos seguros."""
+    if not isinstance(data, dict) or data.get("versao_esquema") != 1:
+        raise RoutineError("fluxo_invalido")
+    tarefas = data["tarefas"]
+    etapas = []
+    for row in data["etapas"][:MAX_ETAPAS_FLUXO]:
+        primeira = row["aprovacao_primeira"]
+        etapas.append({"fluxo": safe_label(row["fluxo"]), "etapa": safe_label(row["etapa"]),
+                       "tarefas": safe_int(row["tarefas"]), "aprovacao_primeira": safe_rate(primeira["taxa"]),
+                       "amostras": safe_int(primeira["amostras"]),
+                       "reprovacoes": safe_int(row["retrabalho"]["reprovacoes"]),
+                       "escaladas": safe_int(row["escaladas"]),
+                       "mediana_segundos": safe_optional_number(row["duracao_segundos"]["mediana"])})
+    diagnostico = data["diagnostico"]
+    sinais = []
+    for sinal in diagnostico["sinais"][:MAX_SINAIS_FLUXO]:
+        if sinal["tipo"] not in SINAIS_FLUXO:
+            raise RoutineError("fluxo_invalido")
+        sinais.append({"tipo": sinal["tipo"], "alvo": ".".join(safe_label(p) for p in str(sinal["alvo"]).split("/")),
+                       "valor": safe_optional_number(sinal["valor"]), "amostras": safe_int(sinal["amostras"]),
+                       "limiar": safe_rate(sinal["limiar"])})
+    return {"disponivel": True, "metodo": "analisar-fluxo; associação, não causa; limiares provisórios",
+            "amostra_minima": safe_int(diagnostico["amostra_minima"]),
+            "tarefas": {k: safe_int(tarefas[k]) for k in ("total", "concluidas", "em_aberto")},
+            "etapas": etapas, "sinais": sinais,
+            "amostra_insuficiente": len(diagnostico["amostra_insuficiente"])}
+
+
+def collect_flow(monitor_raw: str, traces_repos: list[Path]) -> dict[str, Any]:
+    """Roda o analisador instalado sobre o relatório de 7 dias e os traces; falha vira indisponível."""
+    with tempfile.TemporaryDirectory(prefix="spock-fluxo-") as tmp:
+        monitor = Path(tmp) / "monitor.json"
+        monitor.write_text(monitor_raw, encoding="utf-8")
+        os.chmod(monitor, 0o600)
+        argv = [sys.executable, "-I", str(ANALISADOR), "--monitor", str(monitor)]
+        for raiz in traces_repos:
+            argv += ["--traces-repo", str(raiz)]
+        result = call(argv, timeout=60)
+    if result.returncode != 0 or len(result.stdout.encode("utf-8")) > MAX_INPUT_BYTES:
+        return {"disponivel": False}
+    try:
+        return validate_flow(json.loads(result.stdout))
+    except (RoutineError, KeyError, TypeError, ValueError, AttributeError, IndexError):
+        return {"disponivel": False}
+
+
+def collect(repo: Path, traces_repos: list[Path] | None = None) -> dict[str, Any]:
     windows = {}
+    monitor_raw7 = ""
     for days in (1, 7, 14):
         result = call([sys.executable, str(MONITOR), "--json", "--somente-relatorio", "--dias", str(days)], timeout=45)
         if result.returncode != 0:
@@ -488,12 +540,15 @@ def collect(repo: Path) -> dict[str, Any]:
         except json.JSONDecodeError as exc:
             raise RoutineError("json_coletor_invalido") from exc
         windows[f"ultimas_{days}_dias"] = validate_collector(data, days)
+        if days == 7:
+            monitor_raw7 = result.stdout
     # A janela de 14 dias só serve para derivar a semana anterior; não é enviada como janela própria.
     total14 = windows.pop("ultimas_14_dias")
     windows["ultimas_7_dias"]["metas_economia"] = {"turnos_sem_escrita_por_arquivo_escrito_max": META_TURNOS_SEM_ESCRITA_POR_ARQUIVO,
                                                    "contexto_medio_por_resposta_max": META_CONTEXTO_MEDIO_POR_RESPOSTA,
                                                    "natureza": "acompanhamento, nao gate"}
     windows["ultimas_7_dias"]["atividade_semana_anterior"] = previous_week_activity(total14["por_atividade"], windows["ultimas_7_dias"]["por_atividade"])
+    windows["ultimas_7_dias"]["analise_fluxo"] = collect_flow(monitor_raw7, list(traces_repos or []))
     windows["github_ultimos_7_dias"] = collect_github()
     return windows
 
@@ -718,6 +773,21 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
         q = data["qualidade"]
         lines += ["", f"Qualidade explicitamente registrada: {q['amostras']} amostras; aceitos {q['resultados']['aceito']}, retrabalho {q['resultados']['retrabalho']}, bloqueados {q['resultados']['bloqueado']}; taxa de aceite {fmt(q['taxa_aceite'])}. Testes: {q['testes']['amostras']} amostras, {q['testes']['ausentes']} sem registro, passaram {fmt(q['testes']['passaram'])}, falharam {fmt(q['testes']['falharam'])}, taxa {fmt(q['testes']['taxa_passagem'])}; revisão: {q['revisao']['amostras']} amostras, {q['revisao']['informadas']} informadas, {q['revisao']['ausentes']} ausentes, aprovada {q['revisao']['aprovada']}, reprovada {q['revisao']['reprovada']}, não informada {q['revisao']['nao_informada']}.",
                   f"Coleta: banco disponível={str(data['coleta']['banco_disponivel']).lower()}, Codex {data['coleta']['clientes']['codex']['eventos']} eventos/{data['coleta']['clientes']['codex']['linhas_invalidas']} linhas inválidas, Claude {data['coleta']['clientes']['claude']['eventos']} eventos/{data['coleta']['clientes']['claude']['linhas_invalidas']} linhas inválidas."]
+    flow = windows.get("ultimas_7_dias", {}).get("analise_fluxo")
+    if flow is not None:
+        lines += ["", "## Análise do fluxo (analisar-fluxo, 7 dias)", ""]
+        if not flow.get("disponivel"):
+            lines.append("Indisponível nesta execução (analisador ausente, falha ou saída fora do contrato).")
+        else:
+            t = flow["tarefas"]
+            lines += [f"Tarefas com trace: {t['total']} ({t['concluidas']} concluídas, {t['em_aberto']} em aberto). Amostra mínima dos sinais: {flow['amostra_minima']}; {flow['amostra_insuficiente']} métrica(s) abaixo dela. Associação, não causa; limiares provisórios.", "",
+                      "| Fluxo | Etapa | Tarefas | Aprovação de primeira | Amostras | Reprovações | Escaladas | Mediana (s) |",
+                      "|---|---|---:|---:|---:|---:|---:|---:|"]
+            for e in flow["etapas"]:
+                lines.append(f"| {e['fluxo']} | {e['etapa']} | {e['tarefas']} | {fmt(e['aprovacao_primeira'])} | {e['amostras']} | {e['reprovacoes']} | {e['escaladas']} | {fmt(e['mediana_segundos'])} |")
+            if not flow["etapas"]:
+                lines.append("| n/d | n/d | 0 | n/d | 0 | 0 | 0 | n/d |")
+            lines += [""] + ([f"- Sinal {s['tipo']} em {s['alvo']}: valor {fmt(s['valor'])}, {s['amostras']} amostra(s), limiar {fmt(s['limiar'])}." for s in flow["sinais"]] or ["- Nenhum sinal."])
     lines += ["", "## Achados e propostas", ""]
     for index, finding in enumerate(findings, start=1):
         lines += [f"### {index}. {finding['title']}", "", f"**Evidência:** {finding['evidence']}", "",
@@ -883,6 +953,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="valida agenda, requisitos e métricas sem modelo nem mutação")
     parser.add_argument("--repo-root", help=argparse.SUPPRESS)
+    parser.add_argument("--traces-repo", action="append", default=[], metavar="RAIZ",
+                        help="raiz de repositório ativado cujos traces entram na análise do fluxo; repetível")
     args = parser.parse_args(argv)
     state = state_root()
     try:
@@ -891,7 +963,7 @@ def main(argv: list[str] | None = None) -> int:
         validate_prerequisites(repo, real_run=not args.dry_run)
         date, week, branch = get_week()
         status = existing_pr_or_branch(repo, branch) if args.dry_run else None
-        windows = collect(repo)
+        windows = collect(repo, [Path(r).resolve() for r in args.traces_repo])
         github = windows.pop("github_ultimos_7_dias", {})
         has_data = metric_has_data(windows, github)
         windows["github_ultimos_7_dias"] = github
