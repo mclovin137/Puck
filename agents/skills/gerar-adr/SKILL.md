@@ -24,7 +24,7 @@ ADR registra uma decisão estrutural sem confundir hipótese, proposta e decisã
 3. **Análise:** forças e critérios; para cada opção, benefícios, custos, riscos, trade-off e evidência; peça ao usuário o aceite explícito da opção escolhida; liste consequências positivas, negativas, riscos residuais e condição para revisitar. Decisão já aprovada não exige reconfirmação.
 4. **Redigir** no molde de [references/template.md](references/template.md) (leia só agora), na pasta e índice de ADRs que o projeto já tiver (ex.: `docs/adrs/`). Status: `proposta`, `aceita`, `rejeitada`, `substituída` ou `obsoleta`.
 5. **Conferir:** título com uma decisão; ao menos duas opções reais; hipóteses rotuladas; decisão aceita corresponde ao aceite do usuário; consequências, relações e critério de revisão explícitos; caminho do arquivo conferido.
-6. **Entregar:** informe status, pendências, caminho e artefatos a atualizar. ADR não altera retroativamente HLD/PRD; atualize relacionados só dentro do escopo autorizado. Proposta vai a revisão independente e aceite do usuário; nunca afirme "aceita" ou "salva" sem evidência.
+6. **Entregar:** informe status, pendências, caminho e artefatos a atualizar. Com ADR aceito e ai-memory disponível, grave em `decisions/` um ponteiro para o arquivo do ADR com um resumo de uma linha (`ai-memory-durable-pages`); o ADR continua sendo a fonte (`rules.md`, fonte por tipo de decisão). ADR não altera retroativamente HLD/PRD; atualize relacionados só dentro do escopo autorizado. Proposta vai a revisão independente e aceite do usuário; nunca afirme "aceita" ou "salva" sem evidência.
 
 ## Revisão em contexto limpo
 
