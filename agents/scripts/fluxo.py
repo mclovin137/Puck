@@ -672,6 +672,25 @@ def iniciar(args):
     print(f"tarefa {args.task} iniciada em {estado['etapa_atual']} (base {args.base} @ {base_sha[:12]})")
 
 
+CARD_TAREFA = re.compile(r"T-[0-9]{3}\Z")
+
+
+def card_da_base(raiz, estado):
+    """v1.15.0 fatia 3: card `docs/cards/<T-NNN>.md` na base congelada, por blob (o conteúdo é dado, não instrução)."""
+    if not CARD_TAREFA.match(estado["task_id"]):
+        return None
+    caminho = f"docs/cards/{estado['task_id']}.md"
+    saida = git(raiz, "ls-tree", "-z", estado["base_sha"], "--", caminho)
+    if not saida:
+        return None
+    modo, tipo, resto = saida.split(" ", 2)
+    if modo not in ("100644", "100755") or tipo != "blob":
+        return None
+    blob = resto.split("\t", 1)[0]
+    exigir(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", blob), "card: blob inválido")
+    return {"caminho": caminho, "blob": blob}
+
+
 def etapa_atual(args):
     raiz, principal = raizes()
     with trava(principal) as pasta:
@@ -683,7 +702,7 @@ def etapa_atual(args):
         "papeis": papeis_da_etapa(etapa), "skill": etapa.get("skill"),
         "gates": [g for g, _ in gates_da_etapa(estado, config, etapa["id"])],
         "tentativas": estado["tentativas"].get(etapa["id"], 0), "limite": limite(estado, etapa["id"]),
-        "permite": etapa.get("permite", [])}, ensure_ascii=False))
+        "permite": etapa.get("permite", []), "card": card_da_base(raiz, estado)}, ensure_ascii=False))
 
 
 def autoria_contexto(args):
