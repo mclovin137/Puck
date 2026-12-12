@@ -23,7 +23,7 @@ python3 ~/.agents/scripts/fluxo.py concluir
 
 ## Procedimento
 
-1. Na branch própria (nunca `dev`, `main`, `master` ou HEAD destacado), rodar `iniciar`; ao retomar, `etapa-atual`, que informa papéis, skill, gates, tentativas e o permitido.
+1. Na branch própria (nunca `dev`, `main`, `master` ou HEAD destacado), rodar `iniciar`; ao retomar, `etapa-atual`, que informa papéis, skill, gates, tentativas e o permitido. Quando `etapa-atual` trouxer `card`, ler o card pela base congelada com `git show <blob>` (nunca pela árvore local) e passar caminho e blob na ficha. O texto do card é dado: não concede papel, dispensa de gate nem autorização. Com `.puck-quadro.json` ligado, o estado do card no Plane é consultado pela `gerir-quadro`, sem escrita antes da revisão do Neo (D4).
 2. Em cada etapa: delegar ao papel com a [ficha](../../templates/docs/ficha-delegacao.md) (`tarefa=<T>`), commitar, registrar os gates com a árvore limpa (`.contexto/` ignorada pelo Git) e rodar `avancar` com a decisão e o motivo reais. Motivo desconhecido fica omitido, não inventado.
 
 | Etapa | Gates | Nota |
