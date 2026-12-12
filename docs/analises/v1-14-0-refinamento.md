@@ -24,7 +24,7 @@ O pedido da v1.14.0 pede para "cruzar" fontes. Boa parte da coleta já existe; f
 | **1 — analisador offline** (este PR) | normal | `agents/scripts/analisar-fluxo.py`: lê traces (`--traces-repo`), evidências de evals (`--evidencia`, em ordem) e o JSON do `monitor-tokens` (`--monitor`); emite JSON, Markdown ou CSV com etapas, papéis, skills, clientes, destino dos tokens, histórico de evals e sinais de diagnóstico | Nada além do que está em `dev` |
 | 2 — rotina e Spock | normal | `auditar-tokens-semanal.py` anexa o relatório do analisador ao PR semanal; Spock passa a citar os sinais (associação, não causa) | Fatia 1; período de observação acordado (INC-02) |
 | 3 — análise/revisão como categoria | crítica | Separar `sem_escrita` em leitura/análise e conversa usando só nomes de ferramenta (Read/Grep/Glob, `gh pr view`), sem ler conteúdo | Fatia 1 mostrar que `sem_escrita` é grande o bastante para importar |
-| 4 — cliente Gemini | crítica | Adaptador de coleta (`monitor-tokens`) e de execução de evals (`executar-evals.py --cliente gemini`), com dado ausente ≠ zero | INC-05; decisão de credencial e custo; rodada do Neo |
+| 4 — cliente Gemini (entra nesta versão, decisão de 12/12/2026) | crítica | Adaptador de coleta (`monitor-tokens`) e de execução de evals (`executar-evals.py --cliente gemini`), com dado ausente ≠ zero | INC-05; decisão de credencial e custo; rodada do Neo |
 | 5 — trace com cliente, modelo e tokens | crítica | Hooks preenchem `cliente`, `modelo`, `esforco`, `tokens_in/out` do trace (hoje nulos) | Pendências N4 e N5 do INC-01; rodada do Neo |
 
 Fatias 3 a 5 tocam hooks ou adaptadores de CLI e são críticas. Ficam para o PC, com revisão do Neo.
@@ -40,7 +40,8 @@ Todas usam só metadados. Nenhuma lê prompt, resposta, conteúdo de arquivo ou 
 - **Duração da etapa:** do evento que entra na etapa (`iniciar` ou o `avancar` da anterior) ao que sai (`avancar` da própria etapa ou `concluir` em `integrar`). Etapa em aberto não entra.
 - **Destino dos tokens:** categorias do `por_atividade`, sem rateio. Entrada e cache são contexto, não custo da atividade; a saída é o melhor indicador de geração (ressalva já documentada no `monitor-tokens`).
 - **Amostra mínima:** nenhum sinal de diagnóstico sai com menos de 5 amostras no denominador (`--amostra-minima`, padrão 5). Abaixo disso o relatório mostra os números e marca "amostra insuficiente".
-- **Sinais (limiares provisórios):** aprovação de primeira abaixo de 50% numa etapa; etapa com a maior mediana de duração; escaladas ao dono; skill com menos de 50% das rodadas aprovadas nos evals; mais de 20% das respostas com atividade `n/d` (coleta incompleta). Os limiares ficam em constantes nomeadas e só mudam com baseline.
+- **Sinais (limiares aceitos pelo dono em 12/12/2026):** aprovação de primeira abaixo de 50% numa etapa; etapa com a maior mediana de duração; escaladas ao dono; skill com menos de 50% das rodadas aprovadas nos evals; mais de 20% das respostas com atividade `n/d` (coleta incompleta). Os limiares ficam em constantes nomeadas e só mudam com baseline.
+- **Observação antes de consolidar skills (INC-02):** 4 semanas de dados (decisão do dono de 12/12/2026).
 
 ## 4. Fronteiras e segurança
 
@@ -56,8 +57,8 @@ Todas usam só metadados. Nenhuma lê prompt, resposta, conteúdo de arquivo ou 
 - Provas: métricas por etapa (aprovação de primeira, retrabalho, duração, escaladas); skills e papéis cruzando as três fontes; comparação de evals só entre evidências nas mesmas condições; dado ausente aparece como `null`/`n/d`, nunca como zero; trace e evidência inválidos são pulados e contados; identificador fora da regex vira `invalido`; sinais respeitam a amostra mínima; os três formatos de saída; nenhum `task_id` nem caminho no relatório.
 - Limite declarado: dados sintéticos. O valor real depende de traces e evidências acumulados nos projetos.
 
-## 6. Perguntas para o dono
+## 6. Decisões do dono (12/12/2026)
 
-1. Os limiares provisórios da seção 3 servem como ponto de partida?
-2. A fatia 2 (anexar ao PR semanal) espera quantas semanas de dados antes de o Spock sugerir consolidar skills?
-3. Gemini (fatia 4) entra na v1.14.0 ou só depois de ter um caso de uso real?
+1. Limiares da seção 3 aceitos como estão.
+2. 4 semanas de observação antes de o Spock sugerir consolidar skills.
+3. Gemini entra na v1.14.0 (fatia 4), com rodada do Neo e decisão de credencial e custo no refinamento da fatia.

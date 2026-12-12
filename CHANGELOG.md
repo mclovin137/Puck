@@ -5,7 +5,7 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 ## Em desenvolvimento — v1.14.0 · analisador offline do fluxo (fatia 1)
 
 - **Mudou:** novo `agents/scripts/analisar-fluxo.py`. Junta traces do fluxo (`--traces-repo`), evidências de evals (`--evidencia`) e o JSON do `monitor-tokens` (`--monitor`) num relatório JSON, Markdown ou CSV: aprovação de primeira, reprovações, escaladas e duração por etapa; papéis e skills cruzando as três fontes; destino dos tokens por tipo de trabalho; histórico de evals com tokens e latência, comparado só nas mesmas condições; e sinais de gargalo com amostra mínima. Refinamento da versão em `docs/analises/v1-14-0-refinamento.md`.
-- **Limites:** só lê o que os coletores já gravam; campos nulos do trace (cliente, modelo, tokens) ficam n/d até as fatias críticas. Limiares provisórios, a confirmar pelo dono. Associação, não causa. Não é gate de promoção.
+- **Limites:** só lê o que os coletores já gravam; campos nulos do trace (cliente, modelo, tokens) ficam n/d até as fatias críticas. Limiares aceitos pelo dono em 12/12/2026. Associação, não causa. Não é gate de promoção.
 - **Recuperação:** reverter o PR; o script não grava nada e não é chamado por hook nem CI.
 
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
