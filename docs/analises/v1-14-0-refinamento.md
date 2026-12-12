@@ -25,7 +25,7 @@ O pedido da v1.14.0 pede para "cruzar" fontes. Boa parte da coleta já existe; f
 | 2 — rotina e Spock (rascunho em PR próprio, sobre a fatia 1) | normal | `auditar-tokens-semanal.py` anexa o relatório do analisador ao PR semanal; Spock passa a citar os sinais (associação, não causa). Incluir repositórios de traces no timer fica para uma mudança de infraestrutura | Fatia 1; período de observação acordado (INC-02) |
 | 3 — análise/revisão como categoria | crítica | Separar `sem_escrita` em leitura/análise e conversa usando só nomes de ferramenta (Read/Grep/Glob, `gh pr view`), sem ler conteúdo | Fatia 1 mostrar que `sem_escrita` é grande o bastante para importar |
 | 4 — cliente Gemini (entra nesta versão, decisão de 12/12/2026) | crítica | Adaptador de coleta (`monitor-tokens`) e de execução de evals (`executar-evals.py --cliente gemini`), com dado ausente ≠ zero | INC-05; decisão de credencial e custo; rodada do Neo |
-| 5 — trace com cliente, modelo e tokens | crítica | Hooks preenchem `cliente`, `modelo`, `esforco`, `tokens_in/out` do trace (hoje nulos) | Pendências N4 e N5 do INC-01; rodada do Neo |
+| 5 — trace com cliente, modelo e tokens | crítica | Hooks preenchem `cliente`, `modelo`, `esforco`, `tokens_in/out` do trace (hoje nulos); analisador soma tokens por etapa e por tipo de trabalho; retenção de 90 dias (decisões 4 e 5) | Pendências N4 e N5 do INC-01 (#186); rodada do Neo |
 
 Fatias 3 a 5 tocam hooks ou adaptadores de CLI e são críticas. Ficam para o PC, com revisão do Neo.
 
@@ -62,3 +62,7 @@ Todas usam só metadados. Nenhuma lê prompt, resposta, conteúdo de arquivo ou 
 1. Limiares da seção 3 aceitos como estão.
 2. 4 semanas de observação antes de o Spock sugerir consolidar skills.
 3. Gemini entra na v1.14.0 (fatia 4), com rodada do Neo e decisão de credencial e custo no refinamento da fatia.
+4. **Campos do trace (fatia 5):** modelo, tokens, fluxo de trabalho, nível de esforço, tempo, assertividade, retrabalho com a etapa em que ocorreu e em que etapa os tokens foram gastos (planejamento, implementação, testes, documentação e outras). O trace guarda só fatos; o resto o analisador calcula:
+   - **gravado pelos hooks em cada evento:** `cliente`, `modelo`, `esforco`, `tokens_in` e `tokens_out` (os campos já existem no esquema e hoje ficam nulos); `fluxo` e `etapa` já são gravados;
+   - **calculado a partir dos eventos:** tempo por etapa (diferença de `ts`, já no analisador), assertividade (aprovação de primeira por gate, já no analisador), retrabalho e etapa (reprovações e escaladas por etapa, já no analisador) e tokens por etapa e por tipo de trabalho (soma de `tokens_in`/`tokens_out` por `etapa`, mapeada em planejamento, implementação, testes, revisão e documentação, cruzada com o `por_atividade` do `monitor-tokens`).
+5. **Retenção dos traces:** 3 meses. Um comando do fluxo apaga os traces de tarefas concluídas há mais de 90 dias, pelo descritor da pasta (N5); só a sessão principal ou o dono o executam, e o `guarda-gate` segue negando escrita direta na pasta. Tarefa em aberto não é apagada.
