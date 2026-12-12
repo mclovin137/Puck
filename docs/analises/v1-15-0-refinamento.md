@@ -19,13 +19,20 @@ Boa parte do pedido já tem peça pronta no Puck. Falta encadear as peças e tor
 
 | ID | Tema | Proposta | Alternativa |
 | --- | --- | --- | --- |
-| D1 | Ordem da especificação | **PRD → HLD/ADR → cards → design.** O HLD parte das restrições do PRD, e os cards citam requisitos e decisões. O pedido de 10/12 põe a arquitetura antes do escopo; a proposta inverte porque o `gerar-hld` usa o PRD como entrada | Manter a ordem do pedido (arquitetura primeiro) |
+| D1 | Ordem da especificação | **HLD/ADR → PRD → cards → design** (decisão do dono de 12/12; seção 2.1) | — |
 | D2 | Onde a especificação vira obrigatória | Uma chave nova no `.puck/gates.json`, `"exigir_especificacao": true`. O `fluxo.py iniciar` do `desenvolvimento` recusa a tarefa sem PRD válido, sem HLD aceito ou dispensado com motivo e sem card da tarefa com TC. Desligada por padrão nos projetos já adequados e ligada nos criados pela v1.15.0 | Gate novo na etapa `refinar` (deixa iniciar, mas não avançar) |
 | D3 | Gatilho por estado do quadro | Leitura, não automação: no início da sessão, a `conduzir-fluxo` consulta o card da branch pelo MCP (só leitura) e sugere a skill do estado (Refinando → `refinar-tarefa`; Pronto para iniciar → `tdd-workflow`; Implementado → testes e CI; Testado → `fechar-versao`). Mudar o estado continua com a `gerir-quadro` e a política local | Hook ou CI disparando o agente. Hook não alcança MCP, e CI exigiria webhook e servidor do Plane, o que é custo novo e superfície de credencial |
 | D4 | Ligado por padrão | `criar-projeto` e `adequar-projeto` passam a gerar `.puck-documentacao.json` e a configuração do quadro, com `--sem-quadro` e `--sem-documentacao` para desligar. Projeto sem Plane cai em `docs/cards/` sem quadro, registrado no `gates.json` | Seguir opt-in e só recomendar |
 | D5 | Etapa de estabilização | Fluxo novo `estabilizacao` (etapas `preparar`, `e2e`, `pentest`, `aceitar`), aberto pela `fechar-versao` antes do PR de promoção. E2E se aplica quando a versão muda interface ou jornada de navegador; pentest se aplica quando o `classificar-mudanca` aponta autenticação, autorização, entrada ou dependências. Quando não se aplica, a dispensa e o motivo ficam no estado | Só endurecer a tabela da `fechar-versao` |
 | D6 | Calibração do pentest | Juice Shop numa fatia própria e crítica: contêiner por digest, rede interna sem saída, só o Mr. Robot executa, com autorização do dono por rodada. A linha de base é a lista de desafios que o ZAP do template deveria achar. O resultado guarda só contagens e IDs de desafio | Calibrar direto no projeto em teste |
-| D7 | Ferramentas de pentest | XSStrike e SSTImap como candidatas, cada uma ligada a uma superfície, com versão fixada e licença conferida antes. **AdaptixC2 e atomic-operator ficam fora da v1.15.0.** O primeiro é framework de comando e controle, e o segundo serve para provar detecção, que o template de CI não mede. Voltam numa versão de laboratório com decisão própria do Neo | Adotar as quatro na v1.15.0 |
+| D7 | Ferramentas de pentest | As quatro entram (decisão do dono de 12/12), com as salvaguardas da seção 2.1 | — |
+
+## 2.1 Decisões do dono (12/12/2026)
+
+- **D1 — ordem:** **arquitetura primeiro**, como no pedido de 10/12: HLD/ADR → PRD → cards → design. O `gerar-hld` passa a partir da visão do problema e das restrições conhecidas, e o PRD cita as decisões de arquitetura que o limitam. O gate `exigir_especificacao` confere nessa ordem.
+- **D2:** aceita como proposta. A exigência fica desligada nos projetos já adequados e ligada nos novos.
+- **D7 — ferramentas:** **AdaptixC2 e atomic-operator entram nesta versão**, junto com XSStrike e SSTImap. Salvaguardas propostas para a rodada do Neo: só no laboratório (Juice Shop ou ambiente efêmero), nunca no template de CI do consumidor por padrão (opt-in próprio); rede interna sem saída; só o Mr. Robot executa, com autorização do dono por rodada; versão fixada por digest ou commit, com licença conferida; o C2 do AdaptixC2 escuta só na rede do laboratório e é derrubado no teardown; o atomic-operator roda só técnicas listadas no escopo, e o resultado guarda o ID da técnica e se foi detectada, sem payload.
+- **Prova do Plane:** roda **pelo agente, depois da rodada do Neo**, seguindo o roteiro da seção 4.
 
 ## 3. Fatias
 
@@ -35,7 +42,7 @@ Boa parte do pedido já tem peça pronta no Puck. Falta encadear as peças e tor
 | 2 | normal | D4: padrões no `criar-projeto`/`adequar-projeto` e `planejar-testes` na `escrever-card` | Fatia 1 |
 | 3 | normal | D3: leitura do quadro na `conduzir-fluxo`, sem escrita | Prova do Plane (seção 4) |
 | 4 | crítica | D5: fluxo `estabilizacao` e exigência na `fechar-versao` | Fatia 1 |
-| 5 | crítica | D6 e D7: Juice Shop e ferramentas candidatas, com Neo e Mr. Robot | Fatia 4; autorização do dono |
+| 5 | crítica | D6 e D7: Juice Shop, XSStrike, SSTImap, AdaptixC2 e atomic-operator no laboratório, com Neo e Mr. Robot | Fatia 4; autorização do dono por rodada |
 
 ## 4. Prova do Plane (roteiro, não executado)
 
@@ -50,7 +57,4 @@ O que fica sem prova depois disso: restrição de quem conclui, dependências en
 
 ## 5. Perguntas para o dono
 
-1. D1: aceita PRD antes da arquitetura?
-2. D2: a exigência de especificação fica desligada nos projetos já adequados?
-3. D7: concorda em deixar AdaptixC2 e atomic-operator fora desta versão?
-4. A prova do Plane roda pelo dono ou pelo agente depois do Neo?
+Respondidas em 12/12/2026 (seção 2.1).
