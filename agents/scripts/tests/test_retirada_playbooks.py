@@ -1,4 +1,4 @@
-"""Retirada dos playbooks de consulta (v1.12.0, PR A): referências migradas para os guias da Base do Puck."""
+"""Retirada dos playbooks de consulta (v1.12.0): PR A migrou as referências; PR B remove a pasta e as descrições."""
 import importlib.util
 import re
 import unittest
@@ -41,10 +41,10 @@ HISTORICOS = (
     "docs/roadmap.md", "docs/guias/mapeamento-referencias.md", "CHANGELOG.md",
     "docs/adr/004",  # prosa atualizada no PR B
 )
-# Descrições da pasta playbooks/ saem no PR B, junto com a pasta; playbook-redes é anexo do Jarvis e fica.
-ADIADOS_PR_B = ("README.md", "agents/README.md", "docs/guias/instalacao-e-sincronizacao.md", "docs/guias/README.md")
+# PR B: as descrições da pasta saíram junto com ela; playbook-redes é anexo do Jarvis e fica.
+ADIADOS_PR_B = ()
 PROSA_PLAYBOOKS_REDES = ("agents/agentes/jarvis/", "agents/agentes/neo/", "agents/agentes/jarvis.md")
-HISTORICOS_PREFIXO = ("docs/analises/", "docs/referencias/", "agents/playbooks/")
+HISTORICOS_PREFIXO = ("docs/analises/", "docs/referencias/")
 ANTIGAS = re.compile(
     r"playbooks/playbook-|~/\.agents/playbooks|"
     r"playbook-(backend|database|security|sre|coesao-acoplamento|documentacao)|"
@@ -116,6 +116,18 @@ class RetiradaPlaybooksA(unittest.TestCase):
         ):
             self.assertIn(trecho, secao)
 
+
+
+class RetiradaPrBTest(unittest.TestCase):
+    def test_b1_pasta_de_playbooks_removida(self):
+        self.assertFalse((ROOT / "agents/playbooks").exists())
+
+    def test_b2_instalador_remove_copia_instalada(self):
+        instalador = (ROOT / "manutencao/instalar.sh").read_text(encoding="utf-8")
+        self.assertIn('"$HOME/.agents/playbooks"', instalador)
+
+    def test_b3_verificar_config_sem_prefixo_da_pasta(self):
+        self.assertNotIn("agents/playbooks/", (ROOT / "manutencao/verificar-config.py").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

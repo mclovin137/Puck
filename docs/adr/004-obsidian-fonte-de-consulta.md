@@ -19,6 +19,8 @@ Manter as instruções executáveis e a taxonomia documental no Puck. Revisar os
 
 As referências locais podem ser retiradas após validar os caminhos de consulta e a ausência de regressão nos evals. O resultado comparativo e a revisão dos guias ainda determinam o aceite da retirada.
 
+**Retirada (PR B, rascunho de 12/12/2026):** remove `agents/playbooks/`, as descrições da pasta e a cópia instalada em `~/.agents/playbooks`. Só entra depois do comparativo de evals sem a base e com a base sem regressão, e da promoção do lock do vault; a evidência fica no PR.
+
 ## Consequências e revisão
 
 CI e sandbox podem operar com o contrato local e informar a indisponibilidade da base. O operador recupera a consulta restaurando a configuração, o lock e o checkout fixado. Reavaliar a decisão se um consumidor obrigatório depender dos playbooks sem acesso ao snapshot ou se o comparativo apontar regressão após a migração.

@@ -167,7 +167,7 @@ def is_active_markdown(path: Path) -> bool:
     if rel in {"README.md", "agents/AGENTS.md", "agents/rules.md"}:
         return True
     return (
-        rel.startswith(("agents/agentes/", "agents/playbooks/", "clientes/claude/agents/", "docs/", "agents/templates/"))
+        rel.startswith(("agents/agentes/", "clientes/claude/agents/", "docs/", "agents/templates/"))
         or re.fullmatch(r"agents/skills/[^/]+/SKILL\.md", rel) is not None
     )
 
