@@ -161,7 +161,9 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 - **Superfícies de risco:** hooks (T3), gates do fluxo (T4), template de CI (T7) e conteúdo externo do acervo que chega ao agente (T1, T8). Gate: rodada do Neo no PR de cada uma.
 - **Recuperação:** reverter o PR da task; hooks e gates só valem depois de o dono reinstalar.
 
-## Telemetria causal, eficiência de skills e paridade · status: proposta para refinamento (avaliação de 02/12/2026)
+## Telemetria causal, eficiência de skills e paridade · status: proposta para refinamento (avaliação de 02/12/2026; encaixe proposto em 12/12/2026)
+
+- **Encaixe proposto (12/12/2026, rascunho a aceitar pelo dono):** [itens sem versão](analises/itens-sem-versao-refinamento.md). INC-02 e a baseline do INC-03 vão para a v1.14.0, com uma fatia pequena de higiene de branches (154 no GitHub; apagar após merge desligado). INC-06 vai para a v1.15.0, com supressão do ZAP com expiração. O `--card` do INC-08 também vai para a v1.15.0, e o resumo no card para a v2.0.0. INC-04, INC-07 e a classificação causal do INC-01 formam uma v1.17.0 nova. O Rastro vira o aceite da v2.0.0, junto com a prova no consumidor da v1.10.0. Aponta também o conflito entre a proxy do Puck IA na v2.0.0 e a descontinuação de 07/12. Cinco perguntas abertas.
 
 A avaliação técnica identificou lacunas que complementam os blocos já planejados de estabilização e evals. Este registro não antecipa a ordem das versões nem substitui o refinamento de cada bloco. O trace deve registrar metadados de execução disponíveis nos clientes; não deve capturar prompts, respostas, conteúdo de arquivos, segredos ou transcrições.
 
@@ -386,6 +388,7 @@ Por decisão do dono, o Rastro só segue depois que os outros itens do roadmap q
 - **Escopo do PRD:** entregas físicas de um comércio; o entregador atualiza o status pelo navegador do celular e a loja vê o painel (meta: 10 s). Cenário inventado, sem usuário real. Itens que o dono deixou à recomendação do Oráculo: compatibilidade, sessão, idioma e usabilidade (RNF-005 a RNF-008).
 - **Pré-requisito (decisão do dono de 10/12/2026):** a v1.15.0 (fluxo padrão de especificação, quadro e estabilização) é concluída antes de criar o projeto; o Rastro nasce com quadro e documentação ativos, cards com plano de testes e etapa de estabilização.
 - **Falta:** o dono criar o repositório privado `rastro` (D7) e ativá-lo (`adequar-projeto`, `.puck/gates.json`); aceite do PRD pelo dono; HLD (`RASTRO-3`), ADR (`RASTRO-4`), roadmap e cards (`RASTRO-5`, `escrever-card`) com cards no Plane; só então o desenvolvimento.
+- **Encaixe proposto (12/12/2026, rascunho):** o Rastro vira o aceite da v2.0.0 e o consumidor da prova pendente da v1.10.0 ([itens sem versão](analises/itens-sem-versao-refinamento.md#3-versões-propostas)).
 - **Prova pendente:** a integração real do Plane com `gerir-quadro` (política local, escrita só após revisão do Neo) segue sem prova; o Rastro é o caso de uso.
 
 Status da versão: `planejado` → `em andamento` → `em revisão` (PR `dev` → `main`) → `lançado`. Pendências baixas viram task da próxima versão.
