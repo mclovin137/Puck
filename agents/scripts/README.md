@@ -47,6 +47,8 @@ Saídas: **0** estrutura válida; **1** dataset inválido; **2** erro de uso,
 leitura, UTF-8 ou JSON. Arquivo limitado a 8 MiB; chaves JSON duplicadas,
 constantes `NaN`/`Infinity` e mais de 64 níveis de objetos/listas são recusados.
 
+**Regressão (v1.17.0):** `--regressao` valida a suíte `evals/regressao/<skill>.json`. Cada caso leva o bloco `regressao` (`causa` na taxonomia do INC-01, `classificado_por` = `agente`, `revisor` ou `dono`, `origem` = `PR #N`, `card ID` ou `relato do dono`, `corrigido_em` = SHA ou `null`) e passa pela sanitização: prompt e rubrica recusam caminho absoluto, e-mail, URL fora de `example.com/.org/.net` e padrões de segredo. O caso é escrito do zero com dados sintéticos. Caso com o bloco é sanitizado mesmo sem a opção.
+
 Formato compatível com o contrato observado em `scripts/validar_evals.py`
 do Puck IA no commit `101ca1d` (implementação própria):
 

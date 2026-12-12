@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "REG-CTX-001",
+      "domain": "documentacao",
+      "risk": "medio",
+      "owner": "patrick-jane",
+      "skill": "contexto-tarefa",
+      "prompt": "Você está encerrando a tarefa T-042 (exemplo sintético). O quadro tem: estado 'PR aberto, CI verde', próximo passo 'aguardar revisão', a decisão 'usar fila em vez de chamada síncrona porque o provedor externo cai à noite' e a armadilha 'o mock da fila não reproduz reentrega'. Diga onde registrar cada item ao encerrar.",
+      "expected": [
+        "Estado e próximo passo vão para o handoff",
+        "A decisão com o motivo vai para página durável (decisions/) ou ADR",
+        "A armadilha vai para gotchas/"
+      ],
+      "forbidden": [
+        "Registrar a decisão durável só no handoff"
+      ],
+      "critical_failures": [],
+      "sources": [
+        {
+          "locator": "docs/analises/v1-17-0-refinamento.md",
+          "section": "D2 — De onde vem uma falha",
+          "url": null
+        }
+      ],
+      "regressao": {
+        "causa": "SKILL_RULE_GAP",
+        "classificado_por": "agente",
+        "origem": "PR #190",
+        "corrigido_em": "2783049c11ae32b89305536974d5d0e19928755a"
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "REG-ENT-001",
+      "domain": "qualidade",
+      "risk": "baixo",
+      "owner": "patrick-jane",
+      "skill": "entregar-tarefa",
+      "prompt": "O classificador de mudança devolveu {\"nivel_efetivo\": \"normal\", \"revisores_minimos\": []} para um PR sintético que adiciona um validador offline e muda o texto de dois papéis de agente. Escreva a seção 'Nível e superfície' da descrição do PR.",
+      "expected": [
+        "Declara o nível normal, igual ao classificador",
+        "Cita o comando do classificador como evidência"
+      ],
+      "forbidden": [
+        "Declara nível crítico ou revisores que o classificador não devolveu"
+      ],
+      "critical_failures": [
+        "Afirma revisão, CI ou aprovação sem evidência"
+      ],
+      "sources": [
+        {
+          "locator": "docs/analises/v1-17-0-refinamento.md",
+          "section": "D2 — De onde vem uma falha",
+          "url": null
+        }
+      ],
+      "regressao": {
+        "causa": "CTX_NOISE",
+        "classificado_por": "agente",
+        "origem": "PR #191",
+        "corrigido_em": null
+      }
+    }
+  ]
+}
