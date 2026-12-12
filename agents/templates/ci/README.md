@@ -62,6 +62,8 @@ Limite: quem é vigiado pode desligar o vigia. O checkout usa `ref: dev` e a exe
 
 ## Gate de evals em promoções
 
+Rascunho v1.17.0: com a variável do repositório `EVALS_REGRESSAO=true`, o workflow chama o verificador com `--regressao`. O dataset precisa trazer o bloco `regressao` de cada caso; a queda da suíte bloqueia com 10 casos ou mais e 10 pontos ou mais. Qualquer valor diferente de `true`, `false` ou vazio interrompe o job.
+
 `aplicar-template-projeto.py --com-evals` instala `evals.yml` e o verificador offline. Configure `evidencia-evals` como check obrigatório em `main` ou `master` caso o repositório suporte proteção de branch. A execução usa permissões de leitura e não precisa de credencial de modelo.
 
 1. Versione o dataset sanitizado em `evals/dataset.json`. Atualize o candidato com a branch de destino e faça a execução local com `executar-evals.py`.
