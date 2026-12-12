@@ -16,6 +16,7 @@ Produza Markdown para revisão do Oráculo. O destino é `docs/cards/<T-NNN>.md`
 ## Escrever
 
 - Mantenha um resultado coeso por card: resumo, exclusões, requisitos, fluxo principal e erros, layout (ou motivo para não se aplicar), testes, aceite, prova, dependências/riscos/decisões e responsáveis.
+- Por padrão (v1.15.0), a seção de testes nasce da skill `planejar-testes`: casos `TC-xxx`, categorias, massa e aceite justificados. Só dispense com motivo escrito no próprio card.
 - Preencha todas as dez seções do molde. Para cada teste, informe requisito coberto, categoria, partida, roteiro, resultado esperado e evidência; se ainda não executado, escreva `pendente`.
 - Cada critério de aceite cita um `TC-001` da tabela ou um comando entre crases. Os comandos descrevem provas a executar, não resultados já obtidos.
 - Quando não houver informação, registre a lacuna ou pergunte; não use placeholder como se fosse decisão. Marque explicitamente o que é hipótese.
