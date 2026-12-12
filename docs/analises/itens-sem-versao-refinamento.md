@@ -36,9 +36,9 @@ Base: roadmap da `dev` em `509174d`, a [análise de 02/12](puck-roadmap-2026-12-
 
 A proxy MCP do Puck IA continua na v2.0.0, como o bloco "v1.7.0 a v2.0.0" prevê. O Rastro entra no aceite da mesma versão.
 
-## 4. Perguntas para o dono
+## 4. Decisões do dono (12/12/2026)
 
-1. Liga "apagar branch após merge" no repositório? Quer o script que só lista as branches órfãs?
-2. Aceita criar a v1.17.0 (regressão por falhas reais e diagnóstico causal)?
-3. O Rastro vira o aceite da v2.0.0, junto com a proxy do Puck IA, incluindo a prova no consumidor da v1.10.0?
-4. Quanto tempo de observação antes de o Spock sugerir consolidar skills (a análise sugere 4 semanas)?
+1. **Higiene de branches:** ligar "apagar branch após merge" (configuração do repositório, feita pelo dono; o proxy da sessão na nuvem não altera configurações) e fazer o script que só lista as branches órfãs.
+2. **v1.17.0:** criada, com INC-04 camada 2, INC-07 e a classificação causal do INC-01.
+3. **v2.0.0:** o Rastro vira o aceite da versão, junto com a proxy MCP do Puck IA e a prova no consumidor da v1.10.0.
+4. **Observação antes de consolidar skills:** 4 semanas (decidido no refinamento da v1.14.0).
