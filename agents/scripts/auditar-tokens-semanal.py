@@ -501,7 +501,7 @@ def validate_flow(data: Any) -> dict[str, Any]:
         sinais.append({"tipo": sinal["tipo"], "alvo": ".".join(safe_label(p) for p in str(sinal["alvo"]).split("/")),
                        "valor": safe_optional_number(sinal["valor"]), "amostras": safe_int(sinal["amostras"]),
                        "limiar": safe_rate(sinal["limiar"])})
-    return {"disponivel": True, "metodo": "analisar-fluxo; associação, não causa; limiares provisórios",
+    return {"disponivel": True, "metodo": "analisar-fluxo; associação, não causa; limiares aceitos em 12/12/2026",
             "amostra_minima": safe_int(diagnostico["amostra_minima"]),
             "tarefas": {k: safe_int(tarefas[k]) for k in ("total", "concluidas", "em_aberto")},
             "etapas": etapas, "sinais": sinais,
@@ -780,7 +780,7 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
             lines.append("Indisponível nesta execução (analisador ausente, falha ou saída fora do contrato).")
         else:
             t = flow["tarefas"]
-            lines += [f"Tarefas com trace: {t['total']} ({t['concluidas']} concluídas, {t['em_aberto']} em aberto). Amostra mínima dos sinais: {flow['amostra_minima']}; {flow['amostra_insuficiente']} métrica(s) abaixo dela. Associação, não causa; limiares provisórios.", "",
+            lines += [f"Tarefas com trace: {t['total']} ({t['concluidas']} concluídas, {t['em_aberto']} em aberto). Amostra mínima dos sinais: {flow['amostra_minima']}; {flow['amostra_insuficiente']} métrica(s) abaixo dela. Associação, não causa; limiares aceitos em 12/12/2026.", "",
                       "| Fluxo | Etapa | Tarefas | Aprovação de primeira | Amostras | Reprovações | Escaladas | Mediana (s) |",
                       "|---|---|---:|---:|---:|---:|---:|---:|"]
             for e in flow["etapas"]:

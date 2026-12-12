@@ -346,7 +346,7 @@ def diagnosticar(etapas, skills_evals, destino, minimo):
             insuficiente.append({"alvo": alvo, "metrica": "aprovacao_primeira", "amostras": ap["amostras"]})
         elif ap["taxa"] is not None and ap["taxa"] < LIMIAR_APROVACAO_PRIMEIRA:
             sinal("retrabalho_alto", alvo, ap["taxa"], ap["amostras"], LIMIAR_APROVACAO_PRIMEIRA,
-                  "aprovação de primeira abaixo do limiar provisório")
+                  "aprovação de primeira abaixo do limiar")
         if e["escaladas"]:
             sinal("escalada_ao_dono", alvo, e["escaladas"], e["escaladas"], None,
                   "needs_decision resolvido pelo dono")
@@ -360,14 +360,14 @@ def diagnosticar(etapas, skills_evals, destino, minimo):
             insuficiente.append({"alvo": skill, "metrica": "evals", "amostras": v["rodadas"]})
         elif v["taxa"] < LIMIAR_EVALS:
             sinal("evals_abaixo", skill, v["taxa"], v["rodadas"], LIMIAR_EVALS,
-                  "rodadas aprovadas abaixo do limiar provisório")
+                  "rodadas aprovadas abaixo do limiar")
     for d in destino:
         nd = sum(c["respostas"] or 0 for c in d["categorias"] if c["categoria"] == "n/d")
         if d["respostas"] and d["respostas"] >= minimo and nd / d["respostas"] > LIMIAR_ND:
             sinal("coleta_incompleta", d["cliente"], taxa(nd, d["respostas"]), d["respostas"], LIMIAR_ND,
                   "respostas sem atividade conhecida")
     return {"amostra_minima": minimo, "sinais": sinais, "amostra_insuficiente": insuficiente,
-            "metodo": "associação, não causa; limiares provisórios (docs/analises/v1-14-0-refinamento.md)"}
+            "metodo": "associação, não causa; limiares aceitos em 12/12/2026 (docs/analises/v1-14-0-refinamento.md)"}
 
 
 # --- montagem e saída ---------------------------------------------------------------------------------
