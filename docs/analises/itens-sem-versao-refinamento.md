@@ -34,12 +34,11 @@ Base: roadmap da `dev` em `509174d`, a [análise de 02/12](puck-roadmap-2026-12-
 | v2.0.0 | Rastro de ponta a ponta | Rastro criado já com o fluxo da v1.15.0; prova no consumidor da v1.10.0 feita nele; INC-08 com o resumo da entrega no card | É o primeiro projeto real que exercita tudo |
 | Sem versão | Codex | Integração do `apply_patch` no `guarda-gate` (diff com caminhos validados), só quando o Codex voltar a ser usado | Claude Code é o cliente principal desde o T12 |
 
-**Conflito a resolver:** o bloco "v1.7.0 a v2.0.0" ainda diz que o Puck IA fica como proxy acessada por MCP e cita `service.py` e `api.py` para a v2.0.0. Em 07/12 o Puck IA foi descontinuado. A proposta é tirar a proxy da v2.0.0 e manter o Puck IA só como referência de reuso.
+A proxy MCP do Puck IA continua na v2.0.0, como o bloco "v1.7.0 a v2.0.0" prevê. O Rastro entra no aceite da mesma versão.
 
 ## 4. Perguntas para o dono
 
 1. Liga "apagar branch após merge" no repositório? Quer o script que só lista as branches órfãs?
 2. Aceita criar a v1.17.0 (regressão por falhas reais e diagnóstico causal)?
-3. O Rastro vira o aceite da v2.0.0, incluindo a prova no consumidor da v1.10.0?
-4. Tira a proxy do Puck IA da v2.0.0?
-5. Quanto tempo de observação antes de o Spock sugerir consolidar skills (a análise sugere 4 semanas)?
+3. O Rastro vira o aceite da v2.0.0, junto com a proxy do Puck IA, incluindo a prova no consumidor da v1.10.0?
+4. Quanto tempo de observação antes de o Spock sugerir consolidar skills (a análise sugere 4 semanas)?
