@@ -24,6 +24,10 @@ Falta: uma suíte permanente alimentada por falhas reais, a causa de cada falha 
 | D6 | "Toda correção traz caso" | Entra como item da definição de pronto do PR que corrige falha de agente ou skill. Começa como checklist e vira gate depois de uma versão de uso | Gate desde o início |
 | D7 | Custo | A suíte de regressão roda só no PR de promoção, não a cada PR, com teto de chamadas por rodada, como o executor já exige | Rodar a cada PR |
 
+## 2.1 Decisões do dono (12/12/2026)
+
+D3, D4, D5 e D6 aceitas como propostas: casos escritos do zero com dados sintéticos; o Patrick Jane propõe a causa e o revisor ou o dono confirma; o gate bloqueia em falha crítica e em queda de 10 pontos ou mais com 10 casos ou mais; "toda correção traz caso" começa como checklist e vira gate depois de uma versão.
+
 ## 3. Fatias
 
 | Fatia | Nível | Entrega | Depende de |
@@ -42,7 +46,4 @@ Falta: uma suíte permanente alimentada por falhas reais, a causa de cada falha 
 
 ## 5. Perguntas para o dono
 
-1. D3: os casos são escritos do zero com dados sintéticos?
-2. D4: o Patrick Jane propõe a causa e o revisor ou você confirma?
-3. D5: queda de 10 pontos com no mínimo 10 casos para bloquear serve?
-4. D6: "toda correção traz caso" começa como checklist?
+Respondidas em 12/12/2026 (seção 2.1).
