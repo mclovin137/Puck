@@ -11,6 +11,7 @@
 - [ ] CI rápida verde; PR com no máximo 30 arquivos
 - [ ] Docs afetadas atualizadas (`docs/lib.md` se mudou dependência; `docs/roadmap.md`)
 - [ ] Sem segredos; sem `|| true` ou checks enfraquecidos
+- [ ] Se corrige falha de agente ou de skill: caso novo e sintético em `evals/regressao/<skill>.json`, validado com `validar-evals.py --regressao` (checklist na v1.17.0; vira gate a partir da versão seguinte)
 
 ## Evidências
 <!-- Comandos executados, SHA e limitações. Não declare o que não rodou. -->
