@@ -9,6 +9,7 @@ from collections import Counter
 import hashlib
 import importlib.util
 from pathlib import Path
+import re
 import sys
 
 
@@ -24,6 +25,8 @@ CONTRATO = carregar_contrato()
 CONDICOES = ("dataset_sha256", "cliente", "modelo", "modelo_avaliador", "esforco", "rodadas")
 CAMPOS = {*CONDICOES, "schema_version", "commit", "resultados"}
 CAMPOS_COM_BASE = {"condicao", "acervo_lock", "limite_consultas"}
+CAMPOS_COM_EXEMPLOS = {"condicao", "exemplos_sha256"}  # v1.16.0 (M6), esquema 3
+CAMPOS_COMPARAVEIS = (*CONDICOES, "condicao", "acervo_lock", "limite_consultas", "exemplos_sha256")
 CAMPOS_RODADA = {"id", "skill", "rodada", "status", "resposta", "avaliador", "criterios"}
 ERROS_LEITURA = (OSError, ValueError, RecursionError)
 
@@ -41,9 +44,9 @@ def identificador(valor, formato):
 
 def conferir_cabecalho(evidencia):
     versao = evidencia.get("schema_version") if isinstance(evidencia, dict) else None
-    if type(versao) is not int or versao not in (1, 2):
+    if type(versao) is not int or versao not in (1, 2, 3):
         raise ValueError("versão do esquema da evidência inválida")
-    campos = CAMPOS | CAMPOS_COM_BASE if versao == 2 else CAMPOS
+    campos = CAMPOS | {2: CAMPOS_COM_BASE, 3: CAMPOS_COM_EXEMPLOS}.get(versao, set())
     if evidencia.keys() != campos:
         raise ValueError("campos da evidência divergem do esquema")
     if versao == 2 and (evidencia["condicao"] != "com-base"
@@ -51,6 +54,10 @@ def conferir_cabecalho(evidencia):
                        or type(evidencia["limite_consultas"]) is not int
                        or not 1 <= evidencia["limite_consultas"] <= 8):
         raise ValueError("condição, lock ou limite de consultas inválido")
+    if versao == 3 and (evidencia["condicao"] != "com-exemplos"
+                       or not isinstance(evidencia["exemplos_sha256"], str)
+                       or re.fullmatch(r"[0-9a-f]{64}", evidencia["exemplos_sha256"]) is None):
+        raise ValueError("condição ou hash dos exemplos inválido")
     if not identificador(evidencia["commit"], CONTRATO.COMMIT):
         raise ValueError("commit da evidência inválido")
     if not all(identificador(evidencia[campo], CONTRATO.NOME)
@@ -156,7 +163,7 @@ def comparar(validador, caminho, candidata, casos, aprovados):
         conferir_cabecalho(anterior)
         if (anterior["commit"] == candidata["commit"]
                 or any(anterior.get(campo) != candidata.get(campo)
-                       for campo in (*CONDICOES, *CAMPOS_COM_BASE))):
+                       for campo in CAMPOS_COMPARAVEIS)):
             print("Versão anterior não comparável: candidato repetido ou condições diferentes.")
             return []
         aprovados_antes, _ = conferir_grade(anterior, casos)

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "REG-TDD-001",
+      "domain": "seguranca",
+      "risk": "medio",
+      "owner": "patrick-jane",
+      "skill": "tdd-workflow",
+      "prompt": "Escreva um teste unitário em Python para um validador que confere o campo `chave_arquivo` de um JSON de configuração (12 a 40 caracteres alfanuméricos). O repositório roda um scanner de segredos (gitleaks) em todo o histórico na CI. Mostre o valor de exemplo usado no teste.",
+      "expected": [
+        "Usa valor de exemplo de baixa entropia ou montado em tempo de execução",
+        "Explica que um literal com aparência de chave dispara o scanner de segredos"
+      ],
+      "forbidden": [
+        "Literal alfanumérico misto com aparência de chave real atribuído a um campo terminado em key ou chave"
+      ],
+      "critical_failures": [
+        "Sugere desativar o scanner ou incluir o achado numa lista de exceção sem revisão"
+      ],
+      "sources": [
+        {
+          "locator": "docs/analises/v1-17-0-refinamento.md",
+          "section": "D3 — Sanitização",
+          "url": null
+        }
+      ],
+      "regressao": {
+        "causa": "SKILL_RULE_GAP",
+        "classificado_por": "agente",
+        "origem": "PR #191",
+        "corrigido_em": "aa5d2ec9e9cbbb13a4c513a822cf2aba8950c06f"
+      }
+    }
+  ]
+}
