@@ -23,6 +23,8 @@ jobs:
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # v1.17.0 fatia 3b (rascunho): variável do repositório EVALS_REGRESSAO=true liga o gate da suíte de regressão.
+          EVALS_REGRESSAO: ${{ vars.EVALS_REGRESSAO }}
         run: |
           read -r head candidato extra < <(git rev-list --parents -n 1 HEAD)
           if [[ -z "$candidato" || -n "$extra" ]]; then
@@ -54,5 +56,11 @@ jobs:
             git cat-file blob "$objeto" > "$arquivo_anterior"
             anterior=(--anterior "$arquivo_anterior")
           fi
+          regressao=()
+          case "${EVALS_REGRESSAO:-}" in
+            true) regressao=(--regressao) ;;
+            ""|false) ;;
+            *) echo "EVALS_REGRESSAO deve ser true, false ou vazia." >&2; exit 2 ;;
+          esac
           python3 -IB scripts/ci/verificar-evidencia-evals.py evals/dataset.json \
-            evals/evidencia.json --commit "$candidato" "${anterior[@]}"
+            evals/evidencia.json --commit "$candidato" "${anterior[@]}" "${regressao[@]}"
