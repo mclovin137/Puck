@@ -25,14 +25,22 @@ Rascunho de refinamento de 12/12/2026, feito fora do PC do dono. Não autoriza i
 | D6 | Migração (M5) | Sem migração retroativa: vale daqui para frente. Decisões antigas que só estão em handoff são promovidas quando forem consultadas | Varredura completa dos handoffs |
 | D7 | M6 | `memory_feedback` entra já, junto com o M3: quando o agente encontrar página errada ou velha, registra o feedback. O uso de episódios como exemplo fica para depois da v1.17.0, medido com os casos de regressão dela | Fazer o experimento de exemplos nesta versão |
 
+## 2.1 Decisões do dono (12/12/2026)
+
+- **D1 — consolidação:** **configurar um provedor de LLM no servidor do ai-memory.** É custo novo e chave nova, autorizados pelo dono. A chave fica fora do repositório (arquivo de ambiente do host, lido pelo compose) e a configuração passa pelo Neo. A consolidação no PreCompact/SessionEnd passa a rodar no servidor; o agente continua podendo consolidar pela `ai-memory-durable-pages` quando o servidor estiver indisponível.
+- **D4 — lições:** segue a recorrência em 2 ou mais PRs. **Cada regra nova tem eval guardado para medir a eficácia**: o caso que motivou a lição vira caso de eval (com dados sintéticos, como na v1.17.0) e a regra só fica se a taxa melhora na rodada seguinte.
+- **D5 — precedência:** aceita. Processo no roadmap, arquitetura em ADR.
+- **D7 — exemplos episódicos (M6):** **entra nesta versão**, medido com `rodar-evals` com e sem os exemplos recuperados.
+
 ## 3. Fatias
 
 | Fatia | Nível | Entrega | Depende de |
 | --- | --- | --- | --- |
 | 1 | normal | M2 (#189) e M1 (#190) | — |
 | 2 | normal | M5: regra de precedência em `rules.md`; `gerar-adr` e `ai-memory-durable-pages` coerentes | D5 |
-| 3 | crítica | M3: passo de memória no `fechar-versao` (lint, consolidação pelo agente, feedback); prova numa versão real; rodada do Neo pela escrita persistente | D1 a D3 |
-| 4 | normal | M4: seção "Lições" no `fechar-versao` com o critério de recorrência | D4; reprovações da v1.14.0 ajudam, mas não são obrigatórias |
+| 3 | crítica | M3: provedor de LLM no compose do ai-memory (chave fora do repositório), passo de memória no `fechar-versao` (lint, consolidação, feedback); prova numa versão real; rodada do Neo pela credencial e pela escrita persistente | D1 a D3 |
+| 4 | normal | M4: seção "Lições" no `fechar-versao` com o critério de recorrência e eval guardado por regra para medir a eficácia | D4; reprovações da v1.14.0 ajudam, mas não são obrigatórias |
+| 5 | normal | M6: recuperar execuções bem-sucedidas parecidas como exemplo e medir com evals com e sem os exemplos | D7; fatia 3 |
 
 ## 4. Aceite proposto
 
@@ -44,7 +52,4 @@ Rascunho de refinamento de 12/12/2026, feito fora do PC do dono. Não autoriza i
 
 ## 5. Perguntas para o dono
 
-1. D1: a consolidação fica com o próprio agente (sem custo) ou você quer configurar um provedor no servidor?
-2. D4: recorrência em 2 ou mais PRs serve?
-3. D5: decisões de processo continuam no roadmap e as de arquitetura vão para ADR?
-4. D7: o experimento de usar episódios como exemplo fica para depois da v1.17.0?
+Respondidas em 12/12/2026 (seção 2.1). Fica para o refinamento da fatia 3: qual provedor e modelo, e o teto de custo mensal.
