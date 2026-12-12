@@ -2,6 +2,16 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.16.0 · M3: provedor de LLM do ai-memory e memória da versão
+
+- **Mudou:** o `infra/memoria/compose.yml` lê um arquivo de ambiente do host (`~/.config/ai-memory/env`, `chmod 600`, opcional) com o provedor, o modelo e a chave da consolidação; o README documenta as variáveis do ai-memory v3.1.0. A `fechar-versao` ganha o passo "Memória da versão": `memory_lint` antes, consolidação das sessões com `session_id`, `memory_feedback` e limpeza só com pedido do dono.
+- **Limites:** sem a chave, nada muda. Custo novo e credencial no host: revisão do Neo antes de ligar.
+
+## Em desenvolvimento — v1.16.0 · M5 e M4: fonte por tipo de decisão e lições da versão
+
+- **Mudou:** `rules.md` define a fonte por tipo de decisão (ADR para arquitetura; roadmap para processo do dono; `decisions/` do ai-memory só com ponteiro; handoff nunca é fonte). A `gerar-adr` grava o ponteiro. A `fechar-versao` ganha o passo "Lições da versão": padrão em 2 ou mais PRs vira `gotchas/` e, se for regra, proposta por PR com um caso de eval para medir a eficácia.
+- **Recuperação:** reverter o PR; é texto de regra e skill.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
