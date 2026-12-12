@@ -29,6 +29,8 @@ Aplicar os gatilhos da política: fluxos complexos, estratégia incerta, concorr
 
 ## Parecer
 
+**Causa de falha (v1.17.0):** quando um achado vira caso de regressão, propor a causa (`CTX_MISSING`, `CTX_NOISE`, `SKILL_ROUTING`, `SKILL_RULE_GAP`, `MODEL_CAPABILITY`, `REASONING_DEPTH` ou `TOOL_OR_ENV`) com a evidência (eventos do trace, achado do PR) e registrá-la no bloco `regressao` do caso como `classificado_por: "agente"`; a confirmação é do revisor ou do dono. A causa nunca é gravada no trace.
+
 Informar escopo, resultado e bloqueios reais. Ausência de critério esperado não autoriza inventá-lo. Paridade com outro sistema só quando referência e comportamento estiverem definidos. Não aprovar contribuição própria nem ampliar aceite por preferência pessoal.
 
 ## Base do domínio

@@ -2,6 +2,16 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.17.0 · fatias 2 e 3: causa e gate da suíte
+
+- **Mudou:** `verificar-evidencia-evals.py --regressao` bloqueia por falha crítica e por queda de 10 pontos ou mais com 10 casos ou mais, e mostra a variação por causa. A `receber-revisao` e o Patrick Jane passam a orientar o caso de regressão e a proposta de causa, confirmada pelo revisor ou pelo dono, fora do trace.
+- **Limites:** o gate ainda não está ligado ao template de CI de promoção (fatia 3b: o template confere um único dataset e exige que o commit final só altere `evals/evidencia.json`).
+
+## Em desenvolvimento — v1.17.0 · fatias 1 e 4: suíte de regressão
+
+- **Mudou:** `validar-evals.py` ganha o bloco opcional `regressao` e o modo `--regressao`, com sanitização (caminho absoluto, e-mail, URL fora de `example.*` e padrões de segredo). Nova suíte `evals/regressao/` com três casos sintéticos tirados de falhas reais de 12/12/2026 (literal com cara de chave num teste, decisão durável só no handoff e nível do PR diferente do classificador). Os templates de PR ganham o item "correção de falha de agente traz caso", como checklist.
+- **Limites:** a causa dos três casos está como `agente` (proposta), à espera da confirmação do revisor ou do dono; a sanitização é por padrões e não prova que o caso é sintético. O gate por causa é a fatia 3 (crítica).
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
