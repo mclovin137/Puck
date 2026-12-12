@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.15.0 fatia 5 · laboratório de pentest (rascunho, não verificado)
+
+- **Mudou:** `infra/lab-pentest/` traz o compose do OWASP Juice Shop numa rede interna e sem porta publicada, com a imagem fixada por digest pelo dono e o contêiner restrito. O README registra as salvaguardas, o teardown e as ferramentas por função.
+- **Limites:** não foi executado. XSStrike e SSTImap estão a definir, e AdaptixC2 e atomic-operator entram só como referência, sem configuração.
+- **Recuperação:** `docker compose -f infra/lab-pentest/compose.yml down -v` e reverter o PR.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
