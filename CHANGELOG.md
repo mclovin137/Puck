@@ -2,6 +2,11 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.13.0 · fatia 1: vínculo com o Figma
+
+- **Mudou:** contrato `docs/design/figma.json` e `agents/scripts/validar-vinculo-figma.py`, validador offline. Cada item liga um documento do repositório a um nó do Figma e diz quem é a fonte (`repositorio` para diagramas, `figma` para telas). A Zima Blue e o Tyrion passam a registrar os nós no vínculo.
+- **Limites:** não chama o Figma; a trava de escrita por `file_key` é a fatia 2 (crítica).
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.

@@ -16,6 +16,8 @@ No Claude, imposto por hook: escrita só em `docs/**` (exceto `docs/agentes/` e 
 
 ## Diagramas C4
 
+Quando o diagrama também for para o FigJam, o Markdown no repositório continua sendo a fonte: registrar o nó em `docs/design/figma.json` com `fonte` = `repositorio` e o commit em `sincronizado_em`, e validar com `validar-vinculo-figma.py`.
+
 ## Fontes aceitas
 
 Qualquer combinação, sempre com o caminho/origem citado na análise:
