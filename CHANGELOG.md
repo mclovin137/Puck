@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.13.0 fatia 4 · Figma no Codex (rascunho, não verificado)
+
+- **Mudou:** `clientes/codex/config.toml` declara o MCP oficial do Figma. A leitura é aprovada automaticamente e a escrita pede confirmação.
+- **Limites:** sem conferência com conta real. No Codex, a barreira do vínculo `docs/design/figma.json` é a confirmação humana, não um hook.
+- **Recuperação:** remover o bloco `[mcp_servers.figma]` e reinstalar a configuração.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
