@@ -23,14 +23,21 @@ Rascunho de refinamento de 11/12/2026, feito fora do PC do dono. Não abre a ver
 
 **Cuidado com repositório público:** o Puck é público. O `fileKey` não é credencial, mas identifica o arquivo; se o compartilhamento do arquivo estiver aberto por link, quem lê o repositório consegue abrir. O vínculo só deve citar arquivos com compartilhamento restrito, e o validador avisa quando o repositório for público.
 
+## 2.1 Decisões do dono (12/12/2026)
+
+- **D6 — plano:** fazer o upgrade para também ler designs. É custo novo autorizado pelo dono; a contratação é dele. A leitura (`get_design_context`, `get_screenshot`, `get_metadata`) entra no escopo.
+- **D1 — uso:** os dois. Diagramas seguem com o repositório como fonte e o Figma como projeção; **telas passam a ter o Figma como fonte**, lidas para implementar. O vínculo ganha o campo `fonte` (`repositorio` ou `figma`) por item.
+- **D2 — Tyrion:** acesso direto às ferramentas de diagrama (`generate_diagram`, `get_figjam`), por allowlist nominal no `guarda-escrita-papel`. Continua restrito para o resto. Crítico, com o Neo.
+- **D4 — Codex:** entra nesta versão. A fatia 4 deixa de ser condicional e precisa provar o servidor remoto do Figma no Codex.
+
 ## 3. Fatias
 
 | Fatia | Nível | Entrega | Depende de |
 | --- | --- | --- | --- |
-| 1 | normal | Contrato de `docs/design/figma.json`, validador offline com testes e trecho no texto da Zima Blue e do Tyrion | Aceite de D1 a D3 |
-| 2 | crítica | D5 no `guarda-escrita-papel`: escrita do Figma só com `fileKey` do vínculo; testes com payloads sintéticos; rodada do Neo | Fatia 1; confirmar no cliente real o nome das ferramentas e o campo do `fileKey` no payload |
-| 3 | normal | Prova real: um diagrama C4 do próprio Puck gerado em FigJam, registrado no vínculo e conferido pelo validador | Fatia 2; autorização do dono para escrever no Figma dele |
-| 4 | crítica | Codex, se D4 aceitar | Prova da fatia 3 |
+| 1 | normal | Contrato de `docs/design/figma.json` (com `fonte` por item), validador offline com testes e trecho no texto da Zima Blue e do Tyrion | Aceite de D3 |
+| 2 | crítica | D5 e D2 no `guarda-escrita-papel`: escrita do Figma só com `fileKey` do vínculo; Tyrion liberado só nas ferramentas de diagrama; testes com payloads sintéticos; rodada do Neo | Fatia 1; confirmar no cliente real o nome das ferramentas e o campo do `fileKey` no payload |
+| 3 | normal | Prova real: um diagrama C4 do próprio Puck gerado em FigJam e uma tela lida do Figma para implementar, ambos registrados no vínculo e conferidos pelo validador | Fatia 2; upgrade do plano; autorização do dono para escrever no Figma dele |
+| 4 | crítica | Codex: adaptador, prova do servidor remoto do Figma e paridade na matriz | Prova da fatia 3 |
 
 **Revisão do Neo (antes da fatia 2 valer):** a credencial fica no cliente (OAuth do conector), nunca no repositório; a escrita externa é limitada pelo vínculo; e o envio de conteúdo do projeto ao Figma (código ou telas no `generate_figma_design`) precisa de regra própria. A proposta é proibir enviar código de projeto privado e aceitar só diagramas derivados de `docs/`.
 
@@ -43,7 +50,4 @@ Rascunho de refinamento de 11/12/2026, feito fora do PC do dono. Não abre a ver
 
 ## 5. Perguntas para o dono
 
-1. Fica no Starter (só escrita) ou quer avaliar o upgrade? O upgrade é custo novo.
-2. D1: o Figma serve só para diagramas e telas de referência, ou também como fonte das telas?
-3. D2: o Tyrion recebe acesso direto a diagramas ou passa pela Zima Blue?
-4. D4: o Codex entra nesta versão?
+Respondidas em 12/12/2026 (seção 2.1).
