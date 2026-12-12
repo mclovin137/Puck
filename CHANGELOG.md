@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.15.0 fatia 2 · quadro e documentação ligados por padrão (rascunho)
+
+- **Mudou:** `aplicar-template-projeto.py` cria `.puck-documentacao.json` e `.puck-quadro.json` (Plane) em projeto novo. `--sem-documentacao` e `--sem-quadro` desligam cada um. A skill `escrever-card` passa a montar os testes com `planejar-testes` por padrão.
+- **Limites:** projeto já adequado (com `.puck/versao`) não recebe os padrões, e uma configuração existente nunca é sobrescrita. `.puck-quadro.json` é um contrato novo e o `gerir-quadro` ainda não o lê.
+- **Recuperação:** apagar os dois arquivos do projeto ou reverter o PR.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
