@@ -84,6 +84,38 @@ class ContextoTarefaTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_cli("ler", "t1")
 
+    def test_encerrar_separa_handoff_de_decisao_duravel(self):
+        """M1 da v1.16.0: handoff é de uso único; decisão com motivo e armadilha vão para página durável ou ADR."""
+        import contextlib
+        import io
+        self.run_cli("novo", "t1")
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro), contextlib.redirect_stdout(io.StringIO()):
+            self.run_cli("encerrar", "t1", "--resultado", "aceito")
+        mensagem = erro.getvalue()
+        self.assertIn("handoff", mensagem)
+        self.assertIn("próximo passo", mensagem)
+        self.assertIn("decisions/", mensagem)
+        self.assertIn("gotchas/", mensagem)
+        self.assertIn("ADR", mensagem)
+        self.assertNotIn("só com decisões duráveis", mensagem)
+
+    def test_fontes_nao_mandam_decisao_duravel_so_para_handoff(self):
+        raiz = Path(__file__).resolve().parents[3]
+        fontes = {
+            "agents/rules.md": raiz / "agents/rules.md",
+            "agents/AGENTS.md": raiz / "agents/AGENTS.md",
+            "skill contexto-tarefa": raiz / "agents/skills/contexto-tarefa/SKILL.md",
+            "contexto-tarefa.py": raiz / "agents/scripts/contexto-tarefa.py",
+        }
+        for nome, caminho in fontes.items():
+            texto = caminho.read_text(encoding="utf-8")
+            with self.subTest(nome):
+                self.assertNotIn("handoff do ai-memory com as decisões duráveis", texto)
+                self.assertNotIn("handoff/nota no ai-memory só com decisões duráveis", texto)
+                self.assertNotIn("ao encerrar, vira handoff do ai-memory", texto)
+                self.assertTrue("decisions/" in texto or "página durável" in texto, nome)
+
     def test_encerrar_registrar_grava_entrega_com_id_da_tarefa(self):
         import json, subprocess, sys
         db = self.raiz / "uso.sqlite3"

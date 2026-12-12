@@ -338,7 +338,9 @@ def encerrar(args):
         registrar(args, texto, fim)
     arq.unlink()
     print(
-        "\n(quadro apagado; registre UM handoff/nota no ai-memory só com decisões duráveis)",
+        "\n(quadro apagado; estado e próximo passo vão para o handoff, que é de uso único; decisão com motivo"
+        " e armadilha vão para página durável — decisions/ ou gotchas/, skill ai-memory-durable-pages — ou ADR"
+        " no repositório)",
         file=sys.stderr,
     )
 
