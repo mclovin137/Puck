@@ -24,6 +24,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-nota-acervo.py` | Valida notas atômicas da base de conhecimento conforme o contrato `curar-fonte`; contrato abaixo |
 | `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
 | `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
+| `analisar-fluxo.py` | Análise offline de traces, evidências de evals e relatório do `monitor-tokens` (v1.14.0); contrato abaixo |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
 | `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
@@ -39,6 +40,16 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 - **Cópias:** `registrar-trace.py validar --arquivo <cópia> [--task T]` valida um arquivo fora de `.puck` (o `guarda-gate` nega comando de shell que cite `.puck`, exceto `fluxo.py` e `registrar-gate.py`).
 - **Retenção:** local e fora do Git; não há expiração automática. Apagar o arquivo exclui o trace, e `fluxo.py trace` passa a acusar a ausência.
 - **Fora desta fatia:** classificação causal (`CTX_MISSING` etc.), que será um registro separado com origem explícita; captura por hooks de cliente (modelo, esforço, tokens, arquivos lidos); exportação para evals. Quando os hooks preencherem `modelo`, `cliente`, `card_id` e `arquivos`, trocar a lista de bloqueio de segredos por lista de permissão por campo (parecer r1 do Neo). `.git` e `.puck` já são recusados em qualquer componente, sem diferenciar maiúsculas.
+
+## Análise do fluxo (`analisar-fluxo.py`, v1.14.0)
+
+Uso: `python3 agents/scripts/analisar-fluxo.py [--traces-repo RAIZ]... [--evidencia ARQ]... [--monitor ARQ] [--formato json|md|csv] [--amostra-minima N]`. Ao menos uma fonte; código 0 com relatório e 2 em erro de uso.
+
+- **Fontes:** traces de `RAIZ/.puck/traces` lidos por `registrar-trace.ler` (pasta sem symlink; o argumento é a raiz, para o comando não citar `.puck`); evidências de evals em ordem cronológica, com cabeçalho e métricas conferidos por `verificar-evidencia-evals.py`; JSON de `monitor-tokens.py --somente-relatorio --json` (até 16 MiB, sem chave duplicada). Arquivo inválido é contado em `fontes` e pulado.
+- **Relatório:** `etapas` (aprovação de primeira, reprovações, escaladas ao dono, duração), `papeis` e `skills` cruzando trace, evals e tokens, `clientes`, `destino_tokens` (categorias do `por_atividade`), `tokens_por_fase`, `evals` (histórico por evidência; `delta_por_skill` só quando as condições coincidem com a anterior e o commit muda) e `diagnostico`. Definições em [refinamento da v1.14.0](../../docs/analises/v1-14-0-refinamento.md#3-definições-operacionais-propostas-a-confirmar-pelo-dono).
+- **Sinais:** `retrabalho_alto`, `etapa_mais_lenta`, `escalada_ao_dono`, `evals_abaixo` e `coleta_incompleta`, com limiares em constantes (aceitos pelo dono em 12/12/2026). Abaixo de `--amostra-minima` (padrão 5) a métrica vai para `amostra_insuficiente`; a escalada é fato e sai sempre. Associação, não causa.
+- **Privacidade:** nenhum `task_id`, caminho, prompt ou resposta; identificadores fora da regex viram `invalido`; ausência é `null`/n/d, nunca zero. Sem rede, sem modelo, sem escrita (só saída padrão). No CSV, célula de texto iniciada por `=`, `+`, `-` ou `@` recebe `'`.
+- **Não é gate:** não substitui `verificar-evidencia-evals.py`, que confere a evidência contra o dataset e o commit.
 
 ## Dataset de evals (`validar-evals.py`)
 

@@ -222,9 +222,12 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 - **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
 - **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
 
-## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
+## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: refinamento proposto e fatia 1 adiantada (registrado em 08/12/2026; refinamento de 11/12/2026)
 
-Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
+Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão, exceto a fatia 1 abaixo.
+
+- **Refinamento (11/12/2026, rascunho a aceitar pelo dono):** [v1-14-0-refinamento.md](analises/v1-14-0-refinamento.md). Decisão proposta D1: não criar coletor novo; analisar o que `monitor-tokens`, traces e evidências já gravam. Cinco fatias; 3 a 5 (análise como categoria, Gemini, campos do trace por hook) são críticas e ficam para o PC, com o Neo. Perguntas abertas no fim do documento.
+- **Fatia 1 (normal, adiantada por pedido do dono de 11/12/2026):** `agents/scripts/analisar-fluxo.py`, analisador offline de traces, evidências de evals e relatório do `monitor-tokens`, com saída JSON, Markdown ou CSV e sinais com amostra mínima. Contrato em [scripts](../agents/scripts/README.md#análise-do-fluxo-analisar-fluxopy-v1140). Limites: dados sintéticos nos testes. Decisões do dono de 12/12/2026: limiares aceitos, 4 semanas de observação antes de consolidar skills e Gemini (fatia 4) dentro da versão.
 
 - **Objetivo:** transformar os dados de evals e traces em meios práticos de análise para responder quanto de tokens está sendo gasto, para onde esse consumo vai, qual etapa do projeto dá mais trabalho e qual é o nível de retrabalho — chegando com evidência à conclusão de quais partes do fluxo funcionam bem e onde há gargalo.
 - **Dimensões de coleta ampliada:**
