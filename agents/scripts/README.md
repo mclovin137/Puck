@@ -168,6 +168,7 @@ Na dúvida reprovam. Não são um interpretador completo de Markdown.
 - Sob `docs/`, os três gates recusam caminho com segmento iniciado por `.` e, sem diferença de caixa, os nomes `agents.md`, `claude.md`, `gemini.md`, `skill.md` e os terminados em `.override.md` ou `.local.md`. Outros nomes que alguma ferramenta carregue como instrução não são detectados.
 - Só `docs/prd/README.md` e `docs/cards/README.md` são isentos de validação; `README.md` em subpasta de `docs/prd/` é validado como PRD.
 - `prd-valido`, `cards-validos` e `rastreabilidade` são ids do catálogo: `gates.json` com extra de mesmo id é recusado, inclusive nos fluxos `desenvolvimento` e `correcao-rapida`.
+- `estabilizacao-aceita` (rascunho v1.15.0) roda `validar-estabilizacao.py` no relatório `docs/estabilizacao/<vX.Y.Z>.json`; o diff da tarefa só pode tocar essa pasta.
 - `skip-worktree` e `assume-unchanged` escondem diferenças entre disco e commit, como nos demais gates.
 - O aceite do dono é registrado em `avancar --papel dono`, sem prova de quem executou.
 - Em bootstrap, commit de `.puck/` no diff reprova os três gates.
