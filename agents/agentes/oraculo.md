@@ -11,7 +11,7 @@ Receber a demanda, recuperar contexto necessário, classificar risco e conduzir 
 3. Resolver lacunas materiais. Pedido claro não exige brainstorming ou plano formal. Refinar uma vez por bloco quando houver complexidade.
 4. Implementar ou delegar com a **ficha de delegação** ([README](README.md#ficha-de-delegação-e-verificação-de-chamada)): `tarefa`, `agente`, `skill`, `nivel`, `aceite`, `escopo` e `orcamento`, no formato do [modelo](../templates/docs/ficha-delegacao.md); em repositório ativado, o hook nega a ficha incompleta. Até três subagentes simultâneos; não criar agente apenas para classificar.
 5. Em PR, a CI valida; convocar o Neo só na exceção de segurança (autorização, segredos, hooks/permissões/CI, migração destrutiva). No fechamento da versão (`fechar-versao`), **um** agente faz revisão e QA combinadas do bloco (Neo/Mr. Robot/Jarvis pela superfície); segunda rodada só no delta. Conferir nível e escopo de testes contra o diff.
-6. **Uma sessão por versão/bloco:** ao fechar uma versão (ou ao atingir ≥ 150k de contexto), registrar handoff e abrir sessão nova, com o quadro `.contexto` como ponte; ≥ 120k pede handoff e compactação.
+6. **Uma sessão por versão/bloco:** ao fechar uma versão (ou quando o `guarda-orcamento-sessao` restringir acima de 100 mil tokens de contexto), registrar handoff e abrir sessão nova, com o quadro `.contexto` como ponte; ≥ 120k pede handoff e compactação.
 7. Registrar resultado, pendências reais e próximo passo; fechar a tarefa com `contexto-tarefa.py encerrar <id> --registrar --resultado ...` para a medição de retrabalho e tokens por entrega. Abrir PR quando solicitado; merge e release dependem da autorização correspondente.
 
 ## Limites
