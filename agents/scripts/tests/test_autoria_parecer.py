@@ -2,11 +2,13 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import shutil
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_fluxo as base  # noqa: E402
@@ -165,6 +167,49 @@ class AutoriaParecerTest(base.Repo):
         caminho.write_bytes(original)
 
         self.gate_parecer(self.relatorio(corpo))
+
+
+class AutoriaSemCorridaTest(base.Repo):
+    """N5 no hook de autoria: a pasta de estado é aberta por descritor antes do `git rev-parse HEAD`."""
+
+    gates = AutoriaParecerTest.gates
+    run_hook = AutoriaParecerTest.run_hook
+
+    def setUp(self):
+        super().setUp()
+        instalados = self.tmp / ".agents"
+        shutil.copytree(SCRIPTS, instalados / "scripts")
+
+    def test_pendente_fica_na_pasta_aberta_mesmo_se_puck_vira_link(self):
+        (self.repo / ".puck" / "estado").mkdir(parents=True, exist_ok=True, mode=0o700)
+        fora = self.tmp / "fora"
+        fora.mkdir()
+        hook = base.carregar("hook_autoria_corrida", HOOK)
+        rodar = subprocess.run
+
+        def run(comando, *args, **kwargs):
+            resultado = rodar(comando, *args, **kwargs)
+            if list(comando[-2:]) == ["rev-parse", "HEAD"]:
+                (self.repo / ".puck").rename(self.repo / ".puck-real")
+                (self.repo / ".puck").symlink_to(fora, target_is_directory=True)
+            return resultado
+
+        payload = {"hook_event_name": "SubagentStart", "cwd": str(self.repo), "session_id": "s1",
+                   "agent_id": "a1", "agent_type": "neo"}
+        with mock.patch.object(hook.subprocess, "run", side_effect=run), \
+                mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
+            self.assertEqual(hook.main(payload), 0)
+        pendente = self.repo / ".puck-real" / "estado" / "autoria-parecer" / "pendentes" / "s1-a1.json"
+        self.assertTrue(pendente.is_file())
+        self.assertEqual(oct(pendente.stat().st_mode & 0o777), oct(0o600))
+        self.assertEqual(list(fora.iterdir()), [])
+
+    def test_sem_pasta_segura_instalada_nao_grava(self):
+        (self.repo / ".puck" / "estado").mkdir(parents=True, exist_ok=True, mode=0o700)
+        (self.tmp / ".agents" / "scripts" / "pasta_segura.py").unlink()
+        self.run_hook({"hook_event_name": "SubagentStart", "cwd": str(self.repo), "session_id": "s2",
+                       "agent_id": "a2", "agent_type": "neo"})
+        self.assertFalse((self.repo / ".puck" / "estado" / "autoria-parecer").exists())
 
 
 class AutoriaParecerLegadaTest(base.Repo):

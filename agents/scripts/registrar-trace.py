@@ -32,7 +32,7 @@ SHA_GIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 TS = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00\Z")
 PARTE = re.compile(r"[A-Za-z0-9._@+-]{1,100}\Z")
 # N4 do Neo: campos que os hooks de cliente vão preencher passam por lista de permissão própria.
-CLIENTES = ("claude-code", "codex", "gemini")
+CLIENTES = ("claude", "codex", "gemini")  # mesmos nomes do monitor-tokens e das evidências (decisão de 12/12/2026)
 MODELO = re.compile(r"(?:claude|gpt|gemini)-[a-z0-9][a-z0-9.-]{0,60}\Z|o[0-9]{1,2}(?:-[a-z0-9]{1,20})?\Z")
 CARD = re.compile(r"T-[0-9]{3,6}\Z|[A-Z][A-Z0-9]{1,11}-[0-9]{1,6}\Z")
 # Cópia de fluxo.SEGREDOS; a paridade é coberta por teste.

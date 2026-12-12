@@ -46,15 +46,15 @@ class EsquemaTest(unittest.TestCase):
 
     def test_evento_completo(self):
         self.t.validar_evento(evento(
-            evento="gate", papel="neo", cliente="claude-code", modelo="claude-sonnet-5-5", esforco="medium",
+            evento="gate", papel="neo", cliente="claude", modelo="claude-sonnet-5-5", esforco="medium",
             skills=["tdd-workflow"], arquivos=["agents/scripts/fluxo.py"], tokens_in=10, tokens_out=0,
             gate="ci-rapida", gate_resultado="ok", head="a" * 40, card_id="PUCK-12"))
 
     def test_lista_de_permissao_por_campo_n4(self):
         """N4: cliente, modelo e card_id passam por lista de permissão própria, não só pelo formato de identificador."""
-        for cliente in ("claude-code", "codex", "gemini"):
+        for cliente in ("claude", "codex", "gemini"):
             self.t.validar_evento(evento(cliente=cliente))
-        for cliente in ("claude-desktop", "chatgpt", "x", "Codex"):
+        for cliente in ("claude-code", "claude-desktop", "chatgpt", "x", "Codex"):
             with self.subTest(cliente=cliente):
                 self.recusa(evento(cliente=cliente))
         for modelo in ("claude-sonnet-5-5", "claude-opus-5-5", "gpt-6-luna", "gemini-3-pro", "o4-mini"):

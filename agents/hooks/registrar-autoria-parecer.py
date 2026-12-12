@@ -5,13 +5,14 @@ Guarda somente tarefa, papel, HEAD e SHA-256 da saída; nunca armazena a respost
 """
 
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
-import tempfile
 
 PAPEIS = {"neo", "patrick-jane", "mcqueen", "yoda", "zima-blue"}
 ID = re.compile(r"[A-Za-z0-9._-]{1,100}\Z")
@@ -21,52 +22,38 @@ COMMIT = re.compile(r"^Commit: ([0-9a-f]{40}|[0-9a-f]{64})$", re.M)
 TAREFA = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 
 
-def ler_json(caminho):
-    if caminho.is_symlink() or not caminho.is_file() or caminho.stat().st_size > 4096:
+def carregar_pasta_segura():
+    """pasta_segura.py instalado ao lado do fluxo.py (N5). Ausente ou link: o hook não grava nada."""
+    modulo = Path.home() / ".agents" / "scripts" / "pasta_segura.py"
+    if modulo.is_symlink() or not modulo.is_file():
         return None
-    try:
-        return json.loads(caminho.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    spec = importlib.util.spec_from_file_location("pasta_segura_autoria", modulo)
+    carregado = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(carregado)
+    return carregado
 
 
-def caminho_sem_links(raiz, caminho):
+def ler_json(pasta, nome):
+    """Lê JSON pequeno pelo descritor da pasta, sem seguir link."""
     try:
-        partes = caminho.relative_to(raiz).parts
-    except ValueError:
-        return False
-    atual = raiz
-    for parte in partes:
-        atual = atual / parte
-        if atual.is_symlink():
-            return False
+        fd = pasta.abrir(nome, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as arquivo:
+        info = os.fstat(arquivo.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 4096:
+            return None
+        try:
+            return json.loads(arquivo.read(4097).decode("utf-8"))
+        except (OSError, ValueError):
+            return None
+
+
+def gravar_atomico(pasta, nome, dados):
+    """Recibo ou pendente gravado pelo descritor da pasta (0600), com rename atômico."""
+    corpo = json.dumps(dados, sort_keys=True, separators=(",", ":")) + "\n"
+    pasta.gravar_atomico(nome, corpo.encode("utf-8"))
     return True
-
-
-def gravar_atomico(caminho, dados, raiz):
-    relativo = caminho.parent.relative_to(raiz)
-    atual = raiz
-    for indice, parte in enumerate(relativo.parts):
-        atual = atual / parte
-        if atual.is_symlink():
-            return False
-        atual.mkdir(mode=0o700, exist_ok=True)
-        if indice >= 2:
-            os.chmod(atual, 0o700)
-    if not caminho.parent.is_dir() or caminho.is_symlink():
-        return False
-    os.chmod(caminho.parent, 0o700)
-    fd, temporario = tempfile.mkstemp(prefix=".recibo-", dir=caminho.parent)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as arquivo:
-            json.dump(dados, arquivo, sort_keys=True, separators=(",", ":"))
-            arquivo.write("\n")
-        os.replace(temporario, caminho)
-        return True
-    finally:
-        if os.path.exists(temporario):
-            os.unlink(temporario)
 
 
 def raiz_principal(cwd):
@@ -102,19 +89,29 @@ def main(payload):
     try:
         cwd = Path(payload.get("cwd", os.getcwd()))
         principal = raiz_principal(cwd)
-        diretorio_estado = principal / ".puck" / "estado"
-        if not caminho_sem_links(principal, diretorio_estado) or not diretorio_estado.is_dir():
+        segura = carregar_pasta_segura()
+        if segura is None:
+            return 0
+        try:
+            estado = segura.abrir(principal, ((".puck", 0o755), ("estado", 0o700)))
+        except segura.PastaInsegura:
+            return 0
+        if estado is None:
             return 0
         head = subprocess.run(["git", "-C", str(cwd), "rev-parse", "HEAD"], capture_output=True,
                               text=True, timeout=3, check=True).stdout.strip()
-        estado_dir = diretorio_estado / "autoria-parecer"
-        pendente = estado_dir / "pendentes" / f"{sessao}-{agente_id}.json"
+        try:
+            autoria = estado.subpasta("autoria-parecer", criar=True, modo=0o700)
+            pendentes = autoria.subpasta("pendentes", criar=True, modo=0o700)
+        except segura.PastaInsegura:
+            return 0
+        nome_pendente = f"{sessao}-{agente_id}.json"
         if payload["hook_event_name"] == "SubagentStart":
-            gravar_atomico(pendente, {"agent_id": agente_id, "agent_type": agente,
-                                      "session_id": sessao, "head": head}, principal)
+            gravar_atomico(pendentes, nome_pendente, {"agent_id": agente_id, "agent_type": agente,
+                                                     "session_id": sessao, "head": head})
             return 0
 
-        inicio = ler_json(pendente)
+        inicio = ler_json(pendentes, nome_pendente)
         if (not isinstance(inicio, dict) or inicio.get("agent_id") != agente_id
                 or inicio.get("agent_type") != agente or inicio.get("session_id") != sessao):
             return 0
@@ -138,8 +135,15 @@ def main(payload):
         digest = hashlib.sha256(corpo.encode("utf-8")).hexdigest()
         recibo = {"task_id": ficha.group(1), "agent_type": agente, "head": head, "sha256": digest}
         chave = hashlib.sha256(json.dumps(recibo, sort_keys=True).encode("utf-8")).hexdigest()
-        gravar_atomico(estado_dir / "recibos" / f"{chave}.json", recibo, principal)
-        pendente.unlink(missing_ok=True)
+        try:
+            recibos = autoria.subpasta("recibos", criar=True, modo=0o700)
+        except segura.PastaInsegura:
+            return 0
+        gravar_atomico(recibos, f"{chave}.json", recibo)
+        try:
+            os.unlink(nome_pendente, dir_fd=pendentes.fd)
+        except FileNotFoundError:
+            pass
     except (OSError, ValueError, subprocess.SubprocessError, TypeError, RecursionError):
         return 0
     return 0
