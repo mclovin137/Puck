@@ -221,6 +221,7 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 - **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.
 - **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
 - **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
+- **Fatia 1 (12/12/2026, rascunho em PR):** contrato `docs/design/figma.json` com `fonte` por item e `validar-vinculo-figma.py`, validador offline com testes; trecho no texto da Zima Blue e do Tyrion.
 
 ## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
 
