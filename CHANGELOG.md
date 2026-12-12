@@ -2,6 +2,11 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.16.0 · M3: provedor de LLM do ai-memory e memória da versão
+
+- **Mudou:** o `infra/memoria/compose.yml` lê um arquivo de ambiente do host (`~/.config/ai-memory/env`, `chmod 600`, opcional) com o provedor, o modelo e a chave da consolidação; o README documenta as variáveis do ai-memory v3.1.0. A `fechar-versao` ganha o passo "Memória da versão": `memory_lint` antes, consolidação das sessões com `session_id`, `memory_feedback` e limpeza só com pedido do dono.
+- **Limites:** sem a chave, nada muda. Custo novo e credencial no host: revisão do Neo antes de ligar.
+
 ## Em desenvolvimento — v1.16.0 · M5 e M4: fonte por tipo de decisão e lições da versão
 
 - **Mudou:** `rules.md` define a fonte por tipo de decisão (ADR para arquitetura; roadmap para processo do dono; `decisions/` do ai-memory só com ponteiro; handoff nunca é fonte). A `gerar-adr` grava o ponteiro. A `fechar-versao` ganha o passo "Lições da versão": padrão em 2 ou mais PRs vira `gotchas/` e, se for regra, proposta por PR com um caso de eval para medir a eficácia.

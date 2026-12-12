@@ -6,6 +6,11 @@ services:
     image: akitaonrails/ai-memory:3.1.0@sha256:01af788550335e41f23818fed38e101cffff2166aef7021b719e6e165708307f
     user: "${AI_MEMORY_UID:-1000}:${AI_MEMORY_GID:-1000}"
     command: [serve, --transport, http, --bind, "0.0.0.0:49374", --enable-web, --workspace, local, --project, geral]
+    # v1.16.0 (M3): provedor de LLM da consolidação, lido de um arquivo do host fora do repositório
+    # (chmod 600). Sem o arquivo, o servidor roda sem LLM, como antes. Variáveis em infra/memoria/README.md.
+    env_file:
+      - path: "${AI_MEMORY_ENV_FILE:-${HOME}/.config/ai-memory/env}"
+        required: false
     environment:
       AI_MEMORY_DATA_DIR: /data
     ports:
