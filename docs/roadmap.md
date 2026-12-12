@@ -282,14 +282,14 @@ Origem: análise de 10/12/2026 do uso de memória no Puck pelos três tipos de m
 - **Superfícies de risco:** escrita persistente na memória que chega a outros agentes como contexto (envenenamento de memória), configuração do servidor ai-memory, hooks e skills globais (Neo).
 - **Recuperação:** reverter o PR da task; mudanças de hook e de configuração só valem depois de o dono reinstalar; páginas do ai-memory têm checkpoint (`memory_restore_page`).
 
-## v1.17.0 — regressão por falhas reais e diagnóstico causal · status: planejado na v1.17.0, não iniciado (registrado em 12/12/2026)
+## v1.17.0 — regressão por falhas reais e diagnóstico causal · status: planejado na v1.17.0, refinamento proposto (registrado em 12/12/2026)
 
 Decisão do dono de 12/12/2026, a partir do [encaixe dos itens sem versão](analises/itens-sem-versao-refinamento.md). Fica depois da v1.16.0, sem renumerar as anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **Objetivo:** cada falha real de agente ou skill vira caso permanente de regressão, e o gate de evals diz se uma queda vem de contexto, skill ou modelo.
 - **Escopo:** (1) INC-04 camada 2: `evals/regressao/`, separado do smoke de PR, alimentado por falhas reais dos traces depois de sanitização e com rubrica reproduzível; regra de que toda correção de falha de agente traz ao menos um caso quando houver reprodução segura. (2) Classificação causal do INC-01 (`CTX_MISSING`, `CTX_NOISE`, `SKILL_ROUTING`, `SKILL_RULE_GAP`, `MODEL_CAPABILITY`, `REASONING_DEPTH`, `TOOL_OR_ENV`) como registro separado dos fatos, com origem explícita. (3) INC-07: comparação contra a linha de base por causa e regra de bloqueio em regressão crítica, distinguindo regressão de variação estatística.
 - **Depende de:** traces com dados reais e o analisador (v1.14.0); fluxo de estabilização (v1.15.0); a M4 da v1.16.0 usa os mesmos casos para propor regras.
-- **A definir no refinamento:** quem classifica a causa (agente com revisão ou o dono), como sanitizar um caso sem perder a reprodução, tamanho mínimo da suíte e limiar de bloqueio.
+- **Refinamento (12/12/2026, rascunho a aceitar pelo dono):** [v1-17-0-refinamento.md](analises/v1-17-0-refinamento.md). Proposta: os casos ficam em `evals/regressao/<skill>.json`, escritos do zero com dados sintéticos e com o validador recusando caminho absoluto, e-mail e segredo. O Patrick Jane propõe a causa e o revisor ou o dono confirma, num registro fora do trace. O gate bloqueia em falha crítica e em queda de 10 pontos ou mais com 10 casos ou mais. A suíte roda só na promoção. Quatro perguntas abertas.
 - **Superfícies de risco:** conteúdo de projeto dentro dos casos (sanitização), gate de promoção e CI (Neo e Patrick Jane).
 
 ## Base de conhecimento — alimentar o acervo (T-155) · status: em andamento na v1.12.0 (refinada e lote 1 validado em 08/12/2026)
