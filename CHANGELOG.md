@@ -2,6 +2,11 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.16.0 · M1: handoff separado de decisão durável
+
+- **Mudou:** `rules.md`, `agents/AGENTS.md`, a skill `contexto-tarefa` e a mensagem do `contexto-tarefa.py encerrar` deixam de mandar as decisões duráveis só para o handoff, que é de uso único. Estado e próximo passo seguem no handoff; decisão com motivo e armadilha vão para página durável (`decisions/`, `gotchas/`) ou ADR. Teste confere a mensagem e as quatro fontes.
+- **Recuperação:** reverter o PR; é texto e mensagem de CLI.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
