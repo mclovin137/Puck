@@ -216,6 +216,8 @@ A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a ava
 
 ## Conexão com o MCP do Figma para documentação do produto · status: planejado na v1.13.0, não iniciado (registrado em 28/11/2026; versão definida em 02/12/2026 e renumerada em 07/12/2026)
 
+> **Rascunho de 12/12/2026 (fatia 2, PR em rascunho, sem merge):** o `guarda-escrita-papel` nega a qualquer chamador, inclusive a sessão principal, uma escrita no Figma com `fileKey` fora de `docs/design/figma.json` (contrato do #195). O vínculo é lido sem seguir symlink. Leitura e criação de arquivo novo não dependem do vínculo. O Tyrion recebe leitura e `generate_diagram`, mas não `use_figma`; os outros papéis restritos continuam sem Figma.
+
 Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.12.0, depois da Base de conhecimento (v1.11.0) e antes da v2.0.0. Em 07/12/2026 a v1.11.0 passou a ser a das melhorias da análise, e o bloco foi renumerado para v1.13.0, depois da Base de conhecimento (v1.12.0). **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.

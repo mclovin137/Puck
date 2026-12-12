@@ -38,6 +38,7 @@ Exit 2 bloqueia a chamada; a razão vai ao stderr.
 import json
 import os
 import re
+import stat
 import sys
 
 CONTEXTO = (".contexto",)
@@ -76,6 +77,16 @@ SEGREDOS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|-----BEGIN"),
 ]
 CAMPOS_CONTEUDO = ("content", "new_string", "new_source")
+# v1.13.0 fatia 2 (rascunho): Figma. Escrita com fileKey só em arquivo de docs/design/figma.json, para TODO
+# chamador (inclusive a sessão principal). Leitura e criação de arquivo novo não dependem do vínculo.
+FIGMA = re.compile(r"mcp__[A-Za-z0-9_-]*figma[A-Za-z0-9_-]*__([a-z_]+)\Z", re.IGNORECASE)
+FIGMA_LEITURA = frozenset({"get_design_context", "get_screenshot", "get_metadata", "get_figjam", "get_variable_defs",
+                           "get_code_connect_map", "get_code_connect_suggestions", "get_context_for_code_connect",
+                           "search_design_system", "get_libraries", "get_comments", "whoami"})
+FIGMA_SEM_ARQUIVO = frozenset({"create_new_file", "generate_diagram"})
+FIGMA_POR_PAPEL = {"tyrion": FIGMA_LEITURA | {"generate_diagram"}}  # decisão do dono de 12/12/2026
+VINCULO_FIGMA = ("docs", "design", "figma.json")
+LIMITE_VINCULO = 256 * 1024
 
 
 def negar(papel, motivo):
@@ -293,8 +304,58 @@ def verificar_memoria(papel, dados):
         negar(papel, "argumento reasoning da memória só ausente ou minimal para papel restrito")
 
 
+def chaves_figma_registradas(dados):
+    """file_key de docs/design/figma.json, lido sem seguir symlink; None se ausente ou inválido."""
+    cwd = dados.get("cwd") if isinstance(dados.get("cwd"), str) else ""
+    raiz_bruta = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
+    if not raiz_bruta or not os.path.isabs(raiz_bruta):
+        return None
+    caminho = os.path.realpath(raiz_bruta)
+    try:
+        fd = os.open(caminho, os.O_RDONLY | os.O_DIRECTORY)
+        for parte in VINCULO_FIGMA:
+            proximo = os.open(parte, (os.O_RDONLY if parte.endswith(".json") else os.O_RDONLY | os.O_DIRECTORY)
+                              | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = proximo
+        with os.fdopen(fd, "rb") as arquivo:
+            if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
+                return None
+            bruto = arquivo.read(LIMITE_VINCULO + 1)
+        dados_vinculo = json.loads(bruto.decode("utf-8")) if len(bruto) <= LIMITE_VINCULO else None
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        return None
+    if not isinstance(dados_vinculo, dict) or dados_vinculo.get("versao") != 1 \
+            or not isinstance(dados_vinculo.get("itens"), list):
+        return None
+    return {i["file_key"] for i in dados_vinculo["itens"] if isinstance(i, dict) and isinstance(i.get("file_key"), str)}
+
+
+def verificar_figma(papel, dados, operacao):
+    """Escrita com fileKey: só arquivo registrado. Devolve sem decidir o resto (fronteira do papel)."""
+    if operacao in FIGMA_LEITURA or operacao in FIGMA_SEM_ARQUIVO:
+        return
+    entrada = dados.get("tool_input") if isinstance(dados.get("tool_input"), dict) else {}
+    chave = entrada.get("fileKey", entrada.get("file_key"))
+    if chave is None:
+        return
+    registradas = chaves_figma_registradas(dados)
+    if registradas is None:
+        negar(papel or "sessao-principal", "escrita no Figma sem docs/design/figma.json válido")
+    if not isinstance(chave, str) or chave not in registradas:
+        negar(papel or "sessao-principal", "fileKey fora de docs/design/figma.json")
+
+
 def decidir(dados):
     papel = papel_do_payload(dados)
+    ferramenta_bruta = dados.get("tool_name")
+    figma = FIGMA.match(ferramenta_bruta) if isinstance(ferramenta_bruta, str) else None
+    if figma:
+        verificar_figma(rotulo(papel) if papel is not None else None, dados, figma[1].lower())
+        if papel in FIGMA_POR_PAPEL:
+            if figma[1].lower() in FIGMA_POR_PAPEL[papel]:
+                return
+            negar(papel, f"ferramenta {ferramenta_bruta} fora da allowlist")
     if papel is None or papel in PAPEIS_LIVRES:
         return
     ferramenta = dados.get("tool_name")

@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.13.0 fatia 2 · escrita no Figma só em arquivo registrado (rascunho)
+
+- **Mudou:** o `guarda-escrita-papel` nega escrita no Figma com `fileKey` fora de `docs/design/figma.json`, para qualquer chamador. O Tyrion ganha leitura e `generate_diagram` no Figma (decisão do dono de 12/12/2026).
+- **Limites:** a lista de ferramentas de leitura segue os nomes do MCP oficial e precisa ser revista quando ele mudar; uma ferramenta nova de escrita com `fileKey` já cai na regra por padrão. O Codex não tem esse hook.
+- **Recuperação:** reverter o PR e reinstalar os hooks.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.

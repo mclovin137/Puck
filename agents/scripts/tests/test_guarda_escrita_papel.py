@@ -632,7 +632,9 @@ class GuardaEscritaPapelTests(unittest.TestCase):
             with self.subTest(nome=nome):
                 t = tools(nome)
                 self.assertEqual({x for x in t if not x.startswith("mcp__")}, ferramentas)
-                self.assertEqual({x for x in t if x.startswith("mcp__")}, set(LEITURA))
+                figma = {f"mcp__Figma__{n}" for n in ("generate_diagram", "get_figjam", "get_metadata", "get_screenshot")}
+                extras = figma if nome == "tyrion" else set()  # v1.13.0 fatia 2 (rascunho)
+                self.assertEqual({x for x in t if x.startswith("mcp__")}, set(LEITURA) | extras)
         self.assertFalse((ROOT / "agents/agentes/ultron").exists())
 
     def test_registrado_no_settings_do_claude(self):
