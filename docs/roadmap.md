@@ -224,6 +224,8 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 
 ## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
 
+> **Rascunho de 12/12/2026 (fatia 4, PR em rascunho, sem merge, não verificado com Gemini real):** o `monitor-tokens.py` coleta as sessões do Gemini CLI (`~/.gemini/tmp/*/chats/`, `--gemini-dir`) seguindo o formato do `chatRecordingTypes.ts`: entrada (com cache), cache lido, saída, raciocínio, modelo e a atividade de escrita. Token ausente fica nulo, nunca zero, e nada do conteúdo é guardado. A rotina semanal do Spock aceita o cliente `gemini`. Executar evals com Gemini (`executar-evals.py --cliente gemini`) fica pendente da decisão de credencial e custo.
+
 Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **Objetivo:** transformar os dados de evals e traces em meios práticos de análise para responder quanto de tokens está sendo gasto, para onde esse consumo vai, qual etapa do projeto dá mais trabalho e qual é o nível de retrabalho — chegando com evidência à conclusão de quais partes do fluxo funcionam bem e onde há gargalo.

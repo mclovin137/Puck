@@ -492,6 +492,103 @@ def put(db: sqlite3.Connection, row: dict[str, Any]) -> None:
     db.execute(f"INSERT INTO usage ({','.join(cols)}) VALUES ({placeholders}) ON CONFLICT(client,event_id) DO UPDATE SET " + ",".join(f"{c}=excluded.{c}" for c in cols[2:]), tuple(row.get(c) for c in cols))
 
 
+# v1.14.0 fatia 4 (rascunho, não verificado com Gemini real). Formato do gemini-cli (chatRecordingTypes.ts):
+# mensagens `type: gemini` com tokens {input, output, cached, thoughts, tool, total}, model e toolCalls.
+GEMINI_WRITE_TOOLS = {"write_file": "file_path", "replace": "file_path", "edit": "file_path"}
+GEMINI_SHELL_TOOLS = {"run_shell_command"}
+GEMINI_MAX_BYTES = 64 * 1024 * 1024
+
+
+def gemini_writes(message: dict[str, Any]) -> list[tuple[str, tuple[str, str]]]:
+    """Categorias das escritas da mensagem; caminhos e argumentos ficam só em memória."""
+    calls = message.get("toolCalls") if isinstance(message.get("toolCalls"), list) else []
+    found = []
+    for index, call in enumerate(calls):
+        if not isinstance(call, dict):
+            continue
+        args = call.get("args") if isinstance(call.get("args"), dict) else {}
+        ident = f"{message.get('id')}:{index}"
+        path = args.get(GEMINI_WRITE_TOOLS.get(call.get("name"), ""))
+        if call.get("name") in GEMINI_WRITE_TOOLS and isinstance(path, str) and path:
+            found.append((ident, (classify_path(path), "ferramenta")))
+        elif call.get("name") in GEMINI_SHELL_TOOLS and isinstance(args.get("command"), str):
+            found.extend(shell_writes(ident, args["command"]))
+    return found
+
+
+def gemini_messages(path: Path) -> tuple[str | None, list[Any], int]:
+    """(sessionId, registros, linhas inválidas) de um arquivo .jsonl ou do legado .json."""
+    if path.stat().st_size > GEMINI_MAX_BYTES:
+        return None, [], 1
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if path.suffix == ".json":
+        try:
+            data = json.loads(text)
+        except (ValueError, RecursionError):
+            return None, [], 1
+        if not isinstance(data, dict) or not isinstance(data.get("messages"), list):
+            return None, [], 1
+        return data.get("sessionId"), data["messages"], 0
+    session, records, errors = None, [], 0
+    for raw in text.splitlines():
+        if not raw.strip():
+            continue
+        try:
+            record = json.loads(raw)
+        except (ValueError, RecursionError):
+            errors += 1
+            continue
+        if not isinstance(record, dict):
+            errors += 1
+            continue
+        if "type" not in record and session is None:
+            session = record.get("sessionId")
+            continue
+        records.append(record)
+    return session, records, errors
+
+
+def ingest_gemini(db: sqlite3.Connection, root: Path) -> tuple[int, int]:
+    """Lê `~/.gemini/tmp/*/chats/**` e grava só contagens. Token ausente ou inválido fica NULL, nunca zero."""
+    count = errors = 0
+    if not root.exists():
+        return 0, 0
+    files = sorted(p for p in root.glob("*/chats/**/*") if p.suffix in (".jsonl", ".json") and p.is_file()
+                   and not p.is_symlink())
+    for path in files:
+        chats = next(parent for parent in path.parents if parent.name == "chats")
+        relative = path.parent.relative_to(chats).parts
+        parent_id = safe_id(relative[0]) if relative else None
+        try:
+            session, records, bad = gemini_messages(path)
+        except OSError:
+            errors += 1
+            continue
+        errors += bad
+        session = safe_id(session) or safe_id(path.stem)
+        for record in records:
+            if not isinstance(record, dict) or record.get("type") != "gemini":
+                continue
+            ident = safe_id(record.get("id"))
+            if not session or not ident:
+                errors += 1
+                continue
+            tokens = record.get("tokens")
+            if not isinstance(tokens, dict):
+                continue  # mensagem sem contagem: nada a registrar
+            event_id = f"{session}:{ident}"
+            put(db, dict(client="gemini", event_id=event_id, timestamp=iso_timestamp(record.get("timestamp")),
+                         session_id=session, parent_id=parent_id, role=None, model=safe_name(record.get("model")),
+                         effort=None, input_tokens=number(tokens.get("input")),
+                         cache_read_tokens=number(tokens.get("cached")), cache_write_tokens=None,
+                         output_tokens=number(tokens.get("output")), reasoning_tokens=number(tokens.get("thoughts")),
+                         task_id=None))
+            apply_activity(db, "gemini", event_id, counts_of(dict(gemini_writes(record)).values()), False)
+            count += 1
+    db.commit()
+    return count, errors
+
+
 def files_under(root: Path) -> Iterable[Path]:
     if root.is_file():
         yield root
@@ -1252,11 +1349,11 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
         "tokens_aditivos": False}
 
     if "collection_runs" in tables:
-        for client in ("codex", "claude"):
+        for client in ("codex", "claude", "gemini"):
             rows = db.execute("SELECT SUM(processed),SUM(errors) FROM collection_runs WHERE client=? AND timestamp>=?", (client, cutoff)).fetchone()
             report["coleta"]["clientes"][client] = {"eventos": rows[0] or 0, "linhas_invalidas": rows[1] or 0}
     else:
-        report["coleta"]["clientes"] = {client: {"eventos": None, "linhas_invalidas": None} for client in ("codex", "claude")}
+        report["coleta"]["clientes"] = {client: {"eventos": None, "linhas_invalidas": None} for client in ("codex", "claude", "gemini")}
     review_counts: dict[tuple[str, str], int] = {}
     for key, qrows in quality_by_agent.items():
         review_counts[key] = sum(r.get("review") not in (None, "nao-informada") for r in qrows)
@@ -1413,6 +1510,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codex-dir", type=Path, default=Path.home() / ".codex/sessions")
     parser.add_argument("--claude-dir", type=Path, default=Path.home() / ".claude/projects")
+    parser.add_argument("--gemini-dir", type=Path, default=Path.home() / ".gemini/tmp",
+                        help="sessões do Gemini CLI (rascunho v1.14.0; formato não verificado com cliente real)")
     parser.add_argument("--db", type=Path, default=state / "usage.sqlite3")
     parser.add_argument("--dias", type=int, default=7)
     parser.add_argument("--agentes-claude", type=Path, default=Path.home() / ".claude/agents", help="adaptadores Claude (modelo configurado)")
@@ -1424,7 +1523,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="emitir relatório agregado JSON; requer --somente-relatorio")
     parser.add_argument("--registrar-resultado", action="store_true", help="registrar somente um resultado explicitamente informado; não varre logs")
     parser.add_argument("--registrar-fluxo", action="store_true", help="registrar somente uma fase explícita do fluxo; não varre logs")
-    parser.add_argument("--cliente", choices=("codex", "claude"))
+    parser.add_argument("--cliente", choices=("codex", "claude", "gemini"))
     parser.add_argument("--sessao")
     parser.add_argument("--tarefa")
     parser.add_argument("--resultado", choices=("aceito", "retrabalho", "bloqueado"))
@@ -1544,6 +1643,11 @@ def main(argv: list[str] | None = None) -> int:
                            (client, datetime.now(timezone.utc).isoformat(), count, errors))
                 db.commit()
                 stats.append(f"{client}: {count} registros processados, {errors} linhas inválidas")
+            count, errors = ingest_gemini(db, args.gemini_dir)
+            db.execute("INSERT INTO collection_runs (client,timestamp,processed,errors) VALUES (?,?,?,?)",
+                       ("gemini", datetime.now(timezone.utc).isoformat(), count, errors))
+            db.commit()
+            stats.append(f"gemini: {count} registros processados, {errors} linhas inválidas")
             if args.traces_repo:
                 module = load_trace_module()
                 added = errors = 0

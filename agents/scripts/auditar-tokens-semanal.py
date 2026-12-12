@@ -35,7 +35,7 @@ EXEC_TIMEOUT_SECONDS = 300
 GITHUB_REPOS = {"puck": "mclovin137/Puck"}
 PUBLISH_REPO = "mclovin137/Puck"
 FIELDS = ("entrada", "cache_lida", "cache_escrita", "saida", "raciocinio")
-CLIENTS = ("claude", "codex")
+CLIENTS = ("claude", "codex", "gemini")  # gemini: rascunho v1.14.0 fatia 4
 EFFORTS = {"low", "medium", "high", "xhigh", "desconhecido", "n/d"}
 AGENTS = {
     "oraculo", "severino", "yoda", "patrick_jane", "neo", "jarvis", "c4_diagram_generator",
