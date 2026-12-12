@@ -49,6 +49,8 @@ constantes `NaN`/`Infinity` e mais de 64 níveis de objetos/listas são recusado
 
 **Regressão (v1.17.0):** `--regressao` valida a suíte `evals/regressao/<skill>.json`. Cada caso leva o bloco `regressao` (`causa` na taxonomia do INC-01, `classificado_por` = `agente`, `revisor` ou `dono`, `origem` = `PR #N`, `card ID` ou `relato do dono`, `corrigido_em` = SHA ou `null`) e passa pela sanitização: prompt e rubrica recusam caminho absoluto, e-mail, URL fora de `example.com/.org/.net` e padrões de segredo. O caso é escrito do zero com dados sintéticos. Caso com o bloco é sanitizado mesmo sem a opção.
 
+**Gate da suíte (`verificar-evidencia-evals.py --regressao`):** exige o bloco em todos os casos do dataset; a falha crítica bloqueia sempre; com 10 casos ou mais, uma queda de 10 pontos percentuais ou mais na taxa de rodadas aprovadas, frente à evidência anterior comparável, bloqueia. Abaixo de 10 casos, só a falha crítica bloqueia. O relatório mostra a variação por causa, com "(proposta)" quando a causa ainda não foi confirmada; a queda por caso é informativa.
+
 Formato compatível com o contrato observado em `scripts/validar_evals.py`
 do Puck IA no commit `101ca1d` (implementação própria):
 

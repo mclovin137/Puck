@@ -2,6 +2,11 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.17.0 · fatias 2 e 3: causa e gate da suíte
+
+- **Mudou:** `verificar-evidencia-evals.py --regressao` bloqueia por falha crítica e por queda de 10 pontos ou mais com 10 casos ou mais, e mostra a variação por causa. A `receber-revisao` e o Patrick Jane passam a orientar o caso de regressão e a proposta de causa, confirmada pelo revisor ou pelo dono, fora do trace.
+- **Limites:** o gate ainda não está ligado ao template de CI de promoção (fatia 3b: o template confere um único dataset e exige que o commit final só altere `evals/evidencia.json`).
+
 ## Em desenvolvimento — v1.17.0 · fatias 1 e 4: suíte de regressão
 
 - **Mudou:** `validar-evals.py` ganha o bloco opcional `regressao` e o modo `--regressao`, com sanitização (caminho absoluto, e-mail, URL fora de `example.*` e padrões de segredo). Nova suíte `evals/regressao/` com três casos sintéticos tirados de falhas reais de 12/12/2026 (literal com cara de chave num teste, decisão durável só no handoff e nível do PR diferente do classificador). Os templates de PR ganham o item "correção de falha de agente traz caso", como checklist.

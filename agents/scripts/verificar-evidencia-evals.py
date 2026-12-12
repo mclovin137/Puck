@@ -146,11 +146,11 @@ def regrediu(antes, agora):
     return antes > 0 and 2 * (antes - agora) >= antes
 
 
-def comparar(validador, caminho, candidata, casos, aprovados):
-    """Imprime a variação por caso e devolve os casos que regrediram nas mesmas condições."""
+def aprovados_anteriores(validador, caminho, candidata, casos):
+    """Aprovações por caso da evidência anterior comparável, ou None (com o motivo impresso)."""
     if caminho is None:
         print("Comparação indisponível: versão anterior sem evidência.")
-        return []
+        return None
     try:
         _, anterior = ler_json(validador, caminho)
         conferir_cabecalho(anterior)
@@ -158,10 +158,19 @@ def comparar(validador, caminho, candidata, casos, aprovados):
                 or any(anterior.get(campo) != candidata.get(campo)
                        for campo in (*CONDICOES, *CAMPOS_COM_BASE))):
             print("Versão anterior não comparável: candidato repetido ou condições diferentes.")
-            return []
+            return None
         aprovados_antes, _ = conferir_grade(anterior, casos)
     except ValueError:
         print("Comparação indisponível: evidência anterior inválida ou incompleta.")
+        return None
+    return aprovados_antes
+
+
+def comparar(validador, caminho, candidata, casos, aprovados, aprovados_antes=None):
+    """Imprime a variação por caso e devolve os casos que regrediram nas mesmas condições."""
+    if aprovados_antes is None:
+        aprovados_antes = aprovados_anteriores(validador, caminho, candidata, casos)
+    if aprovados_antes is None:
         return []
     rodadas = candidata["rodadas"]
     regressoes = []
@@ -174,18 +183,56 @@ def comparar(validador, caminho, candidata, casos, aprovados):
     return regressoes
 
 
+MINIMO_CASOS_REGRESSAO = 10
+QUEDA_BLOQUEANTE_PP = 10
+
+
+def gate_regressao(casos, rodadas, aprovados, aprovados_antes):
+    """v1.17.0 (D5): queda da suíte em pontos percentuais e por causa. Devolve True se bloqueia.
+
+    Bloqueia com 10 casos ou mais e queda de 10 pontos ou mais frente à linha de base comparável.
+    Abaixo de 10 casos só a falha crítica bloqueia (tratada fora daqui)."""
+    total = len(casos) * rodadas
+    if aprovados_antes is None:
+        print("Suíte de regressão sem linha de base comparável: a queda não é avaliada.")
+        return False
+    antes, agora = sum(aprovados_antes.values()), sum(aprovados.values())
+    queda_pp = round(100 * (antes - agora) / total, 1)
+    por_causa = {}
+    for caso_id, caso in casos.items():
+        bloco = caso["regressao"]
+        chave = bloco["causa"] + (" (proposta)" if bloco["classificado_por"] == "agente" else "")
+        soma = por_causa.setdefault(chave, [0, 0, 0])
+        soma[0] += rodadas
+        soma[1] += aprovados_antes[caso_id]
+        soma[2] += aprovados[caso_id]
+    for chave in sorted(por_causa, key=lambda c: (por_causa[c][2] - por_causa[c][1], c)):
+        total_causa, antes_causa, agora_causa = por_causa[chave]
+        print(f"{chave}: {antes_causa}/{total_causa} → {agora_causa}/{total_causa}")
+    bloqueia = len(casos) >= MINIMO_CASOS_REGRESSAO and 100 * (antes - agora) >= QUEDA_BLOQUEANTE_PP * total
+    if len(casos) < MINIMO_CASOS_REGRESSAO:
+        print(f"Queda da suíte: {queda_pp} pontos; suíte com menos de {MINIMO_CASOS_REGRESSAO} casos, "
+              "só falha crítica bloqueia.")
+    else:
+        print(f"Queda da suíte: {queda_pp} pontos ({antes}/{total} → {agora}/{total}); "
+              + (f"bloqueia (limite {QUEDA_BLOQUEANTE_PP} pontos)." if bloqueia else "abaixo do limite."))
+    return bloqueia
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("dataset", type=Path)
     parser.add_argument("evidencia", type=Path)
     parser.add_argument("--commit", required=True, help="SHA completo do candidato obtido do Git")
     parser.add_argument("--anterior", type=Path, help="evidência da versão anterior para comparação")
+    parser.add_argument("--regressao", action="store_true",
+                        help="suíte de regressão (v1.17.0): exige o bloco regressao e bloqueia por queda da taxa")
     args = parser.parse_args(argv)
 
     validador = CONTRATO.validador()
     try:
         bruto, dataset = ler_json(validador, args.dataset)
-        if validador.validar(dataset):
+        if validador.validar(dataset, regressao=True) if args.regressao else validador.validar(dataset):
             raise ValueError("dataset inválido")
         casos = {caso["id"]: caso for caso in dataset["cases"]}
         if not all(CONTRATO.CASO.fullmatch(caso_id) and CONTRATO.NOME.fullmatch(caso["skill"])
@@ -207,6 +254,13 @@ def main(argv=None):
     print(f"Rodadas aprovadas: {sum(aprovados.values())}/{len(casos) * candidata['rodadas']}.")
     for caso_id, numero in sorted(criticos):
         print(f"Falha crítica em {caso_id}, rodada {numero}.")
+    if args.regressao:
+        # Na suíte de regressão a queda por caso é informativa; bloqueiam a falha crítica e a queda da suíte.
+        antes = aprovados_anteriores(validador, args.anterior, candidata, casos)
+        if antes is not None:
+            comparar(validador, args.anterior, candidata, casos, aprovados, antes)
+        bloqueia = gate_regressao(casos, candidata["rodadas"], aprovados, antes)
+        return int(bool(criticos) or bloqueia)
     regressoes = comparar(validador, args.anterior, candidata, casos, aprovados)
     return int(bool(criticos) or bool(regressoes))
 
