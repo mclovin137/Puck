@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.14.0 fatia 3 · análise separada de conversa no consumo de tokens (rascunho)
+
+- **Mudou:** o `monitor-tokens.py` grava `reads`, uma contagem de chamadas de leitura por resposta, e o `por_atividade` detalha `sem_escrita` em `analise`, `conversa` e `n/d`.
+- **Limites:** heurística pelo nome da ferramenta e do subcomando; leitura feita por script interpretado não é reconhecida. Bancos antigos ganham a coluna, e as respostas anteriores aparecem como `n/d`. O relatório semanal ainda ignora o detalhe.
+- **Recuperação:** reverter o PR; a coluna `reads` passa a ser ignorada.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
