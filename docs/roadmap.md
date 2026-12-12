@@ -224,6 +224,8 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 
 ## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
 
+> **Rascunho de 12/12/2026 (fatia 5, PR em rascunho, sem merge):** `fluxo.py avancar` e `concluir` aceitam `--cliente`, `--modelo` e `--esforco` (validados por lista) e os gravam no trace. Tokens por etapa continuam vindo do `monitor-tokens.py` (`fase_por_trace`), e tempo, retrabalho e assertividade ficam com o analisador (#181). `registrar-trace.py limpar` lista os traces de tarefas concluídas há mais de 90 dias e só os apaga com `--aplicar`.
+
 Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **Objetivo:** transformar os dados de evals e traces em meios práticos de análise para responder quanto de tokens está sendo gasto, para onde esse consumo vai, qual etapa do projeto dá mais trabalho e qual é o nível de retrabalho — chegando com evidência à conclusão de quais partes do fluxo funcionam bem e onde há gargalo.

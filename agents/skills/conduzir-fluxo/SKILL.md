@@ -23,7 +23,7 @@ python3 ~/.agents/scripts/fluxo.py concluir
 
 ## Procedimento
 
-1. Na branch própria (nunca `dev`, `main`, `master` ou HEAD destacado), rodar `iniciar`; ao retomar, `etapa-atual`, que informa papéis, skill, gates, tentativas e o permitido.
+1. Na branch própria (nunca `dev`, `main`, `master` ou HEAD destacado), rodar `iniciar`; ao retomar, `etapa-atual`, que informa papéis, skill, gates, tentativas e o permitido. Em `avancar` e `concluir`, informar `--cliente`, `--modelo` e `--esforco` da sessão quando conhecidos (rascunho v1.14.0); o que não se sabe fica de fora, nunca inventado.
 2. Em cada etapa: delegar ao papel com a [ficha](../../templates/docs/ficha-delegacao.md) (`tarefa=<T>`), commitar, registrar os gates com a árvore limpa (`.contexto/` ignorada pelo Git) e rodar `avancar` com a decisão e o motivo reais. Motivo desconhecido fica omitido, não inventado.
 
 | Etapa | Gates | Nota |

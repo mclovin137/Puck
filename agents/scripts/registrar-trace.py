@@ -225,6 +225,44 @@ def gravar(pasta, ev):
     return novo["seq"]
 
 
+RETENCAO_DIAS = 90  # decisão do dono de 12/12/2026: 3 meses
+
+
+def vencidos(pasta, dias, hoje=None):
+    """(vencidos, ignorados): traces cujo último evento é `concluir` há mais de `dias` dias; inválidos ficam."""
+    limite = (hoje or datetime.datetime.now(datetime.timezone.utc)) - datetime.timedelta(days=dias)
+    saida, ignorados = [], []
+    for caminho in sorted(Path(pasta).glob("*.jsonl")):
+        try:
+            eventos = ler(caminho, caminho.stem)
+        except (TraceInvalido, OSError):
+            ignorados.append(caminho.name)
+            continue
+        if not eventos or eventos[-1]["evento"] != "concluir":
+            continue
+        if datetime.datetime.fromisoformat(eventos[-1]["ts"]) < limite:
+            saida.append(caminho)
+    return saida, ignorados
+
+
+def limpar(args):
+    """Lista (padrão) ou apaga (--aplicar) traces de tarefas concluídas fora da janela de retenção."""
+    pasta = pasta_traces(Path(args.raiz))
+    if pasta is None:
+        print("sem traces")
+        return 0
+    lista, ignorados = vencidos(pasta, args.dias)
+    for caminho in lista:
+        if args.aplicar:
+            caminho.unlink()
+        print(("apagado: " if args.aplicar else "vencido: ") + caminho.name)
+    for nome in ignorados:
+        print(f"ignorado (inválido, conferir à mão): {nome}", file=sys.stderr)
+    if lista and not args.aplicar:
+        print(f"{len(lista)} trace(s) acima de {args.dias} dias; repita com --aplicar para apagar")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -232,7 +270,20 @@ def main(argv=None):
     p = comandos.add_parser("validar", allow_abbrev=False)
     p.add_argument("--arquivo", required=True)
     p.add_argument("--task")
+    p = comandos.add_parser("limpar", allow_abbrev=False)
+    p.add_argument("--raiz", default=".")
+    p.add_argument("--dias", type=int, default=RETENCAO_DIAS)
+    p.add_argument("--aplicar", action="store_true", help="apaga; sem esta opção só lista")
     args = parser.parse_args(argv)
+    if args.comando == "limpar":
+        if not 1 <= args.dias <= 3650:
+            print("erro: --dias entre 1 e 3650", file=sys.stderr)
+            return 2
+        try:
+            return limpar(args)
+        except TraceInvalido as erro:
+            print(f"erro: {erro}", file=sys.stderr)
+            return 2
     if args.task is not None and not ID_TAREFA.match(args.task):
         print("erro: id de tarefa inválido", file=sys.stderr)
         return 2
