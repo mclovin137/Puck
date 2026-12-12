@@ -2,6 +2,11 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.16.0 · M6: exemplos episódicos medidos com evals
+
+- **Mudou:** `executar-evals.py` ganha a condição `com-exemplos` (`--exemplos ARQ`), que passa até 3 resumos sanitizados de execuções bem-sucedidas da skill à chamada de resposta; a evidência sai no esquema 3 com o hash dos exemplos, e o verificador só compara nas mesmas condições.
+- **Limites:** a curadoria dos resumos a partir do ai-memory é manual nesta fatia; usa a sanitização da v1.17.0.
+
 ## Em desenvolvimento — v1.17.0 · fatias 1 e 4: suíte de regressão
 
 - **Mudou:** `validar-evals.py` ganha o bloco opcional `regressao` e o modo `--regressao`, com sanitização (caminho absoluto, e-mail, URL fora de `example.*` e padrões de segredo). Nova suíte `evals/regressao/` com três casos sintéticos tirados de falhas reais de 12/12/2026 (literal com cara de chave num teste, decisão durável só no handoff e nível do PR diferente do classificador). Os templates de PR ganham o item "correção de falha de agente traz caso", como checklist.

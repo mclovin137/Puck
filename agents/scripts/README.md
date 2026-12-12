@@ -40,6 +40,10 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 - **Retenção:** local e fora do Git; não há expiração automática. Apagar o arquivo exclui o trace, e `fluxo.py trace` passa a acusar a ausência.
 - **Fora desta fatia:** classificação causal (`CTX_MISSING` etc.), que será um registro separado com origem explícita; captura por hooks de cliente (modelo, esforço, tokens, arquivos lidos); exportação para evals. Quando os hooks preencherem `modelo`, `cliente`, `card_id` e `arquivos`, trocar a lista de bloqueio de segredos por lista de permissão por campo (parecer r1 do Neo). `.git` e `.puck` já são recusados em qualquer componente, sem diferenciar maiúsculas.
 
+## Exemplos episódicos nos evals (v1.16.0, M6)
+
+`executar-evals.py --condicao com-exemplos --exemplos ARQ` acrescenta, na chamada de resposta, até 3 resumos de execuções bem-sucedidas da mesma skill; o avaliador não os vê. O arquivo é `{"schema_version": 1, "exemplos": [{"skill": "...", "resumo": "..."}]}` (até 64 KiB, 50 itens, resumo de até 2.000 caracteres) e passa pela mesma sanitização da suíte de regressão. A evidência sai no esquema 3, com `condicao: "com-exemplos"` e `exemplos_sha256`; o `verificar-evidencia-evals.py` só compara evidências com a mesma condição e o mesmo hash. Medir: rodar o mesmo dataset sem e com exemplos e comparar as rodadas aprovadas.
+
 ## Dataset de evals (`validar-evals.py`)
 
 Uso: `python3 agents/scripts/validar-evals.py caminho/casos.json`.
