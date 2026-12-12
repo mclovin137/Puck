@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.15.0 fatia 1 · gate de especificação antes do código (rascunho)
+
+- **Mudou:** `gates.json` aceita `exigir_especificacao` (booleano) e `dispensa_arquitetura` (motivo de 10 a 300 caracteres). Ligado, `fluxo.py iniciar` do fluxo `desenvolvimento` lê `docs/hld`, `docs/adr`, `docs/prd` e `docs/cards` do commit base (não da árvore local) e recusa a tarefa sem arquitetura, PRD válido ou card `T-NNN` válido, listando o que falta.
+- **Limites:** opt-in, desligado por padrão; só arquivos `.md` no primeiro nível de cada pasta; a validação de PRD e card é a do `especificacao.py`. Projetos já adequados não são afetados (decisão do dono de 10/12).
+- **Recuperação:** remover a chave do `gates.json` ou reverter o PR.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
