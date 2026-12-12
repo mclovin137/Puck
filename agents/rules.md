@@ -237,6 +237,8 @@ Programar com ajuda de IA não exige Prompt Spec. Um arquivo de CI não exige do
 
 Fonte de verdade por tipo: PRD informa o quê e o porquê; HLD, a organização; código, manifests e scripts, os detalhes executáveis; ADR preserva a decisão; PR guarda a execução; Git guarda o histórico. Evitar repetir a mesma narrativa em todos.
 
+**Fonte por tipo de decisão (v1.16.0, M5):** arquitetura, contratos e tecnologia → ADR no repositório (`docs/adr/`), que é a fonte; produto e processo decididos pelo dono → a seção da versão no `docs/roadmap.md`. O ai-memory guarda em `decisions/` só um ponteiro para a fonte e um resumo de uma linha, para a busca; o handoff nunca é fonte. Sem migração retroativa: decisão antiga achada só em handoff é promovida quando for consultada.
+
 Não exigir cadeia inteira PRD→HLD→FDD→LLD para toda tarefa. Tipo de documento não é etapa automática. Não criar relatório de refinamento, plano ou caso de teste separado por rotina. PR/tarefa guarda execução; Git guarda histórico; memória guarda continuidade útil.
 
 Ao criar documento durável, registrar brevemente pergunta/categoria, fontes, dono e revisor quando exigido pelo nível; indicar nível omitido somente quando sua ausência causar ambiguidade. Manter links recíprocos para decisões estruturais e estado atual explícito. Corrigir documento contraditório afetado; marcar legado/substituído em vez de usá-lo como verdade.
