@@ -5,7 +5,7 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 ## Em desenvolvimento — v1.15.0 fatia 2 · quadro e documentação ligados por padrão (rascunho)
 
 - **Mudou:** `aplicar-template-projeto.py` cria `.puck-documentacao.json` e `.puck-quadro.json` (Plane) em projeto novo. `--sem-documentacao` e `--sem-quadro` desligam cada um. A skill `escrever-card` passa a montar os testes com `planejar-testes` por padrão.
-- **Limites:** projeto já adequado (com `.puck/versao`) não recebe os padrões, e uma configuração existente nunca é sobrescrita. `.puck-quadro.json` é um contrato novo e o `gerir-quadro` ainda não o lê.
+- **Limites:** projeto já adequado (com `.puck/versao`) não recebe os padrões, e uma configuração existente nunca é sobrescrita. Em rascunho empilhado, `quadro-config.py` lê o `.puck-quadro.json` (formato fechado, sem link simbólico, até 4 KiB), e a `gerir-quadro` só usa o quadro quando ele está ligado.
 - **Recuperação:** apagar os dois arquivos do projeto ou reverter o PR.
 
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa

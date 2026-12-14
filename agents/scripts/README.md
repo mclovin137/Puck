@@ -5,6 +5,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | Arquivo | Função |
 |---|---|
 | `politica-quadro.py` | Política pura de operações do quadro; contrato abaixo |
+| `quadro-config.py` | Rascunho v1.15.0: lê `.puck-quadro.json` (quadro ligado e ferramenta); ausente = desligado |
 | `classificar-mudanca.py` | Pisos determinísticos de nível (leve/normal/crítica) por caminhos |
 | `aplicar-template-projeto.py` | Aplica o template de projeto sem sobrescrever arquivos |
 | `criar-projeto.py` | Valida manifesto de repositório novo, gera o plano de comandos `gh` e confere as provas; contrato abaixo |
