@@ -246,6 +246,8 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
 
 ## v1.15.0 — fluxo padrão de especificação, quadro e estabilização · status: planejado na v1.15.0, não iniciado (registrado em 10/12/2026)
 
+> **Rascunho de 14/12/2026 (decisão do dono):** o template gera `.puck/gates.json` (testes por `scripts/ci/test-review.sh`, check `testes-e-segredos`, `exigir_especificacao: true`) e uma política de classificação mínima em projeto novo; `--sem-fluxo` desliga; projeto já adequado não recebe.
+
 > **Rascunho de 12/12/2026 (fatia 2, PR em rascunho, sem merge):** `aplicar-template-projeto.py` liga o quadro (`.puck-quadro.json`, Plane) e a documentação (`.puck-documentacao.json`) em projeto novo. `--sem-quadro` e `--sem-documentacao` desligam cada um. Projeto já adequado (com `.puck/versao`) não recebe os padrões. A skill `escrever-card` passa a usar `planejar-testes` por padrão. Rascunho de 14/12 (empilhado): `quadro-config.py` lê o arquivo, e a `gerir-quadro` só usa o quadro quando ele está ligado.
 > **Rascunho de 12/12/2026 (fatia 1, PR em rascunho, sem merge):** gate opt-in `exigir_especificacao` no `gates.json`. Com ele ligado, `fluxo.py iniciar` do fluxo `desenvolvimento` recusa a tarefa se a base congelada não tiver arquitetura (HLD, ADR aceito ou `dispensa_arquitetura` com motivo), PRD válido e o card `docs/cards/T-NNN.md` válido. Ordem decidida pelo dono em 10/12: arquitetura → PRD → card. Ligar por padrão fica para a fatia 2.
 

@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.15.0 · fluxo gerado pelo template com o gate de especificação (rascunho)
+
+- **Mudou:** `aplicar-template-projeto.py` cria `.puck/gates.json` e `.puck/politica-classificacao.json` em projeto novo, com `exigir_especificacao` ligado, por decisão do dono de 14/12/2026. `--sem-fluxo` desliga.
+- **Limites:** projeto já adequado não recebe; o comando de testes é o `test-review.sh` da stack, e a política traz só regras genéricas (CI, `.puck` e migrações).
+- **Recuperação:** apagar os dois arquivos ou reverter o PR.
+
 ## Em desenvolvimento — v1.15.0 fatia 2 · quadro e documentação ligados por padrão (rascunho)
 
 - **Mudou:** `aplicar-template-projeto.py` cria `.puck-documentacao.json` e `.puck-quadro.json` (Plane) em projeto novo. `--sem-documentacao` e `--sem-quadro` desligam cada um. A skill `escrever-card` passa a montar os testes com `planejar-testes` por padrão.

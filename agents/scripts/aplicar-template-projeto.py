@@ -265,11 +265,23 @@ def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, co
 PADROES = {
     "documentacao": (".puck-documentacao.json", {"version": 1, "enabled": True}),
     "quadro": (".puck-quadro.json", {"version": 1, "enabled": True, "ferramenta": "plane"}),
+    # Decisão do dono de 14/12/2026: o template gera o fluxo com o gate de especificação ligado.
+    "fluxo": (".puck/gates.json", {
+        "versao_esquema": 1, "testes": {"argv": ["bash", "scripts/ci/test-review.sh"], "timeout_s": 900},
+        "extras": {}, "revisores_criticos": ["neo"], "politica_classificacao": ".puck/politica-classificacao.json",
+        "checks": ["testes-e-segredos"], "exigir_especificacao": True}),
+    "politica": (".puck/politica-classificacao.json", {"regras": [
+        {"padrao": ".github/**", "nivel": "critica", "area": "ci", "checks": ["seguranca"]},
+        {"padrao": "scripts/ci/**", "nivel": "critica", "area": "ci", "checks": ["seguranca"]},
+        {"padrao": ".puck/**", "nivel": "critica", "area": "fluxo", "checks": ["seguranca"]},
+        {"padrao": "**/migrations/**", "nivel": "critica", "area": "migracao", "checks": ["seguranca"]}]}),
 }
 
 
 def conferir_padroes(destino: Path, ligados: list[str]) -> None:
     """Recusa antes de escrever qualquer coisa se o alvo de um padrão for link ou não for arquivo regular."""
+    if any("/" in PADROES[c][0] for c in ligados) and (destino / ".puck").is_symlink():
+        raise SystemExit(".puck é link simbólico: recusado, nada foi escrito")
     for chave in ligados:
         alvo = destino / PADROES[chave][0]
         if alvo.is_symlink():
@@ -289,6 +301,7 @@ def gravar_padroes(destino: Path, ligados: list[str], dry_run: bool) -> dict:
             continue
         rel["criados"].append(nome)
         if not dry_run:
+            alvo.parent.mkdir(mode=0o755, exist_ok=True)
             fd = _abrir_regular(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(json.dumps(valor, ensure_ascii=False) + "\n")
@@ -312,6 +325,8 @@ def main() -> int:
                     help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
     ap.add_argument("--sem-documentacao", action="store_true",
                     help="não liga a documentação por padrão (.puck-documentacao.json) no projeto novo")
+    ap.add_argument("--sem-fluxo", action="store_true",
+                    help="não gera .puck/gates.json nem a política de classificação no projeto novo")
     ap.add_argument("--sem-quadro", action="store_true",
                     help="não liga o quadro (Plane) por padrão (.puck-quadro.json) no projeto novo")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
@@ -325,8 +340,8 @@ def main() -> int:
     versao = resolver_versao(a.versao, templates)
     ja_adequado = os.path.lexists(destino / ".puck" / "versao")
     avisos = conferir_versao(destino, versao, a.atualizar)
-    ligados = [] if ja_adequado else [c for c, sem in (("documentacao", a.sem_documentacao), ("quadro", a.sem_quadro))
-                                        if not sem]
+    ligados = [] if ja_adequado else [c for c, sem in (("documentacao", a.sem_documentacao), ("quadro", a.sem_quadro),
+                                                       ("fluxo", a.sem_fluxo), ("politica", a.sem_fluxo)) if not sem]
     conferir_padroes(destino, ligados)
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
@@ -343,7 +358,7 @@ def main() -> int:
             print(f"Padrão ligado{modo}: {nome}")
         for nome in padroes["mantidos"]:
             print(f"Padrão mantido (já existia): {nome}")
-        for chave, sem in (("documentacao", a.sem_documentacao), ("quadro", a.sem_quadro)):
+        for chave, sem in (("documentacao", a.sem_documentacao), ("quadro", a.sem_quadro), ("fluxo", a.sem_fluxo)):
             if sem:
                 print(f"Padrão desligado por opção: {PADROES[chave][0]}")
     print(f"Criados{modo}: {len(rel['criados'])}")
