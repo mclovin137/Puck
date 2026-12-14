@@ -246,7 +246,7 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
 
 ## v1.15.0 — fluxo padrão de especificação, quadro e estabilização · status: planejado na v1.15.0, não iniciado (registrado em 10/12/2026)
 
-> **Proposta de 14/12/2026 (PR em rascunho, decisão pendente):** gatilho pelo estado do card. Já existem a tabela estado → papel/skill/fluxo e o `sugerir-gatilho.py`, que só sugere. Falta decidir onde a leitura roda: no início da sessão (recomendado, sem credencial nova) ou em CI agendado (token do Plane e custo de Actions). [Análise](analises/gatilho-estado-quadro.md).
+> **Proposta de 14/12/2026 (PR em rascunho, decisão pendente):** gatilho pelo estado do card. Já existem a tabela estado → papel/skill/fluxo e o `sugerir-gatilho.py`, que só sugere. Decisão do dono de 14/12: a leitura roda no início da sessão (passo 0 do `conduzir-fluxo`); CI agendado fica descartado por ora. [Análise](analises/gatilho-estado-quadro.md).
 
 Pedido do dono de 10/12/2026: antes de codar, o projeto já deve ter especificação, esboço do escopo e das versões. Fica depois da v1.14.0, sem renumerar as anteriores, e depende da v1.13.0 (MCP do Figma). Vem **antes da criação do projeto Rastro** (decisão do dono de 10/12/2026): o Rastro será o primeiro projeto criado já com este fluxo padrão, e a prova real do Plane acontece nele. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 

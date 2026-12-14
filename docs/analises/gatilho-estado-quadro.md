@@ -1,6 +1,6 @@
 # Gatilho pelo estado do card no quadro (proposta de 14/12/2026)
 
-**Situação:** rascunho para decisão do dono. Nada aqui executa sozinho.
+**Situação:** decidido pelo dono em 14/12/2026: **opção A, início da sessão**. O `conduzir-fluxo` passou a ler o estado e mostrar a sugestão no passo 0. A tabela de estados foi mantida. Nada aqui executa sozinho.
 
 ## O que já existe neste rascunho
 

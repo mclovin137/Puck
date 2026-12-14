@@ -47,5 +47,11 @@ class SugerirGatilho(unittest.TestCase):
                     gatilho.carregar(tmp.name)
 
 
+    def test_conduzir_fluxo_sugere_no_inicio_da_sessao(self):
+        skill = (SCRIPT.parents[1] / "skills/conduzir-fluxo/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("sugerir-gatilho.py", skill)
+        self.assertIn("Início da sessão", skill)
+
+
 if __name__ == "__main__":
     unittest.main()
