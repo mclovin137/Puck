@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.14.0 · análise × conversa na rotina do Spock (rascunho)
+
+- **Mudou:** `auditar-tokens-semanal.py` aceita e sanitiza `subcategorias` de `sem_escrita` (só `analise`, `conversa` e `n/d`) e as mostra no relatório, logo abaixo da categoria.
+- **Limites:** sem o detalhe (coletor antigo), o relatório fica igual ao anterior; o detalhe não entra nas metas de economia.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — v1.14.0 fatia 3 · análise separada de conversa no consumo de tokens (rascunho)
 
 - **Mudou:** o `monitor-tokens.py` grava `reads`, uma contagem de chamadas de leitura por resposta, e o `por_atividade` detalha `sem_escrita` em `analise`, `conversa` e `n/d`.
