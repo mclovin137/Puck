@@ -221,6 +221,8 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 
 ## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: refinamento proposto e fatia 1 adiantada (registrado em 08/12/2026; refinamento de 11/12/2026)
 
+> **Rascunho de 14/12/2026 (PR em rascunho, empilhado sobre a fatia 1):** `fase_por_trace` do monitor passa a trazer `por_atividade` em cada etapa, e o analisador agrupa por tipo de trabalho (implementação, testes, documentação, configuração, mista, análise ou conversa), com tabela própria no relatório. Atende ao campo "em quais etapas os tokens foram gastos" da decisão 9.
+
 Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão, exceto a fatia 1 abaixo.
 
 - **Refinamento (11/12/2026, rascunho a aceitar pelo dono):** [v1-14-0-refinamento.md](analises/v1-14-0-refinamento.md). Decisão proposta D1: não criar coletor novo; analisar o que `monitor-tokens`, traces e evidências já gravam. Cinco fatias; 3 a 5 (análise como categoria, Gemini, campos do trace por hook) são críticas e ficam para o PC, com o Neo. Perguntas abertas no fim do documento.

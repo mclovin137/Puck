@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.14.0 · tokens por etapa e tipo de trabalho (rascunho)
+
+- **Mudou:** `monitor-tokens.py` cruza etapa (pelo trace) com a atividade dominante da resposta em `fase_por_trace.por_fase[].por_atividade`. `analisar-fluxo.py` agrupa isso por tipo de trabalho em `tokens_por_fase[].por_tipo_de_trabalho` e mostra a tabela no Markdown.
+- **Limites:** só respostas com `task_id` dentro da janela de uma etapa entram; a atividade é a categoria dominante, não uma divisão dos tokens dentro da resposta.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — v1.14.0 · analisador offline do fluxo (fatia 1)
 
 - **Mudou:** novo `agents/scripts/analisar-fluxo.py`. Junta traces do fluxo (`--traces-repo`), evidências de evals (`--evidencia`) e o JSON do `monitor-tokens` (`--monitor`) num relatório JSON, Markdown ou CSV: aprovação de primeira, reprovações, escaladas e duração por etapa; papéis e skills cruzando as três fontes; destino dos tokens por tipo de trabalho; histórico de evals com tokens e latência, comparado só nas mesmas condições; e sinais de gargalo com amostra mínima. Refinamento da versão em `docs/analises/v1-14-0-refinamento.md`.
