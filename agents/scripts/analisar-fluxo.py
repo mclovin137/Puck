@@ -297,6 +297,11 @@ def ler_monitor(caminho):
     return "lido", dados
 
 
+# v1.14.0 (rascunho, decisão 9 do dono): tipo de trabalho a partir da atividade dominante da resposta.
+TIPO_DE_TRABALHO = {"codigo": "implementacao", "teste": "testes", "documentacao": "documentacao",
+                    "configuracao": "configuracao", "mista": "mista", "sem_escrita": "analise_ou_conversa"}
+
+
 def analisar_monitor(dados):
     destino, papeis, skills, fases = [], {}, {}, []
     if dados is None:
@@ -324,8 +329,17 @@ def analisar_monitor(dados):
              **tokens_monitor(item.get("tokens_respostas_da_invocacao")), "tokens_aditivos": False,
              "qualidade": {k: natural(qualidade.get(k)) for k in ("amostras", "aceito", "retrabalho", "bloqueado")}})
     for item in lista(dados, "fase_por_trace", "por_fase"):
+        por_tipo = {}
+        detalhe = item.get("por_atividade") if isinstance(item.get("por_atividade"), dict) else {}
+        for atividade, parte in sorted(detalhe.items()):
+            if not isinstance(parte, dict):
+                continue
+            tipo = TIPO_DE_TRABALHO.get(atividade, "n/d")
+            soma = por_tipo.setdefault(tipo, {"respostas": 0, "tokens": 0})
+            soma["respostas"] += natural(parte.get("respostas")) or 0
+            soma["tokens"] += natural(parte.get("tokens")) or 0
         fases.append({"fase": nome(item.get("fase")), "respostas": natural(item.get("respostas")),
-                      "tokens": natural(item.get("tokens"))})
+                      "tokens": natural(item.get("tokens")), "por_tipo_de_trabalho": por_tipo})
     return destino, papeis, skills, fases
 
 
@@ -470,6 +484,11 @@ def em_markdown(r):
     for d in r["destino_tokens"]:
         for c in d["categorias"]:
             linhas.append(f"| {d['cliente']} | {c['categoria']} | {md(c['respostas'])} | {md(c['saida'])} |")
+    linhas += ["", "## Tokens por etapa e tipo de trabalho (trace)", "",
+               "| Etapa | Tipo de trabalho | Respostas | Tokens (entrada + saída) |", "|---|---|---:|---:|"]
+    for f in r.get("tokens_por_fase", []):
+        for tipo, parte in sorted((f.get("por_tipo_de_trabalho") or {}).items()):
+            linhas.append(f"| {f['fase']} | {tipo} | {md(parte['respostas'])} | {md(parte['tokens'])} |")
     linhas += ["", "## Skills", "", "| Skill | Aprovação de primeira (trace) | Evals aprovadas | Invocações |",
                "| --- | --- | --- | --- |"]
     for s in r["skills"]:

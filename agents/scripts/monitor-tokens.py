@@ -1055,7 +1055,7 @@ def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[st
     """Respostas e tokens por fase atribuídos só pelo trace (janela explícita prevalece)."""
     windows = [w for w in windows_of(flow_rows) if w["phase"] != "entrega"]
     traces = trace_index(trace_rows)
-    by_phase = {phase: {"respostas": 0, "tokens": 0} for phase in PHASES if phase in ETAPA_FASE.values()}
+    by_phase = {phase: {"respostas": 0, "tokens": 0, "por_atividade": {}} for phase in PHASES if phase in ETAPA_FASE.values()}
     for usage in usage_rows:
         if any(in_window(usage, w) for w in windows):
             continue
@@ -1063,6 +1063,11 @@ def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[st
         if hit:
             by_phase[hit["phase"]]["respostas"] += 1
             by_phase[hit["phase"]]["tokens"] += response_tokens(usage)
+            # v1.14.0 (rascunho): etapa × tipo de trabalho; atividade é a categoria dominante da resposta
+            atividade = usage.get("activity") if usage.get("activity") in ACTIVITIES else "n/d"
+            parte = by_phase[hit["phase"]]["por_atividade"].setdefault(atividade, {"respostas": 0, "tokens": 0})
+            parte["respostas"] += 1
+            parte["tokens"] += response_tokens(usage)
     return {"janelas": sum(len(w) for w in traces.values()), "por_fase": [{"fase": phase, **vals} for phase, vals in by_phase.items()],
             "metodo": "task_id do turno igual ao do trace e horário dentro da janela da etapa; sem task_id, sem atribuição"}
 
