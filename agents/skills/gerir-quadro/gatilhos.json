@@ -1,0 +1,14 @@
+{
+  "versao_esquema": 1,
+  "nota": "Rascunho de 14/12/2026: sugestão por estado do card no Plane. Só sugere; não executa nem muda estado.",
+  "estados": {
+    "Planejado": null,
+    "Refinando": {"papel": "sherlock", "skill": "refinar-tarefa", "fluxo": "descoberta"},
+    "Pronto para iniciar": {"papel": "severino", "skill": "conduzir-fluxo", "fluxo": "desenvolvimento"},
+    "Implementado": {"papel": "patrick-jane", "skill": "planejar-testes", "fluxo": null},
+    "Testado": {"papel": "sherlock", "skill": null, "fluxo": null},
+    "Bloqueado": {"papel": "oraculo", "skill": "depurar-sistematicamente", "fluxo": null},
+    "Entregue": null,
+    "Cancelado": null
+  }
+}
