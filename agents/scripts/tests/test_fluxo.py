@@ -465,7 +465,7 @@ class ValidarFluxosTest(unittest.TestCase):
     def test_todos_os_fluxos_mantem_as_garantias(self):
         definicoes = self.f.definicoes()
         self.assertEqual(set(definicoes), {"arquitetura", "correcao-rapida", "desenvolvimento", "descoberta",
-                                            "planejamento"})
+                                            "planejamento", "estabilizacao"})
         for nome, definicao in definicoes.items():
             with self.subTest(nome):
                 etapas = definicao["etapas"]

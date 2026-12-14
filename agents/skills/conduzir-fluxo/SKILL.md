@@ -12,7 +12,7 @@ Só em repositório ativado (`.puck/gates.json`); fora dele, usar `entregar-tare
 Cada um é um comando único (sem `;`, `&`, `|`, `cd`, `$(...)` ou `VAR=`). Os textos dos argumentos não citam os programas `git` e `gh` nem o diretório de estado.
 
 ```text
-python3 ~/.agents/scripts/fluxo.py iniciar --task <T> --fluxo desenvolvimento|correcao-rapida|descoberta|planejamento [--base dev]
+python3 ~/.agents/scripts/fluxo.py iniciar --task <T> --fluxo desenvolvimento|correcao-rapida|descoberta|planejamento|arquitetura|estabilizacao [--base dev]
 python3 ~/.agents/scripts/fluxo.py etapa-atual
 python3 ~/.agents/scripts/registrar-gate.py --task <T> <gate> [--relatorio <arquivo>]
 python3 ~/.agents/scripts/fluxo.py avancar --decisao "..." --papel <papel|dono> [--motivo "..."] [--alternativa "..."] [--custo "..."] [--aprovado-por "..."] [--fonte "..."]

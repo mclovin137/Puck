@@ -55,7 +55,8 @@ SEGREDOS = [
 CATALOGO = {"plano-valido": None, "testes-falham-antes": "head", "testes-passam": "arvore",
             "escopo-do-plano": "arvore", "ci-rapida": "head", "parecer-sem-bloqueante": "head",
             "prd-valido": "arvore", "cards-validos": "arvore", "rastreabilidade": "arvore",
-            "fronteiras": "arvore", "adr-aceito": "arvore"}
+            "fronteiras": "arvore", "adr-aceito": "arvore", "estabilizacao-aceita": "arvore",
+            "estabilizacao-preparada": "arvore", "estabilizacao-e2e": "arvore", "estabilizacao-pentest": "arvore"}
 BASES = ("dev", "main", "master")
 ATIVOS = ("em_andamento", "needs_decision")
 STATUS = ATIVOS + ("concluida", "abandonada")

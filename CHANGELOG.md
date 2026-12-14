@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.15.0 fatia 4 · etapa de estabilização (rascunho)
+
+- **Mudou:** novo fluxo `estabilizacao` com as etapas preparar, E2E, pentest e aceitar, cada uma com seu gate (`estabilizacao-preparada`, `-e2e`, `-pentest`, `-aceita`). Cada gate exige as seções do relatório até a própria etapa; o gate final, que valida `docs/estabilizacao/<vX.Y.Z>.json` com `validar-estabilizacao.py`. E2E e pentest precisam estar aprovados com evidência ou dispensados com motivo; as supressões do ZAP exigem dono, justificativa e validade de até 90 dias (INC-06). A `fechar-versao` passa a exigir o relatório antes da promoção.
+- **Limites:** o relatório é declarativo, e o script não roda E2E nem pentest. Quem confere a evidência são os revisores (Neo e Patrick Jane).
+- **Recuperação:** reverter o PR; tarefas abertas no fluxo `estabilizacao` precisam ser abandonadas antes.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.

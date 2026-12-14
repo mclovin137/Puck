@@ -246,6 +246,8 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
 
 ## v1.15.0 — fluxo padrão de especificação, quadro e estabilização · status: planejado na v1.15.0, não iniciado (registrado em 10/12/2026)
 
+> **Rascunho de 12/12/2026 (fatia 4, PR em rascunho, sem merge):** fluxo `estabilizacao` com etapas separadas (decisão do dono de 14/12): preparar (Jarvis), E2E (Severino), pentest (Mr. Robot) e aceitar (Oráculo), cada uma com seu gate; depois entregar, revisão de Neo e Patrick Jane, e integrar e gate `estabilizacao-aceita`, que confere `docs/estabilizacao/<vX.Y.Z>.json` com `validar-estabilizacao.py`. O relatório traz E2E e pentest aprovados com evidência ou dispensados com motivo, e as supressões do ZAP com dono, justificativa e validade de até 90 dias (INC-06). Avisa quando faltam 14 dias ou menos para vencer. A `fechar-versao` exige o relatório.
+
 Pedido do dono de 10/12/2026: antes de codar, o projeto já deve ter especificação, esboço do escopo e das versões. Fica depois da v1.14.0, sem renumerar as anteriores, e depende da v1.13.0 (MCP do Figma). Vem **antes da criação do projeto Rastro** (decisão do dono de 10/12/2026): o Rastro será o primeiro projeto criado já com este fluxo padrão, e a prova real do Plane acontece nele. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **Quadro e documentação ativos por padrão:** a opção do kanban (Plane, via `gerir-quadro`) e a documentação (hook `documentar-projeto`, hoje opt-in por `.puck-documentacao.json`) passam a vir ligadas no `adequar-projeto`/`criar-projeto`, com desligamento explícito por projeto.

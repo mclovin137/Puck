@@ -312,6 +312,8 @@ def documento_permitido(caminho, modo):
     if (fluxo.plano_mod.sensivel(caminho) or any(p.startswith(".") for p in partes)
             or nome in INSTRUCOES_DE_AGENTE or nome.endswith((".override.md", ".local.md"))):
         return False
+    if modo == "estabilizacao":
+        return len(partes) == 3 and partes[:2] == ["docs", "estabilizacao"] and caminho.endswith(".json")
     if modo == "arquitetura":
         adr = len(partes) == 3 and partes[:2] == ["docs", "adr"] and caminho.endswith(".md")
         desenho = len(partes) >= 3 and partes[:2] == ["docs", "arquitetura"] and caminho.endswith(".md")
@@ -532,9 +534,26 @@ def gate_adr(ctx):
     return True
 
 
+def gate_estabilizacao(ctx, etapa="aceitar"):
+    """v1.15.0 fatia 4 (rascunho): relatório de estabilização da versão, conferido pelo validador instalado.
+    Etapas separadas: cada gate exige as seções do relatório até a própria etapa."""
+    escopo = escopo_documental(ctx, "estabilizacao")
+    if escopo is None:
+        return False
+    relatorios = [c for c, _, novo in escopo[1] if c.startswith("docs/estabilizacao/") and novo != REMOVIDO]
+    if not relatorios:
+        print("nenhum relatório alterado em docs/estabilizacao/")
+        return False
+    return validar_alvos(ctx, "validar-estabilizacao.py", [[c, "--etapa", etapa] for c in sorted(relatorios)])
+
+
 INTERNOS = {"plano-valido": gate_plano, "escopo-do-plano": gate_escopo, "ci-rapida": gate_ci,
             "parecer-sem-bloqueante": gate_parecer, "prd-valido": gate_prd, "cards-validos": gate_cards,
-            "rastreabilidade": gate_rastreabilidade, "fronteiras": gate_fronteiras, "adr-aceito": gate_adr}
+            "rastreabilidade": gate_rastreabilidade, "fronteiras": gate_fronteiras, "adr-aceito": gate_adr,
+            "estabilizacao-preparada": lambda ctx: gate_estabilizacao(ctx, "preparar"),
+            "estabilizacao-e2e": lambda ctx: gate_estabilizacao(ctx, "e2e"),
+            "estabilizacao-pentest": lambda ctx: gate_estabilizacao(ctx, "pentest"),
+            "estabilizacao-aceita": gate_estabilizacao}
 
 
 def registrar(args):
