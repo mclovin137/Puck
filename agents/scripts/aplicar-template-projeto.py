@@ -28,6 +28,7 @@ conferir-canais-host.sh, dominios-permitidos.txt e README.md) e o verificador es
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import stat
@@ -260,6 +261,40 @@ def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, co
     return rel
 
 
+# v1.15.0 fatia 2 (rascunho): quadro e documentação ligados por padrão em projeto novo.
+PADROES = {
+    "documentacao": (".puck-documentacao.json", {"version": 1, "enabled": True}),
+    "quadro": (".puck-quadro.json", {"version": 1, "enabled": True, "ferramenta": "plane"}),
+}
+
+
+def conferir_padroes(destino: Path, ligados: list[str]) -> None:
+    """Recusa antes de escrever qualquer coisa se o alvo de um padrão for link ou não for arquivo regular."""
+    for chave in ligados:
+        alvo = destino / PADROES[chave][0]
+        if alvo.is_symlink():
+            raise SystemExit(f"{alvo.name} é link simbólico: recusado, nada foi escrito")
+        if os.path.lexists(alvo) and not stat.S_ISREG(os.lstat(alvo).st_mode):
+            raise SystemExit(f"{alvo.name} não é arquivo regular: recusado, nada foi escrito")
+
+
+def gravar_padroes(destino: Path, ligados: list[str], dry_run: bool) -> dict:
+    """Cria a configuração com O_EXCL; nunca sobrescreve a que o projeto já tem (inclusive desligada)."""
+    rel = {"criados": [], "mantidos": []}
+    for chave in ligados:
+        nome, valor = PADROES[chave]
+        alvo = destino / nome
+        if os.path.lexists(alvo):
+            rel["mantidos"].append(nome)
+            continue
+        rel["criados"].append(nome)
+        if not dry_run:
+            fd = _abrir_regular(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(valor, ensure_ascii=False) + "\n")
+    return rel
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("projeto", type=Path)
@@ -275,6 +310,10 @@ def main() -> int:
     ap.add_argument("--com-acervo", action="store_true", help="instala o leitor offline do acervo fixado em .acervo.json")
     ap.add_argument("--stack", choices=STACKS,
                     help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
+    ap.add_argument("--sem-documentacao", action="store_true",
+                    help="não liga a documentação por padrão (.puck-documentacao.json) no projeto novo")
+    ap.add_argument("--sem-quadro", action="store_true",
+                    help="não liga o quadro (Plane) por padrão (.puck-quadro.json) no projeto novo")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
     ap.add_argument("--versao", help="tag do Puck a fixar em .puck/versao (padrão: última tag do repositório do template)")
     ap.add_argument("--atualizar", action="store_true", help="permite trocar a versão já fixada no projeto")
@@ -284,14 +323,29 @@ def main() -> int:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
     versao = resolver_versao(a.versao, templates)
+    ja_adequado = os.path.lexists(destino / ".puck" / "versao")
     avisos = conferir_versao(destino, versao, a.atualizar)
+    ligados = [] if ja_adequado else [c for c, sem in (("documentacao", a.sem_documentacao), ("quadro", a.sem_quadro))
+                                        if not sem]
+    conferir_padroes(destino, ligados)
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
     rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack,
                   a.com_sandbox, a.com_evals, a.com_estabilidade, a.com_acervo)
+    padroes = gravar_padroes(destino, ligados, a.dry_run)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
+    if ja_adequado:
+        print("Padrões de quadro e documentação: projeto já adequado, nada ligado (decisão do dono de 10/12/2026).")
+    else:
+        for nome in padroes["criados"]:
+            print(f"Padrão ligado{modo}: {nome}")
+        for nome in padroes["mantidos"]:
+            print(f"Padrão mantido (já existia): {nome}")
+        for chave, sem in (("documentacao", a.sem_documentacao), ("quadro", a.sem_quadro)):
+            if sem:
+                print(f"Padrão desligado por opção: {PADROES[chave][0]}")
     print(f"Criados{modo}: {len(rel['criados'])}")
     for c in rel["criados"]:
         print(f"  + {c}")

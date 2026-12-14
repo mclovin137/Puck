@@ -246,6 +246,8 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
 
 ## v1.15.0 — fluxo padrão de especificação, quadro e estabilização · status: planejado na v1.15.0, não iniciado (registrado em 10/12/2026)
 
+> **Rascunho de 12/12/2026 (fatia 2, PR em rascunho, sem merge):** `aplicar-template-projeto.py` liga o quadro (`.puck-quadro.json`, Plane) e a documentação (`.puck-documentacao.json`) em projeto novo. `--sem-quadro` e `--sem-documentacao` desligam cada um. Projeto já adequado (com `.puck/versao`) não recebe os padrões. A skill `escrever-card` passa a usar `planejar-testes` por padrão. Rascunho de 14/12 (empilhado): `quadro-config.py` lê o arquivo, e a `gerir-quadro` só usa o quadro quando ele está ligado.
+
 Pedido do dono de 10/12/2026: antes de codar, o projeto já deve ter especificação, esboço do escopo e das versões. Fica depois da v1.14.0, sem renumerar as anteriores, e depende da v1.13.0 (MCP do Figma). Vem **antes da criação do projeto Rastro** (decisão do dono de 10/12/2026): o Rastro será o primeiro projeto criado já com este fluxo padrão, e a prova real do Plane acontece nele. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 
 - **Quadro e documentação ativos por padrão:** a opção do kanban (Plane, via `gerir-quadro`) e a documentação (hook `documentar-projeto`, hoje opt-in por `.puck-documentacao.json`) passam a vir ligadas no `adequar-projeto`/`criar-projeto`, com desligamento explícito por projeto.
