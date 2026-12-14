@@ -1,0 +1,13 @@
+{
+  "versao": 1,
+  "itens": [
+    {
+      "documento": "docs/design/arquitetura.md",
+      "fonte": "repositorio",
+      "file_key": "2sAPLtVconVh8gT0rdfmEv",
+      "node_id": "1:2",
+      "finalidade": "Contêineres do fluxo do Puck (projeção do documento)",
+      "sincronizado_em": "aa5d2ec9e9cbbb13a4c513a822cf2aba8950c06f"
+    }
+  ]
+}

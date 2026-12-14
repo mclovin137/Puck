@@ -42,4 +42,4 @@ flowchart LR
 
 O Figma não aceita o tipo C4 do Mermaid; a visão de contêineres usa o layout de arquitetura do FigJam.
 
-**Vínculo pendente:** o registro em `docs/design/figma.json` precisa do `file_key` real, que o gitleaks acusa como chave genérica. A exceção na configuração do gitleaks depende de decisão do dono e da revisão do Neo.
+O vínculo está em [figma.json](figma.json) (nó `1:2`). O `file_key` tem exceção restrita no gitleaks, aprovada pelo dono em 14/12/2026.

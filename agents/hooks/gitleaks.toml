@@ -1,3 +1,14 @@
 # Configuração do gitleaks da guarda de push: regras padrão, ignorando .gitleaks.toml do repositório auditado.
 [extend]
 useDefault = true
+
+# v1.13.0 fatia 3 (aprovado pelo dono em 14/12/2026, revisão do Neo pendente): no vínculo do Figma, `file_key`
+# identifica o arquivo e não dá acesso sozinho (o Figma exige permissão da conta). A exceção vale só para a regra
+# genérica, só neste arquivo e só na linha exata do campo; qualquer outro segredo no arquivo continua acusado.
+[[allowlists]]
+description = "file_key do vínculo docs/design/figma.json"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/design/figma\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"file_key": "[0-9A-Za-z]{22,128}",?\s*$''']

@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.13.0 fatia 3 · prova real no FigJam (rascunho)
+
+- **Mudou:** visão de contêineres do Puck em `docs/design/arquitetura.md`, projetada num FigJam pelo MCP do Figma e registrada em `docs/design/figma.json`. O `agents/hooks/gitleaks.toml` ganha uma exceção, aprovada pelo dono, só para a linha `file_key` desse arquivo.
+- **Limites:** a leitura de uma tela para implementar ainda falta; a exceção precisa da revisão do Neo.
+- **Recuperação:** reverter o PR remove o vínculo e a exceção.
+
 ## Em desenvolvimento — v1.13.0 · fatia 1: vínculo com o Figma
 
 - **Mudou:** contrato `docs/design/figma.json` e `agents/scripts/validar-vinculo-figma.py`, validador offline. Cada item liga um documento do repositório a um nó do Figma e diz quem é a fonte (`repositorio` para diagramas, `figma` para telas). A Zima Blue e o Tyrion passam a registrar os nós no vínculo.
