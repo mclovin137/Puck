@@ -1,6 +1,8 @@
 <!-- Base: `dev` para tasks; `main` só para promoção de versão (fechar-versao). -->
 ## O quê e por quê
 <!-- 1–3 linhas. Task do roadmap: -->
+<!-- Uma linha só, fora deste comentário: `Card: T-NNN` (id do card) ou `Sem card: <motivo>`. Conferida por rastrear-card.py (INC-08). -->
+Card: T-NNN
 
 ## Nível e superfície
 - [ ] Nível: leve / normal / crítica (classificar-mudanca.py)

@@ -17,6 +17,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `fluxo.py` | Estado das etapas de um fluxo (`agents/fluxos/*.json`), registro de decisão e contexto mínimo confiável para captura de autoria |
 | `registrar-gate.py` | Roda o gate da etapa e registra o resultado pelo código de saída |
 | `registrar-trace.py` | Esquema e gravação do trace do fluxo (`.puck/traces/<T>.jsonl`); contrato abaixo |
+| `rastrear-card.py` | Rascunho INC-08: confere `Card: T-NNN` no corpo do PR e resume o trace do card sem texto livre |
 | `validar-plano.py` | Confere o plano da sessão (`.contexto/<T>-plano.json`) |
 | `validar-prd.py` | Confere seções, campos e IDs `RF`/`RNF` de um PRD |
 | `validar-card.py` | Confere um card (`docs/cards/T-001.md`): seções, casos de teste, critérios e responsáveis |

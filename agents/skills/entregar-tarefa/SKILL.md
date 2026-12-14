@@ -24,6 +24,7 @@ Com `.puck/gates.json`, conduzir pela skill `conduzir-fluxo`; sem tarefa na bran
 
 - Cada push ou `gh pr` é um comando único e literal: `git push -u origin <branch>`; `gh pr create --base <base> --title "..." --body-file <arquivo>` (só essas flags e `--draft`).
 - O corpo vai em arquivo criado pela ferramenta de escrita (em `.contexto/`), com a saída de `fluxo.py resumo`; atualizar depois com `gh pr edit --body-file <arquivo>`.
+- O corpo traz uma única linha `Card: T-NNN` (ou `Sem card: <motivo>`). Antes de criar o PR, conferir com `python3 -I ~/.agents/scripts/rastrear-card.py --corpo <arquivo> --raiz <raiz principal>`; o resumo JSON (sem texto livre) pode ir ao card no Plane depois da revisão do Neo (D4). Rascunho INC-08.
 - Merge só em tarefa com base `dev`, na etapa `integrar`: `gh pr merge --squash --match-head-commit <sha literal do HEAD>`, e então `fluxo.py concluir`. Os demais são do dono, pela interface do GitHub.
 
 A guarda global de segredos continua obrigatória antes do push; nunca contornar bloqueio.

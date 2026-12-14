@@ -199,3 +199,7 @@ Contrato do consumidor (ausência falha):
 Artefatos só sobem se o gitleaks não achar segredo em `relatorio/`. **Aplicar a label `pentest` ou disparar o workflow equivale a autorizar a execução do código do PR no runner**: só o dono faz isso, depois de revisar o diff; validador e gerador do plano vêm da base do PR.
 
 Para exigi-lo antes de release, **não** use `gate-pentest` como status check obrigatório (job pulado por outra label conta como sucesso no GitHub). Verifique o **job** `pentest` no SHA do candidato (não só a conclusão da execução, que pode ter jobs pulados): `id=$(gh run list --workflow pentest.yml --commit <sha> --json databaseId,conclusion --jq '[.[]|select(.conclusion=="success")][0].databaseId')` e depois `gh run view "$id" --json jobs --jq '.jobs[]|select(.name=="pentest").conclusion'` deve ser `success`.
+
+## Card do PR (INC-08, rascunho)
+
+`aplicar-template-projeto.py --com-card` instala `.github/workflows/card.yml` e os scripts `rastrear-card.py` e `registrar-trace.py` em `scripts/ci/`. O job confere que o corpo do PR tem exatamente uma linha `Card: T-NNN` ou `Sem card: <motivo>`. O corpo é passado por variável de ambiente e gravado em arquivo, sem ser interpretado pelo shell. O trace fica em `.puck/` local, fora do CI, e por isso aqui só a declaração é conferida.
