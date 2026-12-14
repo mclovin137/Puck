@@ -5,6 +5,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | Arquivo | Função |
 |---|---|
 | `politica-quadro.py` | Política pura de operações do quadro; contrato abaixo |
+| `sugerir-gatilho.py` | Proposta de 14/12/2026: sugere papel, skill e fluxo pelo estado do card (`gerir-quadro/gatilhos.json`); não executa nada |
 | `classificar-mudanca.py` | Pisos determinísticos de nível (leve/normal/crítica) por caminhos |
 | `aplicar-template-projeto.py` | Aplica o template de projeto sem sobrescrever arquivos |
 | `criar-projeto.py` | Valida manifesto de repositório novo, gera o plano de comandos `gh` e confere as provas; contrato abaixo |
