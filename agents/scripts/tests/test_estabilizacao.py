@@ -22,6 +22,7 @@ ALVO = "docs/estabilizacao/v1.15.0.json"
 
 def relatorio(**troca):
     dados = {"versao_esquema": 1, "versao": "v1.15.0", "commit": "a" * 40,
+             "preparar": {"status": "aprovado", "evidencia": "ambiente efêmero no ar e migrado"},
              "e2e": {"status": "aprovado", "evidencia": "run 123 do e2e.yml verde no commit"},
              "pentest": {"status": "dispensado", "motivo": "versão sem superfície web nova"}}
     dados.update(troca)
@@ -70,6 +71,24 @@ class Validador(unittest.TestCase):
                 self.assertTrue(self.conferir(relatorio(supressoes_zap=[item]))[0])
 
 
+class EtapasSeparadas(unittest.TestCase):
+    def test_cada_etapa_exige_as_secoes_ate_ela(self):
+        so_preparo = relatorio(e2e=None, pentest=None)
+        self.assertEqual(validador.validar_relatorio(ALVO, so_preparo, HOJE, "preparar"), ([], []))
+        self.assertTrue(validador.validar_relatorio(ALVO, so_preparo, HOJE, "e2e")[0])
+        com_e2e = relatorio(pentest=None)
+        self.assertEqual(validador.validar_relatorio(ALVO, com_e2e, HOJE, "e2e"), ([], []))
+        self.assertTrue(validador.validar_relatorio(ALVO, com_e2e, HOJE, "aceitar")[0])
+        self.assertTrue(validador.validar_relatorio(ALVO, relatorio(preparar=None), HOJE, "pentest")[0])
+
+    def test_fluxo_tem_as_quatro_etapas_com_gate_proprio(self):
+        fluxo = json.loads((RAIZ / "agents/fluxos/estabilizacao.json").read_text(encoding="utf-8"))
+        etapas = {e["id"]: e["gates"] for e in fluxo["etapas"]}
+        self.assertEqual([etapas[i] for i in ("preparar", "e2e", "pentest", "aceitar")],
+                         [["estabilizacao-preparada"], ["estabilizacao-e2e"], ["estabilizacao-pentest"],
+                          ["estabilizacao-aceita"]])
+
+
 class FluxoEstabilizacao(doc.Documental):
     def preparar(self):
         self.na_base({})
@@ -78,22 +97,22 @@ class FluxoEstabilizacao(doc.Documental):
     def test_relatorio_valido_aprova_pelo_validador_instalado(self):
         self.preparar()
         self.mudar({ALVO: json.dumps(relatorio())})
-        registro = self.aprova("estabilizacao-aceita")
+        registro = self.aprova("estabilizacao-preparada")
         self.assertIn("validar-estabilizacao.py", " ".join(registro["argv"]))
 
     def test_relatorio_invalido_reprova(self):
         self.preparar()
         self.mudar({ALVO: json.dumps(relatorio(e2e={"status": "reprovado", "evidencia": "login quebrou"}))})
-        self.reprova("estabilizacao-aceita", "estabilizar")
+        self.reprova("estabilizacao-preparada", "preparar")
 
     def test_codigo_junto_fica_fora_do_escopo(self):
         self.preparar()
         self.mudar({ALVO: json.dumps(relatorio()), "app.py": "print(1)\n"})
-        self.reprova("estabilizacao-aceita", "estabilizar", "fora do escopo documental")
+        self.reprova("estabilizacao-preparada", "preparar", "fora do escopo documental")
 
     def test_sem_relatorio_reprova(self):
         self.preparar()
-        self.reprova("estabilizacao-aceita", "estabilizar", "nenhum relatório")
+        self.reprova("estabilizacao-preparada", "preparar", "nenhum relatório")
 
 
 class FecharVersaoExigeEstabilizacao(unittest.TestCase):

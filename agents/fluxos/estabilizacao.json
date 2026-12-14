@@ -2,7 +2,10 @@
   "versao_esquema": 1,
   "nome": "estabilizacao",
   "etapas": [
-    {"id": "estabilizar", "papel": "jarvis", "skill": "validar-estabilidade", "gates": ["estabilizacao-aceita"], "tentativas": 3, "autor": true},
+    {"id": "preparar", "papel": "jarvis", "skill": "validar-estabilidade", "gates": ["estabilizacao-preparada"], "tentativas": 3, "autor": true},
+    {"id": "e2e", "papel": "severino", "skill": "e2e-testing", "gates": ["estabilizacao-e2e"], "tentativas": 3},
+    {"id": "pentest", "papel": "mr-robot", "skill": "pentest", "gates": ["estabilizacao-pentest"], "tentativas": 3},
+    {"id": "aceitar", "papel": "oraculo", "gates": ["estabilizacao-aceita"]},
     {"id": "entregar", "papel": "oraculo", "skill": "entregar-tarefa", "gates": ["ci-rapida"], "permite": ["push", "pr-create"]},
     {"id": "revisar", "papeis": ["neo", "patrick-jane"], "gates": ["parecer-sem-bloqueante"], "permite": ["push", "pr-create"]},
     {"id": "integrar", "papel": "oraculo", "gates": [], "permite": ["push", "pr-create", "pr-merge"]}

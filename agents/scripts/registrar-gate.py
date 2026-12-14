@@ -534,8 +534,9 @@ def gate_adr(ctx):
     return True
 
 
-def gate_estabilizacao(ctx):
-    """v1.15.0 fatia 4 (rascunho): relatório de estabilização da versão, conferido pelo validador instalado."""
+def gate_estabilizacao(ctx, etapa="aceitar"):
+    """v1.15.0 fatia 4 (rascunho): relatório de estabilização da versão, conferido pelo validador instalado.
+    Etapas separadas: cada gate exige as seções do relatório até a própria etapa."""
     escopo = escopo_documental(ctx, "estabilizacao")
     if escopo is None:
         return False
@@ -543,12 +544,15 @@ def gate_estabilizacao(ctx):
     if not relatorios:
         print("nenhum relatório alterado em docs/estabilizacao/")
         return False
-    return validar_alvos(ctx, "validar-estabilizacao.py", [[c] for c in sorted(relatorios)])
+    return validar_alvos(ctx, "validar-estabilizacao.py", [[c, "--etapa", etapa] for c in sorted(relatorios)])
 
 
 INTERNOS = {"plano-valido": gate_plano, "escopo-do-plano": gate_escopo, "ci-rapida": gate_ci,
             "parecer-sem-bloqueante": gate_parecer, "prd-valido": gate_prd, "cards-validos": gate_cards,
             "rastreabilidade": gate_rastreabilidade, "fronteiras": gate_fronteiras, "adr-aceito": gate_adr,
+            "estabilizacao-preparada": lambda ctx: gate_estabilizacao(ctx, "preparar"),
+            "estabilizacao-e2e": lambda ctx: gate_estabilizacao(ctx, "e2e"),
+            "estabilizacao-pentest": lambda ctx: gate_estabilizacao(ctx, "pentest"),
             "estabilizacao-aceita": gate_estabilizacao}
 
 

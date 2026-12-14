@@ -4,7 +4,7 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 
 ## Em desenvolvimento — v1.15.0 fatia 4 · etapa de estabilização (rascunho)
 
-- **Mudou:** novo fluxo `estabilizacao` e gate `estabilizacao-aceita`, que valida `docs/estabilizacao/<vX.Y.Z>.json` com `validar-estabilizacao.py`. E2E e pentest precisam estar aprovados com evidência ou dispensados com motivo; as supressões do ZAP exigem dono, justificativa e validade de até 90 dias (INC-06). A `fechar-versao` passa a exigir o relatório antes da promoção.
+- **Mudou:** novo fluxo `estabilizacao` com as etapas preparar, E2E, pentest e aceitar, cada uma com seu gate (`estabilizacao-preparada`, `-e2e`, `-pentest`, `-aceita`). Cada gate exige as seções do relatório até a própria etapa; o gate final, que valida `docs/estabilizacao/<vX.Y.Z>.json` com `validar-estabilizacao.py`. E2E e pentest precisam estar aprovados com evidência ou dispensados com motivo; as supressões do ZAP exigem dono, justificativa e validade de até 90 dias (INC-06). A `fechar-versao` passa a exigir o relatório antes da promoção.
 - **Limites:** o relatório é declarativo, e o script não roda E2E nem pentest. Quem confere a evidência são os revisores (Neo e Patrick Jane).
 - **Recuperação:** reverter o PR; tarefas abertas no fluxo `estabilizacao` precisam ser abandonadas antes.
 

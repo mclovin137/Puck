@@ -20,9 +20,12 @@ import especificacao  # noqa: E402
 VERSAO = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 CAMINHO = re.compile(r"docs/estabilizacao/(v[0-9]+\.[0-9]+\.[0-9]+)\.json\Z")
-ETAPAS = ("e2e", "pentest")
+ETAPAS = ("preparar", "e2e", "pentest")
+# Etapas separadas (decisão do dono de 14/12/2026): cada gate exige as seções até a própria etapa.
+ATE_ETAPA = {"preparar": ("preparar",), "e2e": ("preparar", "e2e"), "pentest": ("preparar", "e2e", "pentest"),
+             "aceitar": ETAPAS}
 STATUS = {"aprovado": "evidencia", "dispensado": "motivo"}
-CAMPOS = {"versao_esquema", "versao", "commit", "e2e", "pentest", "supressoes_zap"}
+CAMPOS = {"versao_esquema", "versao", "commit", *ETAPAS, "supressoes_zap"}
 CAMPOS_SUPRESSAO = ("ruleId", "url_regex", "justificativa", "dono", "validade")
 VALIDADE_MAXIMA_DIAS = 90
 AVISO_DIAS = 14
@@ -33,15 +36,18 @@ def texto_ok(valor):
     return isinstance(valor, str) and TEXTO_MIN <= len(valor.strip()) <= TEXTO_MAX
 
 
-def validar_relatorio(arquivo, dados, hoje):
+def validar_relatorio(arquivo, dados, hoje, etapa="aceitar"):
     """(erros, avisos) do relatório já decodificado."""
     erros, avisos = [], []
 
     def falha(mensagem):
         erros.append(especificacao.erro(arquivo, 0, "estabilizacao", mensagem))
 
-    if not isinstance(dados, dict) or set(dados) - CAMPOS or not CAMPOS - {"supressoes_zap"} <= set(dados):
-        falha("campos obrigatórios: versao_esquema, versao, commit, e2e, pentest (supressoes_zap opcional)")
+    exigidas = ATE_ETAPA[etapa]
+    obrigatorios = {"versao_esquema", "versao", "commit", *exigidas}
+    if not isinstance(dados, dict) or set(dados) - CAMPOS or not obrigatorios <= set(dados):
+        falha(f"campos obrigatórios na etapa {etapa}: versao_esquema, versao, commit, {', '.join(exigidas)} "
+              "(supressoes_zap opcional)")
         return erros, avisos
     if type(dados["versao_esquema"]) is not int or dados["versao_esquema"] != 1:
         falha("versao_esquema deve ser 1")
@@ -52,7 +58,7 @@ def validar_relatorio(arquivo, dados, hoje):
         falha("o arquivo deve ser docs/estabilizacao/<versao>.json, com a mesma versão do conteúdo")
     if not isinstance(dados["commit"], str) or not COMMIT.fullmatch(dados["commit"]):
         falha("commit deve ser o sha de 40 caracteres da dev estabilizada")
-    for etapa in ETAPAS:
+    for etapa in (e for e in ETAPAS if e in dados):
         item = dados[etapa]
         status = item.get("status") if isinstance(item, dict) else None
         if status not in STATUS or set(item) != {"status", STATUS[status]}:
@@ -96,7 +102,7 @@ def validar(args):
         dados = json.loads(texto, object_pairs_hook=_sem_duplicatas)
     except ValueError as falha:
         return [especificacao.erro(args.relatorio, 0, "estabilizacao", f"JSON inválido: {falha}")]
-    erros, avisos = validar_relatorio(args.relatorio, dados, hoje)
+    erros, avisos = validar_relatorio(args.relatorio, dados, hoje, args.etapa)
     for aviso in avisos:
         print(f"aviso: {aviso}", file=sys.stderr)
     return erros
@@ -112,4 +118,6 @@ def _sem_duplicatas(pares):
 if __name__ == "__main__":
     sys.exit(especificacao.executar(__doc__.splitlines()[0], [
         ("relatorio", {}),
-        ("--hoje", {"help": "data de referência AAAA-MM-DD (testes)"})], validar))
+        ("--hoje", {"help": "data de referência AAAA-MM-DD (testes)"}),
+        ("--etapa", {"choices": tuple(ATE_ETAPA), "default": "aceitar", "help": "seções exigidas até esta etapa"})],
+        validar))
