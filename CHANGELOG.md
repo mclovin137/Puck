@@ -7,6 +7,11 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Mudou:** `aplicar-template-projeto.py` cria `.puck-documentacao.json` e `.puck-quadro.json` (Plane) em projeto novo. `--sem-documentacao` e `--sem-quadro` desligam cada um. A skill `escrever-card` passa a montar os testes com `planejar-testes` por padrão.
 - **Limites:** projeto já adequado (com `.puck/versao`) não recebe os padrões, e uma configuração existente nunca é sobrescrita. Em rascunho empilhado, `quadro-config.py` lê o `.puck-quadro.json` (formato fechado, sem link simbólico, até 4 KiB), e a `gerir-quadro` só usa o quadro quando ele está ligado.
 - **Recuperação:** apagar os dois arquivos do projeto ou reverter o PR.
+## Em desenvolvimento — v1.15.0 fatia 1 · gate de especificação antes do código (rascunho)
+
+- **Mudou:** `gates.json` aceita `exigir_especificacao` (booleano) e `dispensa_arquitetura` (motivo de 10 a 300 caracteres). Ligado, `fluxo.py iniciar` do fluxo `desenvolvimento` lê `docs/hld`, `docs/adr`, `docs/prd` e `docs/cards` do commit base (não da árvore local) e recusa a tarefa sem arquitetura, PRD válido ou card `T-NNN` válido, listando o que falta.
+- **Limites:** opt-in, desligado por padrão; só arquivos `.md` no primeiro nível de cada pasta; a validação de PRD e card é a do `especificacao.py`. Projetos já adequados não são afetados (decisão do dono de 10/12).
+- **Recuperação:** remover a chave do `gates.json` ou reverter o PR.
 
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
