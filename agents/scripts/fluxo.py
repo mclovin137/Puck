@@ -39,6 +39,7 @@ def _carregar(nome, arquivo):
 plano_mod = _carregar("validar_plano", "validar-plano.py")
 classificador = _carregar("classificar_mudanca", "classificar-mudanca.py")
 trace_mod = _carregar("registrar_trace", "registrar-trace.py")
+especificacao_mod = _carregar("especificacao_fluxo", "especificacao.py")
 
 # Instalado: ~/.agents/fluxos/<nome>.json (a pasta ao lado de scripts/).
 PASTA_FLUXOS = AQUI.parent / "fluxos"
@@ -206,8 +207,16 @@ def validar_comando(item, rotulo, campos):
 def config_gates(raiz, base_sha, bootstrap, conhecidos):
     dados = ler_json(ler_versionado(raiz, base_sha, ".puck/gates.json", bootstrap), ".puck/gates.json")
     chaves = {"versao_esquema", "testes", "extras", "revisores_criticos", "politica_classificacao", "checks"}
-    exigir(isinstance(dados, dict) and chaves <= set(dados) <= chaves | {"autoria_parecer"},
+    opcionais = {"autoria_parecer", "exigir_especificacao", "dispensa_arquitetura"}
+    exigir(isinstance(dados, dict) and chaves <= set(dados) <= chaves | opcionais,
            "gates.json: chaves inválidas")
+    exigir(type(dados.get("exigir_especificacao", False)) is bool,
+           "gates.json: exigir_especificacao deve ser booleano")
+    if "dispensa_arquitetura" in dados:
+        motivo = dados["dispensa_arquitetura"]
+        exigir(isinstance(motivo, str) and 10 <= len(motivo.strip()) <= 300
+               and not any(unicodedata.category(c) in ("Cc", "Cf") for c in motivo),
+               "gates.json: dispensa_arquitetura precisa de motivo com 10 a 300 caracteres")
     exigir(type(dados.get("autoria_parecer", False)) is bool,
            "gates.json: autoria_parecer deve ser booleano")
     exigir(type(dados["versao_esquema"]) is int and dados["versao_esquema"] == 1, "gates.json: versão")
@@ -246,6 +255,52 @@ def config_gates(raiz, base_sha, bootstrap, conhecidos):
                    "gates.json: id de extra inválido ou repetido")
             vistos.add(ident)
     return dados
+
+
+CARD_DA_TAREFA = re.compile(r"T-[0-9]{3}\Z")
+ADR_ACEITO = re.compile(r"^status:\s*aceit[oa]\s*$", re.M | re.I)
+PASTAS_ESPECIFICACAO = ("docs/hld", "docs/adr", "docs/prd", "docs/cards")
+
+
+def conferir_especificacao(raiz, base_sha, task, config):
+    """v1.15.0 (D1/D2): arquitetura → PRD → card da tarefa, conferidos na base congelada (não na árvore local)."""
+    if not CARD_DA_TAREFA.match(task):
+        raise Recusa("exigir_especificacao: a tarefa precisa usar o id do card (T-NNN) para achar docs/cards/<id>.md")
+    nomes = [n for n in git(raiz, "ls-tree", "-r", "--name-only", base_sha, "--", *PASTAS_ESPECIFICACAO).splitlines()
+             if n.endswith(".md") and n.count("/") == 2]
+    exigir(len(nomes) <= especificacao_mod.LIMITE_ENTRADAS, "especificação: arquivos demais na base")
+    falta = []
+    with tempfile.TemporaryDirectory(prefix="puck-especificacao-") as tmp:
+        raiz_tmp = Path(tmp)
+        conteudos = {}
+        for nome in nomes:
+            texto = git(raiz, "show", f"{base_sha}:{nome}")
+            exigir(len(texto.encode("utf-8")) <= especificacao_mod.LIMITE_BYTES, f"especificação: {nome} grande demais")
+            destino = raiz_tmp / nome
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_text(texto, encoding="utf-8")
+            conteudos[nome] = texto
+        hlds = [n for n in conteudos if n.startswith("docs/hld/")]
+        adrs = [n for n in conteudos if n.startswith("docs/adr/") and ADR_ACEITO.search(conteudos[n][:2000])]
+        if not hlds and not adrs and not config.get("dispensa_arquitetura"):
+            falta.append("arquitetura: nenhum HLD em docs/hld/ nem ADR com status aceito em docs/adr/ "
+                         "(ou dispensa_arquitetura com motivo no gates.json)")
+        prds = [n for n in conteudos if n.startswith("docs/prd/")]
+        if not prds:
+            falta.append("PRD: nenhum em docs/prd/")
+        for nome in prds:
+            erros, _ = especificacao_mod.validar_prd(nome, conteudos[nome])
+            if erros:
+                falta.append(f"PRD {nome}: {erros[0]['mensagem']} (linha {erros[0]['linha']})")
+        card = f"docs/cards/{task}.md"
+        if card not in conteudos:
+            falta.append(f"card: {card} ausente na base")
+        else:
+            erros = especificacao_mod.validar_card(raiz_tmp, card, conteudos[card])
+            if erros:
+                falta.append(f"card {card}: {erros[0]['mensagem']} (linha {erros[0]['linha']})")
+    if falta:
+        raise Recusa("especificação incompleta na base (exigir_especificacao):\n- " + "\n- ".join(falta))
 
 
 def politica_da_base(raiz, estado, config):
@@ -648,6 +703,8 @@ def iniciar(args):
     presente = existe_no_commit(raiz, base_sha, ".puck/gates.json")
     conhecidos = plano_mod.papeis().CONHECIDOS
     config = config_gates(raiz, base_sha, not presente, conhecidos)
+    if args.fluxo == "desenvolvimento" and config.get("exigir_especificacao"):
+        conferir_especificacao(raiz, base_sha, args.task, config)
     politica_presente = existe_no_commit(raiz, base_sha, config["politica_classificacao"])
     estado = dict.fromkeys(CAMPOS_ESTADO)
     estado.update({
