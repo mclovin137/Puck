@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — INC-05 · Gemini na matriz de paridade (rascunho)
+
+- **Mudou:** `verificar-paridade-clientes.py` passa a incluir o Gemini como terceira coluna quando `clientes/gemini/` existe. Os eventos são traduzidos (`PreToolUse` → `BeforeTool`, `Stop` → `AfterAgent` etc.), e o que não tem equivalente aparece como "sem evento". A matriz versionada mostra o Gemini com zero adaptadores e todas as capacidades ausentes.
+- **Limites:** nenhum hook ou adaptador do Gemini foi criado; o `clientes/gemini/README.md` lista o que validar antes. O instalador não copia a pasta.
+- **Recuperação:** apagar `clientes/gemini/` e regenerar a matriz.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
