@@ -112,7 +112,47 @@ def ler_saida(processo):
     raise ValueError("resposta excede 512 KiB")
 
 
+# Gemini (v1.14.0, rascunho; decisão do dono de 14/12/2026: só plano gratuito). Formato do modo headless
+# do gemini-cli: `--output-format json` devolve {"response", "stats", "error"?}. Não verificado com cliente real.
+LIMITE_GRATUITO_CHAMADAS = 40
+INTERVALO_GEMINI_S = float(os.environ.get("PUCK_EVALS_INTERVALO_S", "4"))  # respeita o limite por minuto
+
+
+def chamar_gemini(cliente, diretorio, modelo, instrucao, entrada, validar_json):
+    time.sleep(INTERVALO_GEMINI_S)
+    comando = [cliente, "--model", modelo, "--output-format", "json", "--approval-mode", "plan",
+               "--prompt", instrucao]
+    with tempfile.TemporaryFile() as dados:
+        dados.write(json.dumps(entrada).encode("ascii"))
+        dados.seek(0)
+        with subprocess.Popen(comando, cwd=diretorio, stdin=dados,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as processo:
+            try:
+                texto = ler_saida(processo)
+            finally:
+                if processo.poll() is None:
+                    processo.kill()
+    evento = validar_json(texto)
+    if (not isinstance(evento, dict) or evento.get("error") or not isinstance(evento.get("response"), str)
+            or not evento["response"].strip()):
+        raise ValueError("resultado inválido do cliente")
+    modelos = (evento.get("stats") or {}).get("models") if isinstance(evento.get("stats"), dict) else None
+    modelos = modelos if isinstance(modelos, dict) else {}
+    uso = {}
+    for origem, destino in (("prompt", "input_tokens"), ("candidates", "output_tokens"),
+                            ("cached", "cache_read_input_tokens")):
+        valores = [m.get("tokens", {}).get(origem) for m in modelos.values()
+                   if isinstance(m, dict) and isinstance(m.get("tokens"), dict)]
+        if valores and all(type(v) is int and v >= 0 for v in valores):
+            uso[destino] = sum(valores)
+    metricas = {"uso": uso, "modelos_observados": sorted(n for n in modelos if CONTRATO.NOME.fullmatch(n)),
+                "duracao_ms": None}
+    return evento["response"], metricas
+
+
 def chamar_cliente(cliente, diretorio, modelo, esforco, instrucao, entrada, validar_json):
+    if Path(cliente).name == "gemini":
+        return chamar_gemini(cliente, diretorio, modelo, instrucao, entrada, validar_json)
     comando = [
         cliente, "--print", "--output-format", "json", "--no-session-persistence",
         "--safe-mode", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
@@ -241,6 +281,8 @@ def main(argv=None):
     parser.add_argument("--modelo-avaliador", required=True)
     parser.add_argument("--esforco", choices=("low", "medium"), required=True)
     parser.add_argument("--rodadas", type=int, choices=range(2, 11), default=2)
+    parser.add_argument("--cliente", choices=("claude", "gemini"), default="claude",
+                        help="gemini: só no plano gratuito, 2 rodadas e até 40 chamadas (rascunho v1.14.0)")
     parser.add_argument("--max-chamadas", type=int, required=True)
     parser.add_argument("--condicao", choices=("sem-base", "com-base"), default="sem-base")
     parser.add_argument("--vault", type=Path, help="acervo local aprovado em caminho absoluto")
@@ -268,10 +310,12 @@ def main(argv=None):
         chamadas = 2 + (args.max_consultas if com_base else 0)
         if not chamadas * len(casos) * args.rodadas <= args.max_chamadas <= 200:
             parser.error("orçamento de chamadas insuficiente ou acima de 200")
+        if args.cliente == "gemini" and (args.rodadas != 2 or args.max_chamadas > LIMITE_GRATUITO_CHAMADAS):
+            parser.error(f"gemini no plano gratuito: 2 rodadas e até {LIMITE_GRATUITO_CHAMADAS} chamadas")
         commit, skills = ler_candidato(casos)
-        cliente = shutil.which("claude")
+        cliente = shutil.which(args.cliente)
         if cliente is None:
-            parser.error("cliente claude ausente no PATH")
+            parser.error(f"cliente {args.cliente} ausente no PATH")
         consultas = None
         if com_base:
             spec = importlib.util.spec_from_file_location("puck_evals_acervo", Path(__file__).with_name("evals_acervo.py"))
@@ -286,7 +330,7 @@ def main(argv=None):
 
     evidencia = {
         "schema_version": 1, "commit": commit, "dataset_sha256": hashlib.sha256(bruto).hexdigest(),
-        "cliente": "claude", "modelo": args.modelo, "modelo_avaliador": args.modelo_avaliador,
+        "cliente": args.cliente, "modelo": args.modelo, "modelo_avaliador": args.modelo_avaliador,
         "esforco": args.esforco, "rodadas": args.rodadas, "resultados": resultados,
     }
     if consultas is not None:

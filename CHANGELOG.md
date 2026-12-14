@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.14.0 · evals com Gemini no plano gratuito (rascunho)
+
+- **Mudou:** `executar-evals.py --cliente gemini` roda o candidato e o avaliador pelo Gemini CLI headless (`--output-format json`, `--approval-mode plan`), com 2 rodadas, até 40 chamadas e intervalo de 4 s, por decisão do dono (só plano gratuito). O verificador aceita evidência com `cliente: gemini`.
+- **Limites:** não verificado com o Gemini CLI real; tokens vêm de `stats.models.*.tokens`; sem duração por chamada.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — v1.14.0 fatia 4 · coleta do Gemini CLI (rascunho, não verificado)
 
 - **Mudou:** o `monitor-tokens.py` lê as sessões do Gemini CLI (`--gemini-dir`, padrão `~/.gemini/tmp`) e grava só contagens: entrada com cache incluído (como no Codex), cache lido, saída, raciocínio, modelo e atividade de escrita. O relatório e a rotina semanal passam a aceitar o cliente `gemini`.
