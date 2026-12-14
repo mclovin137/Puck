@@ -1,0 +1,29 @@
+# INC-08 (rascunho): o corpo do PR declara `Card: T-NNN` ou `Sem card: <motivo>`.
+# Instalado por `aplicar-template-projeto.py --com-card`. O trace fica em .puck/ local, fora do CI:
+# aqui só a declaração é conferida; o resumo do trace é da entrega local (entregar-tarefa).
+name: Card do PR
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Conferir a declaração do card
+        shell: bash
+        env:
+          CORPO: ${{ github.event.pull_request.body }}
+        run: |
+          corpo="$RUNNER_TEMP/corpo-do-pr.md"
+          printf '%s' "${CORPO:-}" > "$corpo"
+          mkdir -p "$RUNNER_TEMP/sem-trace"
+          python3 -I scripts/ci/rastrear-card.py --corpo "$corpo" --raiz "$RUNNER_TEMP/sem-trace"

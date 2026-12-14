@@ -105,7 +105,7 @@ def gravar_versao(destino: Path, versao: str) -> None:
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
          com_detectivo: bool = False, stack: str | None = None,
          com_sandbox: bool = False, com_evals: bool = False,
-         com_estabilidade: bool = False, com_acervo: bool = False) -> list[tuple[Path, str]]:
+         com_estabilidade: bool = False, com_acervo: bool = False, com_card: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto). Com `stack`, os scripts de review da stack substituem os
     placeholders (um destino nunca aparece duas vezes) e o esqueleto entra na raiz."""
     proj = templates / "projeto"
@@ -167,6 +167,10 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
                   (templates / "ci/carga/executar.py", "scripts/ci/carga.py")]
     if com_acervo:
         itens.append((templates / "acervo/acervo.py", "scripts/acervo.py"))
+    if com_card:  # INC-08 (rascunho)
+        itens.append((templates / "ci/card.yml", ".github/workflows/card.yml"))
+        itens += [(templates.parent / "scripts" / nome, f"scripts/ci/{nome}") for nome in
+                  ("rastrear-card.py", "registrar-trace.py")]
     return itens
 
 
@@ -227,11 +231,12 @@ def _ler_gitignore(caminho: Path) -> str | None:
 
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
             com_detectivo: bool = False, stack: str | None = None, com_sandbox: bool = False,
-            com_evals: bool = False, com_estabilidade: bool = False, com_acervo: bool = False) -> dict:
+            com_evals: bool = False, com_estabilidade: bool = False, com_acervo: bool = False,
+            com_card: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
     itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack, com_sandbox, com_evals,
-                 com_estabilidade, com_acervo)
+                 com_estabilidade, com_acervo, com_card)
     faltando = [str(o) for o, _ in itens if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
@@ -271,6 +276,7 @@ def main() -> int:
     ap.add_argument("--com-sandbox", action="store_true",
                     help="inclui o devcontainer do sandbox da sessão orquestradora em .devcontainer/ e scripts/ci/verificar-sandbox.py")
     ap.add_argument("--com-evals", action="store_true", help="inclui o workflow de evidências de evals na promoção")
+    ap.add_argument("--com-card", action="store_true", help="inclui o workflow que confere `Card: T-NNN` no corpo do PR (INC-08, rascunho)")
     ap.add_argument("--com-estabilidade", action="store_true", help="inclui ferramentas locais de estabilidade, restauração, rollback e carga")
     ap.add_argument("--com-acervo", action="store_true", help="instala o leitor offline do acervo fixado em .acervo.json")
     ap.add_argument("--stack", choices=STACKS,
@@ -288,7 +294,7 @@ def main() -> int:
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
     rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack,
-                  a.com_sandbox, a.com_evals, a.com_estabilidade, a.com_acervo)
+                  a.com_sandbox, a.com_evals, a.com_estabilidade, a.com_acervo, a.com_card)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""

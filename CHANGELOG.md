@@ -5,7 +5,7 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 ## Em desenvolvimento — INC-08 · card ligado ao PR e ao trace (rascunho)
 
 - **Mudou:** os dois templates de PR (Puck e projeto) trazem `Card: T-NNN`, e o novo `rastrear-card.py` valida a declaração e devolve um resumo do trace do card sem texto livre. A `entregar-tarefa` passa a conferir o vínculo antes do PR.
-- **Limites:** ainda não é gate de CI e não escreve no Plane. Sem `--exigir-trace`, um card sem trace só é informado.
+- **Limites:** como gate de CI, só com `--com-card` no template e conferindo apenas a declaração (o trace fica local); não escreve no Plane. Sem `--exigir-trace`, um card sem trace só é informado.
 - **Recuperação:** reverter o PR; os templates voltam ao anterior.
 
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
