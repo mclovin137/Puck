@@ -409,6 +409,32 @@ Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https
 - **Aceite da avaliação:** parecer do Neo, comparação registrada e decisão do dono; se houver prova, com alvo, commit, comandos, achados conferidos e falsos positivos.
 - **Avaliação documental:** o [parecer do Neo e a comparação do Yoda](analises/artex-v1.10.0.md) recomendam usar o ARTEX como referência e reunir os vínculos entre controles, evidências e revalidação no relatório do Puck. A leitura estática cobriu arquivos selecionados no commit fixado. Instalação, execução e validação dinâmica ficaram fora do escopo. O dono aprovou apenas a rastreabilidade documental em 05/12/2026. A [ADR 003](adr/003-rastreabilidade-evidencias-seguranca.md) registra a decisão e aponta para a tabela na saída da auditoria.
 
+## Gateway de IA para os produtos (fusão da Íris) · status: proposto, sem versão (registrado em 24/12/2026)
+
+Pedido do dono de 24/12/2026: a Íris deixa de ser um projeto à parte e se funde ao Puck; entra aqui só o que a Íris tem e o Puck não tem. **Nada deste bloco está autorizado a implementar** antes do refinamento. O número da versão é decisão do dono; proposta: depois da v2.0.0, com G1 a G4 antecipáveis, porque o Horatio é o primeiro consumidor.
+
+- **Objetivo:** os produtos feitos com o template (Horatio, Ariel, Miranda, Juno) pedem IA por perfil, como `suporte` ou `relatorio`, sem conhecer modelo, chave ou provedor.
+- **Já coberto, não duplicar:** tokens, custo e retrabalho do desenvolvimento (v1.14.0); troca de provedor, jobs, sessões e telemetria da execução de agentes (proxy Puck IA); evals (`rodar-evals`).
+- **Fronteira:** a proxy Puck IA executa agentes de desenvolvimento por CLI com assinatura; o gateway atende pedidos dos produtos em produção, por API e só com provedores gratuitos ou modelo local.
+
+| ID | Prioridade | Nível | Recurso | Aceite |
+| --- | --- | --- | --- | --- |
+| G1 | P0 | crítica | API compatível com a da OpenAI (`POST /v1/chat/completions`), com e sem streaming, e provedor falso para testes | Menos de 5 ms acrescentados no p99; desconexão do cliente cancela a geração em menos de 100 ms |
+| G2 | P0 | normal | Perfis versionados: cadeia de modelos, prazo, janela, custo e se os dados podem sair | Perfil inválido não entra em vigor; o pedido usa a mesma versão do início ao fim |
+| G3 | P0 | normal | Troca de modelo antes do primeiro byte e resposta de reserva, com um prazo total por pedido | Modelo lento, fora do ar ou que responde vazio troca dentro do prazo total |
+| G4 | P0 | crítica | Chave por cliente com perfis permitidos, cota de pedidos e tokens, mascaramento e bloqueio de saída de dados | Perfil que proíbe saída nunca chega a provedor externo, nem na reserva; texto não vai para log |
+| G5 | P1 | normal | Disjuntor por modelo e fila separada por perfil | Um lote de 100 relatórios não atrasa o suporte além da meta |
+| G6 | P1 | normal | Avaliação da resposta pelo usuário do produto, ligada ao modelo e à versão do perfil | Relatório por perfil com o tamanho da amostra; sem troca automática de modelo |
+| G7 | P1 | crítica | Pedido demorado como job, com saída validada por JSON Schema e webhook assinado para endereço cadastrado | Worker que cai não deixa job preso; worker atrasado não grava sobre o novo dono; endereço fora da lista é recusado |
+| G8 | P2 | normal | Painel de aprovação, custo e estado por perfil, e cache exato | Dado de um cliente nunca aparece para outro |
+| G9 | P2 | normal | Canário por conversa e cache semântico só para perguntas gerais marcadas por quem chama | A conversa não muda de modelo no meio; pergunta com dado pessoal nunca usa o cache |
+
+- **Falhas já reproduzidas no código de referência da Íris, que viram testes:** resposta vazia aceita como sucesso; prazo por tentativa somando (limite de 100 ms com três modelos levou 300 ms); job preso em `executando` após a terceira tentativa; worker atrasado gravando sobre o resultado do novo dono.
+- **Hospedagem:** gratuita, sem prazo de teste; a versão pública usa só dados sintéticos.
+- **A definir no refinamento:** onde o código mora (este repositório, que hoje é template e scripts, ou um serviço à parte apontado por ele); linguagem (a referência da Íris é em Go); convivência com a regra do Puck IA que proíbe gateway e API paga (`docs/rules.md` daquele repositório); provedores gratuitos e limites vigentes; retenção da avaliação e da entrada do job.
+- **Superfícies de risco:** API pública, chaves de clientes e de provedores, dados pessoais em pedidos, chamadas de saída e webhooks (Neo e Patrick Jane).
+- **Recuperação:** cada produto mantém a própria resposta de reserva e funciona com o gateway desligado.
+
 ## Piloto Rastro: continuação · status: planejado, sem versão, por último no roadmap (registrado em 01/12/2026)
 
 Por decisão do dono, o Rastro só segue depois que os outros itens do roadmap que ele quer fechar antes estiverem concluídos. Parte do piloto da v1.8.0 e da v2.0.0 ([plano](plano-fluxo-puck-ia.md)).
