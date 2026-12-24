@@ -413,8 +413,9 @@ Decisão do dono de 24/12/2026: a Íris, gateway de IA dos produtos, fica em rep
 | IR2 | crítica | Prova com a Íris real no Claude Code e no Codex; depende da etapa 4 da Íris | As cinco ferramentas respondem; chave de produto é recusada; nenhum texto de pedido aparece |
 | IR3 | crítica | Allowlist nominal das ferramentas de leitura para os papéis que precisarem | Papel fora da lista é negado, com teste |
 | IR4 | normal | Skill curta para criar perfil: valida, simula a rota e abre PR na Íris | Perfil inválido não chega ao PR |
+| IR5 | normal | Retirar `infra/gateway`, `gateway-config.py` e seus testes | Os casos do gateway atual passam na Íris local antes da retirada; nenhum link quebrado |
 
-- **Não substitui** o gateway local de [`infra/gateway`](../infra/gateway/README.md) (LiteLLM, só desenvolvimento); a Íris pode usá-lo como provedor na máquina do dono.
+- **Um gateway só (pedido do dono de 24/12/2026):** a Íris assume o papel de [`infra/gateway`](../infra/gateway/README.md) (LiteLLM local, sem consumidor no repositório). A proxy Puck IA segue separada, porque executa agentes por CLI.
 - **A definir no refinamento:** versão; papéis com acesso (proposta: Yoda, Spock e Oráculo); se `iris_uso` alimenta o relatório da v1.14.0.
 - **Superfícies de risco:** servidor MCP novo, chave local e texto externo no contexto do agente (Neo).
 

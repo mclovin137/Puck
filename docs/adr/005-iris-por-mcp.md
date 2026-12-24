@@ -10,7 +10,7 @@ O dono decidiu em 24/12/2026 que a Íris, gateway de IA dos produtos (Horatio, A
 
 Há dois usos diferentes. O **produto** pede uma resposta para o usuário final e precisa recebê-la aos poucos. O **agente** consulta configuração e medições: quais perfis existem, se um YAML é válido, por que um modelo foi escolhido e quanto se gastou.
 
-O Puck já tem um gateway local em [`infra/gateway`](../../infra/gateway/README.md), com LiteLLM: atende scripts e Codex na máquina de desenvolvimento e só usa modelos locais. Ele não tem perfis por produto, chave por cliente, prazo total nem resposta de reserva, e fica restrito a `127.0.0.1`. A Íris não o substitui.
+O Puck já tem um gateway local em [`infra/gateway`](../../infra/gateway/README.md), com LiteLLM: atende scripts e Codex na máquina de desenvolvimento e só usa modelos locais. Ele não tem perfis por produto, chave por cliente, prazo total nem resposta de reserva, e fica restrito a `127.0.0.1`. Nenhum script ou cliente deste repositório o usa hoje. Em 24/12/2026 o dono pediu para avaliar um gateway só.
 
 ## Prova
 
@@ -50,13 +50,15 @@ Adotar a terceira opção. O MCP da Íris oferece só leitura:
 - **Texto de pedidos e respostas** nunca aparece no MCP.
 - **Chave** com escopo `mcp:leitura`, em `IRIS_MCP_TOKEN`; a chave de produto não abre o MCP, nem o contrário.
 - **Adesão por projeto** com `--com-iris`. Nada entra na configuração global.
-- **Fronteira com `infra/gateway`:** o gateway local continua para desenvolvimento. Na máquina do dono, a Íris pode usá-lo como mais um provedor compatível com a OpenAI (`puck/local`), sem duplicar a configuração do Ollama.
+- **Um gateway só:** a Íris passa a atender também o desenvolvimento local, com os apelidos `puck/local` e `puck/leve` como perfis que proíbem saída de dados. `infra/gateway`, `gateway-config.py` e seus testes saem do Puck depois que a Íris passar nos mesmos casos. Fica de fora o formato da Anthropic (`/v1/messages`), sem consumidor. O Codex só aceita provedores com a Responses API e já fala direto com o Ollama.
 - **Fronteira com a proxy Puck IA:** ela delega trabalho a outros agentes; a Íris atende produtos. São servidores separados.
 
 ## Consequências e revisão
 
 O fluxo do Puck funciona sem a Íris. Papéis restritos não ganham acesso neste ADR: a allowlist nominal depende de revisão do Neo. Nomes de perfil e motivos de rota entram no contexto do agente como dado, não como instrução.
 
-Recuperação: apagar o bloco `iris` do `.mcp.json` e revogar a chave.
+Até a retirada, o gateway atual continua funcionando. Depois dela, voltar é reverter o PR de retirada.
+
+Recuperação da conexão: apagar o bloco `iris` do `.mcp.json` e revogar a chave.
 
 Rever se o MCP passar a entregar texto parcial de ferramentas de forma padronizada, se surgir necessidade de escrita pelo agente ou se a proxy Puck IA absorver o gateway.
