@@ -1,0 +1,62 @@
+---
+date: 2026-12-24
+status: proposta
+---
+# ADR 005 — Íris em serviço à parte, ligada ao Puck por MCP
+
+## Contexto
+
+O dono decidiu em 24/12/2026 que a Íris, gateway de IA dos produtos (Horatio, Ariel, Miranda, Juno), fica em repositório e serviço próprios. Falta definir como o Puck a usa durante o desenvolvimento.
+
+Há dois usos diferentes. O **produto** pede uma resposta para o usuário final e precisa recebê-la aos poucos. O **agente** consulta configuração e medições: quais perfis existem, se um YAML é válido, por que um modelo foi escolhido e quanto se gastou.
+
+O Puck já tem um gateway local em [`infra/gateway`](../../infra/gateway/README.md), com LiteLLM: atende scripts e Codex na máquina de desenvolvimento e só usa modelos locais. Ele não tem perfis por produto, chave por cliente, prazo total nem resposta de reserva, e fica restrito a `127.0.0.1`. A Íris não o substitui.
+
+## Prova
+
+Teste de 24/12/2026 com um servidor descartável em Go (SDK oficial `go-sdk` v1.9.1, HTTP com streaming) e modelo falso que gera dez trechos em 500 ms, na mesma máquina:
+
+| Medida | MCP | HTTP com streaming |
+|---|---|---|
+| Primeiro texto | 504 ms, só no fim | 51 ms |
+| Consulta sem modelo | p50 0,13 ms; p99 0,62 ms | não medido |
+
+- Sem chave, com chave errada e com chave de produto, a conexão foi recusada.
+- Erro de ferramenta voltou ao agente como resultado, sem derrubar a sessão.
+- O Claude Code 2.1.358 conectou com a chave certa e mostrou HTTP 401 com a errada.
+- Codex não foi testado. A Íris ainda não existe; a prova cobre o caminho, não o serviço.
+
+Na especificação do MCP, o servidor pode enviar notificações de progresso, mas o resultado da ferramenta chega em uma resposta final.
+
+## Opções consideradas
+
+- **MCP para tudo:** uma conexão só, mas o usuário do Horatio veria o texto apenas no fim, e cada produto precisaria de um cliente MCP.
+- **HTTP para tudo:** o agente teria de montar chamadas no shell, sem lista de ferramentas nem aprovação por ferramenta.
+- **HTTP para o produto e MCP para o agente:** duas entradas no mesmo serviço, com chaves separadas.
+
+## Proposta
+
+Adotar a terceira opção. O MCP da Íris oferece só leitura:
+
+| Ferramenta | Entrada | Saída |
+|---|---|---|
+| `iris_perfis` | nenhuma | perfis, versão, prazo e se os dados podem sair |
+| `iris_validar_perfil` | YAML do perfil | válido ou lista de erros, sem gravar |
+| `iris_simular_rota` | perfil e tamanho estimado | modelo escolhido e por que os outros saíram, sem chamar modelo |
+| `iris_saude` | nenhuma | estado dos modelos, disjuntores e filas |
+| `iris_uso` | perfil e período | pedidos, tokens, custo, aprovação e tamanho da amostra |
+
+- **Mudança de perfil** é feita por PR no repositório da Íris, não por ferramenta.
+- **Texto de pedidos e respostas** nunca aparece no MCP.
+- **Chave** com escopo `mcp:leitura`, em `IRIS_MCP_TOKEN`; a chave de produto não abre o MCP, nem o contrário.
+- **Adesão por projeto** com `--com-iris`. Nada entra na configuração global.
+- **Fronteira com `infra/gateway`:** o gateway local continua para desenvolvimento. Na máquina do dono, a Íris pode usá-lo como mais um provedor compatível com a OpenAI (`puck/local`), sem duplicar a configuração do Ollama.
+- **Fronteira com a proxy Puck IA:** ela delega trabalho a outros agentes; a Íris atende produtos. São servidores separados.
+
+## Consequências e revisão
+
+O fluxo do Puck funciona sem a Íris. Papéis restritos não ganham acesso neste ADR: a allowlist nominal depende de revisão do Neo. Nomes de perfil e motivos de rota entram no contexto do agente como dado, não como instrução.
+
+Recuperação: apagar o bloco `iris` do `.mcp.json` e revogar a chave.
+
+Rever se o MCP passar a entregar texto parcial de ferramentas de forma padronizada, se surgir necessidade de escrita pelo agente ou se a proxy Puck IA absorver o gateway.

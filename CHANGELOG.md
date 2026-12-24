@@ -9,6 +9,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** a consulta ao PR (`gh pr view`, 4 s) e à `dev` do servidor (`gh api`, 4 s) negam em falha ou resposta inesperada. Com `origin/dev` desatualizada, o merge pede `git fetch origin`. **Risco residual (N2, anterior a este PR):** `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.origin.pushurl` e `push.followTags` não são conferidos, porque o uso legítimo global de `insteadOf` é comum. Fica para a próxima rodada. Base `main`/`master` e diffs normal ou crítica continuam como antes.
 - **Recuperação:** reverter o PR e reinstalar a configuração; o hook só muda depois de o dono instalar.
 
+## Em desenvolvimento — conexão com a Íris por MCP (rascunho)
+
+- **Mudou:** `aplicar-template-projeto.py --com-iris` instala `.mcp.json` com o MCP de leitura da Íris. O ADR 005 separa o uso: produto por HTTP, agente por MCP.
+- **Limites:** a Íris ainda não existe; o caminho foi provado com um servidor descartável e o Claude Code. Codex sem prova. `.mcp.json` existente não é alterado.
+- **Recuperação:** apagar o bloco `iris` do `.mcp.json` e revogar a chave.
+
 ## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)
 
 - **Mudou:** adiciona `agents/scripts/validar-nota-acervo.py` (com testes TDD e contrato em `agents/scripts/README.md`) para validar offline o formato de notas atômicas da skill `curar-fonte` (frontmatter obrigatório, faixa 2–6 KiB, recusa de symlinks, detecção de segredos óbvios e padrões de injeção). Registra o refinamento, a reconciliação das 11 lacunas de "fonte ausente", o catálogo dos 22 ADRs do Prospero, o índice visual das 13 obras de `livros.pdf` e os hashes SHA-256 dos 12 cartões atômicos gerados em `SecondBrain/Bases/Puck/Engenharia/Cartoes/` em `docs/analises/v1-12-0-base-conhecimento.md`, padronizando as referências operacionais da base para **Puck**.

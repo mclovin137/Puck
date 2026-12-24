@@ -6,7 +6,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 |---|---|
 | `politica-quadro.py` | Política pura de operações do quadro; contrato abaixo |
 | `classificar-mudanca.py` | Pisos determinísticos de nível (leve/normal/crítica) por caminhos |
-| `aplicar-template-projeto.py` | Aplica o template de projeto sem sobrescrever arquivos |
+| `aplicar-template-projeto.py` | Aplica o template de projeto sem sobrescrever arquivos; `--com-iris` liga o projeto ao MCP de leitura da Íris |
 | `criar-projeto.py` | Valida manifesto de repositório novo, gera o plano de comandos `gh` e confere as provas; contrato abaixo |
 | `contexto-tarefa.py` | Monta contexto enxuto de uma tarefa |
 | `monitor-tokens.py` | Coletor local de metadados de uso de tokens |

@@ -85,6 +85,7 @@ A captura funciona em modo allowlist: só repositórios com `.ai-memory.toml` gr
 |---|---|---|---|
 | MCP `ai-memory` (local) | ✅ | ✅ | Exige token (MCP e API respondem 401 sem ele) e recusa Host externo (403); token em `AI_MEMORY_AUTH_TOKEN`, fora do repositório |
 | MCP `context7` | ✅ pelo claude.ai | ✅ via `npx -y @upstash/context7-mcp` | Documentação atualizada de bibliotecas |
+| MCP `iris` (por projeto) | opcional, `--com-iris` | manual | Rascunho: leitura de perfis, rota e uso do gateway; o serviço ainda não existe. Chave em `IRIS_MCP_TOKEN` ([ADR 005](../adr/005-iris-por-mcp.md)) |
 | MCP `neon` | não | ✅ | Postgres remoto; token em `NEON_API_KEY` |
 | Google Drive, Claude Docs | ✅ pelo claude.ai | não | Conectores da conta |
 | Plugin `github@openai-curated` | não | ✅ | No Claude, usa-se o `gh` CLI |
