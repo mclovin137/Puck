@@ -2,6 +2,13 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — saída do gateway LiteLLM
+
+- **Mudou:** sai `infra/gateway/` (LiteLLM, etapa G1), com `gateway-config.py` e os testes. A Íris assume o papel: mesmos nomes `puck/local` e `puck/leve`, só modelos locais, chave por hash e texto fora do log. Os casos do validador foram exportados e passam na Íris.
+- **Limites:** a Íris não atende `/v1/messages` (formato da Anthropic) e ainda não foi usada com um Ollama de verdade. `infra/**` continua com piso crítica.
+- **Migração, só para quem subiu o gateway:** antes de atualizar, `docker compose -f infra/gateway/compose.yml down`; depois, apagar `~/.config/puck-gateway`.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.
