@@ -7,7 +7,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -18,8 +18,8 @@ class SaudacaoTest {
 
     @Test
     void respondeComSaudacao() throws Exception {
-        cliente.perform(get("/saudacao"))
+        cliente.perform(get("/api/v1/saudacao"))
                 .andExpect(status().isOk())
-                .andExpect(content().string("Olá, mundo!"));
+                .andExpect(jsonPath("$.mensagem").value("Olá, mundo!"));
     }
 }

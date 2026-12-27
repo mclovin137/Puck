@@ -11,9 +11,9 @@ class SaudacaoTest {
     @Test
     void respondeComSaudacao() {
         given()
-                .when().get("/saudacao")
+                .when().get("/api/v1/saudacao")
                 .then()
                 .statusCode(200)
-                .body(is("Olá, mundo!"));
+                .body("mensagem", is("Olá, mundo!"));
     }
 }

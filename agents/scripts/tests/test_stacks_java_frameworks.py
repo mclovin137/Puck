@@ -16,7 +16,7 @@ class StacksJavaFrameworksTest(unittest.TestCase):
     def test_aplica_framework_correto_e_reutiliza_scripts_maven(self):
         for stack, artefato, caminho in (
             ("java-spring", "spring-boot-starter-parent", "Aplicacao"),
-            ("java-quarkus", "quarkus-bom", "Saudacao"),
+            ("java-quarkus", "quarkus-bom", "saudacao/rest/SaudacaoREST"),
         ):
             with self.subTest(stack=stack), tempfile.TemporaryDirectory() as pasta:
                 alvo = Path(pasta)
@@ -32,6 +32,10 @@ class StacksJavaFrameworksTest(unittest.TestCase):
                     self.assertEqual(pom.findtext(".//{*}quarkus.platform.version"), "3.40.2")
                 self.assertTrue((alvo / f"src/main/java/app/{caminho}.java").is_file())
                 self.assertTrue((alvo / "src/test/java/app/SaudacaoTest.java").is_file())
+                padroes = subprocess.run([sys.executable, "-I", str(alvo / "scripts/ci/verificar-padroes.py"), "--raiz", pasta],
+                                         capture_output=True, text=True, timeout=15)
+                self.assertEqual(padroes.returncode, 0, padroes.stdout + padroes.stderr)
+                self.assertTrue((alvo / "docs/padrao-backend.md").is_file())
                 for nome in ("lint.sh", "code-review.sh", "test-review.sh", "security-review.sh"):
                     esperado = AGENTS / "templates/ci/stacks/java" / nome
                     self.assertEqual((alvo / "scripts/ci" / nome).read_bytes(), esperado.read_bytes())
