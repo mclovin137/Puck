@@ -21,6 +21,7 @@ Desempenho é a **segunda** prioridade, depois de segurança: ganho de desempenh
 1. **Escopo e orçamento.** Delimite a mudança (`BASE_SHA..HEAD_SHA`), o caminho quente (alta frequência ou crítico) e o orçamento: latência p95/p99, vazão, memória, tamanho de dados esperado. Orçamento ausente: declare e use o comportamento da base como referência.
 2. **Inventário estático.** Procure os candidatos com as buscas de [references/heuristicas.md](references/heuristicas.md) (por stack); resultado de busca é candidato, não achado. Liste consultas novas ou alteradas, laços com I/O, chamadas externas, locks e estruturas sem limite.
 3. **Percorrer as categorias** abaixo, abrindo só a seção do guia da base necessária (`consultar-base`).
+3b. **Regras fixas do [contrato de back-end](../../templates/docs/padrao-backend.md):** BE-08 (paginação no banco), BE-09 (índice e varredura completa) e BE-10 (dono, prazo e invalidação do cache) recebem resposta uma a uma. O descumprimento é achado mesmo sem medida; a medida define a severidade.
 4. **Medir quando viável** (ambiente efêmero, dados representativos): `EXPLAIN (ANALYZE, BUFFERS)` da consulta nova; teste que **afirma o número de consultas** por requisição; benchmark base × head com o mesmo ambiente, aquecimento e repetições, comparando **percentis**, não média; carga curta e limitada. Sem ambiente, registre "não medido" e o que faltou.
 5. **Classificar e reportar** (seções abaixo).
 

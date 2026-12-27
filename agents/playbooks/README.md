@@ -1,6 +1,6 @@
 # playbooks
 
-Material de consulta seletiva (abrir só a seção necessária); não cria obrigação. Regras e ADRs do projeto prevalecem. Instalados em `~/.agents/playbooks/`; a skill `padroes-backend` indica o trecho certo.
+Material de consulta seletiva (abrir só a seção necessária); a norma é o [contrato de back-end](../templates/docs/padrao-backend.md), que é obrigatório; estes textos explicam e aprofundam. Regras e ADRs do projeto prevalecem. Instalados em `~/.agents/playbooks/`; a skill `padroes-backend` indica o trecho certo.
 
 | Arquivo | Quando consultar |
 |---|---|

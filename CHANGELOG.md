@@ -2,6 +2,13 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — contrato de back-end obrigatório
+
+- **Mudou:** o back-end passa a ter um contrato único e obrigatório (`docs/padrao-backend.md` no projeto, regras BE-01 a BE-16), copiado para dentro do repositório. A `ci-rapida` do template roda `verificar-padroes.py`, que confere camadas, nomes, prefixo `I`, DTO, `/api/vN`, OpenAPI, listagens e índice de FK. As skills de refinar, implementar, entregar, auditar, medir e fechar versão respondem às regras uma a uma. O Yoda dá parecer no primeiro PR de back-end.
+- **Decisões do dono (27/12/2026):** interface `I` em todo DAO e integração externa em Java; mesmas camadas em Go e Python; `/api/v1` nos projetos atuais.
+- **Limites:** o verificador lê Java por expressão regular e, em Go, só as rotas. Python, SOLID, Object Calisthenics, cache, logs, outbox, inbox, saga e CAP ficam com a revisão.
+- **Recuperação:** reverter o PR. Projeto que já copiou o verificador remove o passo da CI.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.

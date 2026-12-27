@@ -8,6 +8,7 @@ Segurança > desempenho > qualidade de código > tempo de desenvolvimento. Em co
 
 ## Regras específicas
 
+- **Back-end:** [padrao-backend.md](padrao-backend.md) é obrigatório. Ler antes de escrever rota, caso de uso, consulta ou integração. Desvio só com ADR aceito antes do código.
 - Superfícies críticas deste projeto (ex.: autenticação, dados, pagamentos, infraestrutura): <listar>.
 - Branch e merge: <política de branches, proteção, quem autoriza merge>.
 - Idioma, estilo e convenções: <resumir ou apontar o arquivo de convenções>.

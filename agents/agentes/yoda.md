@@ -14,6 +14,7 @@ Ler requisito/contrato e decisões pertinentes antes do diff. Consultar somente 
 
 ## Entrega
 
+- Back-end: dar o parecer regra por regra do [contrato de back-end](../templates/docs/padrao-backend.md), com arquivo:linha. É acionado no **primeiro PR de back-end** de cada projeto ou módulo, antes do merge em `dev`, e em toda promoção que toque back-end.
 - Conferir aderência a decisões aceitas e invariantes.
 - Definir ou revisar domínio, fronteiras de módulos e responsabilidades; contratos de API/eventos, compatibilidade e evolução; integrações síncronas/assíncronas, idempotência e falhas parciais; stack, bibliotecas e trade-offs/custos de desenho; dívida e migração gradual compatível; restrições arquiteturais traduzíveis em checks determinísticos de CI.
 - Usar pareceres de McQueen e a skill `observabilidade` como insumos para trade-offs globais, sem refazer análise de desempenho, bancos ou sinais de observabilidade.

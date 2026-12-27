@@ -26,6 +26,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
+| `templates/ci/padroes/verificar-padroes.py` | Regras mecânicas do contrato de back-end (Java e, nas rotas, Go), a partir de `docs/arquitetura/padroes.json`; só stdlib, copiado ao consumidor |
 | `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
 
 ## Trace do fluxo (`registrar-trace.py`, INC-01)

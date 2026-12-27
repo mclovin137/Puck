@@ -164,6 +164,13 @@ Origem: análise do repositório de 07/12/2026 (fluxo, agentes, gates, RAG e eva
 - **Superfícies de risco:** hooks (T3), gates do fluxo (T4), template de CI (T7) e conteúdo externo do acervo que chega ao agente (T1, T8). Gate: rodada do Neo no PR de cada uma.
 - **Recuperação:** reverter o PR da task; hooks e gates só valem depois de o dono reinstalar.
 
+## Contrato de back-end obrigatório · status: em revisão (pedido do dono de 27/12/2026)
+
+- **Origem:** auditoria dos projetos em 27/12/2026. Ariel, Miranda e Pórcia nasceram fora das camadas porque o padrão era obrigatório no playbook e opcional no README, na skill e no papel do Severino, e nenhuma CI o conferia.
+- **Aceite:** contrato BE-01 a BE-16 copiado para o projeto; `verificar-padroes.py` na `ci-rapida` com uma violação plantada por regra; skills e papéis apontando para o contrato; Íris, Atena, Ariel, Miranda, Pórcia e Sherlock adequados.
+- **Superfícies de risco:** template de CI e regras de agentes (Neo antes do merge).
+- **Fora do bloco:** verificação automática de Python e das camadas em Go; eval comparando modelos.
+
 ## Telemetria causal, eficiência de skills e paridade · status: proposta para refinamento (avaliação de 02/12/2026)
 
 A avaliação técnica identificou lacunas que complementam os blocos já planejados de estabilização e evals. Este registro não antecipa a ordem das versões nem substitui o refinamento de cada bloco. O trace deve registrar metadados de execução disponíveis nos clientes; não deve capturar prompts, respostas, conteúdo de arquivos, segredos ou transcrições.

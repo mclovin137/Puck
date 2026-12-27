@@ -120,7 +120,8 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
         itens = [(trocas.get(d, o), d) for o, d in itens]
         esqueleto = templates / "ci/stacks" / stack / "esqueleto"
         itens += [(f, f.relative_to(esqueleto).as_posix()) for f in sorted(esqueleto.rglob("*")) if f.is_file()]
-    itens += [(templates / "docs" / n, f"docs/{n}") for n in ("rules.md", "lib.md", "verificacao.md", "roadmap.md")]
+    itens += [(templates / "docs" / n, f"docs/{n}") for n in
+              ("rules.md", "padrao-backend.md", "lib.md", "verificacao.md", "roadmap.md")]
     itens += [(templates / "docs/CHANGELOG.md", "CHANGELOG.md")]
     itens += [(templates / "ci/ci.yml", ".github/workflows/ci.yml"),
               (templates / "ci/ci-rapida.yml", ".github/workflows/ci-rapida.yml"),
@@ -129,7 +130,8 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
               (templates / "ci/metricas/metricas-qualidade.py", "scripts/ci/metricas-qualidade.py"),
               (templates / "ci/metricas/requisitos-metricas.txt", "scripts/ci/requisitos-metricas.txt"),
               (templates / "ci/gate/verificar-gate.py", "scripts/ci/verificar-gate.py"),
-              (templates / "ci/arquitetura/verificar-arquitetura.py", "scripts/ci/verificar-arquitetura.py")]
+              (templates / "ci/arquitetura/verificar-arquitetura.py", "scripts/ci/verificar-arquitetura.py"),
+              (templates / "ci/padroes/verificar-padroes.py", "scripts/ci/verificar-padroes.py")]
     dep = templates / "ci/dependencias"
     itens += [(dep / "dependabot.yml", ".github/dependabot.yml"),
               (dep / "auditoria-dependencias.yml", ".github/workflows/auditoria-dependencias.yml"),

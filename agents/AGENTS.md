@@ -30,7 +30,7 @@ Arquivo de entrada: `~/.claude/CLAUDE.md` e `~/.codex/AGENTS.md` apontam para el
 | Bug, teste ou CI intermitente, antes de corrigir | `depurar-sistematicamente` |
 | Falha de CI em PR/branch | `diagnosticar-ci` |
 | Schema ou dados | `criar-migration` |
-| Backend (camadas, DTO, erros) | `padroes-backend` |
+| Back-end: qualquer rota, caso de uso, consulta ou integração (contrato obrigatório BE-01 a BE-16) | `padroes-backend` |
 | Interface | `padrao-visual` |
 | Teste de navegador | `e2e-testing` |
 | Entregar tarefa com PR | `entregar-tarefa` |

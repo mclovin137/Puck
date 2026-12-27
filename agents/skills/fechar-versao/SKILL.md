@@ -18,6 +18,7 @@ Em repositório ativado (`.puck/gates.json`), todo briefing a um papel leva a fi
    - Superfície de desempenho: **McQueen** analisa sistema e dados (consultas, índices, transações). Observabilidade (skill `observabilidade`) e capacidade/operação ficam com o **Jarvis**, no escopo real. **Patrick Jane** avalia suficiência das provas. Acionar apenas os papéis pertinentes, reaproveitando evidência válida.
    - Documentação de desenho tocada pelo bloco (HLD, ADR, PRD, `docs/rules.md`): o revisor confere a divergência entre documento e código **só nos documentos que o diff toca** (drift), sem varrer todos. Divergência que contradiz o contrato é bloqueante; as demais viram pendência do próximo item.
    - Operação, migração ou publicação: **Jarvis** confere recuperação e checks operacionais.
+   - Back-end alterado: **Yoda** dá o parecer do [contrato de back-end](../../templates/docs/padrao-backend.md), sempre, mesmo que outro revisor já atue pela segurança ou pelo desempenho.
    - Sem essas superfícies: Yoda (estrutura) ou Patrick Jane (testes), um só.
    - Resposta: veredito, bloqueantes e médios com arquivo:linha; baixos numa linha.
    - Revisor que falhou ou não respondeu conta como **não executado**, nunca como "sem achados"; tratar achados conforme `receber-revisao` (contestar com evidência, escalar o que depende de contexto externo).

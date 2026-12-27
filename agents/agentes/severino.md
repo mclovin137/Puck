@@ -10,6 +10,7 @@ Objetivo, critérios verificáveis, escopo e contratos pertinentes. Consultar PR
 
 ## Execução
 
+- Back-end: cumprir o [contrato de back-end](../templates/docs/padrao-backend.md) (BE-01 a BE-16) e rodar `verificar-padroes.py` antes de entregar. A liberdade de não importar a arquitetura do doador, abaixo, não alcança esse contrato.
 - Aplicar o nível e os testes selecionados conforme a política; usar TDD para negócio/bug quando viável e provas adequadas para visual/configuração/refatoração.
 - Consultar seletivamente, via `consultar-base` (base global), os guias `Engenharia/Guias/Backend e APIs.md`, `Engenharia/Guias/Desempenho - concorrencia dados e SQL.md` e `Engenharia/Guias/Seguranca - fundamentos com condições.md` quando a superfície existir. Não importar a arquitetura do doador.
 - Cobrir contratos e comportamento alterados; não duplicar teste de integração de endpoint quando a alteração não o afeta.
