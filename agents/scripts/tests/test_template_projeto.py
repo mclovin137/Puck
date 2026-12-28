@@ -90,8 +90,32 @@ class AplicarTemplateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.aplicar(tmp, "--com-pentest")
             for rel in (".github/workflows/pentest.yml", "scripts/pentest/validar-escopo.py",
-                        "scripts/pentest/zap-plan.py", "security/pentest/escopo.json"):
+                        "scripts/pentest/zap-plan.py", "security/pentest/escopo.json", "scripts/pentest/gate.py",
+                        "scripts/pentest/comum.sh", "security/pentest/triagem.json", "security/pentest/ambiente.env"):
                 self.assertTrue((Path(tmp) / rel).is_file(), rel)
+            for nome in ("ambiente-up.sh", "ambiente-down.sh", "seed.sh", "ui-security.sh", "gate.sh"):
+                self.assertTrue(os.access(Path(tmp) / "scripts/pentest" / nome, os.X_OK), nome)
+
+    def test_workflow_do_pentest_so_usa_script_que_o_kit_entrega(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp, "--com-pentest")
+            texto = (Path(tmp) / ".github/workflows/pentest.yml").read_text()
+            citados = set(re.findall(r"scripts/pentest/([\w-]+\.(?:sh|py))", texto))
+            citados |= set(re.findall(r"[\w-]+\.(?:sh|py)", " ".join(re.findall(r"for s in ([^;]+);", texto))))
+            self.assertIn("gate.sh", citados)
+            for nome in citados:
+                self.assertTrue((Path(tmp) / "scripts/pentest" / nome).is_file(), nome)
+
+    def test_kit_de_pentest_falha_ate_adaptar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.aplicar(tmp, "--com-pentest")
+            env = {"PATH": os.environ["PATH"], "PENTEST_STATE_DIR": str(Path(tmp) / "estado")}
+            for nome in ("ambiente-up.sh", "seed.sh", "ui-security.sh"):
+                r = subprocess.run([str(Path(tmp) / "scripts/pentest" / nome)], capture_output=True, text=True, env=env)
+                self.assertNotEqual(r.returncode, 0, nome)
+                self.assertIn("pentest:", r.stderr, nome)
+            r = subprocess.run([sys.executable, "-I", str(Path(tmp) / "scripts/pentest/seed.py")], capture_output=True)
+            self.assertNotEqual(r.returncode, 0)
 
     def test_cd_opcional_e_stubs_falham_ate_adaptar(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,7 +16,7 @@ ao `.gitignore` só as linhas que faltam.
 | `.github/workflows/ci.yml`, `metricas-fluxo.yml` | `../ci/` | CI com gate e métricas de eficiência do fluxo |
 | `docs/rules.md`, `docs/lib.md`, `docs/verificacao.md`, `docs/roadmap.md` | `../docs/` | Contrato, inventário de bibliotecas, comandos de verificação e roadmap (cada item = uma versão) |
 | `.github/workflows/cd-production.yml`, `rollback.yml`, `scripts/cd/*.sh` (com `--com-cd`) | `../ci/cd/` | CD por tag e rollback manual; stubs falham até adaptar |
-| `.github/workflows/pentest.yml`, `scripts/pentest/*.py`, `security/pentest/escopo.json` (com `--com-pentest`) | `../ci/` | Pentest sob demanda (Mr. Robot) |
+| `.github/workflows/pentest.yml`, `scripts/pentest/*`, `security/pentest/{escopo.json,triagem.json,ambiente.env}` (com `--com-pentest`) | `../ci/` | Pentest sob demanda (Mr. Robot); `seed.py`, `browser-security.mjs` e o compose **falham até serem adaptados** |
 
 As opções `java-spring` e `java-quarkus` instalam esqueletos Maven separados em Java 21 e reutilizam os scripts Maven da opção `java`. A opção `java` continua sendo o esqueleto genérico.
 

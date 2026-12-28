@@ -102,6 +102,10 @@ def gravar_versao(destino: Path, versao: str) -> None:
         raise
 
 
+SCRIPTS_PENTEST = ("validar-escopo.py", "zap-plan.py", "gate.py", "gate.sh", "comum.sh", "ambiente-up.sh",
+                   "ambiente-down.sh", "seed.sh", "seed.py", "ui-security.sh", "browser-security.mjs")
+
+
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
          com_detectivo: bool = False, stack: str | None = None,
          com_sandbox: bool = False, com_evals: bool = False,
@@ -140,10 +144,11 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
         itens += [(f, "design/" + f.relative_to(design).as_posix()) for f in sorted(design.rglob("*"))
                   if f.is_file() and "capturas" not in f.parts]
     if com_pentest:
-        itens += [(templates / "ci/pentest.yml", ".github/workflows/pentest.yml"),
-                  (templates / "ci/pentest/validar-escopo.py", "scripts/pentest/validar-escopo.py"),
-                  (templates / "ci/pentest/zap-plan.py", "scripts/pentest/zap-plan.py"),
-                  (templates / "ci/pentest/escopo.exemplo.json", "security/pentest/escopo.json")]
+        pentest = templates / "ci/pentest"
+        itens.append((templates / "ci/pentest.yml", ".github/workflows/pentest.yml"))
+        itens += [(pentest / n, f"scripts/pentest/{n}") for n in SCRIPTS_PENTEST]
+        itens += [(pentest / f"{n}.exemplo.{e}", f"security/pentest/{n}.{e}")
+                  for n, e in (("escopo", "json"), ("triagem", "json"), ("ambiente", "env"))]
     if com_cd:
         itens += [(templates / "ci/cd/cd-production.yml", ".github/workflows/cd-production.yml"),
                   (templates / "ci/cd/rollback.yml", ".github/workflows/rollback.yml")]
@@ -263,7 +268,7 @@ def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, co
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("projeto", type=Path)
-    ap.add_argument("--com-pentest", action="store_true", help="inclui pentest.yml, scripts de escopo/plano e escopo de exemplo")
+    ap.add_argument("--com-pentest", action="store_true", help="inclui o kit de pentest: workflow, escopo, triagem, ambiente, gate e os modelos de seed e testes de tela (falham até adaptar)")
     ap.add_argument("--com-cd", action="store_true", help="inclui cd-production.yml, rollback.yml e stubs scripts/cd/*.sh (falham até adaptar)")
     ap.add_argument("--com-detectivo", action="store_true",
                     help="inclui historico-merges.yml e scripts/ci/verificar-merges-pr.py (falha até existir .github/merges-base.json)")
