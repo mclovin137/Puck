@@ -4,8 +4,8 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 
 ## Em desenvolvimento — v1.12.0 · lote 2, PR B: retirada de `agents/playbooks/`
 
-- **Mudou:** remove `agents/playbooks/` (backend, coesão e acoplamento, banco, documentação, segurança e SRE), as descrições da pasta no README, no `agents/README.md` e nos guias, e o prefixo dela no `verificar-config.py`. O instalador apaga a cópia em `~/.agents/playbooks`. As referências já apontavam para os guias da Base do Puck desde o PR A (#179).
-- **Condição:** só entra depois do comparativo de evals sem a base e com a base sem regressão e da promoção do lock do vault (ADR 004).
+- **Mudou:** remove `agents/playbooks/` (backend, coesão e acoplamento, banco, documentação, segurança e SRE), as descrições da pasta no README, no `agents/README.md` e nos guias, e o prefixo dela no `verificar-config.py`. O instalador apaga apenas os 7 arquivos gerenciados em `~/.agents/playbooks` (removendo a pasta só se ficar vazia). As referências já apontavam para os guias da Base do Puck desde o PR A (#179).
+- **Decisão e pendência:** retirada autorizada pelo dono em 28/12/2026 (ADR 004 aceita); o comparativo de evals sem/com base e a promoção do lock do vault seguem como pendência de acompanhamento.
 - **Recuperação:** reverter o PR e reinstalar.
 
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa

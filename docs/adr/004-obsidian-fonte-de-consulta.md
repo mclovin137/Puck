@@ -1,6 +1,6 @@
 ---
 date: 2026-12-10
-status: proposta
+status: aceita
 ---
 # ADR 004 — Obsidian como fonte dos playbooks de consulta
 
@@ -19,7 +19,7 @@ Manter as instruções executáveis e a taxonomia documental no Puck. Revisar os
 
 As referências locais podem ser retiradas após validar os caminhos de consulta e a ausência de regressão nos evals. O resultado comparativo e a revisão dos guias ainda determinam o aceite da retirada.
 
-**Retirada (PR B, rascunho de 12/12/2026):** remove `agents/playbooks/`, as descrições da pasta e a cópia instalada em `~/.agents/playbooks`. Só entra depois do comparativo de evals sem a base e com a base sem regressão, e da promoção do lock do vault; a evidência fica no PR.
+**Retirada (PR B, aceita pelo dono em 28/12/2026):** remove `agents/playbooks/`, as descrições da pasta e os 7 arquivos gerenciados em `~/.agents/playbooks` (preservando arquivos locais extras do operador). Pendência mantida: comparativo de evals sem/com base e promoção do lock do vault pelo dono.
 
 ## Consequências e revisão
 
