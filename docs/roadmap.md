@@ -403,6 +403,16 @@ Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https
 - **Aceite da avaliação:** parecer do Neo, comparação registrada e decisão do dono; se houver prova, com alvo, commit, comandos, achados conferidos e falsos positivos.
 - **Avaliação documental:** o [parecer do Neo e a comparação do Yoda](analises/artex-v1.10.0.md) recomendam usar o ARTEX como referência e reunir os vínculos entre controles, evidências e revalidação no relatório do Puck. A leitura estática cobriu arquivos selecionados no commit fixado. Instalação, execução e validação dinâmica ficaram fora do escopo. O dono aprovou apenas a rastreabilidade documental em 05/12/2026. A [ADR 003](adr/003-rastreabilidade-evidencias-seguranca.md) registra a decisão e aponta para a tabela na saída da auditoria.
 
+## Usar o ARTEX na fase de pentest · status: planejado, sem versão (pedido do dono de 28/12/2026)
+
+O dono quer o ARTEX como apoio na fase de pentest dos projetos. Nada foi instalado nem executado. A [ADR 003](adr/003-rastreabilidade-evidencias-seguranca.md) continua valendo até ser substituída.
+
+- **Antes de executar:** resolver os pontos da seção "Avaliar o ARTEX nos testes de segurança" e aprovar uma ADR nova que autorize o uso.
+- **Primeira prova:** ambiente isolado e descartável, com alvo de treino local, para medir achados reais e falsos positivos.
+- **Depois da prova:** um projeto por vez, começando pelo Sherlock, sempre em cópia local com dados fictícios. Produção fica fora.
+- **Quem autoriza:** o dono, a cada execução. O agente não autoriza o próprio pentest.
+- **Pronto quando:** houver ADR aceita, relatório da prova conferido por uma pessoa e decisão de manter ou descartar.
+
 ## Piloto Rastro: continuação · status: planejado, sem versão, por último no roadmap (registrado em 01/12/2026)
 
 Por decisão do dono, o Rastro só segue depois que os outros itens do roadmap que ele quer fechar antes estiverem concluídos. Parte do piloto da v1.8.0 e da v2.0.0 ([plano](plano-fluxo-puck-ia.md)).
