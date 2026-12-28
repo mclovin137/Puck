@@ -211,6 +211,59 @@ class AutoriaSemCorridaTest(base.Repo):
                        "agent_id": "a2", "agent_type": "neo"})
         self.assertFalse((self.repo / ".puck" / "estado" / "autoria-parecer").exists())
 
+    def test_subagent_stop_fica_na_pasta_aberta_se_puck_vira_link_e_recusa_modo_aberto(self):
+        (self.repo / ".puck" / "estado").mkdir(parents=True, exist_ok=True, mode=0o700)
+        fora = self.tmp / "fora-stop"
+        fora.mkdir()
+        hook = base.carregar("hook_autoria_stop_corrida", HOOK)
+        head = self.git("rev-parse", "HEAD")
+        # Cria pendente via SubagentStart
+        with mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
+            self.assertEqual(hook.main({
+                "hook_event_name": "SubagentStart", "cwd": str(self.repo),
+                "session_id": "s3", "agent_id": "a3", "agent_type": "neo",
+            }), 0)
+        pendente = self.repo / ".puck" / "estado" / "autoria-parecer" / "pendentes" / "s3-a3.json"
+        # Permissões inseguras no pendente são recusadas por ler_json (0o644)
+        os.chmod(pendente, 0o644)
+        corpo = f"Ficha: tarefa=T-1 agente=neo modelo=x\nCommit: {head}\nBloqueantes: 0"
+        with mock.patch.object(hook, "contexto_fluxo", return_value={
+            "principal": str(self.repo), "autoria_parecer": True, "status": "em_andamento",
+            "etapa": "revisar", "etapa_parecer": "revisar", "revisores": ["neo"], "autor": "severino", "head": head,
+        }), mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
+            self.assertEqual(hook.main({
+                "hook_event_name": "SubagentStop", "cwd": str(self.repo),
+                "session_id": "s3", "agent_id": "a3", "agent_type": "neo",
+                "last_assistant_message": corpo,
+            }), 0)
+        self.assertFalse((self.repo / ".puck" / "estado" / "autoria-parecer" / "recibos").exists())
+
+        # Restaura 0600 e troca .puck por symlink durante SubagentStop: recibo fica na pasta real
+        os.chmod(pendente, 0o600)
+        rodar = subprocess.run
+
+        def run(comando, *args, **kwargs):
+            resultado = rodar(comando, *args, **kwargs)
+            if list(comando[-2:]) == ["rev-parse", "HEAD"]:
+                (self.repo / ".puck").rename(self.repo / ".puck-real-stop")
+                (self.repo / ".puck").symlink_to(fora, target_is_directory=True)
+            return resultado
+
+        with mock.patch.object(hook.subprocess, "run", side_effect=run), \
+                mock.patch.object(hook, "contexto_fluxo", return_value={
+                    "principal": str(self.repo), "autoria_parecer": True, "status": "em_andamento",
+                    "etapa": "revisar", "etapa_parecer": "revisar", "revisores": ["neo"], "autor": "severino", "head": head,
+                }), mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
+            self.assertEqual(hook.main({
+                "hook_event_name": "SubagentStop", "cwd": str(self.repo),
+                "session_id": "s3", "agent_id": "a3", "agent_type": "neo",
+                "last_assistant_message": corpo,
+            }), 0)
+        recibos = list((self.repo / ".puck-real-stop" / "estado" / "autoria-parecer" / "recibos").glob("*.json"))
+        self.assertEqual(len(recibos), 1)
+        self.assertFalse((self.repo / ".puck-real-stop" / "estado" / "autoria-parecer" / "pendentes" / "s3-a3.json").exists())
+        self.assertEqual(list(fora.iterdir()), [])
+
 
 class AutoriaParecerLegadaTest(base.Repo):
     def test_configuracao_sem_autoria_preserva_relatorio_legado(self):

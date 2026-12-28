@@ -88,9 +88,52 @@ class PastaSeguraTest(Base):
 
     def test_nomes_com_barra_ou_ponto_ponto_sao_recusados(self):
         pasta = SEGURA.abrir(self.raiz, [(".puck", 0o755)], criar=True)
-        for nome in ("../x", "a/b", "..", ".", ""):
+        for nome in ("../x", "a/b", "..", ".", "", "a\0b"):
             with self.subTest(nome), self.assertRaises(SEGURA.PastaInsegura):
                 pasta.abrir(nome, os.O_RDONLY)
+
+    def test_fechar_invalida_fd_e_gerenciador_contexto(self):
+        with SEGURA.abrir(self.raiz, [(".puck", 0o755)], criar=True) as pasta:
+            self.assertGreaterEqual(pasta.fd, 0)
+        self.assertEqual(pasta.fd, -1)
+
+    def test_subpasta_fecha_fd_quando_fchmod_falha(self):
+        from unittest import mock
+        fechados = []
+        close_real = os.close
+
+        def rastrear_close(fd):
+            fechados.append(fd)
+            return close_real(fd)
+
+        with SEGURA.abrir(self.raiz, [(".puck", 0o755)], criar=True) as pasta:
+            with mock.patch.object(os, "fchmod", side_effect=PermissionError("negado")), \
+                    mock.patch.object(os, "close", side_effect=rastrear_close):
+                with self.assertRaises(PermissionError):
+                    pasta.subpasta("estado", criar=True, modo=0o700)
+        self.assertTrue(fechados, "fd da subpasta vazou ao falhar os.fchmod")
+
+    def test_gravar_atomico_limpa_temporario_quando_replace_falha(self):
+        with SEGURA.abrir(self.raiz, [(".puck", 0o755)], criar=True) as pasta:
+            (self.raiz / ".puck" / "destino").mkdir()
+            with self.assertRaises(OSError):
+                pasta.gravar_atomico("destino", b"novo")
+            self.assertEqual([n for n in os.listdir(self.raiz / ".puck") if n.startswith(".tmp-")], [])
+            self.assertTrue((self.raiz / ".puck" / "destino").is_dir())
+
+    def test_abrir_log_fica_na_pasta_aberta_apos_troca_por_symlink(self):
+        fluxo = base.carregar("fluxo_log_n5", base.SCRIPTS / "fluxo.py")
+        gate = base.carregar("gate_log_n5", base.SCRIPTS / "registrar-gate.py")
+        pasta = fluxo.pasta_estado(self.raiz, criar=True)
+        real = self.trocar_por_link(self.raiz / ".puck")
+        caminho, arquivo = gate.abrir_log(pasta, "T-1", "testes")
+        with arquivo:
+            arquivo.write(b"ok\n")
+        logs_real = list((real / "estado" / "logs").glob("T-1-testes-*.log"))
+        self.assertEqual(len(logs_real), 1)
+        self.assertEqual(logs_real[0].read_bytes(), b"ok\n")
+        self.assertEqual(list(self.fora.iterdir()), [])
+        self.assertTrue(caminho.name.startswith("T-1-testes-"))
 
     def test_glob_e_existe_pelo_descritor(self):
         pasta = SEGURA.abrir(self.raiz, [(".puck", 0o755)], criar=True)

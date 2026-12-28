@@ -54,6 +54,13 @@ class PastaSegura(os.PathLike):
 
     def fechar(self):
         self._fechar()
+        self.fd = -1
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.fechar()
 
     def stat(self):
         """Metadados da pasta aberta (fstat no descritor, não no caminho)."""
@@ -93,7 +100,11 @@ class PastaSegura(os.PathLike):
                 raise PastaInsegura(f"{self.caminho / nome} não é diretório real") from erro
             raise
         if criar if ajustar is None else ajustar:
-            os.fchmod(fd, modo)
+            try:
+                os.fchmod(fd, modo)
+            except BaseException:
+                os.close(fd)
+                raise
         return PastaSegura(self.caminho / nome, fd)
 
     def gravar_atomico(self, nome, dados, modo=0o600):
@@ -102,13 +113,26 @@ class PastaSegura(os.PathLike):
         temporario = f".tmp-{secrets.token_hex(8)}"
         fd = os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, modo,
                      dir_fd=self.fd)
+        posse_transferida = False
         try:
-            with os.fdopen(fd, "wb") as arquivo:
+            os.fchmod(fd, modo)
+            arquivo = os.fdopen(fd, "wb")
+            posse_transferida = True
+            with arquivo:
                 arquivo.write(dados)
                 arquivo.flush()
                 os.fsync(arquivo.fileno())
             os.replace(temporario, destino, src_dir_fd=self.fd, dst_dir_fd=self.fd)
+            try:
+                os.fsync(self.fd)
+            except OSError:
+                pass
         except BaseException:
+            if not posse_transferida:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             try:
                 os.unlink(temporario, dir_fd=self.fd)
             except FileNotFoundError:
@@ -126,8 +150,10 @@ def abrir(raiz, componentes, criar=False):
     pasta = PastaSegura(raiz, fd)
     for posicao, (nome, modo) in enumerate(componentes):
         ultimo = posicao == len(componentes) - 1
-        proxima = pasta.subpasta(nome, criar=criar, modo=modo, ajustar=criar and ultimo)
-        pasta.fechar()
+        try:
+            proxima = pasta.subpasta(nome, criar=criar, modo=modo, ajustar=criar and ultimo)
+        finally:
+            pasta.fechar()
         if proxima is None:
             return None
         pasta = proxima
