@@ -1,4 +1,4 @@
-"""v1.14.0 (rascunho, decisão 9): tokens por etapa e tipo de trabalho, do monitor ao analisador."""
+"""v1.14.0 (decisão 9): tokens por etapa e tipo de trabalho, do monitor ao analisador."""
 
 from pathlib import Path
 import sys
@@ -59,6 +59,19 @@ class AnalisadorTipoDeTrabalho(analisador_base.Base):
     def test_monitor_antigo_sem_detalhe(self):
         relatorio = self.a.analisar([], [], self.json_arquivo("monitor.json", analisador_base.monitor()))
         self.assertEqual(relatorio["tokens_por_fase"][0]["por_tipo_de_trabalho"], {})
+
+    def test_por_atividade_malformado_e_ignorado(self):
+        dados = analisador_base.monitor()
+        dados["fase_por_trace"]["por_fase"][0]["por_atividade"] = {
+            "codigo": {"respostas": -1, "tokens": 100},
+            "teste": {"respostas": True, "tokens": 50},
+            "documentacao": {"respostas": 2, "tokens": "abc"},
+            "mista": "invalido",
+            "configuracao": {"respostas": 1, "tokens": 40},
+        }
+        relatorio = self.a.analisar([], [], self.json_arquivo("monitor.json", dados))
+        self.assertEqual(relatorio["tokens_por_fase"][0]["por_tipo_de_trabalho"],
+                         {"configuracao": {"respostas": 1, "tokens": 40}})
 
 
 if __name__ == "__main__":

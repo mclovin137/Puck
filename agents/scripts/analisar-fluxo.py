@@ -297,7 +297,7 @@ def ler_monitor(caminho):
     return "lido", dados
 
 
-# v1.14.0 (rascunho, decisão 9 do dono): tipo de trabalho a partir da atividade dominante da resposta.
+# v1.14.0 (decisão 9 do dono): tipo de trabalho a partir da atividade dominante da resposta.
 TIPO_DE_TRABALHO = {"codigo": "implementacao", "teste": "testes", "documentacao": "documentacao",
                     "configuracao": "configuracao", "mista": "mista", "sem_escrita": "analise_ou_conversa"}
 
@@ -334,10 +334,14 @@ def analisar_monitor(dados):
         for atividade, parte in sorted(detalhe.items()):
             if not isinstance(parte, dict):
                 continue
+            respostas = natural(parte.get("respostas"))
+            tokens = natural(parte.get("tokens"))
+            if respostas is None or tokens is None:
+                continue
             tipo = TIPO_DE_TRABALHO.get(atividade, "n/d")
             soma = por_tipo.setdefault(tipo, {"respostas": 0, "tokens": 0})
-            soma["respostas"] += natural(parte.get("respostas")) or 0
-            soma["tokens"] += natural(parte.get("tokens")) or 0
+            soma["respostas"] += respostas
+            soma["tokens"] += tokens
         fases.append({"fase": nome(item.get("fase")), "respostas": natural(item.get("respostas")),
                       "tokens": natural(item.get("tokens")), "por_tipo_de_trabalho": por_tipo})
     return destino, papeis, skills, fases

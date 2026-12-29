@@ -1063,7 +1063,7 @@ def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[st
         if hit:
             by_phase[hit["phase"]]["respostas"] += 1
             by_phase[hit["phase"]]["tokens"] += response_tokens(usage)
-            # v1.14.0 (rascunho): etapa × tipo de trabalho; atividade é a categoria dominante da resposta
+            # v1.14.0: etapa × tipo de trabalho; atividade é a categoria dominante da resposta
             atividade = usage.get("activity") if usage.get("activity") in ACTIVITIES else "n/d"
             parte = by_phase[hit["phase"]]["por_atividade"].setdefault(atividade, {"respostas": 0, "tokens": 0})
             parte["respostas"] += 1
