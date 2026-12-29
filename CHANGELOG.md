@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.12.0 · lote 2, PR B: retirada de `agents/playbooks/`
+
+- **Mudou:** remove `agents/playbooks/` (backend, coesão e acoplamento, banco, documentação, segurança e SRE), as descrições da pasta no README, no `agents/README.md` e nos guias, e o prefixo dela no `verificar-config.py`. O instalador apaga apenas os 7 arquivos gerenciados em `~/.agents/playbooks` (removendo a pasta só se ficar vazia). As referências já apontavam para os guias da Base do Puck desde o PR A (#179).
+- **Decisão e pendência:** retirada autorizada pelo dono em 28/12/2026 (ADR 004 aceita); o comparativo de evals sem/com base e a promoção do lock do vault seguem como pendência de acompanhamento.
+- **Recuperação:** reverter o PR e reinstalar.
+
 ## Em desenvolvimento — higiene de branches (INC-02)
 
 - **Mudou:** novo `manutencao/listar-branches-orfas.py`. Ele lista as branches já mescladas em `dev` ou `main` (inclusive por squash), sem PR aberto, sem tag e com o último commit a 30 dias ou mais. Só lê pelo `gh api` e não apaga nada.
