@@ -39,6 +39,7 @@ def _carregar(nome, arquivo):
 plano_mod = _carregar("validar_plano", "validar-plano.py")
 classificador = _carregar("classificar_mudanca", "classificar-mudanca.py")
 trace_mod = _carregar("registrar_trace", "registrar-trace.py")
+segura = _carregar("pasta_segura", "pasta_segura.py")
 
 # Instalado: ~/.agents/fluxos/<nome>.json (a pasta ao lado de scripts/).
 PASTA_FLUXOS = AQUI.parent / "fluxos"
@@ -364,18 +365,14 @@ def limite(estado, ident):
 # --- Estado em disco ---------------------------------------------------------------------------------
 
 def pasta_estado(principal, criar=False):
-    """<principal>/.puck/estado, sem symlink em nenhum componente; 0700 quando criado."""
-    pasta = principal
-    for nome, modo in ((".puck", 0o755), ("estado", 0o700)):
-        pasta = pasta / nome
-        if criar and not os.path.lexists(pasta):
-            pasta.mkdir(mode=modo, exist_ok=True)
-        if not os.path.lexists(pasta):
-            return None
-        exigir(stat.S_ISDIR(pasta.lstat().st_mode), f"recusado: {pasta} não é diretório real")
-    if criar:
-        os.chmod(pasta, 0o700)
-    return pasta
+    """<principal>/.puck/estado aberta por descritor, sem symlink em nenhum componente; 0700 quando criado.
+
+    Devolve uma PastaSegura (N5): trava, leitura e gravação do estado usam o descritor, então trocar
+    `.puck` ou `estado` por symlink depois da abertura não redireciona nada."""
+    try:
+        return segura.abrir(principal, ((".puck", 0o755), ("estado", 0o700)), criar=criar)
+    except segura.PastaInsegura as erro:
+        raise ErroFluxo(f"recusado: {erro}") from None
 
 
 def ignorar_estado(principal):
@@ -411,7 +408,7 @@ def trava(principal, criar=False):
     pasta = pasta_estado(principal, criar)
     if pasta is None:
         raise Recusa("não há tarefa neste repositório (use fluxo.py iniciar)")
-    fd = os.open(pasta / ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    fd = pasta.abrir(".lock", os.O_RDWR | os.O_CREAT)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         yield pasta
@@ -458,7 +455,7 @@ def validar_estado(estado, task):
 def carregar(pasta, task):
     exigir(isinstance(task, str) and ID_TAREFA.match(task), f"id de tarefa inválido: {task!r}")
     try:
-        fd = os.open(pasta / f"{task}.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = pasta.abrir(f"{task}.json", os.O_RDONLY | os.O_NONBLOCK)
     except FileNotFoundError as erro:
         raise Recusa(f"tarefa inexistente: {task}") from erro
     with os.fdopen(fd, "rb") as arquivo:
@@ -472,18 +469,13 @@ def gravar(pasta, estado):
     """Escrita atômica 0600; o chamador segura a trava."""
     estado["atualizado_em"] = agora()
     validar_estado(estado, estado["task_id"])
-    destino = pasta / f"{estado['task_id']}.json"
-    exigir(not destino.is_symlink(), "recusado: estado é symlink")
-    fd, temporario = tempfile.mkstemp(dir=pasta, prefix=".tmp-")
+    nome = f"{estado['task_id']}.json"
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as arquivo:
-            json.dump(estado, arquivo, ensure_ascii=False, indent=1)
-            arquivo.flush()
-            os.fsync(arquivo.fileno())
-        os.replace(temporario, destino)
-    finally:
-        if os.path.exists(temporario):
-            os.unlink(temporario)
+        info = os.stat(nome, dir_fd=pasta.fd, follow_symlinks=False)
+        exigir(not stat.S_ISLNK(info.st_mode), "recusado: estado é symlink")
+    except FileNotFoundError:
+        pass
+    pasta.gravar_atomico(nome, json.dumps(estado, ensure_ascii=False, indent=1).encode("utf-8"))
 
 
 def tarefa_da_branch(pasta, branch):
@@ -665,7 +657,7 @@ def iniciar(args):
     with trava(principal) as pasta:
         if tarefa_da_branch(pasta, branch):
             raise Recusa(f"a branch {branch} já tem tarefa ativa")
-        if os.path.lexists(pasta / f"{args.task}.json"):
+        if pasta.existe(f"{args.task}.json"):
             raise Recusa(f"já existe estado para {args.task}; nada foi sobrescrito")
         gravar(pasta, estado)
         emitir(principal, estado, "iniciar")
@@ -889,10 +881,10 @@ def trace(args):
         estado = tarefa_pedida(pasta, args.task, raiz)
         try:
             traces = trace_mod.pasta_traces(principal)
-            arquivo = traces / f"{estado['task_id']}.jsonl" if traces else None
-            if arquivo is None or not os.path.lexists(arquivo):
+            nome = f"{estado['task_id']}.jsonl"
+            if traces is None or not traces.existe(nome):
                 raise Recusa(f"sem trace para {estado['task_id']}")
-            eventos = trace_mod.ler(arquivo, estado["task_id"])
+            eventos = trace_mod.ler(nome, estado["task_id"], pasta=traces)
         except trace_mod.TraceInvalido as erro:
             raise Recusa(f"trace inválido: {erro}") from erro
     faltas = divergencias_do_trace(estado, eventos)

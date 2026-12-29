@@ -17,6 +17,6 @@ Inventário conferido nos manifests/lockfiles. Manifest e lockfile são a fonte 
 
 ## Referências
 
-Skills e playbooks mantêm proveniência e licença em seus arquivos. Referência não é dependência de runtime.
+Skills, agentes e guias mantêm proveniência e licença em seus arquivos. Referência não é dependência de runtime.
 
 Se o projeto usar só a biblioteca padrão da linguagem, registrar esse fato aqui em vez de deixar a tabela vazia.

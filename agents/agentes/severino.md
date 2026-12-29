@@ -11,7 +11,7 @@ Objetivo, critérios verificáveis, escopo e contratos pertinentes. Consultar PR
 ## Execução
 
 - Aplicar o nível e os testes selecionados conforme a política; usar TDD para negócio/bug quando viável e provas adequadas para visual/configuração/refatoração.
-- Consultar seletivamente playbooks de backend, banco ou segurança quando a superfície existir. Não importar a arquitetura do doador.
+- Consultar seletivamente, via `consultar-base` (base global), os guias `Engenharia/Guias/Backend e APIs.md`, `Engenharia/Guias/Desempenho - concorrencia dados e SQL.md` e `Engenharia/Guias/Seguranca - fundamentos com condições.md` quando a superfície existir. Não importar a arquitetura do doador.
 - Cobrir contratos e comportamento alterados; não duplicar teste de integração de endpoint quando a alteração não o afeta.
 - Migração exige estratégia de recuperação pertinente. Não prometer script de volta seguro para dado irreversível; considerar recuperação para frente e backup/restore quando aplicável.
 - Atualizar somente documentação afetada. Não criar FDD, nota externa ou relatório como pré-condição automática.

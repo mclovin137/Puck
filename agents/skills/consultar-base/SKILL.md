@@ -5,7 +5,7 @@ description: Use ao precisar de conhecimento do acervo ou base de conhecimento d
 
 # consultar-base
 
-Porta única para ler a base de conhecimento do projeto. Use o leitor que o `AGENTS.md` do projeto indicar (no Puck IA, `python3 scripts/acervo.py`); sem leitor ou com lock divergente, declare a limitação e não substitua o documento por memória, HEAD mutável ou default silencioso.
+Porta única para ler a base de conhecimento do projeto. Use o leitor que o `AGENTS.md` do projeto indicar (no Puck IA, `python3 scripts/acervo.py`). Para consultar a base global, use `python3 -I <caminho absoluto do leitor instalado> --global` na raiz do projeto, conforme o [guia de configuração](../../templates/README.md#base-global-configurada-pelo-operador). Esse leitor dá precedência a `.acervo.json`. Se o acervo estiver indisponível ou o lock divergir, declare a limitação e prossiga com as fontes do próprio projeto.
 
 1. **Localizar:** `buscar "termos"` aponta documento, linha e seção. Comece por aqui; não leia documento inteiro nem o livro todo.
 2. **Sumariar:** `ler <doc> --sumario` lista os títulos do documento escolhido.

@@ -1,6 +1,6 @@
 # Migração das regras de projeto
 
-Guia geral para levar qualquer projeto à [política global](../agents/rules.md). Dono da política: usuário; manutenção: Oráculo/implementador; revisão independente conforme o risco. Serve à migração, não é checklist obrigatório a cada tarefa. A skill `adequar-projeto` aplica este guia em consumidores existentes. Fonte complementar: [playbook documental](../agents/playbooks/playbook-documentacao.md).
+Guia geral para levar qualquer projeto à [política global](../agents/rules.md). Dono da política: usuário; manutenção: Oráculo/implementador; revisão independente conforme o risco. Serve à migração, não é checklist obrigatório a cada tarefa. A skill `adequar-projeto` aplica este guia em consumidores existentes. Fonte complementar: [documentação por necessidade](../agents/rules.md#documentação-por-necessidade).
 
 A migração altera somente o projeto-alvo: não mexe em ADRs aceitas, CI consumidora nem proteção de branch sem decisão própria.
 

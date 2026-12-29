@@ -7,7 +7,7 @@ description: Use quando houver funcionalidade, fluxo ou regra de negócio releva
 
 Se o projeto tiver skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta. Consulte antes `AGENTS.md`/`CLAUDE.md` e as regras que indicarem; instruções do usuário e do projeto prevalecem. `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal.
 
-PRD descreve **o quê e o porquê**; arquitetura e stack ficam no HLD/ADR. Aplique [rules.md](../../rules.md) e o [playbook documental](../../playbooks/playbook-documentacao.md): antes de criar, confira pergunta real e utilidade durável; atualize seção existente se bastar. A skill não torna PRD obrigatório por toda mudança de comportamento.
+PRD descreve **o quê e o porquê**; arquitetura e stack ficam no HLD/ADR. Aplique [rules.md](../../rules.md#documentação-por-necessidade): antes de criar, confira pergunta real e utilidade durável; atualize seção existente se bastar. A skill não torna PRD obrigatório por toda mudança de comportamento.
 
 ## Procedimento
 

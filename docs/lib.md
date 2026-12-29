@@ -28,6 +28,6 @@ Inventário do repositório de configuração. Os scripts Python próprios usam 
 
 ## Conteúdo de referência
 
-Skills e playbooks mantêm proveniência/licença em seus arquivos. Referência não é dependência de runtime nem obrigação do projeto consumidor. O arch-fitness-review `a07ea4184b431308d6379ec5df2f5245b8590c63` (MIT) foi examinado; o pacote Node e a interpretação por LLM não foram instalados. A abordagem base→head é adaptada por código próprio determinístico, com cobertura declarada. Pipelines de projetos doadores são referência seletiva; não importam stack, segredos ou autorização de deploy.
+Skills, agentes e guias mantêm proveniência/licença em seus arquivos. Referência não é dependência de runtime nem obrigação do projeto consumidor. O arch-fitness-review `a07ea4184b431308d6379ec5df2f5245b8590c63` (MIT) foi examinado; o pacote Node e a interpretação por LLM não foram instalados. A abordagem base→head é adaptada por código próprio determinístico, com cobertura declarada. Pipelines de projetos doadores são referência seletiva; não importam stack, segredos ou autorização de deploy.
 
 Mudança de dependência atualiza este inventário na mesma PR; manifests/lockfiles e digests são fonte de versão. Não listar pacote planejado como usado nem copiar toda transitividade do lockfile para prosa.

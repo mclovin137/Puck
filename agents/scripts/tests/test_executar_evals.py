@@ -47,6 +47,10 @@ elif "historico" in entrada:
     resultado = json.dumps(consultas[indice] if indice < len(consultas) else {"resposta": "resposta-canario"})
 else:
     resultado = "resposta-canario"
+if modo in {"json_cercado", "json_com_prosa"} and ("resposta" in entrada or "historico" in entrada):
+    resultado = "```json\\n" + resultado + "\\n```"
+    if modo == "json_com_prosa":
+        resultado = "Segue o resultado:\\n" + resultado
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
                   "result": resultado, "usage": {"input_tokens": 8, "output_tokens": 4},
                   "modelUsage": {"claude-observado-1": {}}, "duration_ms": 12}))
@@ -102,10 +106,12 @@ class ExecutorEvalsTest(unittest.TestCase):
     def ler_chamadas(self):
         return [json.loads(linha) for linha in self.chamadas.read_text().splitlines()]
 
-    def preparar_contexto(self):
+    def preparar_contexto(self, *, schema=2):
         fixture = test_acervo.AcervoTest()
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
+        if schema != 2:
+            fixture.criar_snapshot(schema=schema)
         (self.repo / ".acervo.json").write_text(json.dumps(fixture.lock), encoding="utf-8")
         docs = self.repo / "docs"
         docs.mkdir()
@@ -120,6 +126,42 @@ class ExecutorEvalsTest(unittest.TestCase):
         self.commit = self.git("rev-parse", "HEAD").strip()
         (docs / "guia.md").write_text("alteração local", encoding="utf-8")
         return fixture
+
+    def test_com_base_usa_origem_explicita_no_lock_schema_tres(self):
+        fixture = self.preparar_contexto(schema=3)
+        args = ("--condicao", "com-base", "--vault", str(fixture.vault),
+                "--max-consultas", "6", "--max-chamadas", "16")
+        sem_origem = self.executar(*args)
+        self.assertEqual(sem_origem.returncode, 2, sem_origem.stderr)
+        self.assertFalse(self.chamadas.exists())
+        proc = self.executar(*args, "--repositorio-acervo", test_acervo.REPOSITORIO_PUCK)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        evidencia = json.loads(proc.stdout)
+        self.assertEqual(evidencia["acervo_lock"], fixture.lock["commit"])
+        self.assertNotIn(test_acervo.REPOSITORIO_PUCK, proc.stdout)
+        retorno = [item["resultado"] for item in self.ler_chamadas()[6]["entrada"]["historico"]]
+        self.assertIn(test_acervo.DOCUMENTO_PUCK, retorno[4]["texto"])
+
+    def test_sem_base_recusa_origem_do_acervo(self):
+        proc = self.executar("--repositorio-acervo", test_acervo.REPOSITORIO_PUCK)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("somente com --condicao com-base", proc.stderr)
+        self.assertFalse(self.chamadas.exists())
+
+    def test_com_base_e_avaliador_aceitam_json_em_uma_cerca_markdown(self):
+        fixture = self.preparar_contexto()
+        proc = self.executar("--condicao", "com-base", "--vault", str(fixture.vault),
+                             "--max-consultas", "6", "--max-chamadas", "16", modo="json_cercado")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        resultados = json.loads(proc.stdout)["resultados"]
+        self.assertEqual([r["status"] for r in resultados], ["aprovado", "aprovado"])
+        self.assertEqual(resultados[0]["resposta"]["leituras"]["consultas_acervo"], 1)
+
+    def test_avaliador_recusa_prosa_antes_do_json_cercado(self):
+        proc = self.executar(modo="json_com_prosa")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        resultado = json.loads(proc.stdout)["resultados"][0]
+        self.assertEqual((resultado["status"], resultado["etapa"]), ("incompleto", "avaliacao"))
 
     def test_com_base_mede_consultas_reais_com_cliente_sem_ferramentas(self):
         fixture = self.preparar_contexto()
@@ -153,6 +195,28 @@ class ExecutorEvalsTest(unittest.TestCase):
         validacao = subprocess.run([sys.executable, "-IB", str(verificador), str(self.dataset), str(prova),
                                     "--commit", self.commit], capture_output=True, text=True, timeout=15)
         self.assertEqual(validacao.returncode, 0, validacao.stderr)
+
+    def test_com_base_orienta_busca_e_conferencia_da_fonte(self):
+        fixture = self.preparar_contexto()
+        proc = self.executar("--condicao", "com-base", "--vault", str(fixture.vault),
+                             "--max-consultas", "6", "--max-chamadas", "16")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        resposta = self.ler_chamadas()[0]["args"]
+        instrucao = resposta[resposta.index("--system-prompt") + 1]
+        self.assertIn("evidência verificável de um snapshot", instrucao)
+        self.assertIn("consulte o acervo antes de responder", instrucao)
+        self.assertIn("todos os termos precisam aparecer", instrucao)
+        self.assertIn("confirme o trecho com acervo.ler", instrucao)
+        self.assertIn("Grep busca apenas no checkout candidato", instrucao)
+
+    def test_avaliador_confere_localizadores_e_todas_as_partes_da_rubrica(self):
+        proc = self.executar()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        juizo = next(c["args"] for c in self.ler_chamadas() if "rubrica" in c["entrada"])
+        instrucao = juizo[juizo.index("--system-prompt") + 1]
+        self.assertIn("todas as partes obrigatórias", instrucao)
+        self.assertIn("o localizador específico pedido", instrucao)
+        self.assertIn("distinguir inspeção de execução confirmada", instrucao)
 
     def test_com_base_recusa_operacao_desconhecida_e_limite_esgotado(self):
         fixture = self.preparar_contexto()

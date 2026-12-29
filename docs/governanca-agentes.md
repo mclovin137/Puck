@@ -53,7 +53,7 @@ Papel novo só entra com os quatro itens abaixo; sem eles, o caminho é uma skil
 
 ## Documentação e rotina
 
-Criar documento somente para pergunta real e utilidade durável; consultar [playbook](../agents/playbooks/playbook-documentacao.md). Tarefa/PR guarda execução, Git guarda histórico e memória guarda continuidade útil.
+Criar documento somente para pergunta real e utilidade durável; consultar [rules.md](../agents/rules.md#documentação-por-necessidade). Tarefa/PR guarda execução, Git guarda histórico e memória guarda continuidade útil.
 
 Ajuste, incidente e lançamento são rotinas distintas do risco. Lançamento valida o candidato integrado, compatibilidade e recuperação pertinentes e exige autorização para publicar.
 

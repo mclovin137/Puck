@@ -2,11 +2,13 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)
+## v1.12.0 — 2026-12-28 · base de conhecimento, retirada de playbooks e endurecimento
 
-- **Mudou:** adiciona `agents/scripts/validar-nota-acervo.py` (com testes TDD e contrato em `agents/scripts/README.md`) para validar offline o formato de notas atômicas da skill `curar-fonte` (frontmatter obrigatório, faixa 2–6 KiB, recusa de symlinks, detecção de segredos óbvios e padrões de injeção). Registra o refinamento, a reconciliação das 11 lacunas de "fonte ausente", o catálogo dos 22 ADRs do Prospero, o índice visual das 13 obras de `livros.pdf` e os hashes SHA-256 dos 12 cartões atômicos gerados em `SecondBrain/Bases/Puck/Engenharia/Cartoes/` em `docs/analises/v1-12-0-base-conhecimento.md`, padronizando as referências operacionais da base para **Puck**.
-- **Limites:** o validador é estático (não substitui revisão editorial nem licença); os 12 cartões nascem em `estado: rascunho` no vault local e exigem revisão/promoção de lock pelo dono; a rodada comparativa de evals aguarda T1+T8 da v1.11.0.
-- **Recuperação:** reverter o PR no Puck; no vault, os cartões novos ficam isolados em `Engenharia/Cartoes/` sem alterar o lock vigente.
+- **Base de conhecimento e playbooks (T-155, ADR 004):** adiciona o validador offline `agents/scripts/validar-nota-acervo.py` para notas atômicas da `curar-fonte`, remove `agents/playbooks/` e limpa apenas os 7 arquivos gerenciados em `~/.agents/playbooks` durante a instalação (`manutencao/instalar.sh`, preservando arquivos do operador e `playbook-redes.md` do Jarvis). Pendência: promoção do lock do vault pelo dono e rodada comparativa de evals.
+- **Endurecimento do fluxo (INC-01 N4/N5 e guarda-gate):** `.puck/estado` e `.puck/traces` passam a ser abertas por descritor sem seguir symlinks (`agents/scripts/pasta_segura.py`), cobrindo `fluxo.py`, `registrar-trace.py`, `registrar-gate.py` e `registrar-autoria-parecer.py`; o trace valida `cliente`, `modelo` e `card_id` por lista de permissão. Sem tarefa na branch, `guarda-gate` libera push/PR/merge leve em `dev` com conferência da `dev` no servidor (B1/N1 do Neo).
+- **Higiene e limpeza de infraestrutura (INC-02, LiteLLM):** novo `manutencao/listar-branches-orfas.py` (somente leitura via `gh api`, endurecido contra traversal e falsos positivos de squash); retirada de `infra/gateway/` (LiteLLM), `gateway-config.py` e seus testes, com limpeza dos scripts antigos na instalação.
+- **Roadmap:** registra v1.16.0 (memória dos agentes), encaixe dos itens sem versão e medições da v1.14.0.
+- **Migração e recuperação:** reinstale com `manutencao/instalar.sh` para adotar `pasta_segura.py`, o novo `guarda-gate` e a limpeza dos arquivos antigos; quem subiu o gateway LiteLLM deve rodar `docker compose -f infra/gateway/compose.yml down` e apagar `~/.config/puck-gateway`. Para recuar, reinstale a partir da tag `v1.11.0`.
 
 ## v1.11.0 — 2026-12-09 · evals, autoria de parecer e novas stacks
 
