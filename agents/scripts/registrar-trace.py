@@ -12,6 +12,7 @@ Saída: 0 válido, 1 inválido, 2 erro de uso ou leitura.
 
 import argparse
 import datetime
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -30,6 +31,10 @@ IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 SHA_GIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 TS = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00\Z")
 PARTE = re.compile(r"[A-Za-z0-9._@+-]{1,100}\Z")
+# N4 do Neo: campos que os hooks de cliente vão preencher passam por lista de permissão própria.
+CLIENTES = ("claude", "codex", "gemini")  # mesmos nomes do monitor-tokens e das evidências (decisão de 12/12/2026)
+MODELO = re.compile(r"(?:claude|gpt|gemini)-[a-z0-9][a-z0-9.-]{0,60}\Z|o[0-9]{1,2}(?:-[a-z0-9]{1,20})?\Z")
+CARD = re.compile(r"T-[0-9]{3,6}\Z|[A-Z][A-Z0-9]{1,11}-[0-9]{1,6}\Z")
 # Cópia de fluxo.SEGREDOS; a paridade é coberta por teste.
 SEGREDOS = [
     re.compile(r"AKIA[0-9A-Z]{16}"),
@@ -44,6 +49,16 @@ LIMITE_CAMINHO = 300
 LIMITE_LINHA = 16 * 1024
 LIMITE_ARQUIVO = 4 * 1024 * 1024
 LIMITE_TOKENS = 10 ** 12
+
+
+def _carregar_segura():
+    spec = importlib.util.spec_from_file_location("pasta_segura", Path(__file__).with_name("pasta_segura.py"))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+SEGURA = _carregar_segura()
 
 
 class TraceInvalido(Exception):
@@ -110,6 +125,9 @@ def validar_evento(ev):
         exigir(ev[campo] is not None, f"{campo} ausente")
     for campo in ("card_id", "fluxo", "etapa", "papel", "cliente", "modelo", "gate"):
         ident_ou_nulo(ev[campo], campo)
+    exigir(ev["cliente"] is None or ev["cliente"] in CLIENTES, "cliente fora da lista de permissão")
+    exigir(ev["modelo"] is None or MODELO.match(ev["modelo"]), "modelo fora da lista de permissão")
+    exigir(ev["card_id"] is None or CARD.match(ev["card_id"]), "card_id fora do formato permitido")
     exigir(ev["evento"] in EVENTOS, "evento inválido")
     exigir(ev["esforco"] is None or ev["esforco"] in ESFORCOS, "esforco inválido")
     lista_ou_nula(ev["skills"], "skills", skill_valida)
@@ -136,22 +154,19 @@ def montar(task_id, fluxo, etapa, evento, **campos):
 
 
 def pasta_traces(principal, criar=False):
-    """<principal>/.puck/traces, sem symlink em nenhum componente; 0700 quando criado."""
-    pasta = Path(principal)
-    for nome, modo in ((".puck", 0o755), ("traces", 0o700)):
-        pasta = pasta / nome
-        if criar and not os.path.lexists(pasta):
-            pasta.mkdir(mode=modo, exist_ok=True)
-        if not os.path.lexists(pasta):
-            return None
-        exigir(stat.S_ISDIR(pasta.lstat().st_mode), f"{pasta.name} não é diretório real")
-    if criar:
-        os.chmod(pasta, 0o700)
-    return pasta
+    """<principal>/.puck/traces aberta por descritor, sem symlink em nenhum componente; 0700 quando criado.
+
+    Devolve uma PastaSegura (N5): leitura e gravação pelo trace usam o descritor, não o caminho."""
+    try:
+        return SEGURA.abrir(principal, ((".puck", 0o755), ("traces", 0o700)), criar=criar)
+    except SEGURA.PastaInsegura as erro:
+        raise TraceInvalido(str(erro).replace(f"{principal}/", "")) from None
 
 
-def _abrir(caminho, flags):
-    fd = os.open(caminho, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600)
+def _abrir(caminho, flags, pasta=None):
+    """Abre pelo caminho (cópias fora de .puck) ou pelo nome relativo ao descritor da pasta segura."""
+    extra = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    fd = pasta.abrir(caminho, flags | extra) if pasta is not None else os.open(caminho, flags | extra, 0o600)
     info = os.fstat(fd)
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         os.close(fd)
@@ -188,9 +203,10 @@ def _sem_duplicatas(pares):
     return dict(pares)
 
 
-def ler(caminho, task=None):
+def ler(caminho, task=None, pasta=None):
+    """Lê o trace. Com `pasta` (PastaSegura), `caminho` é o nome do arquivo dentro dela."""
     try:
-        fd = _abrir(caminho, os.O_RDONLY)
+        fd = _abrir(caminho, os.O_RDONLY, pasta)
     except FileNotFoundError:
         raise
     except OSError as erro:  # symlink (ELOOP) ou sem permissão
@@ -204,9 +220,10 @@ def gravar(pasta, ev):
     """Acrescenta o evento com o próximo seq; o chamador segura a trava do estado. Devolve o seq."""
     task = ev["task_id"]
     exigir(isinstance(task, str) and ID_TAREFA.match(task), "task_id inválido")
-    destino = Path(pasta) / f"{task}.jsonl"
+    segura = hasattr(pasta, "abrir") and hasattr(pasta, "fd")  # PastaSegura (duck typing entre cargas)
+    alvo = f"{task}.jsonl" if segura else Path(pasta) / f"{task}.jsonl"
     try:
-        fd = _abrir(destino, os.O_RDWR | os.O_CREAT | os.O_APPEND)
+        fd = _abrir(alvo, os.O_RDWR | os.O_CREAT | os.O_APPEND, pasta if segura else None)
     except OSError as erro:
         raise TraceInvalido(f"trace não abriu: {erro.strerror}") from erro
     with os.fdopen(fd, "r+b") as arquivo:
@@ -225,6 +242,63 @@ def gravar(pasta, ev):
     return novo["seq"]
 
 
+RETENCAO_DIAS = 90  # decisão do dono de 12/12/2026: 3 meses
+
+
+def _coletar_vencidos(pasta, dias, hoje=None):
+    """([(nome, (st_dev, st_ino))], ignorados) operando pelo descritor de PastaSegura."""
+    limite = (hoje or datetime.datetime.now(datetime.timezone.utc)) - datetime.timedelta(days=dias)
+    saida, ignorados = [], []
+    nomes = sorted(n for n in pasta.nomes() if n.endswith(".jsonl"))
+    for nome in nomes:
+        try:
+            st = os.stat(nome, dir_fd=pasta.fd, follow_symlinks=False)
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+                raise TraceInvalido("arquivo não regular ou com hardlink")
+            eventos = ler(nome, Path(nome).stem, pasta=pasta)
+        except (TraceInvalido, OSError):
+            ignorados.append(nome)
+            continue
+        if not eventos or eventos[-1]["evento"] != "concluir":
+            continue
+        if datetime.datetime.fromisoformat(eventos[-1]["ts"]) < limite:
+            saida.append((nome, (st.st_dev, st.st_ino)))
+    return saida, ignorados
+
+
+def vencidos(pasta, dias, hoje=None):
+    """(vencidos, ignorados): nomes de traces cujo último evento é `concluir` há mais de `dias` dias; inválidos ficam."""
+    itens, ignorados = _coletar_vencidos(pasta, dias, hoje)
+    return [nome for nome, _ in itens], ignorados
+
+
+def limpar(args):
+    """Lista (padrão) ou apaga (--aplicar) traces de tarefas concluídas fora da janela de retenção."""
+    pasta = pasta_traces(Path(args.raiz))
+    if pasta is None:
+        print("sem traces")
+        return 0
+    with pasta:
+        itens, ignorados = _coletar_vencidos(pasta, args.dias)
+        for nome, identidade in itens:
+            if args.aplicar:
+                try:
+                    st = os.stat(nome, dir_fd=pasta.fd, follow_symlinks=False)
+                    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or (st.st_dev, st.st_ino) != identidade:
+                        ignorados.append(nome)
+                        continue
+                    os.unlink(nome, dir_fd=pasta.fd)
+                except OSError:
+                    ignorados.append(nome)
+                    continue
+            print(("apagado: " if args.aplicar else "vencido: ") + nome)
+        for nome in ignorados:
+            print(f"ignorado (inválido, conferir à mão): {nome}", file=sys.stderr)
+        if itens and not args.aplicar:
+            print(f"{len(itens)} trace(s) acima de {args.dias} dias; repita com --aplicar para apagar")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -232,7 +306,20 @@ def main(argv=None):
     p = comandos.add_parser("validar", allow_abbrev=False)
     p.add_argument("--arquivo", required=True)
     p.add_argument("--task")
+    p = comandos.add_parser("limpar", allow_abbrev=False)
+    p.add_argument("--raiz", default=".")
+    p.add_argument("--dias", type=int, default=RETENCAO_DIAS)
+    p.add_argument("--aplicar", action="store_true", help="apaga; sem esta opção só lista")
     args = parser.parse_args(argv)
+    if args.comando == "limpar":
+        if not 1 <= args.dias <= 3650:
+            print("erro: --dias entre 1 e 3650", file=sys.stderr)
+            return 2
+        try:
+            return limpar(args)
+        except TraceInvalido as erro:
+            print(f"erro: {erro}", file=sys.stderr)
+            return 2
     if args.task is not None and not ID_TAREFA.match(args.task):
         print("erro: id de tarefa inválido", file=sys.stderr)
         return 2
