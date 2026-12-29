@@ -2,6 +2,11 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — higiene de branches (INC-02)
+
+- **Mudou:** novo `manutencao/listar-branches-orfas.py`. Ele lista as branches já mescladas em `dev` ou `main` (inclusive por squash), sem PR aberto, sem tag e com o último commit a 30 dias ou mais. Só lê pelo `gh api` e não apaga nada.
+- **Limites:** a remoção continua manual, com autorização a cada vez. Ligar "apagar branch após merge" é configuração do repositório, feita pelo dono.
+
 ## Em desenvolvimento — INC-01 · pastas do fluxo por descritor (N5) e lista de permissão no trace (N4)
 
 - **Mudou:** `.puck/estado` e `.puck/traces` passam a ser abertas por descritor, componente a componente e sem seguir symlink (`agents/scripts/pasta_segura.py`). Trava, leitura e gravação do estado, trace e logs do gate usam o descritor, e a troca de uma pasta por symlink depois da abertura não redireciona mais a escrita (N5 do Neo). O trace aceita só `cliente` em `claude`, `codex` ou `gemini` (os nomes do `monitor-tokens`), `modelo` das famílias conhecidas e `card_id` em `T-NNN` ou chave do Plane (N4).
