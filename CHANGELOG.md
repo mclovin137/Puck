@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — INC-01 · pastas do fluxo por descritor (N5) e lista de permissão no trace (N4)
+
+- **Mudou:** `.puck/estado` e `.puck/traces` passam a ser abertas por descritor, componente a componente e sem seguir symlink (`agents/scripts/pasta_segura.py`). Trava, leitura e gravação do estado, trace e logs do gate usam o descritor, e a troca de uma pasta por symlink depois da abertura não redireciona mais a escrita (N5 do Neo). O trace aceita só `cliente` em `claude`, `codex` ou `gemini` (os nomes do `monitor-tokens`), `modelo` das famílias conhecidas e `card_id` em `T-NNN` ou chave do Plane (N4).
+- **Limites:** a raiz do repositório continua aberta seguindo links, como antes. O hook `registrar-autoria-parecer.py` e a leitura dos recibos no `registrar-gate.py` também passam a usar o descritor. Um processo do mesmo usuário fora dos hooks continua podendo reescrever os arquivos.
+- **Recuperação:** reverter o PR e reinstalar; `pasta_segura.py` precisa ir junto com `fluxo.py` e `registrar-trace.py`, porque o instalador copia a pasta inteira.
+
 ## Em desenvolvimento — saída do gateway LiteLLM
 
 - **Mudou:** sai `infra/gateway/` (LiteLLM, etapa G1), com `gateway-config.py` e os testes. A Íris assume o papel: mesmos nomes `puck/local` e `puck/leve`, só modelos locais, chave por hash e texto fora do log. Os casos do validador foram exportados e passam na Íris.
