@@ -8,7 +8,6 @@ Fonte canônica da configuração global de agentes. `manutencao/instalar.sh` co
 | [`agentes/`](agentes/README.md) | Definições dos 12 papéis (coordena, decide, revisa, executa) |
 | [`skills/`](skills/README.md) | Skills globais, carregadas sob demanda |
 | [`plugins/`](plugins/README.md) | Plugin `fluxo` (skills de método) |
-| [`playbooks/`](playbooks/README.md) | Playbooks de consulta: backend, banco, segurança, SRE, documentação |
 | [`hooks/`](hooks/README.md) | Guardas e hooks de sessão |
 | [`scripts/`](scripts/README.md) | Classificador, coletores de tokens e aplicador de template |
 | [`templates/`](templates/README.md) | Modelos copiáveis para projetos novos (CI, docs, arquivos base) |
