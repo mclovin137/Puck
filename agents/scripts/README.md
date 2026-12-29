@@ -23,6 +23,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `validar-nota-acervo.py` | Valida notas atômicas da base de conhecimento conforme o contrato `curar-fonte`; contrato abaixo |
 | `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
 | `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
+| `analisar-fluxo.py` | Análise offline de traces, evidências de evals e relatório do `monitor-tokens` (v1.14.0); contrato abaixo |
 | `validar-vinculo-figma.py` | Valida `docs/design/figma.json` (v1.13.0): `fonte` (`repositorio` ou `figma`), `file_key`, `node_id` em `N:N`, documento existente sem symlink e nó sem duplicata; offline; `--repositorio-publico` avisa sobre compartilhamento |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
@@ -41,6 +42,16 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 - **Pastas por descritor (N5):** `pasta_estado` e `pasta_traces` devolvem uma `PastaSegura` (`pasta_segura.py`). Cada componente é aberto com `O_DIRECTORY | O_NOFOLLOW` relativo ao anterior, e trava, leitura, gravação atômica do estado, trace e logs do gate usam o descritor (`dir_fd`). Trocar `.puck`, `estado` ou `traces` por symlink depois da abertura não redireciona nada. O objeto ainda aceita `/`, `glob` e `os.fspath` para leitores que só exibem ou copiam; esses usos por caminho não têm a garantia. O hook `registrar-autoria-parecer.py` (pendentes e recibos) e a leitura dos recibos no `registrar-gate.py` usam o mesmo mecanismo.
 - **Lista de permissão por campo (N4):** `cliente` só aceita `claude`, `codex` ou `gemini`, os mesmos nomes do `monitor-tokens` e das evidências de evals; `modelo`, as famílias `claude-*`, `gpt-*`, `gemini-*` e `oN[-x]`, em minúsculas; `card_id`, `T-NNN` (3 a 6 dígitos) ou a chave do Plane (`PROJ-12`). `arquivos` segue com o filtro de caminho já existente.
 - **Fora desta fatia:** classificação causal (`CTX_MISSING` etc.), que será um registro separado com origem explícita; captura por hooks de cliente (modelo, esforço, tokens, arquivos lidos); exportação para evals. `.git` e `.puck` já são recusados em qualquer componente, sem diferenciar maiúsculas.
+
+## Análise do fluxo (`analisar-fluxo.py`, v1.14.0)
+
+Uso: `python3 agents/scripts/analisar-fluxo.py [--traces-repo RAIZ]... [--evidencia ARQ]... [--monitor ARQ] [--formato json|md|csv] [--amostra-minima N]`. Ao menos uma fonte; código 0 com relatório e 2 em erro de uso.
+
+- **Fontes:** traces de `RAIZ/.puck/traces` lidos por `registrar-trace.ler` (pasta sem symlink; o argumento é a raiz, para o comando não citar `.puck`); evidências de evals em ordem cronológica, com cabeçalho e métricas conferidos por `verificar-evidencia-evals.py`; JSON de `monitor-tokens.py --somente-relatorio --json` (até 16 MiB, sem chave duplicada). Arquivo inválido é contado em `fontes` e pulado.
+- **Relatório:** `etapas` (aprovação de primeira, reprovações, escaladas ao dono, duração), `papeis` e `skills` cruzando trace, evals e tokens, `clientes`, `destino_tokens` (categorias do `por_atividade`), `tokens_por_fase`, `evals` (histórico por evidência; `delta_por_skill` só quando as condições coincidem com a anterior e o commit muda) e `diagnostico`. Definições em [refinamento da v1.14.0](../../docs/analises/v1-14-0-refinamento.md#3-definições-operacionais-propostas-a-confirmar-pelo-dono).
+- **Sinais:** `retrabalho_alto`, `etapa_mais_lenta`, `escalada_ao_dono`, `evals_abaixo` e `coleta_incompleta`, com limiares em constantes (aceitos pelo dono em 12/12/2026). Abaixo de `--amostra-minima` (padrão 5) a métrica vai para `amostra_insuficiente`; a escalada é fato e sai sempre. Associação, não causa.
+- **Privacidade:** nenhum `task_id`, caminho, prompt ou resposta; identificadores fora da regex viram `invalido`; ausência é `null`/n/d, nunca zero. Sem rede, sem modelo, sem escrita (só saída padrão). No CSV, célula de texto iniciada por `=`, `+`, `-` ou `@` recebe `'`.
+- **Não é gate:** não substitui `verificar-evidencia-evals.py`, que confere a evidência contra o dataset e o commit.
 
 ## Dataset de evals (`validar-evals.py`)
 

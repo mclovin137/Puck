@@ -231,9 +231,12 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 - **Refinamento (11–12/12/2026):** [v1-13-0-refinamento.md](analises/v1-13-0-refinamento.md). Decisões do dono de 12/12/2026: upgrade do plano para ler designs; Figma como fonte das telas (`fonte: figma`) e projeção dos diagramas (`fonte: repositorio`); vínculo `docs/design/figma.json` imposto pelo `guarda-escrita-papel` (crítica, Neo); Tyrion com acesso direto às ferramentas de diagrama; Codex entra na versão (fatia 4). Não enviar código de projeto privado ao Figma sem autorização.
 - **Fatia 1 (12/12/2026):** contrato `docs/design/figma.json` com `fonte` por item e `validar-vinculo-figma.py`, validador offline com testes; trecho no texto da Zima Blue e do Tyrion.
 
-## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
+## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: em andamento (registrado em 08/12/2026; refinamento de 11/12/2026; decisões de 12/12/2026)
 
-Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
+Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores.
+
+- **Refinamento (11/12/2026; decisões do dono em 12/12/2026):** [v1-14-0-refinamento.md](analises/v1-14-0-refinamento.md). Decisão D1: não criar coletor novo; analisar o que `monitor-tokens`, traces e evidências já gravam. Cinco fatias; 3 a 5 (análise como categoria, Gemini, campos do trace por hook) são críticas e passam pela revisão do Neo.
+- **Fatia 1 (normal, adiantada por pedido do dono de 11/12/2026):** `agents/scripts/analisar-fluxo.py`, analisador offline de traces, evidências de evals e relatório do `monitor-tokens`, com saída JSON, Markdown ou CSV e sinais com amostra mínima. Contrato em [scripts](../agents/scripts/README.md#análise-do-fluxo-analisar-fluxopy-v1140). Limites: dados sintéticos nos testes. Decisões do dono de 12/12/2026: limiares aceitos, 4 semanas de observação antes de consolidar skills, Gemini (fatia 4) dentro da versão, trace com modelo, tokens, esforço e tokens por etapa e tipo de trabalho (tempo, assertividade e retrabalho calculados pelo analisador) e retenção de 3 meses.
 
 - **Objetivo:** transformar os dados de evals e traces em meios práticos de análise para responder quanto de tokens está sendo gasto, para onde esse consumo vai, qual etapa do projeto dá mais trabalho e qual é o nível de retrabalho — chegando com evidência à conclusão de quais partes do fluxo funcionam bem e onde há gargalo.
 - **Dimensões de coleta ampliada:**

@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.14.0 · analisador offline do fluxo (fatia 1)
+
+- **Mudou:** novo `agents/scripts/analisar-fluxo.py`. Junta traces do fluxo (`--traces-repo`), evidências de evals (`--evidencia`) e o JSON do `monitor-tokens` (`--monitor`) num relatório JSON, Markdown ou CSV: aprovação de primeira, reprovações, escaladas e duração por etapa; papéis e skills cruzando as três fontes; destino dos tokens por tipo de trabalho; histórico de evals com tokens e latência, comparado só nas mesmas condições; e sinais de gargalo com amostra mínima. Refinamento da versão em `docs/analises/v1-14-0-refinamento.md`.
+- **Limites:** só lê o que os coletores já gravam; campos nulos do trace (cliente, modelo, tokens) ficam n/d até as fatias críticas. Limiares aceitos pelo dono em 12/12/2026. Associação, não causa. Não é gate de promoção.
+- **Recuperação:** reverter o PR; o script não grava nada e não é chamado por hook nem CI.
+
 ## Em desenvolvimento — v1.13.0 fatia 4 · Figma no Codex
 
 - **Mudou:** `clientes/codex/config.toml` declara o MCP oficial do Figma (`https://mcp.figma.com/mcp`) com `default_tools_approval_mode = "prompt"` (toda chamada pede confirmação humana) e atualiza `docs/guias/paridade-clientes.md`.
