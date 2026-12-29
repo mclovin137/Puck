@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.14.0 · tokens por etapa e tipo de trabalho
+
+- **Mudou:** `monitor-tokens.py` cruza etapa (pelo trace) com a atividade dominante da resposta em `fase_por_trace.por_fase[].por_atividade`. `analisar-fluxo.py` agrupa isso por tipo de trabalho em `tokens_por_fase[].por_tipo_de_trabalho` (onde `sem_escrita` entra como `analise_ou_conversa`) e mostra a tabela no Markdown.
+- **Limites:** só respostas com `task_id` dentro da janela de uma etapa entram; a atividade é a categoria dominante, não uma divisão dos tokens dentro da resposta.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — v1.14.0 fatia 3 · análise separada de conversa no consumo de tokens
 
 - **Mudou:** o `monitor-tokens.py` grava `reads`, uma contagem de chamadas de leitura por resposta, e o `por_atividade` detalha `sem_escrita` em `analise`, `conversa` (sem leitura/escrita reconhecida) e `n/d`.
