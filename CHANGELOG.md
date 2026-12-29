@@ -8,6 +8,59 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** heurística pelo nome da ferramenta e do subcomando; leitura feita por script interpretado não é reconhecida. Bancos antigos ganham a coluna, e as respostas anteriores aparecem como `n/d`.
 - **Recuperação:** reverter o PR; a coluna `reads` passa a ser ignorada.
 
+## Em desenvolvimento — v1.14.0 · analisador offline do fluxo (fatia 1)
+
+- **Mudou:** novo `agents/scripts/analisar-fluxo.py`. Junta traces do fluxo (`--traces-repo`), evidências de evals (`--evidencia`) e o JSON do `monitor-tokens` (`--monitor`) num relatório JSON, Markdown ou CSV: aprovação de primeira, reprovações, escaladas e duração por etapa; papéis e skills cruzando as três fontes; destino dos tokens por tipo de trabalho; histórico de evals com tokens e latência, comparado só nas mesmas condições; e sinais de gargalo com amostra mínima. Refinamento da versão em `docs/analises/v1-14-0-refinamento.md`.
+- **Limites:** só lê o que os coletores já gravam; campos nulos do trace (cliente, modelo, tokens) ficam n/d até as fatias críticas. Limiares aceitos pelo dono em 12/12/2026. Associação, não causa. Não é gate de promoção.
+- **Recuperação:** reverter o PR; o script não grava nada e não é chamado por hook nem CI.
+
+## Em desenvolvimento — v1.13.0 fatia 4 · Figma no Codex
+
+- **Mudou:** `clientes/codex/config.toml` declara o MCP oficial do Figma (`https://mcp.figma.com/mcp`) com `default_tools_approval_mode = "prompt"` (toda chamada pede confirmação humana) e atualiza `docs/guias/paridade-clientes.md`.
+- **Limites:** smoke real com `codex mcp login figma` segue pendente. No Codex não há `guarda-escrita-papel`, então a conferência de `docs/design/figma.json` e a proibição de enviar código privado dependem da confirmação humana em cada chamada.
+- **Recuperação:** remover o bloco `[mcp_servers.figma]` e reinstalar a configuração.
+
+## Em desenvolvimento — v1.13.0 fatia 3 · prova real no FigJam
+
+- **Mudou:** visão de contêineres do Puck em `docs/design/arquitetura.md`, projetada num FigJam pelo MCP do Figma e registrada em `docs/design/figma.json`. O `agents/hooks/gitleaks.toml` ancora a exceção ao valor literal exato do `file_key` aprovado pelo dono (14/12/2026) na linha exata desse arquivo.
+- **Limites:** a leitura de uma tela real do Figma para implementar permanece pendente; o board FigJam citado deve permanecer com compartilhamento restrito (repositório público).
+- **Recuperação:** reverter o PR remove o vínculo e a exceção.
+
+## Em desenvolvimento — v1.13.0 fatia 2 · escrita no Figma só em arquivo registrado
+
+- **Mudou:** o `guarda-escrita-papel` nega escrita no Figma com `fileKey` fora de `docs/design/figma.json`, para qualquer chamador. O Tyrion ganha leitura e `generate_diagram` no Figma (decisão do dono de 12/12/2026).
+- **Limites:** a lista de ferramentas de leitura segue os nomes do MCP oficial e precisa ser revista quando ele mudar; uma ferramenta nova de escrita com `fileKey` já cai na regra por padrão. O Codex não tem esse hook.
+- **Recuperação:** reverter o PR e reinstalar os hooks.
+
+## Em desenvolvimento — v1.13.0 · fatia 1: vínculo com o Figma
+
+- **Mudou:** contrato `docs/design/figma.json` e `agents/scripts/validar-vinculo-figma.py`, validador offline. Cada item liga um documento do repositório a um nó do Figma e diz quem é a fonte (`repositorio` para diagramas, `figma` para telas). A Zima Blue e o Tyrion passam a registrar os nós no vínculo.
+- **Limites:** não chama o Figma; a trava de escrita por `file_key` é a fatia 2 (crítica).
+
+## Em desenvolvimento — v1.12.0 · lote 2, PR B: retirada de `agents/playbooks/`
+
+- **Mudou:** remove `agents/playbooks/` (backend, coesão e acoplamento, banco, documentação, segurança e SRE), as descrições da pasta no README, no `agents/README.md` e nos guias, e o prefixo dela no `verificar-config.py`. O instalador apaga apenas os 7 arquivos gerenciados em `~/.agents/playbooks` (removendo a pasta só se ficar vazia). As referências já apontavam para os guias da Base do Puck desde o PR A (#179).
+- **Decisão e pendência:** retirada autorizada pelo dono em 28/12/2026 (ADR 004 aceita); o comparativo de evals sem/com base e a promoção do lock do vault seguem como pendência de acompanhamento.
+- **Recuperação:** reverter o PR e reinstalar.
+
+## Em desenvolvimento — higiene de branches (INC-02)
+
+- **Mudou:** novo `manutencao/listar-branches-orfas.py`. Ele lista as branches já mescladas em `dev` ou `main` (inclusive por squash), sem PR aberto, sem tag e com o último commit a 30 dias ou mais. Só lê pelo `gh api` e não apaga nada.
+- **Limites:** a remoção continua manual, com autorização a cada vez. Ligar "apagar branch após merge" é configuração do repositório, feita pelo dono.
+
+## Em desenvolvimento — INC-01 · pastas do fluxo por descritor (N5) e lista de permissão no trace (N4)
+
+- **Mudou:** `.puck/estado` e `.puck/traces` passam a ser abertas por descritor, componente a componente e sem seguir symlink (`agents/scripts/pasta_segura.py`). Trava, leitura e gravação do estado, trace e logs do gate usam o descritor, e a troca de uma pasta por symlink depois da abertura não redireciona mais a escrita (N5 do Neo). O trace aceita só `cliente` em `claude`, `codex` ou `gemini` (os nomes do `monitor-tokens`), `modelo` das famílias conhecidas e `card_id` em `T-NNN` ou chave do Plane (N4).
+- **Limites:** a raiz do repositório continua aberta seguindo links, como antes. O hook `registrar-autoria-parecer.py` e a leitura dos recibos no `registrar-gate.py` também passam a usar o descritor. Um processo do mesmo usuário fora dos hooks continua podendo reescrever os arquivos.
+- **Recuperação:** reverter o PR e reinstalar; `pasta_segura.py` precisa ir junto com `fluxo.py` e `registrar-trace.py`, porque o instalador copia a pasta inteira.
+
+## Em desenvolvimento — saída do gateway LiteLLM
+
+- **Mudou:** sai `infra/gateway/` (LiteLLM, etapa G1), com `gateway-config.py` e os testes. A Íris assume o papel: mesmos nomes `puck/local` e `puck/leve`, só modelos locais, chave por hash e texto fora do log. Os casos do validador foram exportados e passam na Íris.
+- **Limites:** a Íris não atende `/v1/messages` (formato da Anthropic) e ainda não foi usada com um Ollama de verdade. `infra/**` continua com piso crítica.
+- **Migração, só para quem subiu o gateway:** antes de atualizar, `docker compose -f infra/gateway/compose.yml down`; depois, apagar `~/.config/puck-gateway`.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
 - **Mudou:** sem tarefa na branch, o `guarda-gate` aceita `git push` e `git push -u` sem argumentos quando o upstream é `origin/<branch atual>` (nega `pushRemote` desviado e `push.default` fora de simple, current ou upstream); aceita `gh pr create --head` igual à branch atual; e, por autorização do dono de 10/12/2026, aceita `gh pr merge --match-head-commit <HEAD>` em `dev` para diff leve, com o PR aberto, head igual ao HEAD e todos os checks verdes, incluindo os `checks` do `gates.json`. Antes, esse merge ficava sempre com o dono.

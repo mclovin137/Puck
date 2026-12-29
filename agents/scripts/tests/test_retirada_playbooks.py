@@ -1,6 +1,9 @@
-"""Retirada dos playbooks de consulta (v1.12.0, PR A): referências migradas para os guias da Base do Puck."""
+"""Retirada dos playbooks de consulta (v1.12.0): PR A migrou as referências; PR B remove a pasta e as descrições."""
 import importlib.util
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -41,10 +44,10 @@ HISTORICOS = (
     "docs/roadmap.md", "docs/guias/mapeamento-referencias.md", "CHANGELOG.md",
     "docs/adr/004",  # prosa atualizada no PR B
 )
-# Descrições da pasta playbooks/ saem no PR B, junto com a pasta; playbook-redes é anexo do Jarvis e fica.
-ADIADOS_PR_B = ("README.md", "agents/README.md", "docs/guias/instalacao-e-sincronizacao.md", "docs/guias/README.md")
+# PR B: as descrições da pasta saíram junto com ela; playbook-redes é anexo do Jarvis e fica.
+ADIADOS_PR_B = ()
 PROSA_PLAYBOOKS_REDES = ("agents/agentes/jarvis/", "agents/agentes/neo/", "agents/agentes/jarvis.md")
-HISTORICOS_PREFIXO = ("docs/analises/", "docs/referencias/", "agents/playbooks/")
+HISTORICOS_PREFIXO = ("docs/analises/", "docs/referencias/")
 ANTIGAS = re.compile(
     r"playbooks/playbook-|~/\.agents/playbooks|"
     r"playbook-(backend|database|security|sre|coesao-acoplamento|documentacao)|"
@@ -63,7 +66,7 @@ def markdown_ativo():
             continue
         if rel in ADIADOS_PR_B or rel.startswith(PROSA_PLAYBOOKS_REDES):
             continue
-        if rel == "agents/AGENTS.md" or _verificar.is_active_markdown(path):
+        if rel in ("agents/AGENTS.md", "agents/README.md") or _verificar.is_active_markdown(path):
             yield rel, path
 
 
@@ -116,6 +119,87 @@ class RetiradaPlaybooksA(unittest.TestCase):
         ):
             self.assertIn(trecho, secao)
 
+
+
+GERENCIADOS = (
+    "README.md", "playbook-backend.md", "playbook-coesao-acoplamento.md", "playbook-database.md",
+    "playbook-documentacao.md", "playbook-security.md", "playbook-sre.md",
+)
+MARCA_INICIO = "# >>> retirada-playbooks"
+MARCA_FIM = "# <<< retirada-playbooks"
+
+
+def bloco_retirada():
+    """Extrai do instalar.sh o bloco entre as marcas; falha com mensagem clara se não houver exatamente um."""
+    linhas = (ROOT / "manutencao/instalar.sh").read_text(encoding="utf-8").splitlines()
+    inicios = [i for i, l in enumerate(linhas) if l.strip() == MARCA_INICIO]
+    fins = [i for i, l in enumerate(linhas) if l.strip() == MARCA_FIM]
+    if len(inicios) != 1 or len(fins) != 1 or inicios[0] >= fins[0]:
+        raise AssertionError(
+            f"manutencao/instalar.sh deve ter exatamente um bloco '{MARCA_INICIO}' ... '{MARCA_FIM}' "
+            f"(encontrados: {len(inicios)} inícios, {len(fins)} fins)"
+        )
+    return "\n".join(linhas[inicios[0] + 1:fins[0]])
+
+
+class RetiradaPrBTest(unittest.TestCase):
+    def test_b1_pasta_de_playbooks_removida(self):
+        self.assertFalse(os.path.lexists(ROOT / "agents/playbooks"))
+
+    def test_b2_bloco_existe_uma_vez_e_sem_rm_rf(self):
+        bloco = bloco_retirada()
+        self.assertNotIn("rm -rf", bloco)
+        self.assertNotRegex(bloco, r"rm\s+-[a-zA-Z]*r[a-zA-Z]*f|rm\s+-[a-zA-Z]*f[a-zA-Z]*r")
+
+    def _rodar(self, home):
+        bloco = bloco_retirada()
+        script = "set -euo pipefail\n" + bloco
+        ultimo = None
+        for _ in range(2):
+            ultimo = subprocess.run(
+                ["bash", "-c", script], env={"HOME": str(home), "PATH": os.environ["PATH"]},
+                capture_output=True, text=True,
+            )
+            self.assertEqual(ultimo.returncode, 0, ultimo.stderr)
+        return ultimo
+
+    def _home(self, extras=(), gerenciados=GERENCIADOS, criar_pasta=True):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        pasta = home / ".agents/playbooks"
+        if criar_pasta:
+            pasta.mkdir(parents=True)
+            for nome in (*gerenciados, *extras):
+                (pasta / nome).write_text("x\n", encoding="utf-8")
+        return home, pasta
+
+    def test_b2a_so_gerenciados_somem_com_a_pasta(self):
+        home, pasta = self._home()
+        self._rodar(home)
+        self.assertFalse(pasta.exists())
+
+    def test_b2b_arquivo_do_operador_preserva_pasta(self):
+        home, pasta = self._home(extras=("meu.md",))
+        self._rodar(home)
+        self.assertEqual(sorted(p.name for p in pasta.iterdir()), ["meu.md"])
+
+    def test_b2c_pasta_ausente_codigo_zero(self):
+        home, pasta = self._home(criar_pasta=False)
+        self._rodar(home)
+        self.assertFalse(pasta.exists())
+
+    def test_b2d_playbook_redes_do_jarvis_intacto(self):
+        home, pasta = self._home()
+        redes = home / ".agents/agentes/jarvis/playbook-redes.md"
+        redes.parent.mkdir(parents=True)
+        redes.write_text("redes\n", encoding="utf-8")
+        self._rodar(home)
+        self.assertEqual(redes.read_text(encoding="utf-8"), "redes\n")
+        self.assertFalse(pasta.exists())
+
+    def test_b3_verificar_config_sem_prefixo_da_pasta(self):
+        self.assertNotIn("agents/playbooks/", (ROOT / "manutencao/verificar-config.py").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()
