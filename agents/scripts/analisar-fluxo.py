@@ -13,13 +13,16 @@ Códigos: 0 relatório gerado; 2 erro de uso.
 """
 
 import argparse
+import contextlib
 import csv
 import datetime
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import statistics
 import sys
 
@@ -92,15 +95,25 @@ def ler_traces(raizes):
         if pasta is None:
             fontes["repos_sem_traces"] += 1
             continue
-        for arquivo in sorted(pasta.glob("*.jsonl"))[:LIMITE_TRACES]:
-            fontes["arquivos"] += 1
-            try:
-                eventos = TRACE.ler(arquivo, arquivo.stem)
-            except (TRACE.TraceInvalido, OSError):
-                fontes["invalidos"] += 1
-                continue
-            if eventos:
-                tarefas.append(eventos)
+        with contextlib.ExitStack() as pilha:
+            if hasattr(pasta, "__enter__"):
+                pasta = pilha.enter_context(pasta)
+            if hasattr(pasta, "nomes"):
+                arquivos = sorted(n for n in pasta.nomes() if n.endswith(".jsonl"))[:LIMITE_TRACES]
+            else:
+                arquivos = sorted(pasta.glob("*.jsonl"))[:LIMITE_TRACES]
+            for arquivo in arquivos:
+                fontes["arquivos"] += 1
+                try:
+                    if isinstance(arquivo, str):
+                        eventos = TRACE.ler(arquivo, Path(arquivo).stem, pasta=pasta)
+                    else:
+                        eventos = TRACE.ler(arquivo, arquivo.stem)
+                except (TRACE.TraceInvalido, OSError):
+                    fontes["invalidos"] += 1
+                    continue
+                if eventos:
+                    tarefas.append(eventos)
     return fontes, tarefas
 
 
@@ -133,18 +146,18 @@ def analisar_traces(tarefas):
     concluidas = eventos_total = sem_cliente = 0
     for eventos in tarefas:
         task = eventos[0]["task_id"]
-        entrada = None      # (etapa, instante) da etapa corrente
+        entrada = None      # (fluxo, etapa, instante) da etapa corrente
         saida_ts = None     # instante do último avanço, à espera da próxima etapa
         skills_da_etapa = {}
         for ev in eventos:
             eventos_total += 1
             sem_cliente += ev["cliente"] is None
             chave = (nome(ev["fluxo"]), nome(ev["etapa"]))
-            if saida_ts is not None and (entrada is None or ev["etapa"] != entrada[0]):
-                entrada, saida_ts = (ev["etapa"], saida_ts), None
+            if saida_ts is not None and (entrada is None or ev["etapa"] != entrada[1]):
+                entrada, saida_ts = (chave[0], ev["etapa"], saida_ts), None
                 etapas.setdefault(chave, novo_acumulador())["entradas"] += 1
             if ev["evento"] == "iniciar":
-                entrada = (ev["etapa"], instante(ev["ts"]))
+                entrada = (chave[0], ev["etapa"], instante(ev["ts"]))
                 etapas.setdefault(chave, novo_acumulador())["entradas"] += 1
             acc = etapas.setdefault(chave, novo_acumulador())
             acc["tarefas"].add(task)
@@ -160,11 +173,12 @@ def analisar_traces(tarefas):
                 p["gates"] += ev["evento"] == "gate"
                 p["reprovacoes"] += ev["gate_resultado"] == "reprovado"
             if ev["evento"] in ("avancar", "concluir") and entrada is not None:
-                if ev["evento"] == "concluir" or ev["etapa"] == entrada[0]:
-                    segundos = int((instante(ev["ts"]) - entrada[1]).total_seconds())
-                    etapas[(chave[0], nome(entrada[0]))]["duracoes"].append(segundos)
-                    for skill in skills_da_etapa.get(entrada[0], ()):
-                        skills[skill]["duracoes"].append(segundos)
+                if ev["evento"] == "concluir" or ev["etapa"] == entrada[1]:
+                    segundos = int((instante(ev["ts"]) - entrada[2]).total_seconds())
+                    if segundos >= 0:
+                        etapas.setdefault((entrada[0], nome(entrada[1])), novo_acumulador())["duracoes"].append(segundos)
+                        for skill in skills_da_etapa.get(entrada[1], ()):
+                            skills[skill]["duracoes"].append(segundos)
                 saida_ts = instante(ev["ts"]) if ev["evento"] == "avancar" else None
                 entrada = None if ev["evento"] == "concluir" else entrada
             concluidas += ev["evento"] == "concluir"
@@ -284,9 +298,19 @@ def lista(dados, *caminho):
 def ler_monitor(caminho):
     if caminho is None:
         return None, None
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
     try:
-        with open(caminho, "rb") as arquivo:
-            bruto = arquivo.read(LIMITE_MONITOR + 1)
+        fd = os.open(caminho, flags)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise ValueError("não é arquivo regular")
+            with os.fdopen(fd, "rb") as arquivo:
+                fd = -1
+                bruto = arquivo.read(LIMITE_MONITOR + 1)
+        finally:
+            if fd >= 0:
+                os.close(fd)
         if len(bruto) > LIMITE_MONITOR:
             raise ValueError("grande demais")
         dados = json.loads(bruto.decode("utf-8"), object_pairs_hook=TRACE._sem_duplicatas)
