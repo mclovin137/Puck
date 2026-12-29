@@ -2,10 +2,10 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.14.0 · evals com Gemini no plano gratuito (rascunho)
+## Em desenvolvimento — v1.14.0 · evals com Gemini no plano gratuito
 
-- **Mudou:** `executar-evals.py --cliente gemini` roda o candidato e o avaliador pelo Gemini CLI headless (`--output-format json`, `--approval-mode plan`), com 2 rodadas, até 40 chamadas e intervalo de 4 s, por decisão do dono (só plano gratuito). O verificador aceita evidência com `cliente: gemini`.
-- **Limites:** não verificado com o Gemini CLI real; tokens vêm de `stats.models.*.tokens`; sem duração por chamada.
+- **Mudou:** `executar-evals.py --cliente gemini` roda o candidato e o avaliador pelo Gemini CLI headless (`--output-format json`, `--approval-mode plan`) em ambiente mínimo por allowlist (sem tokens/API keys) com `HOME` descartável e `.gemini/settings.json` fechado (`mcpServers: {}`, ferramentas e extensões desabilitadas), 2 rodadas, até 40 chamadas e intervalo configurável validado (`PUCK_EVALS_INTERVALO_S`), por decisão do dono (só plano gratuito). Despacho explícito por `--cliente` (suporta binário via symlink npm), `esforco: nao-aplicavel` e `CONTRATO.NOME` aceitando ponto (ex.: `gemini-2.5-pro`). O verificador aceita evidência com `cliente: gemini` e `esforco: nao-aplicavel`.
+- **Limites:** pendente de smoke real com o `gemini-cli` instalado; tokens vêm de `stats.models.*.tokens`; sem duração por chamada.
 - **Recuperação:** reverter o PR.
 
 ## Em desenvolvimento — v1.14.0 fatia 4 · coleta do Gemini CLI (rascunho, não verificado)

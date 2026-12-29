@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -112,26 +113,61 @@ def ler_saida(processo):
     raise ValueError("resposta excede 512 KiB")
 
 
-# Gemini (v1.14.0, rascunho; decisão do dono de 14/12/2026: só plano gratuito). Formato do modo headless
-# do gemini-cli: `--output-format json` devolve {"response", "stats", "error"?}. Não verificado com cliente real.
+# Gemini (v1.14.0; decisão do dono de 14/12/2026: só plano gratuito). Formato do modo headless
+# do gemini-cli: `--output-format json` devolve {"response", "stats", "error"?}. Pendente de smoke real.
 LIMITE_GRATUITO_CHAMADAS = 40
-INTERVALO_GEMINI_S = float(os.environ.get("PUCK_EVALS_INTERVALO_S", "4"))  # respeita o limite por minuto
+LIMITE_INTERVALO_GEMINI_S = 300.0
+ENV_PERMITIDAS_GEMINI = ("PATH", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "EVAL_TEST_CHAMADAS", "EVAL_TEST_MODO")
+CONFIG_GEMINI_ISOLADA = json.dumps({
+    "mcpServers": {},
+    "coreTools": [],
+    "excludeTools": ["*"],
+    "extensions": {"disabled": True},
+    "general": {"sessionRetention": {"enabled": False}},
+}, sort_keys=True)
+
+
+def _intervalo_gemini():
+    bruto = os.environ.get("PUCK_EVALS_INTERVALO_S", "4")
+    try:
+        valor = float(bruto)
+    except ValueError as exc:
+        raise ValueError("PUCK_EVALS_INTERVALO_S inválido") from exc
+    if not math.isfinite(valor) or not 0 <= valor <= LIMITE_INTERVALO_GEMINI_S:
+        raise ValueError("PUCK_EVALS_INTERVALO_S fora da faixa permitida")
+    return valor
+
+
+def _ambiente_gemini_isolado(home_temp):
+    gemini_dir = Path(home_temp) / ".gemini"
+    gemini_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    (gemini_dir / "settings.json").write_text(CONFIG_GEMINI_ISOLADA, encoding="utf-8")
+    env = {chave: os.environ[chave] for chave in ENV_PERMITIDAS_GEMINI if chave in os.environ}
+    env["HOME"] = str(home_temp)
+    env["XDG_CONFIG_HOME"] = str(Path(home_temp) / ".config")
+    env["XDG_CACHE_HOME"] = str(Path(home_temp) / ".cache")
+    env["XDG_STATE_HOME"] = str(Path(home_temp) / ".state")
+    return env
 
 
 def chamar_gemini(cliente, diretorio, modelo, instrucao, entrada, validar_json):
-    time.sleep(INTERVALO_GEMINI_S)
+    intervalo = _intervalo_gemini()
+    if intervalo > 0:
+        time.sleep(intervalo)
     comando = [cliente, "--model", modelo, "--output-format", "json", "--approval-mode", "plan",
                "--prompt", instrucao]
-    with tempfile.TemporaryFile() as dados:
-        dados.write(json.dumps(entrada).encode("ascii"))
-        dados.seek(0)
-        with subprocess.Popen(comando, cwd=diretorio, stdin=dados,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as processo:
-            try:
-                texto = ler_saida(processo)
-            finally:
-                if processo.poll() is None:
-                    processo.kill()
+    with tempfile.TemporaryDirectory(prefix="puck-gemini-home-") as home_temp:
+        env = _ambiente_gemini_isolado(home_temp)
+        with tempfile.TemporaryFile() as dados:
+            dados.write(json.dumps(entrada).encode("ascii"))
+            dados.seek(0)
+            with subprocess.Popen(comando, cwd=diretorio, stdin=dados, env=env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as processo:
+                try:
+                    texto = ler_saida(processo)
+                finally:
+                    if processo.poll() is None:
+                        processo.kill()
     evento = validar_json(texto)
     if (not isinstance(evento, dict) or evento.get("error") or not isinstance(evento.get("response"), str)
             or not evento["response"].strip()):
@@ -150,8 +186,8 @@ def chamar_gemini(cliente, diretorio, modelo, instrucao, entrada, validar_json):
     return evento["response"], metricas
 
 
-def chamar_cliente(cliente, diretorio, modelo, esforco, instrucao, entrada, validar_json):
-    if Path(cliente).name == "gemini":
+def chamar_cliente(cliente, diretorio, modelo, esforco, instrucao, entrada, validar_json, tipo_cliente="claude"):
+    if tipo_cliente == "gemini":
         return chamar_gemini(cliente, diretorio, modelo, instrucao, entrada, validar_json)
     comando = [
         cliente, "--print", "--output-format", "json", "--no-session-persistence",
@@ -207,7 +243,7 @@ def responder_com_base(cliente, diretorio, args, entrada, validar_json, consulta
     for indice in range(args.max_consultas + 1):
         dados = entrada | {"historico": historico, "consultas_restantes": args.max_consultas - indice}
         texto, metricas = chamar_cliente(cliente, diretorio, args.modelo, args.esforco,
-                                         INSTRUCAO_COM_BASE, dados, validar_json)
+                                         INSTRUCAO_COM_BASE, dados, validar_json, tipo_cliente=args.cliente)
         for campo, valor in metricas["uso"].items():
             uso[campo] = uso.get(campo, 0) + valor
         modelos.update(metricas["modelos_observados"])
@@ -235,7 +271,7 @@ def rodada(cliente, diretorio, args, caso, skill, validar_json, consultas=None):
     try:
         if consultas is None:
             texto, resposta = chamar_cliente(cliente, diretorio, args.modelo, args.esforco,
-                                             INSTRUCAO_RESPOSTA, entrada, validar_json)
+                                             INSTRUCAO_RESPOSTA, entrada, validar_json, tipo_cliente=args.cliente)
         else:
             texto, resposta = responder_com_base(cliente, diretorio, args, entrada, validar_json, consultas)
     except ERROS_CLIENTE:
@@ -247,6 +283,7 @@ def rodada(cliente, diretorio, args, caso, skill, validar_json, consultas=None):
         texto_avaliacao, metricas = chamar_cliente(
             cliente, diretorio, args.modelo_avaliador, args.esforco, INSTRUCAO_AVALIADOR,
             {"pergunta": caso["prompt"], "rubrica": rubrica, "resposta": texto}, validar_json,
+            tipo_cliente=args.cliente,
         )
         pontuacao = decodificar_resposta_json(texto_avaliacao, validar_json)
         CONTRATO.conferir_criterios(pontuacao, rubrica)
@@ -279,10 +316,10 @@ def main(argv=None):
     parser.add_argument("dataset", type=Path)
     parser.add_argument("--modelo", required=True)
     parser.add_argument("--modelo-avaliador", required=True)
-    parser.add_argument("--esforco", choices=("low", "medium"), required=True)
+    parser.add_argument("--esforco", choices=("low", "medium", "nao-aplicavel"), default=None)
     parser.add_argument("--rodadas", type=int, choices=range(2, 11), default=2)
     parser.add_argument("--cliente", choices=("claude", "gemini"), default="claude",
-                        help="gemini: só no plano gratuito, 2 rodadas e até 40 chamadas (rascunho v1.14.0)")
+                        help="gemini: só no plano gratuito, 2 rodadas e até 40 chamadas (v1.14.0; pendente de smoke real)")
     parser.add_argument("--max-chamadas", type=int, required=True)
     parser.add_argument("--condicao", choices=("sem-base", "com-base"), default="sem-base")
     parser.add_argument("--vault", type=Path, help="acervo local aprovado em caminho absoluto")
@@ -293,6 +330,17 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not args.executar:
         parser.error("a execução real requer --executar")
+    if args.cliente == "claude":
+        if args.esforco not in ("low", "medium"):
+            parser.error("claude exige --esforco low ou medium")
+    else:
+        if args.esforco not in (None, "nao-aplicavel"):
+            parser.error("gemini não aplica --esforco; omita a opção ou use nao-aplicavel")
+        args.esforco = "nao-aplicavel"
+        try:
+            _intervalo_gemini()
+        except ValueError as exc:
+            parser.error(str(exc))
     if not CONTRATO.NOME.fullmatch(args.modelo) or not CONTRATO.NOME.fullmatch(args.modelo_avaliador):
         parser.error("identificador de modelo inválido")
     com_base = args.condicao == "com-base"
