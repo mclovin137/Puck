@@ -388,6 +388,21 @@ def ignorar_estado(principal):
     git(principal, "check-ignore", "-q", "--", ".puck/traces/sonda.jsonl")
 
 
+def campos_da_sessao(args):
+    """v1.14.0 fatia 5: cliente, modelo e esforço declarados por quem conduz o fluxo; ausente fica nulo."""
+    campos = {}
+    if getattr(args, "cliente", None) is not None:
+        exigir(args.cliente in trace_mod.CLIENTES, "--cliente inválido")
+        campos["cliente"] = args.cliente
+    if getattr(args, "modelo", None) is not None:
+        exigir(isinstance(args.modelo, str) and trace_mod.MODELO.match(args.modelo), "--modelo inválido")
+        campos["modelo"] = args.modelo
+    if getattr(args, "esforco", None) is not None:
+        exigir(args.esforco in trace_mod.ESFORCOS, "--esforco inválido")
+        campos["esforco"] = args.esforco
+    return campos
+
+
 def emitir(principal, estado, evento, etapa=None, **campos):
     """Acrescenta um evento ao trace depois de gravar o estado. Falha avisa e não desfaz o estado;
     `fluxo.py trace` aponta a divergência. Só fatos observados aqui; o resto do esquema fica nulo."""
@@ -706,6 +721,7 @@ def exigir_em_andamento(estado):
 
 
 def avancar(args):
+    sessao = campos_da_sessao(args)
     raiz, principal = raizes()
     with trava(principal) as pasta:
         estado = tarefa_pedida(pasta, args.task, raiz)
@@ -733,7 +749,7 @@ def avancar(args):
         estado["decisoes"].append(registro)
         estado["etapa_atual"] = estado["fluxo_def"]["etapas"][posicao(estado, etapa) + 1]["id"]
         gravar(pasta, estado)
-        emitir(principal, estado, "avancar", etapa=etapa, papel=args.papel)
+        emitir(principal, estado, "avancar", etapa=etapa, papel=args.papel, **sessao)
     print(f"{etapa} -> {estado['etapa_atual']}")
 
 
@@ -779,6 +795,7 @@ def resumo(args):
 
 
 def concluir(args):
+    sessao = campos_da_sessao(args)
     raiz, principal = raizes()
     with trava(principal) as pasta:
         estado = tarefa_pedida(pasta, args.task, raiz)
@@ -802,7 +819,7 @@ def concluir(args):
             raise Recusa(f"o PR {estado['pr']} não está MERGED em {estado['base']} no commit {head[:12]}")
         estado["status"] = "concluida"
         gravar(pasta, estado)
-        emitir(principal, estado, "concluir", head=head)
+        emitir(principal, estado, "concluir", head=head, **sessao)
     print(f"tarefa {estado['task_id']} concluída")
 
 
@@ -921,7 +938,11 @@ def main(argv=None):
     p.add_argument("--alternativa", action="append")
     p.add_argument("--fonte", action="append")
     novo("resumo", resumo).add_argument("--formato", choices=("md",), default="md")
-    novo("concluir", concluir)
+    p = novo("concluir", concluir)
+    for alvo in (p, comandos.choices["avancar"]):
+        alvo.add_argument("--cliente", choices=trace_mod.CLIENTES)
+        alvo.add_argument("--modelo")
+        alvo.add_argument("--esforco", choices=trace_mod.ESFORCOS)
     p = novo("decidir", decidir)
     grupo = p.add_mutually_exclusive_group(required=True)
     grupo.add_argument("--conceder", type=int, choices=(1, 2, 3))

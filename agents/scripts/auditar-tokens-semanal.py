@@ -210,6 +210,26 @@ RESUMO_INT_KEYS = ("respostas", "respostas_com_atividade", "respostas_sem_escrit
 ACTIVITIES = ("codigo", "teste", "documentacao", "configuracao", "mista", "sem_escrita", "n/d")
 
 
+SUBCATEGORIAS = ("analise", "conversa", "n/d")  # v1.14.0 fatia 3: detalhe de sem_escrita
+
+
+def safe_subcategorias(value: Any) -> dict[str, Any] | None:
+    """Detalhe de sem_escrita (análise × conversa); ausente em coletor antigo => None."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not set(value) <= set(SUBCATEGORIAS):
+        raise RoutineError("agregado_invalido")
+    result = {}
+    for nome in SUBCATEGORIAS:
+        if nome not in value:
+            continue
+        parte = value[nome]
+        if not isinstance(parte, dict):
+            raise RoutineError("agregado_invalido")
+        result[nome] = {"respostas": safe_int(parte.get("respostas", 0)), "tokens": safe_tokens(parte.get("tokens"))}
+    return result
+
+
 def safe_activity_rows(rows: Any) -> list[dict[str, Any]]:
     if not isinstance(rows, list) or len(rows) > len(ACTIVITIES):
         raise RoutineError("agregados_fora_do_limite")
@@ -227,6 +247,9 @@ def safe_activity_rows(rows: Any) -> list[dict[str, Any]]:
                        "respostas_com_entrada": safe_int(row.get("respostas_com_entrada"), nullable=True),
                        "contexto_medio_por_resposta": safe_int(row.get("contexto_medio_por_resposta"), nullable=True),
                        "percentil_90_contexto": safe_int(row.get("percentil_90_contexto"), nullable=True)})
+        detalhe = safe_subcategorias(row.get("subcategorias")) if row["categoria"] == "sem_escrita" else None
+        if detalhe is not None:
+            result[-1]["subcategorias"] = detalhe
     return result
 
 
@@ -750,6 +773,9 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
             for a in client_row["atividades"]:
                 t = a["tokens"]
                 lines.append(f"| {client_row['cliente']} | {a['categoria']} | {a['respostas']} | {fmt(t['saida'])} | {fmt(a['participacao_saida_pct'])} | {fmt(t['entrada'])} | {fmt(a['participacao_entrada_pct'])} | {fmt(a['arquivos_escritos'])} | {fmt(a['saida_por_arquivo'])} |")
+                rotulos = {"analise": "↳ análise (com leitura)", "conversa": "↳ conversa (sem leitura/escrita reconhecida)", "n/d": "↳ n/d (antes da coleta)"}
+                for nome, parte in (a.get("subcategorias") or {}).items():
+                    lines.append(f"| {client_row['cliente']} | {rotulos[nome]} | {parte['respostas']} | {fmt(parte['tokens']['saida'])} | n/d | {fmt(parte['tokens']['entrada'])} | n/d | n/d | n/d |")
         if not any(r["atividades"] for r in activity["por_cliente"]):
             lines.append("| n/d | n/d | 0 | n/d | n/d | n/d | n/d | n/d | n/d |")
         if "metas_economia" in data:
