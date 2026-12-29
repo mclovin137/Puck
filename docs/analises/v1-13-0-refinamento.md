@@ -1,6 +1,6 @@
 # v1.13.0 — Refinamento: MCP do Figma para documentação do produto
 
-Rascunho de refinamento de 11/12/2026, feito fora do PC do dono. Não abre a versão e não autoriza implementar; responde aos pontos "a definir" do bloco no roadmap e deixa as decisões para o dono.
+Refinamento da v1.13.0 (11/12/2026), com decisões do dono registradas em 12/12/2026 na seção 2.1.
 
 ## 1. Fatos conferidos em 11/12/2026
 
@@ -41,12 +41,14 @@ Rascunho de refinamento de 11/12/2026, feito fora do PC do dono. Não abre a ver
 
 **Revisão do Neo (antes da fatia 2 valer):** a credencial fica no cliente (OAuth do conector), nunca no repositório; a escrita externa é limitada pelo vínculo; e o envio de conteúdo do projeto ao Figma (código ou telas no `generate_figma_design`) precisa de regra própria. A proposta é proibir enviar código de projeto privado e aceitar só diagramas derivados de `docs/`.
 
-## 4. Aceite proposto da versão
+## 4. Aceite da versão (alinhado às decisões de 12/12/2026)
 
-- Validador do vínculo com testes (formato, duplicidade, documento de origem ausente, aviso de repositório público).
-- Guarda com testes: escrita com `fileKey` fora do vínculo é negada para qualquer papel; leitura da Zima Blue passa; papel restrito continua sem Figma.
-- Prova real da fatia 3 com o link e o `nodeId` registrados.
-- Rodada do Neo na fatia 2. CI completa no PR de promoção.
+- Validador do vínculo com testes (formato, duplicidade, documento de origem ausente, symlink em pais, `fonte: repositorio | figma`, aviso de repositório público).
+- Guarda com testes: escrita no Figma é fail-closed (nega sem `fileKey`, com `fileKey` fora do vínculo ou aliases) para qualquer papel; leitura da Zima Blue passa; Tyrion tem allowlist nominal das ferramentas de diagrama; demais papéis restritos continuam sem Figma.
+- Regra explícita nos papéis (Zima Blue, Tyrion e Codex): não enviar código de projeto privado ao Figma sem autorização do dono.
+- Prova real da fatia 3 com o link e o `nodeId` registrados (e pendência explícita de leitura de tela real quando pendente).
+- Configuração do Codex com confirmação humana obrigatória para escrita e paridade documentada em `docs/guias/paridade-clientes.md`.
+- Rodada do Neo nas fatias críticas (2, 3 e 4). CI completa no PR de promoção.
 
 ## 5. Perguntas para o dono
 
