@@ -2,7 +2,7 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.13.0 fatia 2 · escrita no Figma só em arquivo registrado (rascunho)
+## Em desenvolvimento — v1.13.0 fatia 2 · escrita no Figma só em arquivo registrado
 
 - **Mudou:** o `guarda-escrita-papel` nega escrita no Figma com `fileKey` fora de `docs/design/figma.json`, para qualquer chamador. O Tyrion ganha leitura e `generate_diagram` no Figma (decisão do dono de 12/12/2026).
 - **Limites:** a lista de ferramentas de leitura segue os nomes do MCP oficial e precisa ser revista quando ele mudar; uma ferramenta nova de escrita com `fileKey` já cai na regra por padrão. O Codex não tem esse hook.

@@ -77,14 +77,27 @@ SEGREDOS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|-----BEGIN"),
 ]
 CAMPOS_CONTEUDO = ("content", "new_string", "new_source")
-# v1.13.0 fatia 2 (rascunho): Figma. Escrita com fileKey só em arquivo de docs/design/figma.json, para TODO
-# chamador (inclusive a sessão principal). Leitura e criação de arquivo novo não dependem do vínculo.
-FIGMA = re.compile(r"mcp__[A-Za-z0-9_-]*figma[A-Za-z0-9_-]*__([a-z_]+)\Z", re.IGNORECASE)
+# v1.13.0 fatia 2: Figma. Escrita só em arquivo registrado em docs/design/figma.json (fail-closed), para
+# todo chamador (inclusive a sessão principal). Leitura não depende do vínculo; create_new_file sem chave/URL
+# e generate_diagram sem chave/URL criam arquivo novo.
+FIGMA = re.compile(r"mcp__[A-Za-z0-9_.:-]*figma[A-Za-z0-9_.:-]*__([A-Za-z0-9_-]+)\Z", re.IGNORECASE)
+FIGMA_BRUTO = re.compile(r'mcp__[^"\s]*figma[^"\s]*__', re.IGNORECASE)
 FIGMA_LEITURA = frozenset({"get_design_context", "get_screenshot", "get_metadata", "get_figjam", "get_variable_defs",
                            "get_code_connect_map", "get_code_connect_suggestions", "get_context_for_code_connect",
                            "search_design_system", "get_libraries", "get_comments", "whoami"})
-FIGMA_SEM_ARQUIVO = frozenset({"create_new_file", "generate_diagram"})
-FIGMA_POR_PAPEL = {"tyrion": FIGMA_LEITURA | {"generate_diagram"}}  # decisão do dono de 12/12/2026
+# Nomes literais exatos, em paridade com clientes/claude/agents/tyrion.md (sem wildcard nem get_comments).
+FIGMA_POR_PAPEL = {
+    "tyrion": frozenset({
+        "mcp__Figma__generate_diagram",
+        "mcp__Figma__get_figjam",
+        "mcp__Figma__get_metadata",
+        "mcp__Figma__get_screenshot",
+    }),
+}
+FIGMA_CHAVE_VALIDA = re.compile(r"[A-Za-z0-9]{8,64}\Z")
+FIGMA_ALIASES_ARQUIVO = frozenset({
+    "filekey", "file_key", "fileid", "file_id", "fileurl", "file_url", "url", "targetfilekey", "target_file_key",
+})
 VINCULO_FIGMA = ("docs", "design", "figma.json")
 LIMITE_VINCULO = 256 * 1024
 
@@ -304,58 +317,136 @@ def verificar_memoria(papel, dados):
         negar(papel, "argumento reasoning da memória só ausente ou minimal para papel restrito")
 
 
+def _sem_chaves_duplicadas(pares):
+    chaves = [k for k, _ in pares]
+    if len(chaves) != len(set(chaves)):
+        raise ValueError("chave duplicada")
+    return dict(pares)
+
+
 def chaves_figma_registradas(dados):
-    """file_key de docs/design/figma.json, lido sem seguir symlink; None se ausente ou inválido."""
+    """file_key de docs/design/figma.json, lido sem seguir symlink e sem travar em FIFO; None se ausente/inválido."""
     cwd = dados.get("cwd") if isinstance(dados.get("cwd"), str) else ""
     raiz_bruta = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
     if not raiz_bruta or not os.path.isabs(raiz_bruta):
         return None
     caminho = os.path.realpath(raiz_bruta)
+    fd = -1
     try:
-        fd = os.open(caminho, os.O_RDONLY | os.O_DIRECTORY)
+        fd = os.open(caminho, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         for parte in VINCULO_FIGMA:
-            proximo = os.open(parte, (os.O_RDONLY if parte.endswith(".json") else os.O_RDONLY | os.O_DIRECTORY)
-                              | os.O_NOFOLLOW, dir_fd=fd)
+            flags = (os.O_RDONLY | os.O_NONBLOCK if parte.endswith(".json") else os.O_RDONLY | os.O_DIRECTORY)
+            proximo = os.open(parte, flags | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
             os.close(fd)
             fd = proximo
-        with os.fdopen(fd, "rb") as arquivo:
+        posse = fd
+        fd = -1
+        with os.fdopen(posse, "rb") as arquivo:
             if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
                 return None
             bruto = arquivo.read(LIMITE_VINCULO + 1)
-        dados_vinculo = json.loads(bruto.decode("utf-8")) if len(bruto) <= LIMITE_VINCULO else None
+        dados_vinculo = (
+            json.loads(bruto.decode("utf-8"), object_pairs_hook=_sem_chaves_duplicadas)
+            if len(bruto) <= LIMITE_VINCULO else None
+        )
     except (OSError, ValueError, UnicodeError, RecursionError):
         return None
-    if not isinstance(dados_vinculo, dict) or dados_vinculo.get("versao") != 1 \
-            or not isinstance(dados_vinculo.get("itens"), list):
+    finally:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+    if (not isinstance(dados_vinculo, dict) or type(dados_vinculo.get("versao")) is not int
+            or dados_vinculo["versao"] != 1 or not isinstance(dados_vinculo.get("itens"), list)):
         return None
-    return {i["file_key"] for i in dados_vinculo["itens"] if isinstance(i, dict) and isinstance(i.get("file_key"), str)}
+    chaves = set()
+    for item in dados_vinculo["itens"]:
+        if not isinstance(item, dict):
+            return None
+        fk = item.get("file_key")
+        if not isinstance(fk, str) or not FIGMA_CHAVE_VALIDA.match(fk):
+            return None
+        chaves.add(fk)
+    return chaves
+
+
+def _tem_alias_arquivo_figma(obj):
+    """Detecta qualquer parâmetro de arquivo/URL em qualquer profundidade (fail-closed contra aliases)."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(k, str) and k.lower() in FIGMA_ALIASES_ARQUIVO:
+                return True
+            if _tem_alias_arquivo_figma(v):
+                return True
+    elif isinstance(obj, list):
+        return any(_tem_alias_arquivo_figma(item) for item in obj)
+    return False
+
+
+def _extrair_chave_figma(papel, entrada):
+    """Extrai exatamente uma fileKey/file_key válida; nega se ausente, nula, conflitante ou com alias."""
+    chaves_suspeitas = [k for k in entrada if isinstance(k, str) and k.lower() in FIGMA_ALIASES_ARQUIVO]
+    fora_canonico = [k for k in chaves_suspeitas if k not in ("fileKey", "file_key")]
+    if fora_canonico:
+        negar(papel, f"parâmetro de arquivo Figma não permitido ({fora_canonico[0]})")
+    # Rejeita aliases escondidos em objetos/listas aninhados.
+    for k, v in entrada.items():
+        if _tem_alias_arquivo_figma(v):
+            negar(papel, f"parâmetro de arquivo Figma aninhado em {k}")
+    valores = []
+    for k in ("fileKey", "file_key"):
+        if k in entrada:
+            v = entrada[k]
+            if not isinstance(v, str) or not FIGMA_CHAVE_VALIDA.match(v):
+                negar(papel, f"{k} ausente ou malformado")
+            valores.append(v)
+    if not valores:
+        negar(papel, "escrita no Figma sem fileKey")
+    if len(set(valores)) != 1:
+        negar(papel, "fileKey e file_key divergentes")
+    return valores[0]
 
 
 def verificar_figma(papel, dados, operacao):
-    """Escrita com fileKey: só arquivo registrado. Devolve sem decidir o resto (fronteira do papel)."""
-    if operacao in FIGMA_LEITURA or operacao in FIGMA_SEM_ARQUIVO:
+    """Escrita no Figma: fail-closed. Só arquivo registrado em docs/design/figma.json."""
+    if operacao in FIGMA_LEITURA:
         return
-    entrada = dados.get("tool_input") if isinstance(dados.get("tool_input"), dict) else {}
-    chave = entrada.get("fileKey", entrada.get("file_key"))
-    if chave is None:
+    ator = papel or "sessao-principal"
+    entrada = dados.get("tool_input")
+    if not isinstance(entrada, dict):
+        negar(ator, "tool_input inválido em escrita no Figma")
+    if operacao == "create_new_file":
+        if _tem_alias_arquivo_figma(entrada):
+            negar(ator, "create_new_file não pode referenciar arquivo existente")
         return
+    if operacao == "generate_diagram" and not _tem_alias_arquivo_figma(entrada):
+        return
+    chave = _extrair_chave_figma(ator, entrada)
     registradas = chaves_figma_registradas(dados)
     if registradas is None:
-        negar(papel or "sessao-principal", "escrita no Figma sem docs/design/figma.json válido")
-    if not isinstance(chave, str) or chave not in registradas:
-        negar(papel or "sessao-principal", "fileKey fora de docs/design/figma.json")
+        negar(ator, "escrita no Figma sem docs/design/figma.json válido")
+    if chave not in registradas:
+        negar(ator, "fileKey fora de docs/design/figma.json")
 
 
 def decidir(dados):
     papel = papel_do_payload(dados)
     ferramenta_bruta = dados.get("tool_name")
-    figma = FIGMA.match(ferramenta_bruta) if isinstance(ferramenta_bruta, str) else None
+    ferramenta_limpa = ferramenta_bruta.strip() if isinstance(ferramenta_bruta, str) else ""
+    figma = FIGMA.match(ferramenta_limpa) if ferramenta_limpa else None
     if figma:
-        verificar_figma(rotulo(papel) if papel is not None else None, dados, figma[1].lower())
+        if papel is None or papel in PAPEIS_LIVRES:
+            verificar_figma(rotulo(papel) if papel is not None else None, dados, figma[1].lower())
+            return
+        if papel not in CONHECIDOS:
+            negar(rotulo(papel), "papel desconhecido; adicione-o a CONHECIDOS (até lá, somente leitura)")
         if papel in FIGMA_POR_PAPEL:
-            if figma[1].lower() in FIGMA_POR_PAPEL[papel]:
-                return
-            negar(papel, f"ferramenta {ferramenta_bruta} fora da allowlist")
+            if ferramenta_bruta not in FIGMA_POR_PAPEL[papel]:
+                negar(papel, f"ferramenta {ferramenta_bruta} fora da allowlist")
+            verificar_figma(papel, dados, figma[1].lower())
+            return
+        negar(papel, f"ferramenta {ferramenta_bruta} fora da allowlist")
     if papel is None or papel in PAPEIS_LIVRES:
         return
     ferramenta = dados.get("tool_name")
@@ -390,10 +481,12 @@ def main():
     except SystemExit:
         raise
     except Exception:
-        # Fail-closed quando o texto bruto identifica um papel que não é livre.
+        # Fail-closed quando o texto bruto identifica um papel não livre OU qualquer ferramenta MCP do Figma.
         for nome in map(normalizar, re.findall(r'"agent_type"\s*:\s*"([^"]+)"', bruto)):
             if nome not in PAPEIS_LIVRES:
                 negar(rotulo(nome), "falha ao avaliar a chamada (fail-closed)")
+        if FIGMA_BRUTO.search(bruto):
+            negar("figma", "falha ao avaliar chamada MCP do Figma (fail-closed)")
     sys.exit(0)
 
 
