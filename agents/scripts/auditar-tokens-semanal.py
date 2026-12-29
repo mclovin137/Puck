@@ -696,7 +696,7 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
             for a in client_row["atividades"]:
                 t = a["tokens"]
                 lines.append(f"| {client_row['cliente']} | {a['categoria']} | {a['respostas']} | {fmt(t['saida'])} | {fmt(a['participacao_saida_pct'])} | {fmt(t['entrada'])} | {fmt(a['participacao_entrada_pct'])} | {fmt(a['arquivos_escritos'])} | {fmt(a['saida_por_arquivo'])} |")
-                rotulos = {"analise": "↳ análise (com leitura)", "conversa": "↳ conversa (sem ferramenta)", "n/d": "↳ n/d (antes da coleta)"}
+                rotulos = {"analise": "↳ análise (com leitura)", "conversa": "↳ conversa (sem leitura/escrita reconhecida)", "n/d": "↳ n/d (antes da coleta)"}
                 for nome, parte in (a.get("subcategorias") or {}).items():
                     lines.append(f"| {client_row['cliente']} | {rotulos[nome]} | {parte['respostas']} | {fmt(parte['tokens']['saida'])} | n/d | {fmt(parte['tokens']['entrada'])} | n/d | n/d | n/d |")
         if not any(r["atividades"] for r in activity["por_cliente"]):

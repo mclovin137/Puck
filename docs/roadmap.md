@@ -224,7 +224,7 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 
 ## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
 
-> **Rascunho de 12/12/2026 (fatia 3, PR em rascunho, sem merge):** o `monitor-tokens.py` conta chamadas de leitura por resposta (coluna `reads`). Usa só o nome da ferramenta: Read, Grep, Glob, `cat`, `rg`, `git diff`, `gh pr view` e similares, sem ler o conteúdo. Em `por_atividade`, `sem_escrita` ganha `subcategorias`: `analise` (houve leitura), `conversa` (nenhuma ferramenta) e `n/d` (coletado antes da coluna). As categorias de escrita não mudam. A rotina semanal do Spock mostra o detalhe abaixo de `sem_escrita` (rascunho de 14/12/2026, empilhado sobre o PR da fatia 3).
+- **Fatia 3 (v1.14.0):** o `monitor-tokens.py` conta chamadas de leitura por resposta (coluna `reads`), usando apenas o nome da ferramenta (`Read`, `Grep`, `Glob`, `cat`, `rg`, `git diff`, `gh pr view` e similares, sem ler o conteúdo). Em `por_atividade`, `sem_escrita` ganha `subcategorias`: `analise` (houve leitura), `conversa` (sem leitura/escrita reconhecida) e `n/d` (coletado antes da coluna). As categorias de escrita não mudam. A rotina semanal do Spock mostra o detalhe abaixo de `sem_escrita`.
 
 Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a análise das evals e da telemetria do fluxo, depois da v1.13.0 (MCP do Figma) e sem renumerar as versões anteriores. **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 

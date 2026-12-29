@@ -1,4 +1,4 @@
-"""v1.14.0 (rascunho): a rotina semanal do Spock mostra análise × conversa dentro de sem_escrita."""
+"""v1.14.0: a rotina semanal do Spock mostra análise × conversa dentro de sem_escrita."""
 
 from pathlib import Path
 import sys
@@ -29,7 +29,7 @@ class SpockAnalise(unittest.TestCase):
         self.assertEqual(linha["subcategorias"]["analise"]["respostas"], 2)
         relatorio = routine.report_markdown("2026-12-14", "2026-W51", {"ultimas_7_dias": limpo}, [])
         self.assertIn("↳ análise (com leitura) | 2 |", relatorio)
-        self.assertIn("↳ conversa (sem ferramenta) | 1 |", relatorio)
+        self.assertIn("↳ conversa (sem leitura/escrita reconhecida) | 1 |", relatorio)
 
     def test_coletor_antigo_sem_detalhe_segue_igual(self):
         limpo = routine.validate_collector(coleta(None), 7)
@@ -39,7 +39,9 @@ class SpockAnalise(unittest.TestCase):
 
     def test_detalhe_invalido_recusa(self):
         for sub in ({"/home/x": {"respostas": 1, "tokens": TK}}, {"analise": "muito"}, ["analise"],
-                    {"analise": {"respostas": 1, "tokens": "x"}}):
+                    {"analise": {"respostas": 1, "tokens": "x"}},
+                    {"analise": {"respostas": -1, "tokens": TK}},
+                    {"conversa": {"respostas": True, "tokens": TK}}):
             with self.subTest(sub=sub), self.assertRaises(routine.RoutineError):
                 routine.validate_collector(coleta(sub), 7)
 
