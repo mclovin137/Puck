@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import re
 import shlex
 import stat
@@ -38,7 +39,7 @@ CAPACIDADES = (
     ("autoria-parecer", "autoria do parecer", "SubagentStop", "hooks/registrar-autoria-parecer.py"),
 )
 
-# INC-05 (rascunho): Gemini CLI entra como cliente acompanhado, opcional. Eventos equivalentes conforme a
+# INC-05: Gemini CLI entra como cliente acompanhado, opcional. Eventos equivalentes conforme a
 # documentação de hooks do gemini-cli; None = o Gemini não tem evento correspondente.
 EVENTOS_GEMINI = {"SessionStart": "SessionStart", "PreToolUse": "BeforeTool", "UserPromptSubmit": "BeforeAgent",
                   "Stop": "AfterAgent", "SessionEnd": "SessionEnd", "SubagentStart": None, "SubagentStop": None}
@@ -91,7 +92,7 @@ def texto_seguro(texto, limite):
 
 def adaptadores(raiz, cliente, extensao, opcional=False):
     relativo = f"clientes/{cliente}/agents"
-    if opcional and not (raiz / relativo).exists():
+    if opcional and not os.path.lexists(raiz / relativo):
         return {"papeis": [], "adaptadores": 0, "evidencias": []}
     pasta = caminho_regular(raiz, relativo, pasta=True)
     arquivos = sorted(islice(pasta.iterdir(), 129))
@@ -197,11 +198,11 @@ def relatorio(raiz):
     config = tomllib.loads(ler(raiz, "clientes/codex/config.toml"))
     clientes["codex"]["aliases"] = aliases_codex(raiz, config)
     eventos = {"claude": {}, "codex": {}}
-    if (raiz / "clientes/gemini").exists():
+    if os.path.lexists(raiz / "clientes/gemini"):
         caminho_regular(raiz, "clientes/gemini", pasta=True)
         fontes["gemini"] = "clientes/gemini/settings.json"
         hooks["gemini"] = (registros(json.loads(ler(raiz, fontes["gemini"])))
-                           if (raiz / fontes["gemini"]).exists() else {})
+                           if os.path.lexists(raiz / fontes["gemini"]) else {})
         clientes["gemini"] = adaptadores(raiz, "gemini", ".md", opcional=True)
         eventos["gemini"] = EVENTOS_GEMINI
     capacidades = {}

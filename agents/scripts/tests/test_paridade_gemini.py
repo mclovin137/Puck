@@ -1,4 +1,4 @@
-"""INC-05 (rascunho): Gemini como cliente acompanhado na matriz de paridade."""
+"""INC-05: Gemini como cliente acompanhado na matriz de paridade."""
 
 import json
 from pathlib import Path
@@ -58,6 +58,32 @@ class ParidadeGemini(unittest.TestCase):
     def test_settings_invalido_e_erro(self):
         raiz = self.copia()
         (raiz / "clientes/gemini/settings.json").write_text("{quebrado", encoding="utf-8")
+        self.assertEqual(rodar(raiz).returncode, 2)
+
+    def test_symlinks_validos_e_quebrados_em_caminhos_opcionais_sao_recusados(self):
+        for alvo in ("clientes/gemini", "clientes/gemini/settings.json", "clientes/gemini/agents"):
+            for quebrado in (False, True):
+                with self.subTest(alvo=alvo, quebrado=quebrado):
+                    raiz = self.copia()
+                    destino = raiz / alvo
+                    if destino.exists():
+                        shutil.rmtree(destino) if destino.is_dir() else destino.unlink()
+                    if quebrado:
+                        destino.symlink_to(raiz / "inexistente")
+                    else:
+                        real = raiz / ("dir_real" if not alvo.endswith(".json") else "arq_real.json")
+                        real.mkdir() if not alvo.endswith(".json") else real.write_text('{"hooks":{}}', encoding="utf-8")
+                        destino.symlink_to(real)
+                    self.assertEqual(rodar(raiz).returncode, 2)
+
+    def test_adaptador_gemini_valido_e_invalido(self):
+        raiz = self.copia()
+        pasta = raiz / "clientes/gemini/agents"
+        pasta.mkdir()
+        (pasta / "severino.md").write_text("---\nname: severino\n---\nCorpo.\n", encoding="utf-8")
+        dados = json.loads(rodar(raiz, "--json").stdout)
+        self.assertEqual(dados["clientes"]["gemini"]["papeis"], ["severino"])
+        (pasta / "invalido.md").write_text("---\nname: outro\n---\n", encoding="utf-8")
         self.assertEqual(rodar(raiz).returncode, 2)
 
 

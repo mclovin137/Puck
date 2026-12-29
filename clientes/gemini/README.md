@@ -1,4 +1,4 @@
-# Gemini CLI (cliente acompanhado, rascunho INC-05)
+# Gemini CLI (cliente acompanhado, INC-05)
 
 O Gemini entra como terceiro cliente, por decisão do dono de 12/12/2026. O cliente de referência continua sendo o Claude Code. Por enquanto, nada desta pasta foi validado com o Gemini CLI real.
 
@@ -6,7 +6,7 @@ O Gemini entra como terceiro cliente, por decisão do dono de 12/12/2026. O clie
 
 - **Adaptadores de papel:** nenhum. A pasta `agents/` só deve ser criada depois de validar subagentes no Gemini.
 - **Hooks:** nenhum registrado. Não há `settings.json` porque os hooks do Puck leem `tool_name` e `tool_input` no formato do Claude e do Codex. O Gemini usa outros nomes de ferramenta (`run_shell_command`, `write_file`, `replace`), então ligar os hooks sem adaptar a leitura deixaria guardas sem efeito.
-- **Tokens:** a coleta está no `monitor-tokens.py --gemini-dir` (rascunho da v1.14.0, PR #207).
+- **Tokens:** a coleta está no `monitor-tokens.py --gemini-dir` (v1.14.0, ainda não validada com o Gemini CLI real).
 
 ## Eventos equivalentes
 
