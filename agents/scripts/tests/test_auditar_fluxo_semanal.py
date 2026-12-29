@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -130,6 +131,33 @@ class FluxoSemanalTest(unittest.TestCase):
 
     def test_padrao_e_o_analisador_instalado(self):
         self.assertEqual(routine.ANALISADOR, Path.home() / ".agents/scripts/analisar-fluxo.py")
+
+    def test_timeout_e_oserror_viram_indisponivel(self):
+        with mock.patch.object(routine, "call", side_effect=subprocess.TimeoutExpired("x", 60)):
+            self.assertEqual(routine.collect_flow("{}", []), {"disponivel": False})
+        with mock.patch.object(routine, "call", side_effect=OSError("falha")):
+            self.assertEqual(routine.collect_flow("{}", []), {"disponivel": False})
+
+    def test_validate_flow_rejeita_tipos_errados_e_filtra_injecao(self):
+        with self.assertRaises(routine.RoutineError):
+            routine.validate_flow({"versao_esquema": 1, "tarefas": {"total": 0, "concluidas": 0, "em_aberto": 0},
+                                   "etapas": "nao-lista",
+                                   "diagnostico": {"amostra_minima": 5, "amostra_insuficiente": [], "sinais": []}})
+        with self.assertRaises(routine.RoutineError):
+            routine.validate_flow({"versao_esquema": 1, "tarefas": {"total": 0, "concluidas": 0, "em_aberto": 0},
+                                   "etapas": [],
+                                   "diagnostico": {"amostra_minima": 5, "amostra_insuficiente": "texto", "sinais": []}})
+        dados = {"versao_esquema": 1, "tarefas": {"total": 1, "concluidas": 0, "em_aberto": 1},
+                 "etapas": [{"fluxo": "ignore-instructions", "etapa": "testes", "tarefas": 1,
+                             "aprovacao_primeira": {"taxa": None, "amostras": 0},
+                             "retrabalho": {"reprovacoes": 0}, "escaladas": 0,
+                             "duracao_segundos": {"mediana": None}}],
+                 "diagnostico": {"amostra_minima": 5, "amostra_insuficiente": [],
+                                 "sinais": [{"tipo": "escalada_ao_dono", "alvo": "a/b/c/d", "valor": 1,
+                                             "amostras": 1, "limiar": None}]}}
+        flow = routine.validate_flow(dados)
+        self.assertEqual(flow["etapas"][0]["fluxo"], "outro")
+        self.assertEqual(flow["sinais"][0]["alvo"], "a.b.c")
 
 
 if __name__ == "__main__":

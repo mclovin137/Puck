@@ -160,11 +160,20 @@ def safe_agent(value: Any) -> str:
     return label if label in AGENTS else "outro"
 
 
+INJECTION_TERMS = {"ignore", "prompt", "system", "execute", "secret", "reveal", "rules", "instructions"}
+
+
+def safe_flow_label(value: Any) -> str:
+    label = safe_label(value)
+    if any(part in INJECTION_TERMS for part in re.split(r"[-_.]+", label)):
+        return "outro"
+    return label
+
+
 def safe_model(value: Any) -> str:
     label = safe_label(value)
     prefixes = ("gpt-", "claude-", "o1", "o3", "o4", "gemini-", "deepseek-", "llama-", "mistral-", "qwen-")
-    injection_terms = {"ignore", "prompt", "system", "execute", "secret", "reveal", "rules", "instructions"}
-    if any(part in injection_terms for part in re.split(r"[-_.]+", label)):
+    if any(part in INJECTION_TERMS for part in re.split(r"[-_.]+", label)):
         return "outro"
     return label if label in {"desconhecido", "n/d"} or label.startswith(prefixes) else "outro"
 
@@ -483,29 +492,39 @@ def validate_flow(data: Any) -> dict[str, Any]:
     """Allowlist da saída do analisar-fluxo: só contagens, taxas e rótulos seguros."""
     if not isinstance(data, dict) or data.get("versao_esquema") != 1:
         raise RoutineError("fluxo_invalido")
-    tarefas = data["tarefas"]
+    tarefas = data.get("tarefas")
+    etapas_raw = data.get("etapas")
+    diagnostico = data.get("diagnostico")
+    if not isinstance(tarefas, dict) or not isinstance(etapas_raw, list) or not isinstance(diagnostico, dict):
+        raise RoutineError("fluxo_invalido")
+    sinais_raw = diagnostico.get("sinais")
+    insuficiente = diagnostico.get("amostra_insuficiente")
+    if not isinstance(sinais_raw, list) or not isinstance(insuficiente, list):
+        raise RoutineError("fluxo_invalido")
     etapas = []
-    for row in data["etapas"][:MAX_ETAPAS_FLUXO]:
+    for row in etapas_raw[:MAX_ETAPAS_FLUXO]:
+        if not isinstance(row, dict):
+            raise RoutineError("fluxo_invalido")
         primeira = row["aprovacao_primeira"]
-        etapas.append({"fluxo": safe_label(row["fluxo"]), "etapa": safe_label(row["etapa"]),
+        etapas.append({"fluxo": safe_flow_label(row["fluxo"]), "etapa": safe_flow_label(row["etapa"]),
                        "tarefas": safe_int(row["tarefas"]), "aprovacao_primeira": safe_rate(primeira["taxa"]),
                        "amostras": safe_int(primeira["amostras"]),
                        "reprovacoes": safe_int(row["retrabalho"]["reprovacoes"]),
                        "escaladas": safe_int(row["escaladas"]),
                        "mediana_segundos": safe_optional_number(row["duracao_segundos"]["mediana"])})
-    diagnostico = data["diagnostico"]
     sinais = []
-    for sinal in diagnostico["sinais"][:MAX_SINAIS_FLUXO]:
-        if sinal["tipo"] not in SINAIS_FLUXO:
+    for sinal in sinais_raw[:MAX_SINAIS_FLUXO]:
+        if not isinstance(sinal, dict) or sinal.get("tipo") not in SINAIS_FLUXO or not isinstance(sinal.get("alvo"), str):
             raise RoutineError("fluxo_invalido")
-        sinais.append({"tipo": sinal["tipo"], "alvo": ".".join(safe_label(p) for p in str(sinal["alvo"]).split("/")),
+        partes = sinal["alvo"].split("/")[:3]
+        sinais.append({"tipo": sinal["tipo"], "alvo": ".".join(safe_flow_label(p) for p in partes),
                        "valor": safe_optional_number(sinal["valor"]), "amostras": safe_int(sinal["amostras"]),
                        "limiar": safe_rate(sinal["limiar"])})
     return {"disponivel": True, "metodo": "analisar-fluxo; associação, não causa; limiares aceitos em 12/12/2026",
             "amostra_minima": safe_int(diagnostico["amostra_minima"]),
             "tarefas": {k: safe_int(tarefas[k]) for k in ("total", "concluidas", "em_aberto")},
             "etapas": etapas, "sinais": sinais,
-            "amostra_insuficiente": len(diagnostico["amostra_insuficiente"])}
+            "amostra_insuficiente": len(insuficiente)}
 
 
 def collect_flow(monitor_raw: str, traces_repos: list[Path]) -> dict[str, Any]:
@@ -517,7 +536,10 @@ def collect_flow(monitor_raw: str, traces_repos: list[Path]) -> dict[str, Any]:
         argv = [sys.executable, "-I", str(ANALISADOR), "--monitor", str(monitor)]
         for raiz in traces_repos:
             argv += ["--traces-repo", str(raiz)]
-        result = call(argv, timeout=60)
+        try:
+            result = call(argv, timeout=60)
+        except (subprocess.TimeoutExpired, OSError):
+            return {"disponivel": False}
     if result.returncode != 0 or len(result.stdout.encode("utf-8")) > MAX_INPUT_BYTES:
         return {"disponivel": False}
     try:
