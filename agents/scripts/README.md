@@ -10,7 +10,6 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `criar-projeto.py` | Valida manifesto de repositório novo, gera o plano de comandos `gh` e confere as provas; contrato abaixo |
 | `contexto-tarefa.py` | Monta contexto enxuto de uma tarefa |
 | `monitor-tokens.py` | Coletor local de metadados de uso de tokens |
-| `gateway-config.py` | Gateway de IA: valida `infra/gateway/gateway.toml`, gera a config do motor, cria a chave local e faz o smoke |
 | `auditar-tokens-semanal.py` | Rotina semanal de análise e PR de achados |
 | `testar-resumido.py` | Roda testes com log completo em arquivo e imprime só o resumo e as falhas |
 | `testar-afetados.py` | Escolhe testes pelo diff (`--rodar` chama o resumido) |
@@ -25,6 +24,7 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `executar-evals.py` | Executa as rodadas locais de regressão com Claude e emite a evidência JSON |
 | `verificar-evidencia-evals.py` | Confere evidência offline e compara com a evidência anterior quando as condições coincidem |
 | `analisar-fluxo.py` | Análise offline de traces, evidências de evals e relatório do `monitor-tokens` (v1.14.0); contrato abaixo |
+| `validar-vinculo-figma.py` | Valida `docs/design/figma.json` (v1.13.0): `fonte` (`repositorio` ou `figma`), `file_key`, `node_id` em `N:N`, documento existente sem symlink e nó sem duplicata; offline; `--repositorio-publico` avisa sobre compartilhamento |
 | `verificar-rastreabilidade.py` | Confere requisito do PRD → caso de teste → card (não lê o código) |
 | `especificacao.py` | Módulo dos três validadores acima (parser e regras; só leitura) |
 | `verificar-arquitetura.py` | Fronteiras de import de `docs/arquitetura/restricoes.json` (Python, JS/TS, Java); só stdlib, copiado ao consumidor |
@@ -39,7 +39,9 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 - **Integridade:** em repositório ativado, o `guarda-gate` nega comando de shell que cite `.puck` e nega as ferramentas de escrita de arquivo (Write, Edit, MultiEdit, NotebookEdit) em `.puck/estado/` e `.puck/traces/`, inclusive com maiúsculas ou por symlink (fatia 2). Continua sendo registro de apoio, não prova: um processo do mesmo usuário fora dos hooks ainda pode reescrever o arquivo, e os campos `head`, `skills` e `ts` não são conferidos contra o estado. Nenhum gate lê o trace.
 - **Cópias:** `registrar-trace.py validar --arquivo <cópia> [--task T]` valida um arquivo fora de `.puck` (o `guarda-gate` nega comando de shell que cite `.puck`, exceto `fluxo.py` e `registrar-gate.py`).
 - **Retenção:** local e fora do Git; não há expiração automática. Apagar o arquivo exclui o trace, e `fluxo.py trace` passa a acusar a ausência.
-- **Fora desta fatia:** classificação causal (`CTX_MISSING` etc.), que será um registro separado com origem explícita; captura por hooks de cliente (modelo, esforço, tokens, arquivos lidos); exportação para evals. Quando os hooks preencherem `modelo`, `cliente`, `card_id` e `arquivos`, trocar a lista de bloqueio de segredos por lista de permissão por campo (parecer r1 do Neo). `.git` e `.puck` já são recusados em qualquer componente, sem diferenciar maiúsculas.
+- **Pastas por descritor (N5):** `pasta_estado` e `pasta_traces` devolvem uma `PastaSegura` (`pasta_segura.py`). Cada componente é aberto com `O_DIRECTORY | O_NOFOLLOW` relativo ao anterior, e trava, leitura, gravação atômica do estado, trace e logs do gate usam o descritor (`dir_fd`). Trocar `.puck`, `estado` ou `traces` por symlink depois da abertura não redireciona nada. O objeto ainda aceita `/`, `glob` e `os.fspath` para leitores que só exibem ou copiam; esses usos por caminho não têm a garantia. O hook `registrar-autoria-parecer.py` (pendentes e recibos) e a leitura dos recibos no `registrar-gate.py` usam o mesmo mecanismo.
+- **Lista de permissão por campo (N4):** `cliente` só aceita `claude`, `codex` ou `gemini`, os mesmos nomes do `monitor-tokens` e das evidências de evals; `modelo`, as famílias `claude-*`, `gpt-*`, `gemini-*` e `oN[-x]`, em minúsculas; `card_id`, `T-NNN` (3 a 6 dígitos) ou a chave do Plane (`PROJ-12`). `arquivos` segue com o filtro de caminho já existente.
+- **Fora desta fatia:** classificação causal (`CTX_MISSING` etc.), que será um registro separado com origem explícita; captura por hooks de cliente (modelo, esforço, tokens, arquivos lidos); exportação para evals. `.git` e `.puck` já são recusados em qualquer componente, sem diferenciar maiúsculas.
 
 ## Análise do fluxo (`analisar-fluxo.py`, v1.14.0)
 
