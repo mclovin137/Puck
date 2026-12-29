@@ -263,7 +263,8 @@ class MonitorTest(Base):
         skill = {s["skill"]: s for s in rel["skills"]}["tdd-workflow"]
         self.assertEqual(skill["tokens"][0]["invocacoes"], 3)
         self.assertFalse(skill["tokens"][0]["tokens_aditivos"])
-        self.assertEqual(rel["tokens_por_fase"], [{"fase": "implementacao", "respostas": 5, "tokens": 900}])
+        self.assertEqual(rel["tokens_por_fase"], [{"fase": "implementacao", "respostas": 5, "tokens": 900,
+                                                    "por_tipo_de_trabalho": {}}])
 
     def test_monitor_invalido_nao_derruba(self):
         m = self.raiz / "m.json"
