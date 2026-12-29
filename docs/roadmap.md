@@ -216,7 +216,7 @@ A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a ava
 
 ## Conexão com o MCP do Figma para documentação do produto · status: planejado na v1.13.0, não iniciado (registrado em 28/11/2026; versão definida em 02/12/2026 e renumerada em 07/12/2026)
 
-> **Rascunho de 12/12/2026 (fatia 4, PR em rascunho, sem merge, não verificado):** `clientes/codex/config.toml` declara o MCP oficial do Figma (`https://mcp.figma.com/mcp`, login OAuth por `codex mcp login figma`, sem token no arquivo). Só as ferramentas de leitura são aprovadas automaticamente. Como o Codex não tem o `guarda-escrita-papel`, toda escrita pede confirmação humana, que confere o `fileKey` em `docs/design/figma.json`.
+- **Fatia 4 (Codex):** `clientes/codex/config.toml` declara o MCP oficial do Figma (`https://mcp.figma.com/mcp`, login OAuth por `codex mcp login figma`, sem token no arquivo) com `default_tools_approval_mode = "prompt"` para toda chamada (leitura e escrita) até o smoke real no Codex; paridade documentada em `docs/guias/paridade-clientes.md`.
 
 Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.12.0, depois da Base de conhecimento (v1.11.0) e antes da v2.0.0. Em 07/12/2026 a v1.11.0 passou a ser a das melhorias da análise, e o bloco foi renumerado para v1.13.0, depois da Base de conhecimento (v1.12.0). **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
 

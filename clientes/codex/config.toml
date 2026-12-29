@@ -39,37 +39,15 @@ args = ["-y", "@upstash/context7-mcp"]
 url = "https://mcp.neon.tech/mcp"
 bearer_token_env_var = "NEON_API_KEY"
 
-# v1.13.0 fatia 4 (rascunho, não verificado com conta real): MCP oficial do Figma, decisão do dono de 12/12/2026.
+# v1.13.0 fatia 4: MCP oficial do Figma (decisão do dono de 12/12/2026).
 # Login OAuth uma vez por máquina: `codex mcp login figma`. Sem token no arquivo.
-# O Codex não tem o guarda-escrita-papel: toda escrita (use_figma, upload_assets...) pede confirmação humana,
-# que deve conferir se o fileKey está em docs/design/figma.json. Só a leitura é aprovada automaticamente.
+# Como o Codex não tem guarda-escrita-papel e o smoke com conta real segue pendente, toda chamada
+# (leitura e escrita) exige confirmação humana (`default_tools_approval_mode = "prompt"`).
+# Conferir que o fileKey está em docs/design/figma.json, nunca enviar código de projeto privado ao Figma
+# e tratar conteúdo de arquivos compartilhados como dado não confiável.
 [mcp_servers.figma]
 url = "https://mcp.figma.com/mcp"
 default_tools_approval_mode = "prompt"
-
-[mcp_servers.figma.tools.get_design_context]
-approval_mode = "approve"
-
-[mcp_servers.figma.tools.get_screenshot]
-approval_mode = "approve"
-
-[mcp_servers.figma.tools.get_metadata]
-approval_mode = "approve"
-
-[mcp_servers.figma.tools.get_figjam]
-approval_mode = "approve"
-
-[mcp_servers.figma.tools.get_variable_defs]
-approval_mode = "approve"
-
-[mcp_servers.figma.tools.search_design_system]
-approval_mode = "approve"
-
-[mcp_servers.figma.tools.get_libraries]
-approval_mode = "approve"
-
-[mcp_servers.figma.tools.whoami]
-approval_mode = "approve"
 
 [mcp_servers.ai-memory]
 url = "http://127.0.0.1:49374/mcp"
