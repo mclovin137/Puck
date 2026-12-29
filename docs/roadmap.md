@@ -403,19 +403,19 @@ Pedido do dono de 27/11/2026: ver se o Puck pode **usar** o [BaaRai/ARTEX](https
 - **Aceite da avaliação:** parecer do Neo, comparação registrada e decisão do dono; se houver prova, com alvo, commit, comandos, achados conferidos e falsos positivos.
 - **Avaliação documental:** o [parecer do Neo e a comparação do Yoda](analises/artex-v1.10.0.md) recomendam usar o ARTEX como referência e reunir os vínculos entre controles, evidências e revalidação no relatório do Puck. A leitura estática cobriu arquivos selecionados no commit fixado. Instalação, execução e validação dinâmica ficaram fora do escopo. O dono aprovou apenas a rastreabilidade documental em 05/12/2026. A [ADR 003](adr/003-rastreabilidade-evidencias-seguranca.md) registra a decisão e aponta para a tabela na saída da auditoria.
 
-## Conexão com a Íris por MCP · status: proposto, sem versão (registrado em 24/12/2026)
+## Conexão com a Íris por MCP · status: em andamento (registrado em 24/12/2026)
 
-Decisão do dono de 24/12/2026: a Íris, gateway de IA dos produtos, fica em repositório e serviço à parte, com [arquitetura e roadmap próprios](https://claude.ai/artifact/JvENLU5F8uzHYq4fwXy3jN). Aqui entra só a ligação com o Puck, conforme o [ADR 005](adr/005-iris-por-mcp.md).
+Decisão do dono de 24/12/2026: a Íris, gateway de IA dos produtos, fica em repositório e serviço à parte. Aqui entra só a ligação com o Puck, conforme o [ADR 005](adr/005-iris-por-mcp.md).
 
 | ID | Nível | Task | Aceite |
 | --- | --- | --- | --- |
-| IR1 | normal | `--com-iris` instala `.mcp.json` por projeto (rascunho neste PR) | Sem a opção, nada muda; arquivo existente é preservado; nenhuma chave no repositório |
+| IR1 | normal | `--com-iris` instala `.mcp.json` por projeto | Sem a opção, nada muda; arquivo existente é preservado; nenhuma chave no repositório; URL fixa em loopback |
 | IR2 | crítica | Prova com a Íris real no Claude Code e no Codex; depende da etapa 4 da Íris | As cinco ferramentas respondem; chave de produto é recusada; nenhum texto de pedido aparece |
 | IR3 | crítica | Allowlist nominal das ferramentas de leitura para os papéis que precisarem | Papel fora da lista é negado, com teste |
 | IR4 | normal | Skill curta para criar perfil: valida, simula a rota e abre PR na Íris | Perfil inválido não chega ao PR |
-| IR5 | normal | Retirar `infra/gateway`, `gateway-config.py` e seus testes | Os casos do gateway atual passam na Íris local antes da retirada; nenhum link quebrado |
+| IR5 | normal | Retirar `infra/gateway`, `gateway-config.py` e seus testes (concluído no #224) | Os casos do gateway atual passam na Íris local antes da retirada; nenhum link quebrado |
 
-- **Um gateway só (pedido do dono de 24/12/2026):** a Íris assume o papel de [`infra/gateway`](../infra/gateway/README.md) (LiteLLM local, sem consumidor no repositório). A proxy Puck IA segue separada, porque executa agentes por CLI.
+- **Um gateway só (pedido do dono de 24/12/2026):** a Íris assume o papel do antigo `infra/gateway` (LiteLLM local, retirado no #224). A proxy Puck IA segue separada, porque executa agentes por CLI.
 - **A definir no refinamento:** versão; papéis com acesso (proposta: Yoda, Spock e Oráculo); se `iris_uso` alimenta o relatório da v1.14.0.
 - **Superfícies de risco:** servidor MCP novo, chave local e texto externo no contexto do agente (Neo).
 

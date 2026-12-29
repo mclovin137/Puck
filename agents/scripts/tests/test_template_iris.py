@@ -46,7 +46,24 @@ class TemplateIris(unittest.TestCase):
     def test_chave_so_por_variavel_e_padrao_local(self):
         servidor = json.loads((IRIS / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]["iris"]
         self.assertEqual(servidor["headers"], {"Authorization": "Bearer ${IRIS_MCP_TOKEN}"})
-        self.assertEqual(servidor["url"], "${IRIS_MCP_URL:-http://127.0.0.1:8787/mcp}")
+        self.assertEqual(servidor["url"], "http://127.0.0.1:8787/mcp")
+
+    def test_combina_com_outras_opcoes_e_recusa_symlink(self):
+        self.aplicar("--stack", "python", "--com-acervo", "--com-iris")
+        self.assertTrue(self.alvo.is_file())
+        self.assertTrue((self.projeto / "scripts/acervo.py").is_file())
+        with tempfile.TemporaryDirectory() as outro:
+            proj2 = Path(outro) / "proj"
+            proj2.mkdir()
+            externo = Path(outro) / "externo.json"
+            externo.write_text("{}", encoding="utf-8")
+            (proj2 / ".mcp.json").symlink_to(externo)
+            proc = subprocess.run([sys.executable, "-IB", str(APLICADOR), str(proj2), "--versao", "v0.0.1", "--com-iris"],
+                                  capture_output=True, text=True, timeout=30)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue((proj2 / ".mcp.json").is_symlink())
+            self.assertEqual(externo.read_text(encoding="utf-8"), "{}")
+            self.assertIn("copie o bloco `iris`", proc.stdout)
 
     def test_bloco_do_codex_pede_aprovacao_e_lista_as_ferramentas_do_adr(self):
         bloco = re.search(r"```toml\n(.*?)```", (IRIS / "README.md").read_text(encoding="utf-8"), re.S).group(1)

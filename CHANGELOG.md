@@ -9,10 +9,10 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** a consulta ao PR (`gh pr view`, 4 s) e à `dev` do servidor (`gh api`, 4 s) negam em falha ou resposta inesperada. Com `origin/dev` desatualizada, o merge pede `git fetch origin`. **Risco residual (N2, anterior a este PR):** `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.origin.pushurl` e `push.followTags` não são conferidos, porque o uso legítimo global de `insteadOf` é comum. Fica para a próxima rodada. Base `main`/`master` e diffs normal ou crítica continuam como antes.
 - **Recuperação:** reverter o PR e reinstalar a configuração; o hook só muda depois de o dono instalar.
 
-## Em desenvolvimento — conexão com a Íris por MCP (rascunho)
+## Em desenvolvimento — conexão com a Íris por MCP
 
-- **Mudou:** `aplicar-template-projeto.py --com-iris` instala `.mcp.json` com o MCP de leitura da Íris. O ADR 005 separa o uso: produto por HTTP, agente por MCP.
-- **Limites:** a Íris ainda não existe; o caminho foi provado com um servidor descartável e o Claude Code. Codex sem prova. `.mcp.json` existente não é alterado.
+- **Mudou:** `aplicar-template-projeto.py --com-iris` instala `.mcp.json` com o MCP de leitura da Íris em loopback fixo (`http://127.0.0.1:8787/mcp`). O ADR 005 separa o uso: produto por HTTP, agente por MCP.
+- **Limites:** o caminho foi provado com um servidor descartável e o Claude Code; a validação ponta a ponta no Claude Code e Codex contra a Íris real com Ollama segue pendente (IR2). `.mcp.json` existente não é alterado.
 - **Recuperação:** apagar o bloco `iris` do `.mcp.json` e revogar a chave.
 
 ## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)

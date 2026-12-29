@@ -10,7 +10,7 @@ O dono decidiu em 24/12/2026 que a Íris, gateway de IA dos produtos (Horatio, A
 
 Há dois usos diferentes. O **produto** pede uma resposta para o usuário final e precisa recebê-la aos poucos. O **agente** consulta configuração e medições: quais perfis existem, se um YAML é válido, por que um modelo foi escolhido e quanto se gastou.
 
-O Puck já tem um gateway local em [`infra/gateway`](../../infra/gateway/README.md), com LiteLLM: atende scripts e Codex na máquina de desenvolvimento e só usa modelos locais. Ele não tem perfis por produto, chave por cliente, prazo total nem resposta de reserva, e fica restrito a `127.0.0.1`. Nenhum script ou cliente deste repositório o usa hoje. Em 24/12/2026 o dono pediu para avaliar um gateway só.
+O Puck manteve um gateway local em `infra/gateway` (LiteLLM, etapa G1) para scripts e Codex na máquina de desenvolvimento, usando apenas modelos locais. Ele não tinha perfis por produto, chave por cliente, prazo total nem resposta de reserva, e ficava restrito a `127.0.0.1`. Em 24/12/2026 o dono pediu para consolidar em um gateway só; o LiteLLM local foi retirado em seguida (#224).
 
 ## Prova
 
@@ -24,7 +24,7 @@ Teste de 24/12/2026 com um servidor descartável em Go (SDK oficial `go-sdk` v1.
 - Sem chave, com chave errada e com chave de produto, a conexão foi recusada.
 - Erro de ferramenta voltou ao agente como resultado, sem derrubar a sessão.
 - O Claude Code 2.1.358 conectou com a chave certa e mostrou HTTP 401 com a errada.
-- Codex não foi testado. A Íris ainda não existe; a prova cobre o caminho, não o serviço.
+- Codex não foi testado. A prova inicial cobriu o protocolo com servidor descartável; a validação ponta a ponta no Claude Code e Codex contra a Íris real com Ollama segue pendente (IR2).
 
 Na especificação do MCP, o servidor pode enviar notificações de progresso, mas o resultado da ferramenta chega em uma resposta final.
 
@@ -57,7 +57,7 @@ Adotar a terceira opção. O MCP da Íris oferece só leitura:
 
 O fluxo do Puck funciona sem a Íris. Papéis restritos não ganham acesso neste ADR: a allowlist nominal depende de revisão do Neo. Nomes de perfil e motivos de rota entram no contexto do agente como dado, não como instrução.
 
-Até a retirada, o gateway atual continua funcionando. Depois dela, voltar é reverter o PR de retirada.
+A retirada de `infra/gateway` (#224) pode ser revertida caso seja preciso voltar temporariamente ao LiteLLM local.
 
 Recuperação da conexão: apagar o bloco `iris` do `.mcp.json` e revogar a chave.
 
