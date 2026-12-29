@@ -234,6 +234,11 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
   - **Destino dos tokens por tipo de trabalho:** quebrar o consumo de tokens entre **geração de documentação**, **código**, **análise/revisão** e **testes**.
   - **Esforço por etapa do fluxo:** evidenciar qual etapa do projeto consome mais tokens, chamadas e tempo (`refinar`, `testes`, `implementar`, `entregar`, `revisar`, `integrar`, descoberta e planejamento).
   - **Nível de retrabalho e saúde do fluxo:** medir reprovações em gates, rodadas extras de revisão com bloqueantes, falhas recorrentes e taxa de aprovação de primeira, produzindo diagnóstico objetivo de quais partes do fluxo estão saudáveis e quais precisam de ajuste.
+- **Medições complementares (pedido do dono de 24/12/2026):** vêm da especificação "Íris v2.1, laboratório pessoal", que deixa de ser um projeto à parte porque repetia a coleta deste repositório. São quatro acréscimos, todos com dado declarado ou observado, nunca inferido:
+  - **Tarefa fechada ou conversacional:** marcar no quadro (`contexto-tarefa.py novo`) se objetivo e aceite estavam definidos antes de começar e a tarefa dispensa decisões do dono no meio. Aceite: o relatório separa os dois grupos; tarefa sem marcação aparece como `n/d`.
+  - **Esforço humano em faixas:** informar no encerramento até 5, 5–15, 15–30, 30–60 ou mais de 60 minutos. Aceite: campo opcional, exibido com o total de tarefas sem resposta; não estimar por teclado, presença ou duração da sessão.
+  - **Regressões em 7 dias:** ligar um defeito à tarefa que o causou, dentro da janela de 7 dias após o aceite. Aceite: tarefa com menos de 7 dias aparece como "em observação", fora da taxa.
+  - **Comparação pareada de modelos:** executar a mesma tarefa fechada, do mesmo commit e em worktrees separados, com dois modelos ou papéis, alternando a ordem. Primeira pergunta: o implementador em modelo básico gera retrabalho que anula a economia? Aceite: o relatório mostra tokens, tempo, retrabalho e tamanho da amostra por par, sem declarar vencedor com amostra pequena. Tarefas críticas ficam de fora.
 - **Meios de análise das evals:**
   - Ferramenta/relatório comparável (JSON/Markdown/CSV) cruzando evidências de evals (`evals/evidencia.json`), traces do fluxo (`.puck/traces/*.jsonl`) e medições do `monitor-tokens.py`.
   - Comparação histórica de **tokens** (`input`, `output`, cache) e **latência** (`duracao_ms`) entre versões, aproveitando os campos já gravados na evidência e hoje não analisados pelo verificador.
@@ -242,6 +247,7 @@ Pedido do dono de 08/12/2026: criar uma versão dedicada a ampliar a coleta e a 
   - Regra determinística para classificar tokens entre documentação, código, análise e testes usando apenas metadados (etapa, skill, papel e caminhos relativos), sem ler prompts, respostas ou conteúdo de arquivos.
   - Definição operacional das métricas de retrabalho e tamanho mínimo de amostra antes de concluir sobre eficiência de etapas ou skills.
   - Integração com INC-01, INC-02 e INC-04 para evitar duplicação de coletores e esquemas.
+  - Onde gravar os quatro campos novos (quadro, coletor de tokens ou ambos), com migração aditiva do banco local, e o limite de custo da comparação pareada, que consome assinatura.
 - **Superfícies de risco:** adaptadores de CLI (`claude`, `codex`, `gemini`), leitura de traces/transcrições locais e exportação de relatórios sem vazamento de segredos ou conteúdo privado (Neo).
 
 ## v1.15.0 — fluxo padrão de especificação, quadro e estabilização · status: planejado na v1.15.0, não iniciado (registrado em 10/12/2026)
