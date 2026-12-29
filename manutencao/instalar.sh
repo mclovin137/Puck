@@ -37,6 +37,7 @@ rm -f -- \
   "$HOME/.agents/playbooks/playbook-sre.md"
 rmdir -- "$HOME/.agents/playbooks" 2>/dev/null || true
 # <<< retirada-playbooks
+rm -f -- "$HOME/.agents/scripts/gateway-config.py" "$HOME/.agents/scripts/tests/test_gateway_config.py"
 copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"
 # >>> migracao-nomes
