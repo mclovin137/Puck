@@ -16,14 +16,17 @@ Códigos: 0 válido (ou sem vínculo); 1 inválido; 2 erro de uso.
 """
 
 import argparse
+import errno
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 import stat
 import sys
+import unicodedata
 
 VINCULO = "docs/design/figma.json"
+VINCULO_PARTES = ("docs", "design", "figma.json")
 LIMITE = 256 * 1024
 MAX_ITENS = 500
 CAMPOS = {"documento", "fonte", "file_key", "node_id", "finalidade", "sincronizado_em"}
@@ -32,6 +35,7 @@ FILE_KEY = re.compile(r"[A-Za-z0-9]{8,64}\Z")
 NODE_ID = re.compile(r"[0-9]{1,10}:[0-9]{1,10}\Z")
 SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 CAMINHO = re.compile(r"[A-Za-z0-9._/@+-]{1,240}\Z")
+FLAGS_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
 class Invalido(Exception):
@@ -45,18 +49,51 @@ def sem_duplicatas(pares):
     return dict(pares)
 
 
-def ler(raiz):
-    caminho = raiz / VINCULO
+def _abrir_componentes(raiz, partes, permitir_ausente=False):
+    """Percorre `partes` sob `raiz` via dir_fd + O_NOFOLLOW; devolve fd do arquivo final ou None se ausente."""
+    fd = os.open(raiz, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
-        info = os.lstat(caminho)
-    except FileNotFoundError:
+        for parte in partes[:-1]:
+            try:
+                proximo = os.open(parte, FLAGS_DIR, dir_fd=fd)
+            except FileNotFoundError:
+                if permitir_ausente:
+                    return None
+                raise
+            os.close(fd)
+            fd = proximo
+        try:
+            alvo = os.open(partes[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=fd)
+        except FileNotFoundError:
+            if permitir_ausente:
+                return None
+            raise
+        os.close(fd)
+        fd = -1
+        return alvo
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def ler(raiz):
+    try:
+        fd = _abrir_componentes(raiz, VINCULO_PARTES, permitir_ausente=True)
+    except OSError as erro:
+        if erro.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise Invalido(f"{VINCULO} passa por symlink ou caminho inválido") from None
+        raise Invalido(f"não foi possível abrir {VINCULO}: {erro.strerror}") from None
+    if fd is None:
         return None
-    if not stat.S_ISREG(info.st_mode):
-        raise Invalido(f"{VINCULO} não é arquivo regular")
-    if info.st_size > LIMITE:
+    with os.fdopen(fd, "rb") as arquivo:
+        info = os.fstat(arquivo.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise Invalido(f"{VINCULO} não é arquivo regular")
+        bruto = arquivo.read(LIMITE + 1)
+    if len(bruto) > LIMITE:
         raise Invalido(f"{VINCULO} maior que {LIMITE // 1024} KiB")
     try:
-        return json.loads(caminho.read_text(encoding="utf-8"), object_pairs_hook=sem_duplicatas)
+        return json.loads(bruto.decode("utf-8"), object_pairs_hook=sem_duplicatas)
     except (ValueError, UnicodeError, RecursionError) as erro:
         raise Invalido(f"{VINCULO} não é JSON válido: {str(erro)[:80]}") from None
 
@@ -64,23 +101,31 @@ def ler(raiz):
 def documento_ok(raiz, documento):
     if not isinstance(documento, str) or not CAMINHO.match(documento):
         return "documento fora do formato de caminho relativo"
-    partes = PurePosixPath(documento).parts
-    if documento.startswith("/") or ".." in partes or "." in partes or partes[0] in (".git", ".puck"):
+    if documento.startswith("/"):
         return "documento fora do repositório"
-    atual = raiz
-    for parte in partes:
-        atual = atual / parte
-        try:
-            info = os.lstat(atual)
-        except FileNotFoundError:
-            return "documento ausente"
-        if stat.S_ISLNK(info.st_mode):
+    partes = documento.split("/")
+    if not partes or any(p in ("", ".", "..") for p in partes) or partes[0].lower() in (".git", ".puck"):
+        return "documento fora do repositório"
+    try:
+        fd = _abrir_componentes(raiz, partes, permitir_ausente=False)
+    except FileNotFoundError:
+        return "documento ausente"
+    except OSError as erro:
+        if erro.errno == errno.ELOOP:
             return "documento passa por symlink"
-    return None if stat.S_ISREG(info.st_mode) else "documento não é arquivo regular"
+        if erro.errno == errno.ENOTDIR:
+            return "documento não é arquivo regular"
+        return "documento ilegível"
+    try:
+        info = os.fstat(fd)
+        return None if stat.S_ISREG(info.st_mode) else "documento não é arquivo regular"
+    finally:
+        os.close(fd)
 
 
 def validar(raiz, dados):
-    if not isinstance(dados, dict) or set(dados) != {"versao", "itens"} or dados["versao"] != 1:
+    if (not isinstance(dados, dict) or set(dados) != {"versao", "itens"}
+            or type(dados["versao"]) is not int or dados["versao"] != 1):
         raise Invalido("raiz precisa ser {\"versao\": 1, \"itens\": [...]}")
     itens = dados["itens"]
     if not isinstance(itens, list) or len(itens) > MAX_ITENS:
@@ -93,24 +138,28 @@ def validar(raiz, dados):
             continue
         if item["fonte"] not in FONTES:
             erros.append(f"{rotulo}: fonte deve ser repositorio ou figma")
-        if not isinstance(item["file_key"], str) or not FILE_KEY.match(item["file_key"]):
+        chave_ok = isinstance(item["file_key"], str) and FILE_KEY.match(item["file_key"]) is not None
+        if not chave_ok:
             erros.append(f"{rotulo}: file_key fora do formato")
-        if not isinstance(item["node_id"], str) or not NODE_ID.match(item["node_id"]):
+        no_ok = isinstance(item["node_id"], str) and NODE_ID.match(item["node_id"]) is not None
+        if not no_ok:
             erros.append(f"{rotulo}: node_id deve ser N:N (a URL usa N-N; troque o hífen por dois-pontos)")
         finalidade = item["finalidade"]
         if (not isinstance(finalidade, str) or not 1 <= len(finalidade) <= 120
-                or any(ord(c) < 32 for c in finalidade)):
-            erros.append(f"{rotulo}: finalidade precisa ter de 1 a 120 caracteres, sem controle")
+                or not finalidade.strip()
+                or any(unicodedata.category(c) in ("Cc", "Cf") for c in finalidade)):
+            erros.append(f"{rotulo}: finalidade precisa ter de 1 a 120 caracteres, sem controle ou bidi")
         if item["sincronizado_em"] is not None and (
                 not isinstance(item["sincronizado_em"], str) or not SHA.match(item["sincronizado_em"])):
             erros.append(f"{rotulo}: sincronizado_em deve ser SHA de commit ou null")
         problema = documento_ok(raiz, item["documento"])
         if problema:
             erros.append(f"{rotulo}: {problema}")
-        par = (item["file_key"], item["node_id"])
-        if par in vistos:
-            erros.append(f"{rotulo}: nó do Figma duplicado ({item['node_id']})")
-        vistos.add(par)
+        if chave_ok and no_ok:
+            par = (item["file_key"], item["node_id"])
+            if par in vistos:
+                erros.append(f"{rotulo}: nó do Figma duplicado ({item['node_id']})")
+            vistos.add(par)
     return len(itens), erros
 
 

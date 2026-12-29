@@ -104,6 +104,53 @@ class ValidarVinculoFigmaTest(unittest.TestCase):
         codigo, _ = self.erros("{" + " " * (300 * 1024) + "}")
         self.assertEqual(codigo, 1)
 
+    def test_versao_booleana_e_tipos_invalidos_em_file_key_e_finalidade(self):
+        codigo, _ = self.erros({"versao": True, "itens": []})
+        self.assertEqual(codigo, 1)
+        for caso in (
+            item(file_key=["nao", "hashavel"]),
+            item(node_id={"a": 1}),
+            item(finalidade="   "),
+            item(finalidade="ok\x7f"),
+            item(finalidade="ok\u202e"),
+            item(documento="."),
+            item(documento="docs/./arquitetura/c4.md"),
+            item(documento=".GIT/config"),
+            item(documento=".PUCK/gates.json"),
+            item(documento="docs/arquitetura/c4.md/sub"),
+            item(documento="docs/arquitetura"),
+        ):
+            with self.subTest(caso=caso):
+                c, saida = self.erros({"versao": 1, "itens": [caso]})
+                self.assertEqual(c, 1, saida)
+
+    def test_sha256_valido_e_raiz_inexistente_erro_de_uso(self):
+        codigo, saida = self.erros({"versao": 1, "itens": [item(sincronizado_em="b" * 64)]})
+        self.assertEqual(codigo, 0, saida)
+        proc = subprocess.run([sys.executable, "-I", str(SCRIPT), "--raiz", str(self.raiz / "nao-existe")],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 2)
+
+    def test_symlink_em_diretorio_pai_de_figma_json_e_fifo_sao_recusados(self):
+        fora = tempfile.TemporaryDirectory()
+        self.addCleanup(fora.cleanup)
+        (Path(fora.name) / "figma.json").write_text(json.dumps({"versao": 1, "itens": []}), encoding="utf-8")
+        design = self.raiz / "docs/design"
+        for p in design.iterdir():
+            p.unlink()
+        design.rmdir()
+        design.symlink_to(fora.name)
+        proc = self.rodar()
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+
+        design.unlink()
+        design.mkdir()
+        fifo = design / "figma.json"
+        import os
+        os.mkfifo(fifo)
+        proc_fifo = self.rodar()
+        self.assertEqual(proc_fifo.returncode, 1, proc_fifo.stdout + proc_fifo.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
