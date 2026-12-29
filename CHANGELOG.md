@@ -2,11 +2,29 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.14.0 fatia 5 · campos da sessão no trace e retenção (rascunho)
+## Em desenvolvimento — v1.14.0 fatia 5 · campos da sessão no trace e retenção
 
-- **Mudou:** `fluxo.py avancar` e `concluir` aceitam `--cliente` (claude, codex ou gemini), `--modelo` e `--esforco`, e gravam os valores no trace, que já tinha esses campos. Novo `registrar-trace.py limpar [--dias 90] [--aplicar]` para a retenção de 3 meses decidida pelo dono.
+- **Mudou:** `fluxo.py avancar` e `concluir` aceitam `--cliente` (claude, codex ou gemini), `--modelo` (allowlist `MODELO`) e `--esforco`, e gravam os valores no trace, validados antes de alterar o estado. Novo `registrar-trace.py limpar [--dias 90] [--aplicar]` para a retenção de 3 meses decidida pelo dono, operando pelo descritor `PastaSegura` (`dir_fd`) com conferência de `(st_dev, st_ino)` e `st_nlink == 1`.
 - **Limites:** os campos são declarados por quem conduz o fluxo, não capturados por hook. Tarefas abertas e traces inválidos nunca são apagados.
 - **Recuperação:** reverter o PR. O que `--aplicar` apagou não volta, por isso o padrão só lista.
+
+## Em desenvolvimento — higiene de branches (INC-02)
+
+- **Mudou:** novo `manutencao/listar-branches-orfas.py`. Ele lista as branches já mescladas em `dev` ou `main` (inclusive por squash), sem PR aberto, sem tag e com o último commit a 30 dias ou mais. Só lê pelo `gh api` e não apaga nada.
+- **Limites:** a remoção continua manual, com autorização a cada vez. Ligar "apagar branch após merge" é configuração do repositório, feita pelo dono.
+
+## Em desenvolvimento — INC-01 · pastas do fluxo por descritor (N5) e lista de permissão no trace (N4)
+
+- **Mudou:** `.puck/estado` e `.puck/traces` passam a ser abertas por descritor, componente a componente e sem seguir symlink (`agents/scripts/pasta_segura.py`). Trava, leitura e gravação do estado, trace e logs do gate usam o descritor, e a troca de uma pasta por symlink depois da abertura não redireciona mais a escrita (N5 do Neo). O trace aceita só `cliente` em `claude`, `codex` ou `gemini` (os nomes do `monitor-tokens`), `modelo` das famílias conhecidas e `card_id` em `T-NNN` ou chave do Plane (N4).
+- **Limites:** a raiz do repositório continua aberta seguindo links, como antes. O hook `registrar-autoria-parecer.py` e a leitura dos recibos no `registrar-gate.py` também passam a usar o descritor. Um processo do mesmo usuário fora dos hooks continua podendo reescrever os arquivos.
+- **Recuperação:** reverter o PR e reinstalar; `pasta_segura.py` precisa ir junto com `fluxo.py` e `registrar-trace.py`, porque o instalador copia a pasta inteira.
+
+## Em desenvolvimento — saída do gateway LiteLLM
+
+- **Mudou:** sai `infra/gateway/` (LiteLLM, etapa G1), com `gateway-config.py` e os testes. A Íris assume o papel: mesmos nomes `puck/local` e `puck/leve`, só modelos locais, chave por hash e texto fora do log. Os casos do validador foram exportados e passam na Íris.
+- **Limites:** a Íris não atende `/v1/messages` (formato da Anthropic) e ainda não foi usada com um Ollama de verdade. `infra/**` continua com piso crítica.
+- **Migração, só para quem subiu o gateway:** antes de atualizar, `docker compose -f infra/gateway/compose.yml down`; depois, apagar `~/.config/puck-gateway`.
+- **Recuperação:** reverter o PR.
 
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa
 
