@@ -2,10 +2,10 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.14.0 fatia 4 · coleta do Gemini CLI (rascunho, não verificado)
+## Em desenvolvimento — v1.14.0 fatia 4 · coleta do Gemini CLI
 
-- **Mudou:** o `monitor-tokens.py` lê as sessões do Gemini CLI (`--gemini-dir`, padrão `~/.gemini/tmp`) e grava só contagens: entrada com cache incluído (como no Codex), cache lido, saída, raciocínio, modelo e atividade de escrita. O relatório e a rotina semanal passam a aceitar o cliente `gemini`.
-- **Limites:** o formato veio da documentação do gemini-cli e não foi conferido com uma instalação real. Evals com Gemini ficam pendentes da decisão de credencial e custo.
+- **Mudou:** o `monitor-tokens.py` lê as sessões do Gemini CLI (`--gemini-dir`, padrão `~/.gemini/tmp`) sem seguir symlinks em nenhum componente (`O_NOFOLLOW | O_NONBLOCK`, `S_ISREG`) e grava só contagens: entrada com cache incluído (como no Codex), cache lido, saída, raciocínio, modelo e atividade de escrita/leitura. `empty_json_report`, o relatório e a rotina semanal passam a incluir o cliente `gemini`.
+- **Limites:** o formato segue `chatRecordingTypes.ts` do gemini-cli e permanece pendente de validação contra uma instalação real do Gemini CLI antes do uso em produção.
 - **Recuperação:** reverter o PR; os eventos `gemini` já gravados ficam no banco local e podem ser apagados com `DELETE FROM usage WHERE client='gemini'`.
 
 ## Em desenvolvimento — guarda-gate com menos atrito em branch sem tarefa

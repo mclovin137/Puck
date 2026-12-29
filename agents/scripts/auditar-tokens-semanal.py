@@ -35,7 +35,7 @@ EXEC_TIMEOUT_SECONDS = 300
 GITHUB_REPOS = {"puck": "mclovin137/Puck"}
 PUBLISH_REPO = "mclovin137/Puck"
 FIELDS = ("entrada", "cache_lida", "cache_escrita", "saida", "raciocinio")
-CLIENTS = ("claude", "codex", "gemini")  # gemini: rascunho v1.14.0 fatia 4
+CLIENTS = ("claude", "codex", "gemini")  # gemini: v1.14.0 fatia 4
 EFFORTS = {"low", "medium", "high", "xhigh", "desconhecido", "n/d"}
 AGENTS = {
     "oraculo", "severino", "yoda", "patrick_jane", "neo", "jarvis", "c4_diagram_generator",
@@ -717,7 +717,7 @@ def report_markdown(date: str, week: str, windows: dict[str, Any], findings: lis
             lines.append(f"| {row['cliente']} | {row['skill']} | {row['invocacoes']} | {row['sessoes_associadas']} | {' | '.join(qcells)} | {fmt(t['entrada'])} | {fmt(t['saida'])} | {row['proveniencia']} | {row['confianca']} |")
         q = data["qualidade"]
         lines += ["", f"Qualidade explicitamente registrada: {q['amostras']} amostras; aceitos {q['resultados']['aceito']}, retrabalho {q['resultados']['retrabalho']}, bloqueados {q['resultados']['bloqueado']}; taxa de aceite {fmt(q['taxa_aceite'])}. Testes: {q['testes']['amostras']} amostras, {q['testes']['ausentes']} sem registro, passaram {fmt(q['testes']['passaram'])}, falharam {fmt(q['testes']['falharam'])}, taxa {fmt(q['testes']['taxa_passagem'])}; revisão: {q['revisao']['amostras']} amostras, {q['revisao']['informadas']} informadas, {q['revisao']['ausentes']} ausentes, aprovada {q['revisao']['aprovada']}, reprovada {q['revisao']['reprovada']}, não informada {q['revisao']['nao_informada']}.",
-                  f"Coleta: banco disponível={str(data['coleta']['banco_disponivel']).lower()}, Codex {data['coleta']['clientes']['codex']['eventos']} eventos/{data['coleta']['clientes']['codex']['linhas_invalidas']} linhas inválidas, Claude {data['coleta']['clientes']['claude']['eventos']} eventos/{data['coleta']['clientes']['claude']['linhas_invalidas']} linhas inválidas."]
+                  f"Coleta: banco disponível={str(data['coleta']['banco_disponivel']).lower()}, Codex {data['coleta']['clientes']['codex']['eventos']} eventos/{data['coleta']['clientes']['codex']['linhas_invalidas']} linhas inválidas, Claude {data['coleta']['clientes']['claude']['eventos']} eventos/{data['coleta']['clientes']['claude']['linhas_invalidas']} linhas inválidas, Gemini {fmt(data['coleta']['clientes'].get('gemini', {}).get('eventos'))} eventos/{fmt(data['coleta']['clientes'].get('gemini', {}).get('linhas_invalidas'))} linhas inválidas."]
     lines += ["", "## Achados e propostas", ""]
     for index, finding in enumerate(findings, start=1):
         lines += [f"### {index}. {finding['title']}", "", f"**Evidência:** {finding['evidence']}", "",

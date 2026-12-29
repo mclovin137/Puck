@@ -1,4 +1,4 @@
-"""v1.14.0 fatia 4 (rascunho, não verificado com Gemini real): coleta das sessões do Gemini CLI.
+"""v1.14.0 fatia 4: coleta das sessões do Gemini CLI (formato chatRecordingTypes.ts, pendente de smoke real).
 
 Formato conforme `chatRecordingTypes.ts` do gemini-cli: mensagens `type: gemini` com `tokens`
 {input, output, cached, thoughts, tool, total}, `model` e `toolCalls`; arquivos em
@@ -6,7 +6,9 @@ Formato conforme `chatRecordingTypes.ts` do gemini-cli: mensagens `type: gemini`
 """
 
 import json
+import os
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -70,13 +72,67 @@ class ColetaGemini(unittest.TestCase):
 
     def test_idempotente_e_sem_conteudo_guardado(self):
         self.jsonl("session-a.jsonl", [{"sessionId": "s-1"},
-                                       msg("g1", {"input": 10, "output": 1, "cached": 0, "total": 11})])
+                                       msg("g1", {"input": 10, "output": 1, "cached": 0, "total": 11},
+                                           tool_calls=[escrita("src/a.py")])])
         monitor.ingest_gemini(self.db, self.raiz)
         monitor.ingest_gemini(self.db, self.raiz)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM usage WHERE client='gemini'").fetchone(), (1,))
         dump = repr(self.db.execute("SELECT * FROM usage").fetchall())
         for segredo in ("PRIVATE", "src/a.py"):
             self.assertNotIn(segredo, dump)
+
+    def test_run_shell_command_symlinks_fifo_limite_e_cli(self):
+        self.jsonl("session-sh.jsonl", [
+            {"sessionId": "s-sh"},
+            msg("g1", {"input": 10, "output": 2, "cached": 0, "total": 12},
+                tool_calls=[{"id": "c1", "name": "run_shell_command", "args": {"command": "echo x > docs/guia.md"}}]),
+            msg("g2", {"input": 1 << 64, "output": 1, "cached": 0, "total": 1}),
+        ])
+        # Symlink em diretorio chats/ e em arquivo folha sao ignorados
+        externo_dir = Path(self._tmp.name) / "externo_chats"
+        externo_dir.mkdir()
+        (externo_dir / "session-ext.jsonl").write_text(
+            json.dumps({"sessionId": "s-ext"}) + "\n" + json.dumps(msg("ge", {"input": 9, "output": 1})) + "\n",
+            encoding="utf-8",
+        )
+        proj_link = self.raiz / "proj_link"
+        proj_link.mkdir()
+        (proj_link / "chats").symlink_to(externo_dir)
+        (self.chats / "session-link.jsonl").symlink_to(externo_dir / "session-ext.jsonl")
+        # FIFO e ignorado sem travar
+        os.mkfifo(self.chats / "session-fifo.jsonl")
+        # Arquivo acima de GEMINI_MAX_BYTES conta erro e e ignorado
+        grande = self.chats / "session-grande.jsonl"
+        grande.write_text("x" * 64, encoding="utf-8")
+        orig_max = monitor.GEMINI_MAX_BYTES
+        try:
+            monitor.GEMINI_MAX_BYTES = 10
+            _, _, erros_max = monitor.gemini_messages(grande)
+            self.assertEqual(erros_max, 1)
+        finally:
+            monitor.GEMINI_MAX_BYTES = orig_max
+        grande.unlink()
+        contagem, _ = monitor.ingest_gemini(self.db, self.raiz)
+        self.assertEqual(contagem, 2)
+        got = self.linhas()
+        self.assertEqual(got["g1"][5], "documentacao")
+        self.assertIsNone(got["g2"][1])  # overflow 64-bit -> None
+        self.assertNotIn("ge", got)
+        # empty_json_report inclui gemini
+        vazio = monitor.empty_json_report(7, False)
+        self.assertIn("gemini", vazio["coleta"]["clientes"])
+        # --gemini-dir via CLI
+        db_cli = Path(self._tmp.name) / "cli.sqlite3"
+        script = str(Path(__file__).resolve().parents[1] / "monitor-tokens.py")
+        proc = subprocess.run([sys.executable, "-I", script, "--db", str(db_cli), "--gemini-dir", str(self.raiz),
+                               "--codex-dir", str(Path(self._tmp.name) / "vazio1"),
+                               "--claude-dir", str(Path(self._tmp.name) / "vazio2")],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        proc2 = subprocess.run([sys.executable, "-I", script, "--db", str(db_cli), "--somente-relatorio", "--json"],
+                               capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        self.assertIn('"gemini"', proc2.stdout)
 
     def test_tokens_ausentes_ou_invalidos(self):
         self.jsonl("session-b.jsonl", [{"sessionId": "s-2"}, msg("g1", None), msg("g2", {"input": "muitos"}),
@@ -114,6 +170,11 @@ class AuditoriaSemanalAceitaGemini(unittest.TestCase):
         saida = auditar.safe_activity({"por_cliente": [{"cliente": "gemini", "resumo": {}, "atividades": []}],
                                        "por_agente": []})
         self.assertEqual(saida["por_cliente"][0]["cliente"], "gemini")
+        import test_auditar_tokens_semanal as base_aud
+        dados = auditar.validate_collector(base_aud.aggregate(7), 7)
+        dados["coleta"]["clientes"]["gemini"] = {"eventos": 3, "linhas_invalidas": 1}
+        md = auditar.report_markdown("2026-12-14", "2026-W51", {"ultimas_7_dias": dados}, [])
+        self.assertIn("Gemini 3 eventos/1 linhas inválidas", md)
 
 
 if __name__ == "__main__":
