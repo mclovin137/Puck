@@ -2,6 +2,24 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — INC-05 · Gemini na matriz de paridade
+
+- **Mudou:** `verificar-paridade-clientes.py` passa a incluir o Gemini como terceira coluna quando `clientes/gemini/` existe. Os eventos são traduzidos (`PreToolUse` → `BeforeTool`, `Stop` → `AfterAgent` etc.), e o que não tem equivalente aparece como "sem evento". A matriz versionada mostra o Gemini com zero adaptadores e todas as capacidades ausentes.
+- **Limites:** nenhum hook ou adaptador do Gemini foi criado; o `clientes/gemini/README.md` lista o que validar antes. O instalador não copia a pasta.
+- **Recuperação:** apagar `clientes/gemini/` e regenerar a matriz.
+
+## Em desenvolvimento — v1.14.0 · análise × conversa na rotina do Spock
+
+- **Mudou:** `auditar-tokens-semanal.py` aceita e sanitiza `subcategorias` de `sem_escrita` (só `analise`, `conversa` e `n/d`) e as mostra no relatório, logo abaixo da categoria; `prompt.md` do Spock passa a referenciar `subcategorias`.
+- **Limites:** sem o detalhe (coletor antigo), o relatório fica igual ao anterior; o detalhe não entra nas metas de economia.
+- **Recuperação:** reverter o PR.
+
+## Em desenvolvimento — v1.14.0 · tokens por etapa e tipo de trabalho
+
+- **Mudou:** `monitor-tokens.py` cruza etapa (pelo trace) com a atividade dominante da resposta em `fase_por_trace.por_fase[].por_atividade`. `analisar-fluxo.py` agrupa isso por tipo de trabalho em `tokens_por_fase[].por_tipo_de_trabalho` (onde `sem_escrita` entra como `analise_ou_conversa`) e mostra a tabela no Markdown.
+- **Limites:** só respostas com `task_id` dentro da janela de uma etapa entram; a atividade é a categoria dominante, não uma divisão dos tokens dentro da resposta.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — v1.14.0 fatia 3 · análise separada de conversa no consumo de tokens
 
 - **Mudou:** o `monitor-tokens.py` grava `reads`, uma contagem de chamadas de leitura por resposta, e o `por_atividade` detalha `sem_escrita` em `analise`, `conversa` (sem leitura/escrita reconhecida) e `n/d`.
