@@ -217,13 +217,14 @@ A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a ava
 4. Usar Claude Code como referência e registrar as limitações verificadas de Codex e Gemini à medida que cada integração for validada.
 5. Reaproveitar RF13/RF14 e as tarefas de evals já listadas, evitando duplicar entregáveis no roadmap.
 
-## Conexão com o MCP do Figma para documentação do produto · status: planejado na v1.13.0, não iniciado (registrado em 28/11/2026; versão definida em 02/12/2026 e renumerada em 07/12/2026)
+## Conexão com o MCP do Figma para documentação do produto · status: em andamento na v1.13.0 (registrado em 28/11/2026; versão definida em 02/12/2026 e renumerada em 07/12/2026; refinamento aceito em 12/12/2026)
 
-Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.12.0, depois da Base de conhecimento (v1.11.0) e antes da v2.0.0. Em 07/12/2026 a v1.11.0 passou a ser a das melhorias da análise, e o bloco foi renumerado para v1.13.0, depois da Base de conhecimento (v1.12.0). **Nada deste bloco está autorizado a implementar** antes do refinamento da versão.
+Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.12.0, depois da Base de conhecimento (v1.11.0) e antes da v2.0.0. Em 07/12/2026 a v1.11.0 passou a ser a das melhorias da análise, e o bloco foi renumerado para v1.13.0, depois da Base de conhecimento (v1.12.0).
 
-- **A definir no refinamento:** quais documentos usam o Figma (diagramas, fluxos, telas); clientes cobertos (Claude, Codex); quais papéis acessam (Zima Blue, Tyrion) e com que escrita; onde fica o vínculo entre o documento no repositório e o arquivo no Figma; plano ou custo exigido.
+- **A definir no refinamento:** resolvido em [v1-13-0-refinamento.md](analises/v1-13-0-refinamento.md) (decisões do dono de 12/12/2026).
 - **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
-- **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado.
+- **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado naquela data (prova FigJam registrada na fatia 3).
+- **Refinamento (11–12/12/2026):** [v1-13-0-refinamento.md](analises/v1-13-0-refinamento.md). Decisões do dono de 12/12/2026: upgrade do plano para ler designs; Figma como fonte das telas (`fonte: figma`) e projeção dos diagramas (`fonte: repositorio`); vínculo `docs/design/figma.json` imposto pelo `guarda-escrita-papel` (crítica, Neo); Tyrion com acesso direto às ferramentas de diagrama; Codex entra na versão (fatia 4). Não enviar código de projeto privado ao Figma sem autorização.
 
 ## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
 
