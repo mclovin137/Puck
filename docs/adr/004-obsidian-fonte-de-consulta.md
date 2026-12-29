@@ -1,6 +1,6 @@
 ---
 date: 2026-12-10
-status: proposta
+status: aceita
 ---
 # ADR 004 — Obsidian como fonte dos playbooks de consulta
 
@@ -18,6 +18,8 @@ O [roadmap da v1.12.0](../roadmap.md#base-de-conhecimento--alimentar-o-acervo-t-
 Manter as instruções executáveis e a taxonomia documental no Puck. Revisar os guias no vault, migrar o conteúdo útil dos cinco playbooks e fixar o snapshot revisado em um lock. A consulta lê somente objetos locais do snapshot aprovado. O leitor instalado usa o lock do projeto quando há uma entrada local e a configuração global do operador quando ela está ausente. Lock inválido encerra a consulta com diagnóstico.
 
 As referências locais podem ser retiradas após validar os caminhos de consulta e a ausência de regressão nos evals. O resultado comparativo e a revisão dos guias ainda determinam o aceite da retirada.
+
+**Retirada (PR B, aceita pelo dono em 28/12/2026):** remove `agents/playbooks/`, as descrições da pasta e os 7 arquivos gerenciados em `~/.agents/playbooks` (preservando arquivos locais extras do operador). Pendência mantida: comparativo de evals sem/com base e promoção do lock do vault pelo dono.
 
 ## Consequências e revisão
 

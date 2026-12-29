@@ -14,8 +14,9 @@ SPEC.loader.exec_module(verificar)
 POLITICA = "manutencao/politica-classificacao.json"
 # Sem elas, mudança em clientes, manutenção, scripts ou fluxos de controle cai abaixo de crítica.
 OBRIGATORIAS = ("clientes/**", "manutencao/*.sh", "manutencao/*.py", "agents/scripts/fluxo.py",
-                "agents/scripts/registrar-gate.py", "agents/scripts/validar-plano.py", "agents/scripts/docflow.py",
-                "agents/fluxos/*", "infra/**", "agents/scripts/gateway-*.py",
+                "agents/scripts/registrar-gate.py", "agents/scripts/pasta_segura.py",
+                "agents/scripts/validar-plano.py", "agents/scripts/docflow.py",
+                "agents/fluxos/*", "infra/**",
                 "agents/hooks/guarda-ficha-delegacao.py", "agents/scripts/especificacao.py",
                 "agents/scripts/validar-prd.py", "agents/scripts/validar-card.py",
                 "agents/scripts/verificar-rastreabilidade.py")
