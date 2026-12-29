@@ -7,7 +7,7 @@ description: Use quando houver novo serviço/módulo, integração ou mudança d
 
 Se o projeto tiver skill com o mesmo nome em `.agents/skills/` ou `.claude/skills/`, use a do projeto e ignore esta. Consulte antes `AGENTS.md`/`CLAUDE.md` e as regras que indicarem; instruções do usuário e do projeto prevalecem. `UPSTREAM.md` é referência histórica; não precisa ser lido no uso normal.
 
-HLD descreve **como** o sistema ou módulo se organiza em nível macro (topologia, componentes, fronteiras, contratos, fluxos, dados, segurança, observabilidade, resiliência, riscos), sem repetir o PRD nem antecipar classes. Dono: Yoda (planejar/revisar). Aplique [rules.md](../../rules.md) e o [playbook documental](../../playbooks/playbook-documentacao.md): confira pergunta real e utilidade durável; atualize seção existente se bastar. A skill não torna HLD obrigatório por toda mudança.
+HLD descreve **como** o sistema ou módulo se organiza em nível macro (topologia, componentes, fronteiras, contratos, fluxos, dados, segurança, observabilidade, resiliência, riscos), sem repetir o PRD nem antecipar classes. Dono: Yoda (planejar/revisar). Aplique [rules.md](../../rules.md#documentação-por-necessidade): confira pergunta real e utilidade durável; atualize seção existente se bastar. A skill não torna HLD obrigatório por toda mudança.
 
 ## Procedimento
 

@@ -10,7 +10,7 @@ Tag `vX.Y.Z` (criada pelo dono, depois de `fechar-versao`) → `verificar-origem
 ## Contrato do projeto
 - `scripts/cd/construir.sh <sha>`, `publicar.sh <sha>`, `migrar.sh <sha>`, `smoke.sh <sha>` (deve conferir que a versão no ar é o SHA), `rollback.sh [revisão]`: executáveis, idempotentes, sem interação. Sem adaptar, falham.
 - Variáveis do repositório: `GCP_WIF_PROVIDER`, `GCP_SA_EMAIL`, `GCP_REGION`, `GCP_PROJECT_ID`, `CD_SERVICO`, `CD_SERVICE_URL`. Sem segredos longos: autenticação por OIDC/WIF.
-- Migração: expand-contract e guard anti-destrutivo (ver `../extras/` e o playbook SRE). Aplicar antes do código novo.
+- Migração: expand-contract e guard anti-destrutivo (ver `../extras/` e, via `consultar-base`, `Engenharia/Guias/Entrega e continuidade operacional.md`, seção “Migração e reversão”). Aplicar antes do código novo.
 - Outra plataforma: troque as etapas de autenticação dos jobs `migrar`, `publicar` e `rollback`; o restante é igual. Referência de scripts em `adaptadores/cloud-run/`.
 
 ## Segurança

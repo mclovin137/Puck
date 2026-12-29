@@ -970,7 +970,135 @@ class SemTarefaTest(Guarda):
             with self.subTest(comando):
                 self.nega(comando)
         self.passa("gh pr create --base=dev --title=t")
-        self.nega("gh pr merge --squash", "sem tarefa")
+        self.nega("gh pr merge --squash", "--match-head-commit")
+
+    def test_pr_create_com_head_da_branch_atual(self):
+        for comando in ("gh pr create --base dev --head feat/x --title t", "gh pr create --base dev --head=feat/x"):
+            with self.subTest(comando):
+                self.passa(comando)
+        for comando in ("gh pr create --base dev --head outra", "gh pr create --base dev --head dono:feat/x",
+                        "gh pr create --base dev --head feat/x --head feat/x", "gh pr create --base dev -H feat/x"):
+            with self.subTest(comando):
+                self.nega(comando)
+
+    def upstream(self, remoto="origin", ramo="refs/heads/feat/x"):
+        self.git("config", "branch.feat/x.remote", remoto)
+        self.git("config", "branch.feat/x.merge", ramo)
+
+    def test_push_sem_argumentos_com_upstream_da_branch(self):
+        self.nega("git push", "upstream")
+        self.upstream()
+        for comando in ("git push", "git push -u"):
+            with self.subTest(comando):
+                self.passa(comando)
+        self.escrever("src/a.py")
+        self.commit()
+        self.nega("git push", "exige o fluxo")
+
+    def test_push_sem_argumentos_negado_fora_do_upstream_proprio(self):
+        for remoto, ramo in (("upstream", "refs/heads/feat/x"), ("origin", "refs/heads/outra"),
+                             ("origin", "refs/heads/dev"), (".", "refs/heads/feat/x")):
+            with self.subTest(remoto=remoto, ramo=ramo):
+                self.upstream(remoto, ramo)
+                self.nega("git push", "upstream")
+        self.upstream()
+        for chave, valor in (("push.default", "matching"), ("branch.feat/x.pushRemote", "outro"),
+                             ("remote.pushDefault", "outro")):
+            with self.subTest(chave):
+                self.git("config", chave, valor)
+                self.nega("git push")
+                self.git("config", "--unset", chave)
+        self.passa("git push")
+        for comando in ("git push -f", "git push --force", "git push --all", "git push -u -f", "git push --tags"):
+            with self.subTest(comando):
+                self.nega(comando)
+        self.git("switch", "-qC", "dev")
+        self.git("config", "branch.dev.remote", "origin")
+        self.git("config", "branch.dev.merge", "refs/heads/dev")
+        self.nega("git push")
+
+    def merge(self, extra="--squash", head=None):
+        return f"gh pr merge {extra} --match-head-commit {head or self.git('rev-parse', 'HEAD')}"
+
+    def gh(self, *args, dev=None, **kw):
+        """gh falso que também responde a dev do servidor (`gh api .../git/ref/heads/dev --jq .object.sha`)."""
+        super().gh(*args, **kw)
+        (self.bin / "dev.sha").write_text(dev or self.base, encoding="utf-8")
+        (self.bin / "gh").write_text(
+            "#!/usr/bin/env python3\n"
+            "import json,sys,pathlib\n"
+            "p=pathlib.Path(__file__).parent\n"
+            "if sys.argv[1:]==['api','repos/{owner}/{repo}/git/ref/heads/dev','--jq','.object.sha']:\n"
+            "    print(p.joinpath('dev.sha').read_text().strip()); sys.exit(0)\n"
+            "d=json.loads(p.joinpath('gh.json').read_text())\n"
+            "if sys.argv[1:3]!=['pr','view'] or '--json' not in sys.argv: sys.exit(1)\n"
+            "campos=sys.argv[sys.argv.index('--json')+1].split(',')\n"
+            "print(json.dumps({c:d[c] for c in campos}))\n", encoding="utf-8")
+
+    def test_merge_sem_tarefa_leve_com_ci_verde(self):
+        self.escrever("docs/a.md")
+        self.commit()
+        self.gh()
+        for extra in ("--squash", "--merge", "--squash --delete-branch", "--squash --body-file m.md"):
+            with self.subTest(extra):
+                self.passa(self.merge(extra))
+        self.nega("gh pr merge --squash", "--match-head-commit")
+        self.nega(self.merge(head="0" * 40), "--match-head-commit")
+        for extra in ("7", "--auto", "--admin", "--body x"):
+            with self.subTest(extra):
+                self.nega(self.merge(extra))
+
+    def test_merge_sem_tarefa_exige_pr_e_ci(self):
+        self.escrever("docs/a.md")
+        self.commit()
+        for kw in ({"checks": ("fail",)}, {"checks": ("pending",)}, {"checks": ("pass", "fail")}, {"rollup": []},
+                   {"checks": ()}, {"ramo": "main"}, {"state": "CLOSED"}, {"head": "0" * 40},
+                   {"rollup": [{"__typename": "CheckRun", "name": "outro", "status": "COMPLETED",
+                                "conclusion": "SUCCESS"}]},
+                   {"rollup": [{"__typename": "StatusContext", "context": "c0", "state": "FAILURE"}]}):
+            with self.subTest(kw):
+                self.gh(**kw)
+                self.nega(self.merge())
+        self.gh(checks=("pass", "skipping"))
+        self.passa(self.merge())
+        (self.bin / "gh").write_text("#!/bin/sh\nexit 1\n")
+        self.nega(self.merge())
+
+    def test_merge_sem_tarefa_com_origin_dev_forjada_negado(self):
+        """Regressão do B1 do Neo no #178: mover a origin/dev local não libera diff crítico."""
+        self.escrever("agents/hooks/x.py")
+        self.escrever("src/a.py")
+        self.commit()
+        self.gh()
+        self.nega(self.merge(), "exige o fluxo")
+        self.git("update-ref", "refs/remotes/origin/dev", "HEAD")
+        self.nega(self.merge(), "servidor")
+        self.git("update-ref", "-d", "refs/remotes/origin/dev")
+        self.nega(self.merge())
+
+    def test_merge_sem_tarefa_com_remoto_trocado_negado(self):
+        """Regressão do B2 do Neo no #178: a dev vem do mesmo repositório em que o gh mescla."""
+        self.escrever("agents/hooks/x.py")
+        self.commit()
+        head = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/dev", head)  # set-url/insteadOf + fetch de remoto forjado
+        self.gh(dev=self.base)
+        self.nega(self.merge(), "servidor")
+        for dev in (" ", "x" * 40, head[:12]):
+            with self.subTest(dev=dev):
+                self.gh(dev=dev)
+                self.nega(self.merge(), "servidor")
+
+    def test_merge_sem_tarefa_so_leve_e_fora_da_base(self):
+        self.escrever("src/a.py")
+        self.commit()
+        self.gh()
+        self.nega(self.merge(), "exige o fluxo")
+        self.nega("gh pr create --base main --title t")
+        self.nega("gh pr create --base master --title t")
+        head = self.git("rev-parse", "HEAD")
+        self.git("switch", "-qC", "dev")
+        self.nega(self.merge(head=head), "dono")
 
 
 class ComTarefaTest(Guarda):

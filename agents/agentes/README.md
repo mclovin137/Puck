@@ -84,7 +84,7 @@ Termos herdados do projeto doador que ainda aparecem no texto e como interpretá
 | free tier, custo zero | restrição de custo definida pelo projeto/usuário; nada pago sem aprovação |
 | FDD, LLD, task `T-NNN` | desenho detalhado e tarefa quando o projeto os usar; não criar por ritual |
 | skill `security-review` | skill `security-audit` |
-| playbooks `docs/playbooks/` | playbooks do projeto; na falta, `~/.agents/playbooks/` (`padroes-backend`) |
+| playbooks `docs/playbooks/` | playbooks do projeto; na falta, `consultar-base` (guias da base global) |
 | Oráculo "mãos fora do teclado" | a sessão principal pode implementar; respeitar delegação local explícita e revisão independente exigida pelo nível |
 | aplicação consumidora | o projeto em que o agente está trabalhando |
 
