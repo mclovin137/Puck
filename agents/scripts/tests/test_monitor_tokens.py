@@ -898,7 +898,8 @@ class FasePorTraceTests(unittest.TestCase):
         fase = rel["fase_conhecida"]
         self.assertEqual((fase["respostas"], fase["com_fase_explicita"], fase["com_fase_trace"], fase["com_fase_conhecida"]), (5, 1, 1, 2))
         por_fase = {item["fase"]: item for item in rel["fase_por_trace"]["por_fase"]}
-        self.assertEqual(por_fase["implementacao"], {"fase": "implementacao", "respostas": 1, "tokens": 105})
+        self.assertEqual(por_fase["implementacao"], {"fase": "implementacao", "respostas": 1, "tokens": 105,
+                                                    "por_atividade": {"n/d": {"respostas": 1, "tokens": 105}}})
         self.assertEqual(por_fase["refinamento"]["respostas"], 0)
         self.assertEqual(rel["fase_por_trace"]["janelas"], 3)
 

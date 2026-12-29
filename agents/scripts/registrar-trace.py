@@ -242,6 +242,63 @@ def gravar(pasta, ev):
     return novo["seq"]
 
 
+RETENCAO_DIAS = 90  # decisão do dono de 12/12/2026: 3 meses
+
+
+def _coletar_vencidos(pasta, dias, hoje=None):
+    """([(nome, (st_dev, st_ino))], ignorados) operando pelo descritor de PastaSegura."""
+    limite = (hoje or datetime.datetime.now(datetime.timezone.utc)) - datetime.timedelta(days=dias)
+    saida, ignorados = [], []
+    nomes = sorted(n for n in pasta.nomes() if n.endswith(".jsonl"))
+    for nome in nomes:
+        try:
+            st = os.stat(nome, dir_fd=pasta.fd, follow_symlinks=False)
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+                raise TraceInvalido("arquivo não regular ou com hardlink")
+            eventos = ler(nome, Path(nome).stem, pasta=pasta)
+        except (TraceInvalido, OSError):
+            ignorados.append(nome)
+            continue
+        if not eventos or eventos[-1]["evento"] != "concluir":
+            continue
+        if datetime.datetime.fromisoformat(eventos[-1]["ts"]) < limite:
+            saida.append((nome, (st.st_dev, st.st_ino)))
+    return saida, ignorados
+
+
+def vencidos(pasta, dias, hoje=None):
+    """(vencidos, ignorados): nomes de traces cujo último evento é `concluir` há mais de `dias` dias; inválidos ficam."""
+    itens, ignorados = _coletar_vencidos(pasta, dias, hoje)
+    return [nome for nome, _ in itens], ignorados
+
+
+def limpar(args):
+    """Lista (padrão) ou apaga (--aplicar) traces de tarefas concluídas fora da janela de retenção."""
+    pasta = pasta_traces(Path(args.raiz))
+    if pasta is None:
+        print("sem traces")
+        return 0
+    with pasta:
+        itens, ignorados = _coletar_vencidos(pasta, args.dias)
+        for nome, identidade in itens:
+            if args.aplicar:
+                try:
+                    st = os.stat(nome, dir_fd=pasta.fd, follow_symlinks=False)
+                    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or (st.st_dev, st.st_ino) != identidade:
+                        ignorados.append(nome)
+                        continue
+                    os.unlink(nome, dir_fd=pasta.fd)
+                except OSError:
+                    ignorados.append(nome)
+                    continue
+            print(("apagado: " if args.aplicar else "vencido: ") + nome)
+        for nome in ignorados:
+            print(f"ignorado (inválido, conferir à mão): {nome}", file=sys.stderr)
+        if itens and not args.aplicar:
+            print(f"{len(itens)} trace(s) acima de {args.dias} dias; repita com --aplicar para apagar")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -249,7 +306,20 @@ def main(argv=None):
     p = comandos.add_parser("validar", allow_abbrev=False)
     p.add_argument("--arquivo", required=True)
     p.add_argument("--task")
+    p = comandos.add_parser("limpar", allow_abbrev=False)
+    p.add_argument("--raiz", default=".")
+    p.add_argument("--dias", type=int, default=RETENCAO_DIAS)
+    p.add_argument("--aplicar", action="store_true", help="apaga; sem esta opção só lista")
     args = parser.parse_args(argv)
+    if args.comando == "limpar":
+        if not 1 <= args.dias <= 3650:
+            print("erro: --dias entre 1 e 3650", file=sys.stderr)
+            return 2
+        try:
+            return limpar(args)
+        except TraceInvalido as erro:
+            print(f"erro: {erro}", file=sys.stderr)
+            return 2
     if args.task is not None and not ID_TAREFA.match(args.task):
         print("erro: id de tarefa inválido", file=sys.stderr)
         return 2

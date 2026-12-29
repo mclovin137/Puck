@@ -2,6 +2,36 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.14.0 fatia 4 · coleta do Gemini CLI
+
+- **Mudou:** o `monitor-tokens.py` lê as sessões do Gemini CLI (`--gemini-dir`, padrão `~/.gemini/tmp`) sem seguir symlinks em nenhum componente (`O_NOFOLLOW | O_NONBLOCK`, `S_ISREG`) e grava só contagens: entrada com cache incluído (como no Codex), cache lido, saída, raciocínio, modelo e atividade de escrita/leitura. `empty_json_report`, o relatório e a rotina semanal passam a incluir o cliente `gemini`.
+- **Limites:** o formato segue `chatRecordingTypes.ts` do gemini-cli e permanece pendente de validação contra uma instalação real do Gemini CLI antes do uso em produção.
+- **Recuperação:** reverter o PR; os eventos `gemini` já gravados ficam no banco local e podem ser apagados com `DELETE FROM usage WHERE client='gemini'`.
+
+## Em desenvolvimento — v1.14.0 fatia 5 · campos da sessão no trace e retenção
+
+- **Mudou:** `fluxo.py avancar` e `concluir` aceitam `--cliente` (claude, codex ou gemini), `--modelo` (allowlist `MODELO`) e `--esforco`, e gravam os valores no trace, validados antes de alterar o estado. Novo `registrar-trace.py limpar [--dias 90] [--aplicar]` para a retenção de 3 meses decidida pelo dono, operando pelo descritor `PastaSegura` (`dir_fd`) com conferência de `(st_dev, st_ino)` e `st_nlink == 1`.
+- **Limites:** os campos são declarados por quem conduz o fluxo, não capturados por hook. Tarefas abertas e traces inválidos nunca são apagados.
+- **Recuperação:** reverter o PR. O que `--aplicar` apagou não volta, por isso o padrão só lista.
+
+## Em desenvolvimento — INC-05 · Gemini na matriz de paridade
+
+- **Mudou:** `verificar-paridade-clientes.py` passa a incluir o Gemini como terceira coluna quando `clientes/gemini/` existe. Os eventos são traduzidos (`PreToolUse` → `BeforeTool`, `Stop` → `AfterAgent` etc.), e o que não tem equivalente aparece como "sem evento". A matriz versionada mostra o Gemini com zero adaptadores e todas as capacidades ausentes.
+- **Limites:** nenhum hook ou adaptador do Gemini foi criado; o `clientes/gemini/README.md` lista o que validar antes. O instalador não copia a pasta.
+- **Recuperação:** apagar `clientes/gemini/` e regenerar a matriz.
+
+## Em desenvolvimento — v1.14.0 · análise × conversa na rotina do Spock
+
+- **Mudou:** `auditar-tokens-semanal.py` aceita e sanitiza `subcategorias` de `sem_escrita` (só `analise`, `conversa` e `n/d`) e as mostra no relatório, logo abaixo da categoria; `prompt.md` do Spock passa a referenciar `subcategorias`.
+- **Limites:** sem o detalhe (coletor antigo), o relatório fica igual ao anterior; o detalhe não entra nas metas de economia.
+- **Recuperação:** reverter o PR.
+
+## Em desenvolvimento — v1.14.0 · tokens por etapa e tipo de trabalho
+
+- **Mudou:** `monitor-tokens.py` cruza etapa (pelo trace) com a atividade dominante da resposta em `fase_por_trace.por_fase[].por_atividade`. `analisar-fluxo.py` agrupa isso por tipo de trabalho em `tokens_por_fase[].por_tipo_de_trabalho` (onde `sem_escrita` entra como `analise_ou_conversa`) e mostra a tabela no Markdown.
+- **Limites:** só respostas com `task_id` dentro da janela de uma etapa entram; a atividade é a categoria dominante, não uma divisão dos tokens dentro da resposta.
+- **Recuperação:** reverter o PR.
+
 ## Em desenvolvimento — v1.14.0 fatia 3 · análise separada de conversa no consumo de tokens
 
 - **Mudou:** o `monitor-tokens.py` grava `reads`, uma contagem de chamadas de leitura por resposta, e o `por_atividade` detalha `sem_escrita` em `analise`, `conversa` (sem leitura/escrita reconhecida) e `n/d`.
@@ -68,6 +98,12 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Revisão do Neo (B1 e N1):** antes do merge sem tarefa, o hook confere que a `origin/dev` local é a `dev` do servidor. A consulta usa `gh api repos/{owner}/{repo}/git/ref/heads/dev`, no mesmo repositório em que o `gh` mescla. Assim, mover a referência local, trocar o `origin` por `set-url` ou usar `insteadOf` não libera um diff crítico (B1 e B2 do Neo). Sem tarefa, `gh pr create` passa a aceitar só `--base dev`.
 - **Limites:** a consulta ao PR (`gh pr view`, 4 s) e à `dev` do servidor (`gh api`, 4 s) negam em falha ou resposta inesperada. Com `origin/dev` desatualizada, o merge pede `git fetch origin`. **Risco residual (N2, anterior a este PR):** `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.origin.pushurl` e `push.followTags` não são conferidos, porque o uso legítimo global de `insteadOf` é comum. Fica para a próxima rodada. Base `main`/`master` e diffs normal ou crítica continuam como antes.
 - **Recuperação:** reverter o PR e reinstalar a configuração; o hook só muda depois de o dono instalar.
+
+## Em desenvolvimento — conexão com a Íris por MCP
+
+- **Mudou:** `aplicar-template-projeto.py --com-iris` instala `.mcp.json` com o MCP de leitura da Íris em loopback fixo (`http://127.0.0.1:8787/mcp`). O ADR 005 separa o uso: produto por HTTP, agente por MCP.
+- **Limites:** o caminho foi provado com um servidor descartável e o Claude Code; a validação ponta a ponta no Claude Code e Codex contra a Íris real com Ollama segue pendente (IR2). `.mcp.json` existente não é alterado.
+- **Recuperação:** apagar o bloco `iris` do `.mcp.json` e revogar a chave.
 
 ## Em desenvolvimento — v1.12.0 · base de conhecimento, validador curar-fonte e lote 1 de cartões (T-155)
 
