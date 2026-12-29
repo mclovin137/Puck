@@ -26,6 +26,13 @@ WRITE_CATEGORIES = ("codigo", "teste", "documentacao", "configuracao")
 FILE_FIELDS = tuple(f"files_{c}" for c in WRITE_CATEGORIES)
 MAX_ARGUMENTS_CHARS = 1_000_000  # limite de `arguments` antes de json.loads
 SHELL_FIELD = "files_shell"  # subconjunto dos arquivos acima escrito via shell; só contagem
+READ_FIELD = "reads"  # v1.14.0 fatia 3: chamadas de leitura/análise na resposta; só contagem, sem alvo
+CLAUDE_READ_TOOLS = {"Read", "Grep", "Glob", "LS", "NotebookRead"}
+READ_COMMANDS = {"cat", "head", "tail", "less", "more", "rg", "grep", "egrep", "fgrep", "ls", "find", "wc", "tree",
+                 "stat", "file", "diff", "jq"}
+GIT_READ = {"diff", "log", "show", "status", "blame", "ls-files", "ls-tree", "rev-parse", "grep", "describe", "cat-file"}
+GH_READ = {("pr", "view"), ("pr", "diff"), ("pr", "checks"), ("pr", "list"), ("run", "view"), ("run", "list"),
+           ("issue", "view"), ("issue", "list")}
 SHELL_SEPARATORS = {";", ";;", "&&", "||", "|", "|&", "&", "(", ")"}
 SHELL_REDIRECTS = {">", ">>", ">|", "&>", "&>>"}
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
@@ -246,6 +253,82 @@ def shell_command_text(name: Any, raw: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
+GIT_FLAGS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"}
+GH_FLAGS_WITH_ARG = {"-R", "--repo", "--hostname"}
+
+
+def _positional_args(args: list[str], flags_with_arg: set[str]) -> list[str]:
+    positivos: list[str] = []
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a in flags_with_arg:
+            skip = True
+            continue
+        if a.startswith("-"):
+            continue
+        positivos.append(a)
+    return positivos
+
+
+def shell_is_read(command: str) -> bool:
+    """Leitura/análise reconhecida só pelo nome do programa e subcomando (nunca pelo conteúdo lido)."""
+    if not command or len(command) > MAX_ARGUMENTS_CHARS:
+        return False
+    lines, delimiter = [], None
+    for raw in command.split("\n"):
+        if delimiter is not None:
+            if raw.strip() == delimiter:
+                delimiter = None
+            continue
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        lines.append(stripped)
+        match = HEREDOC.search(raw)
+        if match:
+            delimiter = match.group(2)
+    if not lines:
+        return False
+    try:
+        lexer = shlex.shlex(" ; ".join(lines), posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return False
+    segmento: list[str] = []
+    for token in [*tokens, ";"]:
+        if token not in SHELL_SEPARATORS:
+            segmento.append(token)
+            continue
+        palavras = [w for w in segmento if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w)]
+        segmento = []
+        while palavras and palavras[0] in ("sudo", "command", "time"):
+            palavras = palavras[1:]
+        if not palavras:
+            continue
+        nome, args = palavras[0].rsplit("/", 1)[-1], palavras[1:]
+        if nome in READ_COMMANDS:
+            return True
+        if nome == "sed" and "-n" in args and not any(re.fullmatch(r"-[A-Za-z]*i\S*", a) for a in args):
+            return True
+        if nome == "git":
+            positivos = _positional_args(args, GIT_FLAGS_WITH_ARG)
+            if positivos and positivos[0] in GIT_READ:
+                return True
+        if nome == "gh":
+            positivos = _positional_args(args, GH_FLAGS_WITH_ARG)
+            if tuple(positivos[:2]) in GH_READ:
+                return True
+    return False
+
+
+def shell_reads(ident: str, command: str) -> list[tuple[str, tuple[str, str]]]:
+    return [(f"{ident}:rd", ("leitura", "leitura"))] if shell_is_read(command) else []
+
+
 def shell_writes(ident: str, command: str) -> list[tuple[str, tuple[str, str]]]:
     return [(f"{ident}:sh{i}", (classify_path(t), "shell")) for i, t in enumerate(shell_write_targets(command))]
 
@@ -263,9 +346,13 @@ def claude_write_paths(record: dict[str, Any]) -> list[tuple[str, tuple[str, str
         if block.get("name") in CLAUDE_WRITE_TOOLS and isinstance(path, str) and path:
             ident = block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id')}:{index}"
             found.append((ident, (classify_path(path), "ferramenta")))
+        elif block.get("name") in CLAUDE_READ_TOOLS:
+            ident = block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id')}:{index}"
+            found.append((ident, ("leitura", "leitura")))
         elif isinstance(block, dict) and block.get("name") == "Bash":
-            found.extend(shell_writes(block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id')}:{index}",
-                                      shell_command_text("Bash", inp)))
+            ident = block.get("id") if isinstance(block.get("id"), str) else f"{message.get('id')}:{index}"
+            comando = shell_command_text("Bash", inp)
+            found.extend(shell_writes(ident, comando) + shell_reads(ident, comando))
     return found
 
 
@@ -279,7 +366,8 @@ def codex_write_paths(record: dict[str, Any]) -> list[tuple[str, tuple[str, str]
     call_id = payload.get("call_id") if isinstance(payload.get("call_id"), str) else str(record.get("id"))
     if "*** Begin Patch" not in text and payload.get("name") != "apply_patch":
         if payload.get("type") == "function_call" and payload.get("name") in ("exec_command", "shell", "local_shell"):
-            return shell_writes(call_id, shell_command_text(payload.get("name"), raw))
+            comando = shell_command_text(payload.get("name"), raw)
+            return shell_writes(call_id, comando) + shell_reads(call_id, comando)
         return []
     text = text.replace("\\n", "\n")
     return [(f"{call_id}:{i}", (classify_path(m), "ferramenta")) for i, m in enumerate(PATCH_FILE.findall(text))]
@@ -288,12 +376,13 @@ def codex_write_paths(record: dict[str, Any]) -> list[tuple[str, tuple[str, str]
 def counts_of(entries: Iterable[tuple[str, str]]) -> dict[str, int]:
     items = list(entries)
     cats = [c for c, _ in items]
-    return {**{f"files_{c}": cats.count(c) for c in WRITE_CATEGORIES}, SHELL_FIELD: sum(o == "shell" for _, o in items)}
+    return {**{f"files_{c}": cats.count(c) for c in WRITE_CATEGORIES}, SHELL_FIELD: sum(o == "shell" for _, o in items),
+            READ_FIELD: sum(o == "leitura" for _, o in items)}
 
 
 def apply_activity(db: sqlite3.Connection, client: str, event_id: str, counts: dict[str, int], merge_max: bool) -> None:
     """Persiste só contagens por categoria e a atividade derivada. Claude funde por máximo (blocos em registros separados)."""
-    fields = (*FILE_FIELDS, SHELL_FIELD)
+    fields = (*FILE_FIELDS, SHELL_FIELD, READ_FIELD)
     old = db.execute("SELECT " + ",".join(fields) + " FROM usage WHERE client=? AND event_id=?", (client, event_id)).fetchone()
     if old is None:
         return
@@ -312,7 +401,7 @@ def init_db(db: sqlite3.Connection) -> None:
     usage_columns = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
     if "task_id" not in usage_columns:
         db.execute("ALTER TABLE usage ADD COLUMN task_id TEXT")
-    for column, kind in (("activity", "TEXT"), *((f, "INTEGER") for f in (*FILE_FIELDS, SHELL_FIELD))):
+    for column, kind in (("activity", "TEXT"), *((f, "INTEGER") for f in (*FILE_FIELDS, SHELL_FIELD, READ_FIELD))):
         if column not in usage_columns:
             db.execute(f"ALTER TABLE usage ADD COLUMN {column} {kind}")
     db.execute("CREATE TABLE IF NOT EXISTS cursors (file_key TEXT PRIMARY KEY, offset INTEGER NOT NULL, prefix_sig TEXT)")
@@ -646,8 +735,9 @@ def summarize(db: sqlite3.Connection, days: int) -> str:
     usage_cols = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
     if "activity" in usage_cols:
         shell_col = SHELL_FIELD if SHELL_FIELD in usage_cols else f"NULL AS {SHELL_FIELD}"
-        rows = [dict(zip(("client", "activity", "input_tokens", "output_tokens", *FILE_FIELDS, SHELL_FIELD), r)) for r in db.execute(
-            "SELECT client,activity,input_tokens,output_tokens," + ",".join(FILE_FIELDS) + f",{shell_col} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?", (cutoff,))]
+        read_col = READ_FIELD if READ_FIELD in usage_cols else f"NULL AS {READ_FIELD}"
+        rows = [dict(zip(("client", "activity", "input_tokens", "output_tokens", *FILE_FIELDS, SHELL_FIELD, READ_FIELD), r)) for r in db.execute(
+            "SELECT client,activity,input_tokens,output_tokens," + ",".join(FILE_FIELDS) + f",{shell_col},{read_col} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?", (cutoff,))]
         for client in sorted({r["client"] for r in rows}):
             crow = [r for r in rows if r["client"] == client]
             sm, nd = activity_summary(crow), (lambda v: "n/d" if v is None else v)
@@ -655,6 +745,9 @@ def summarize(db: sqlite3.Connection, days: int) -> str:
             for a in activity_rows(crow):
                 fmt_pct = lambda v: f"{v}%" if v is not None else "n/d"
                 lines.append(f"  {a['categoria']} | {a['respostas']} respostas | saída {a['tokens']['saida'] if a['tokens']['saida'] is not None else 'n/d'} ({fmt_pct(a['participacao_saida_pct'])}) | entrada {a['tokens']['entrada'] if a['tokens']['entrada'] is not None else 'n/d'} ({fmt_pct(a['participacao_entrada_pct'])}) | arquivos {a['arquivos_escritos'] if a['arquivos_escritos'] is not None else 'n/d'} | via shell {nd(a['arquivos_via_shell'])} | saída por arquivo {nd(a['saida_por_arquivo'])} | contexto médio {nd(a['contexto_medio_por_resposta'])} (n={a['respostas_com_entrada']})")
+                rotulos = {"analise": "análise", "conversa": "conversa", "n/d": "n/d"}
+                for nome, parte in (a.get("subcategorias") or {}).items():
+                    lines.append(f"    {rotulos[nome]} | {parte['respostas']} respostas | saída {nd(parte['tokens']['saida'])}")
         lines.append("Atividade: categoria dominante por arquivos escritos (empate = mista); escritas por shell não são detectadas; n/d = sem dado coletado, nunca inferido; contexto de entrada não é atribuível causalmente.")
     lines.append("Cache é detalhamento de entrada; raciocínio é detalhamento de saída quando a fonte assim o define. Valores desconhecidos não são inferidos.")
     return "\n".join(lines)
@@ -720,6 +813,21 @@ def activity_rows(rows: list[dict[str, Any]], with_files: bool = True) -> list[d
                     "arquivos_por_categoria": files if wrote else None,
                     "saida_por_arquivo": round(tokens["saida"] / n_files, 2) if n_files and tokens["saida"] is not None else None,
                     **context_stats(group)})
+        if category == "sem_escrita":
+            out[-1]["subcategorias"] = sem_escrita_detalhe(group)
+    return out
+
+
+def sem_escrita_detalhe(group: list[dict[str, Any]]) -> dict[str, Any]:
+    """v1.14.0 fatia 3: análise (houve leitura) x conversa (sem leitura/escrita reconhecida); n/d = coletado antes da coluna reads."""
+    def sub(r):
+        reads = r.get(READ_FIELD)
+        return "n/d" if reads is None else "analise" if reads > 0 else "conversa"
+    out = {}
+    for nome in ("analise", "conversa", "n/d"):
+        parte = [r for r in group if sub(r) == nome]
+        if parte:
+            out[nome] = {"respostas": len(parte), "tokens": token_summary(parte)}
     return out
 
 
@@ -1075,10 +1183,10 @@ def json_report(db: sqlite3.Connection, days: int, expected: dict[tuple[str, str
     if "usage" in tables:
         columns = {row[1] for row in db.execute("PRAGMA table_info(usage)")}
         task_field = "task_id" if "task_id" in columns else "NULL AS task_id"
-        act_fields = [c if c in columns else f"NULL AS {c}" for c in ("activity", *FILE_FIELDS, SHELL_FIELD)]
+        act_fields = [c if c in columns else f"NULL AS {c}" for c in ("activity", *FILE_FIELDS, SHELL_FIELD, READ_FIELD)]
         parent_field = "parent_id" if "parent_id" in columns else "NULL AS parent_id"
         query = f"SELECT client,event_id,session_id,role,model,effort,{task_field},{parent_field},timestamp,{','.join(TOKEN_KEYS)},{','.join(act_fields)} FROM usage WHERE timestamp IS NOT NULL AND timestamp>=?"
-        usage_rows = [dict(zip(("client", "event_id", "session_id", "role", "model", "effort", "task_id", "parent_id", "timestamp", *TOKEN_KEYS, "activity", *FILE_FIELDS, SHELL_FIELD), row))
+        usage_rows = [dict(zip(("client", "event_id", "session_id", "role", "model", "effort", "task_id", "parent_id", "timestamp", *TOKEN_KEYS, "activity", *FILE_FIELDS, SHELL_FIELD, READ_FIELD), row))
                       for row in db.execute(query, (cutoff,))]
         for row in usage_rows:
             row["role"], row["role_inferido"] = resolve_role(row)

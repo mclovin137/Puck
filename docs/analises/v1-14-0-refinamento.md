@@ -1,6 +1,6 @@
 # v1.14.0 — Refinamento: análise de evals, tokens e retrabalho do fluxo
 
-Rascunho de refinamento de 11/12/2026, feito fora do PC do dono. Não abre a versão nem altera a ordem do roadmap: a v1.14.0 segue depois da v1.13.0. A fatia 1 (abaixo) entra em `dev` por pedido do dono, como adiantamento independente; as demais fatias esperam o aceite deste refinamento.
+Refinamento de 11/12/2026 com decisões do dono registradas em 12/12/2026 (seção 6). A v1.14.0 segue depois da v1.13.0.
 
 ## 1. O que já existe e não deve ser refeito
 
@@ -29,7 +29,7 @@ O pedido da v1.14.0 pede para "cruzar" fontes. Boa parte da coleta já existe; f
 
 Fatias 3 a 5 tocam hooks ou adaptadores de CLI e são críticas. Ficam para o PC, com revisão do Neo.
 
-## 3. Definições operacionais (propostas, a confirmar pelo dono)
+## 3. Definições operacionais (aceitas em 12/12/2026)
 
 Todas usam só metadados. Nenhuma lê prompt, resposta, conteúdo de arquivo ou transcrição.
 

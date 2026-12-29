@@ -271,6 +271,37 @@ class MonitorTest(Base):
         rel = self.a.analisar([], [], m, amostra_minima=1)
         self.assertEqual(rel["fontes"]["monitor"], "invalido")
 
+    def test_monitor_symlink_e_fifo_sao_invalidos(self):
+        alvo = self.json_arquivo("real.json", monitor())
+        link = self.raiz / "link.json"
+        link.symlink_to(alvo)
+        rel_link = self.a.analisar([], [], link, amostra_minima=1)
+        self.assertEqual(rel_link["fontes"]["monitor"], "invalido")
+        fifo = self.raiz / "pipe.json"
+        os.mkfifo(fifo)
+        rel_fifo = self.a.analisar([], [], fifo, amostra_minima=1)
+        self.assertEqual(rel_fifo["fontes"]["monitor"], "invalido")
+
+    def test_trace_muda_fluxo_concluir_mesma_etapa_e_duracao_negativa(self):
+        eventos_neg = [
+            ev(1, 10, "iniciar", "refinar", task="T-9", fluxo="desenvolvimento"),
+            ev(2, 5, "concluir", "refinar", task="T-9", fluxo="correcao-rapida"),
+        ]
+        etapas, _, _, resumo_t, _ = self.a.analisar_traces([eventos_neg])
+        por_chave = {(e["fluxo"], e["etapa"]): e for e in etapas}
+        self.assertIn(("desenvolvimento", "refinar"), por_chave)
+        self.assertEqual(por_chave[("desenvolvimento", "refinar")]["duracao_segundos"]["amostras"], 0)
+        self.assertEqual(resumo_t["concluidas"], 1)
+
+        eventos_ok = [
+            ev(1, 5, "iniciar", "integrar", task="T-10", fluxo="desenvolvimento"),
+            ev(2, 7, "concluir", "integrar", task="T-10", fluxo="desenvolvimento"),
+        ]
+        raiz = self.repo("r_ok", [eventos_ok])
+        rel = self.a.analisar([raiz], [], None, amostra_minima=1)
+        por_chave_ok = {(e["fluxo"], e["etapa"]): e for e in rel["etapas"]}
+        self.assertEqual(por_chave_ok[("desenvolvimento", "integrar")]["duracao_segundos"]["soma"], 120)
+
     def test_categoria_desconhecida_vira_invalido(self):
         dados = monitor()
         dados["por_atividade"]["por_cliente"][0]["atividades"][0]["categoria"] = "=HYPERLINK(1)"

@@ -20,8 +20,7 @@ A fonte de verdade na máquina é `~/.agents/`. As duas ferramentas leem dela, d
 ├── plugins/fluxo/         ← plugin com 6 skills, instalado nos dois como fluxo@pessoal
 ├── hooks/                 ← guarda de push (gitleaks), guarda de acionamento do pentest, memória e coleta
 ├── templates/             ← modelos copiáveis: CI, pentest e docs/ padrão
-├── scripts/               ← runtime instalado: classificador, coletor de tokens, auditoria semanal
-└── playbooks/             ← playbooks de consulta: backend, banco, segurança, SRE e documentação
+└── scripts/               ← runtime instalado: classificador, coletor de tokens, auditoria semanal
 ```
 
 Precedência, da maior para a menor: instruções atuais do usuário → regras do projeto (`AGENTS.md`/`CLAUDE.md` do repositório) → skill ou agente do projeto com o mesmo nome → esta configuração global. Cada skill global começa dizendo para usar a versão do projeto, se existir.

@@ -16,8 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 EFFORTS = {"low", "medium"}
 POLITICA = "manutencao/politica-classificacao.json"
 REGRAS_CRITICAS = (
-    "clientes/**", "manutencao/*.sh", "manutencao/*.py", "infra/**", "agents/scripts/gateway-*.py",
+    "clientes/**", "manutencao/*.sh", "manutencao/*.py", "infra/**",
     "agents/scripts/fluxo.py", "agents/scripts/registrar-gate.py", "agents/scripts/registrar-trace.py",
+    "agents/scripts/pasta_segura.py",
     "agents/scripts/validar-plano.py",
     "agents/scripts/docflow.py", "agents/hooks/guarda-ficha-delegacao.py",
     "agents/hooks/registrar-autoria-parecer.py", "agents/fluxos/*",
@@ -167,7 +168,7 @@ def is_active_markdown(path: Path) -> bool:
     if rel in {"README.md", "agents/AGENTS.md", "agents/rules.md"}:
         return True
     return (
-        rel.startswith(("agents/agentes/", "agents/playbooks/", "clientes/claude/agents/", "docs/", "agents/templates/"))
+        rel.startswith(("agents/agentes/", "clientes/claude/agents/", "docs/", "agents/templates/"))
         or re.fullmatch(r"agents/skills/[^/]+/SKILL\.md", rel) is not None
     )
 
