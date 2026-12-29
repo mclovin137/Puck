@@ -32,7 +32,6 @@ Puck/
 │   ├── hooks/                guardas (push com gitleaks, acionamento do pentest), memória, coleta
 │   ├── scripts/              runtime: classificador, coletor de tokens, auditoria semanal,
 │   │                         quadro de contexto, aplicador de template + testes
-│   ├── playbooks/            consulta: backend, banco, segurança, SRE e documentação
 │   └── templates/            para projetos:
 │       ├── projeto/            arquivos base para Claude e Codex
 │       ├── docs/               rules, lib, verificacao e roadmap

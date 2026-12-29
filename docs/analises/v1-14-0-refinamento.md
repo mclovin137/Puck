@@ -1,6 +1,6 @@
 # v1.14.0 — Refinamento: análise de evals, tokens e retrabalho do fluxo
 
-Rascunho de refinamento de 11/12/2026, feito fora do PC do dono. Não abre a versão nem altera a ordem do roadmap: a v1.14.0 segue depois da v1.13.0. A fatia 1 (abaixo) entra em `dev` por pedido do dono, como adiantamento independente; as demais fatias esperam o aceite deste refinamento.
+Refinamento de 11/12/2026 com decisões do dono registradas em 12/12/2026 (seção 6). A v1.14.0 segue depois da v1.13.0.
 
 ## 1. O que já existe e não deve ser refeito
 
@@ -22,14 +22,14 @@ O pedido da v1.14.0 pede para "cruzar" fontes. Boa parte da coleta já existe; f
 | Fatia | Nível | Entrega | Depende de |
 | --- | --- | --- | --- |
 | **1 — analisador offline** (este PR) | normal | `agents/scripts/analisar-fluxo.py`: lê traces (`--traces-repo`), evidências de evals (`--evidencia`, em ordem) e o JSON do `monitor-tokens` (`--monitor`); emite JSON, Markdown ou CSV com etapas, papéis, skills, clientes, destino dos tokens, histórico de evals e sinais de diagnóstico | Nada além do que está em `dev` |
-| 2 — rotina e Spock | normal | `auditar-tokens-semanal.py` anexa o relatório do analisador ao PR semanal; Spock passa a citar os sinais (associação, não causa) | Fatia 1; período de observação acordado (INC-02) |
+| 2 — rotina e Spock | normal | `auditar-tokens-semanal.py` anexa o relatório do analisador ao PR semanal; Spock passa a citar os sinais (associação, não causa). Incluir repositórios de traces no timer fica para uma mudança de infraestrutura | Fatia 1; período de observação acordado (INC-02) |
 | 3 — análise/revisão como categoria | crítica | Separar `sem_escrita` em leitura/análise e conversa usando só nomes de ferramenta (Read/Grep/Glob, `gh pr view`), sem ler conteúdo | Fatia 1 mostrar que `sem_escrita` é grande o bastante para importar |
 | 4 — cliente Gemini (entra nesta versão, decisão de 12/12/2026) | crítica | Adaptador de coleta (`monitor-tokens`) e de execução de evals (`executar-evals.py --cliente gemini`), com dado ausente ≠ zero | INC-05; decisão de credencial e custo; rodada do Neo |
 | 5 — trace com cliente, modelo e tokens | crítica | Hooks preenchem `cliente`, `modelo`, `esforco`, `tokens_in/out` do trace (hoje nulos); analisador soma tokens por etapa e por tipo de trabalho; retenção de 90 dias (decisões 4 e 5) | Pendências N4 e N5 do INC-01 (#186); rodada do Neo |
 
 Fatias 3 a 5 tocam hooks ou adaptadores de CLI e são críticas. Ficam para o PC, com revisão do Neo.
 
-## 3. Definições operacionais (propostas, a confirmar pelo dono)
+## 3. Definições operacionais (aceitas em 12/12/2026)
 
 Todas usam só metadados. Nenhuma lê prompt, resposta, conteúdo de arquivo ou transcrição.
 
