@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.13.0 fatia 3 · prova real no FigJam
+
+- **Mudou:** visão de contêineres do Puck em `docs/design/arquitetura.md`, projetada num FigJam pelo MCP do Figma e registrada em `docs/design/figma.json`. O `agents/hooks/gitleaks.toml` ancora a exceção ao valor literal exato do `file_key` aprovado pelo dono (14/12/2026) na linha exata desse arquivo.
+- **Limites:** a leitura de uma tela real do Figma para implementar permanece pendente; o board FigJam citado deve permanecer com compartilhamento restrito (repositório público).
+- **Recuperação:** reverter o PR remove o vínculo e a exceção.
+
 ## Em desenvolvimento — v1.13.0 fatia 2 · escrita no Figma só em arquivo registrado
 
 - **Mudou:** o `guarda-escrita-papel` nega escrita no Figma com `fileKey` fora de `docs/design/figma.json`, para qualquer chamador. O Tyrion ganha leitura e `generate_diagram` no Figma (decisão do dono de 12/12/2026).
