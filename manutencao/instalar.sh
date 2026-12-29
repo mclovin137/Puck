@@ -24,6 +24,19 @@ copiar "$repo/agents/" "$HOME/.agents/"
 # Reorganização de pastas: remover caminhos antigos para o export (rsync --delete) não os trazer de volta.
 rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
   "$HOME/.agents/referencias" "$HOME/.agents/agentes/ultron"
+# >>> retirada-playbooks
+# Retirada de agents/playbooks/ (v1.12.0, ADR 004): remove só os arquivos gerenciados e a pasta se ficar vazia,
+# preservando arquivos extras locais do operador e mantendo o anexo playbook-redes.md do Jarvis.
+rm -f -- \
+  "$HOME/.agents/playbooks/README.md" \
+  "$HOME/.agents/playbooks/playbook-backend.md" \
+  "$HOME/.agents/playbooks/playbook-coesao-acoplamento.md" \
+  "$HOME/.agents/playbooks/playbook-database.md" \
+  "$HOME/.agents/playbooks/playbook-documentacao.md" \
+  "$HOME/.agents/playbooks/playbook-security.md" \
+  "$HOME/.agents/playbooks/playbook-sre.md"
+rmdir -- "$HOME/.agents/playbooks" 2>/dev/null || true
+# <<< retirada-playbooks
 rm -f -- "$HOME/.agents/scripts/gateway-config.py" "$HOME/.agents/scripts/tests/test_gateway_config.py"
 copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"

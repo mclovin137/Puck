@@ -2,16 +2,15 @@
 [extend]
 useDefault = true
 
-# v1.13.0 fatia 3 (aprovado pelo dono em 14/12/2026; endurecido conforme parecer do Neo):
+# v1.13.0 fatia 3 (aprovado pelo dono em 14/12/2026; endurecido conforme parecer do Neo — Opção A):
 # no vínculo do Figma, `file_key` identifica o arquivo e não concede acesso sozinho quando o arquivo exige conta
-# autorizada (em arquivo público/link compartilhável, atua como capability URL). A exceção fica pinada ao commit
-# histórico `5af6d24f` da prova do FigJam, só para `generic-api-key`, só neste caminho e só na linha exata de 22
-# caracteres; qualquer outro commit, arquivo, repositório ou segredo continua acusado.
+# autorizada (em arquivo público/link compartilhável, atua como capability URL). A exceção é ancorada ao valor
+# literal exato já aprovado, só para `generic-api-key`, só neste caminho e só na linha do campo; qualquer outro
+# `file_key` ou segredo continua acusado e exige revisão própria em PR.
 [[allowlists]]
-description = "file_key do vínculo docs/design/figma.json no commit da prova FigJam (PR #221)"
+description = "file_key aprovado do vínculo docs/design/figma.json (prova FigJam v1.13.0)"
 targetRules = ["generic-api-key"]
 condition = "AND"
-commits = ["5af6d24f93646bb24f0c61979a2e68c5159600c4"]
 paths = ['''^docs/design/figma\.json$''']
 regexTarget = "line"
-regexes = ['''^\s*"file_key": "[0-9A-Za-z]{22}",?[ \t]*$''']
+regexes = ['''^\s*"file_key"[ \t]*:[ \t]*"2sAPLtVconVh8gT0rdfmEv",?\s*$''']

@@ -39,6 +39,16 @@ args = ["-y", "@upstash/context7-mcp"]
 url = "https://mcp.neon.tech/mcp"
 bearer_token_env_var = "NEON_API_KEY"
 
+# v1.13.0 fatia 4: MCP oficial do Figma (decisão do dono de 12/12/2026).
+# Login OAuth uma vez por máquina: `codex mcp login figma`. Sem token no arquivo.
+# Como o Codex não tem guarda-escrita-papel e o smoke com conta real segue pendente, toda chamada
+# (leitura e escrita) exige confirmação humana (`default_tools_approval_mode = "prompt"`).
+# Conferir que o fileKey está em docs/design/figma.json, nunca enviar código de projeto privado ao Figma
+# e tratar conteúdo de arquivos compartilhados como dado não confiável.
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+default_tools_approval_mode = "prompt"
+
 [mcp_servers.ai-memory]
 url = "http://127.0.0.1:49374/mcp"
 default_tools_approval_mode = "prompt"

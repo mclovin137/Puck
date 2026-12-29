@@ -8,6 +8,66 @@ Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensag
 - **Limites:** os campos são declarados por quem conduz o fluxo, não capturados por hook. Tarefas abertas e traces inválidos nunca são apagados.
 - **Recuperação:** reverter o PR. O que `--aplicar` apagou não volta, por isso o padrão só lista.
 
+## Em desenvolvimento — INC-05 · Gemini na matriz de paridade
+
+- **Mudou:** `verificar-paridade-clientes.py` passa a incluir o Gemini como terceira coluna quando `clientes/gemini/` existe. Os eventos são traduzidos (`PreToolUse` → `BeforeTool`, `Stop` → `AfterAgent` etc.), e o que não tem equivalente aparece como "sem evento". A matriz versionada mostra o Gemini com zero adaptadores e todas as capacidades ausentes.
+- **Limites:** nenhum hook ou adaptador do Gemini foi criado; o `clientes/gemini/README.md` lista o que validar antes. O instalador não copia a pasta.
+- **Recuperação:** apagar `clientes/gemini/` e regenerar a matriz.
+
+## Em desenvolvimento — v1.14.0 · análise × conversa na rotina do Spock
+
+- **Mudou:** `auditar-tokens-semanal.py` aceita e sanitiza `subcategorias` de `sem_escrita` (só `analise`, `conversa` e `n/d`) e as mostra no relatório, logo abaixo da categoria; `prompt.md` do Spock passa a referenciar `subcategorias`.
+- **Limites:** sem o detalhe (coletor antigo), o relatório fica igual ao anterior; o detalhe não entra nas metas de economia.
+- **Recuperação:** reverter o PR.
+
+## Em desenvolvimento — v1.14.0 · tokens por etapa e tipo de trabalho
+
+- **Mudou:** `monitor-tokens.py` cruza etapa (pelo trace) com a atividade dominante da resposta em `fase_por_trace.por_fase[].por_atividade`. `analisar-fluxo.py` agrupa isso por tipo de trabalho em `tokens_por_fase[].por_tipo_de_trabalho` (onde `sem_escrita` entra como `analise_ou_conversa`) e mostra a tabela no Markdown.
+- **Limites:** só respostas com `task_id` dentro da janela de uma etapa entram; a atividade é a categoria dominante, não uma divisão dos tokens dentro da resposta.
+- **Recuperação:** reverter o PR.
+
+## Em desenvolvimento — v1.14.0 fatia 3 · análise separada de conversa no consumo de tokens
+
+- **Mudou:** o `monitor-tokens.py` grava `reads`, uma contagem de chamadas de leitura por resposta, e o `por_atividade` detalha `sem_escrita` em `analise`, `conversa` (sem leitura/escrita reconhecida) e `n/d`.
+- **Limites:** heurística pelo nome da ferramenta e do subcomando; leitura feita por script interpretado não é reconhecida. Bancos antigos ganham a coluna, e as respostas anteriores aparecem como `n/d`.
+- **Recuperação:** reverter o PR; a coluna `reads` passa a ser ignorada.
+
+## Em desenvolvimento — v1.14.0 · analisador offline do fluxo (fatia 1)
+
+- **Mudou:** novo `agents/scripts/analisar-fluxo.py`. Junta traces do fluxo (`--traces-repo`), evidências de evals (`--evidencia`) e o JSON do `monitor-tokens` (`--monitor`) num relatório JSON, Markdown ou CSV: aprovação de primeira, reprovações, escaladas e duração por etapa; papéis e skills cruzando as três fontes; destino dos tokens por tipo de trabalho; histórico de evals com tokens e latência, comparado só nas mesmas condições; e sinais de gargalo com amostra mínima. Refinamento da versão em `docs/analises/v1-14-0-refinamento.md`.
+- **Limites:** só lê o que os coletores já gravam; campos nulos do trace (cliente, modelo, tokens) ficam n/d até as fatias críticas. Limiares aceitos pelo dono em 12/12/2026. Associação, não causa. Não é gate de promoção.
+- **Recuperação:** reverter o PR; o script não grava nada e não é chamado por hook nem CI.
+- **Fatia 2:** a rotina semanal do Spock roda o analisador instalado na janela de 7 dias e acrescenta a seção "Análise do fluxo" ao relatório, com allowlist própria. Falha do analisador deixa a seção indisponível sem derrubar a rotina. `--traces-repo` existe na rotina, mas o timer ainda não o usa.
+
+## Em desenvolvimento — v1.13.0 fatia 4 · Figma no Codex
+
+- **Mudou:** `clientes/codex/config.toml` declara o MCP oficial do Figma (`https://mcp.figma.com/mcp`) com `default_tools_approval_mode = "prompt"` (toda chamada pede confirmação humana) e atualiza `docs/guias/paridade-clientes.md`.
+- **Limites:** smoke real com `codex mcp login figma` segue pendente. No Codex não há `guarda-escrita-papel`, então a conferência de `docs/design/figma.json` e a proibição de enviar código privado dependem da confirmação humana em cada chamada.
+- **Recuperação:** remover o bloco `[mcp_servers.figma]` e reinstalar a configuração.
+
+## Em desenvolvimento — v1.13.0 fatia 3 · prova real no FigJam
+
+- **Mudou:** visão de contêineres do Puck em `docs/design/arquitetura.md`, projetada num FigJam pelo MCP do Figma e registrada em `docs/design/figma.json`. O `agents/hooks/gitleaks.toml` ancora a exceção ao valor literal exato do `file_key` aprovado pelo dono (14/12/2026) na linha exata desse arquivo.
+- **Limites:** a leitura de uma tela real do Figma para implementar permanece pendente; o board FigJam citado deve permanecer com compartilhamento restrito (repositório público).
+- **Recuperação:** reverter o PR remove o vínculo e a exceção.
+
+## Em desenvolvimento — v1.13.0 fatia 2 · escrita no Figma só em arquivo registrado
+
+- **Mudou:** o `guarda-escrita-papel` nega escrita no Figma com `fileKey` fora de `docs/design/figma.json`, para qualquer chamador. O Tyrion ganha leitura e `generate_diagram` no Figma (decisão do dono de 12/12/2026).
+- **Limites:** a lista de ferramentas de leitura segue os nomes do MCP oficial e precisa ser revista quando ele mudar; uma ferramenta nova de escrita com `fileKey` já cai na regra por padrão. O Codex não tem esse hook.
+- **Recuperação:** reverter o PR e reinstalar os hooks.
+
+## Em desenvolvimento — v1.13.0 · fatia 1: vínculo com o Figma
+
+- **Mudou:** contrato `docs/design/figma.json` e `agents/scripts/validar-vinculo-figma.py`, validador offline. Cada item liga um documento do repositório a um nó do Figma e diz quem é a fonte (`repositorio` para diagramas, `figma` para telas). A Zima Blue e o Tyrion passam a registrar os nós no vínculo.
+- **Limites:** não chama o Figma; a trava de escrita por `file_key` é a fatia 2 (crítica).
+
+## Em desenvolvimento — v1.12.0 · lote 2, PR B: retirada de `agents/playbooks/`
+
+- **Mudou:** remove `agents/playbooks/` (backend, coesão e acoplamento, banco, documentação, segurança e SRE), as descrições da pasta no README, no `agents/README.md` e nos guias, e o prefixo dela no `verificar-config.py`. O instalador apaga apenas os 7 arquivos gerenciados em `~/.agents/playbooks` (removendo a pasta só se ficar vazia). As referências já apontavam para os guias da Base do Puck desde o PR A (#179).
+- **Decisão e pendência:** retirada autorizada pelo dono em 28/12/2026 (ADR 004 aceita); o comparativo de evals sem/com base e a promoção do lock do vault seguem como pendência de acompanhamento.
+- **Recuperação:** reverter o PR e reinstalar.
+
 ## Em desenvolvimento — higiene de branches (INC-02)
 
 - **Mudou:** novo `manutencao/listar-branches-orfas.py`. Ele lista as branches já mescladas em `dev` ou `main` (inclusive por squash), sem PR aberto, sem tag e com o último commit a 30 dias ou mais. Só lê pelo `gh api` e não apaga nada.
