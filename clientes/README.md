@@ -6,3 +6,4 @@ Adaptadores por cliente, instalados por `manutencao/instalar.sh`. Os agentes sã
 |---|---|
 | [`claude/`](claude/README.md) | `~/.claude/` |
 | [`codex/`](codex/README.md) | `~/.codex/` |
+| [`gemini/`](gemini/README.md) | Ainda não instalado: cliente acompanhado, sem adaptadores nem hooks validados (INC-05) |
