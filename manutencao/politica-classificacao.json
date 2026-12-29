@@ -36,14 +36,6 @@
       ]
     },
     {
-      "padrao": "agents/scripts/gateway-*.py",
-      "nivel": "critica",
-      "area": "gateway",
-      "checks": [
-        "seguranca"
-      ]
-    },
-    {
       "padrao": "agents/scripts/fluxo.py",
       "nivel": "critica",
       "area": "controles-fluxo",

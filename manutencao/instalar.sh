@@ -24,6 +24,7 @@ copiar "$repo/agents/" "$HOME/.agents/"
 # Reorganização de pastas: remover caminhos antigos para o export (rsync --delete) não os trazer de volta.
 rm -rf -- "$HOME/.agents/agentes/apoio" "$HOME/.agents/agentes/prompts" \
   "$HOME/.agents/referencias" "$HOME/.agents/agentes/ultron"
+rm -f -- "$HOME/.agents/scripts/gateway-config.py" "$HOME/.agents/scripts/tests/test_gateway_config.py"
 copiar "$repo/clientes/claude/agents/" "$HOME/.claude/agents/"
 copiar "$repo/clientes/codex/agents/" "$HOME/.codex/agents/"
 # >>> migracao-nomes

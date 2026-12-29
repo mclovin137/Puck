@@ -10,7 +10,6 @@ Utilitários instalados em `~/.agents/scripts/`. Testes em [`tests/`](tests/READ
 | `criar-projeto.py` | Valida manifesto de repositório novo, gera o plano de comandos `gh` e confere as provas; contrato abaixo |
 | `contexto-tarefa.py` | Monta contexto enxuto de uma tarefa |
 | `monitor-tokens.py` | Coletor local de metadados de uso de tokens |
-| `gateway-config.py` | Gateway de IA: valida `infra/gateway/gateway.toml`, gera a config do motor, cria a chave local e faz o smoke |
 | `auditar-tokens-semanal.py` | Rotina semanal de análise e PR de achados |
 | `testar-resumido.py` | Roda testes com log completo em arquivo e imprime só o resumo e as falhas |
 | `testar-afetados.py` | Escolhe testes pelo diff (`--rodar` chama o resumido) |
