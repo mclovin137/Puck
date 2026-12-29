@@ -16,14 +16,18 @@ VERIFICADOR = Path(__file__).resolve().parents[1] / "verificar-evidencia-evals.p
 GEMINI = r"""
 import json, os, sys
 from pathlib import Path
+BASE = Path(__file__).resolve().parent
 entrada = json.load(sys.stdin)
 cfg_path = Path(os.environ["HOME"]) / ".gemini" / "settings.json"
 cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else None
-vazados = [k for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GITHUB_TOKEN", "AI_MEMORY_AUTH_TOKEN", "IRIS_MCP_TOKEN")
+vazados = [k for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GITHUB_TOKEN", "AI_MEMORY_AUTH_TOKEN", "IRIS_MCP_TOKEN",
+                       "EVAL_TEST_CHAMADAS", "EVAL_TEST_MODO")
            if k in os.environ]
-with Path(os.environ["EVAL_TEST_CHAMADAS"]).open("a", encoding="utf-8") as arquivo:
+chamadas = Path((BASE / "chamadas.path").read_text(encoding="utf-8").strip())
+modo = (BASE / "modo.txt").read_text(encoding="utf-8").strip()
+with chamadas.open("a", encoding="utf-8") as arquivo:
     arquivo.write(json.dumps({"args": sys.argv[1:], "entrada": entrada, "vazados": vazados, "cfg": cfg}) + "\n")
-if os.environ["EVAL_TEST_MODO"] == "erro":
+if modo == "erro":
     print(json.dumps({"response": "", "error": {"type": "quota", "message": "limite"}}))
     sys.exit(0)
 if "resposta" in entrada:
@@ -54,6 +58,8 @@ class EvalsGemini(unittest.TestCase):
 
     def executar_gemini(self, *args, modo="ok", env_extra=None):
         self.dataset.write_text(json.dumps(self.documento), encoding="utf-8")
+        (self.raiz / "chamadas.path").write_text(str(self.chamadas), encoding="utf-8")
+        (self.raiz / "modo.txt").write_text(modo, encoding="utf-8")
         ambiente = os.environ | {
             "PATH": f"{self.raiz}{os.pathsep}{os.environ['PATH']}",
             "EVAL_TEST_CHAMADAS": str(self.chamadas),

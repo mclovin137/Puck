@@ -117,7 +117,7 @@ def ler_saida(processo):
 # do gemini-cli: `--output-format json` devolve {"response", "stats", "error"?}. Pendente de smoke real.
 LIMITE_GRATUITO_CHAMADAS = 40
 LIMITE_INTERVALO_GEMINI_S = 300.0
-ENV_PERMITIDAS_GEMINI = ("PATH", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "EVAL_TEST_CHAMADAS", "EVAL_TEST_MODO")
+ENV_PERMITIDAS_GEMINI = ("PATH", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR")
 CONFIG_GEMINI_ISOLADA = json.dumps({
     "mcpServers": {},
     "coreTools": [],
