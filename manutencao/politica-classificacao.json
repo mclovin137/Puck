@@ -36,14 +36,6 @@
       ]
     },
     {
-      "padrao": "agents/scripts/gateway-*.py",
-      "nivel": "critica",
-      "area": "gateway",
-      "checks": [
-        "seguranca"
-      ]
-    },
-    {
       "padrao": "agents/scripts/fluxo.py",
       "nivel": "critica",
       "area": "controles-fluxo",
@@ -63,6 +55,15 @@
     },
     {
       "padrao": "agents/scripts/registrar-trace.py",
+      "nivel": "critica",
+      "area": "controles-fluxo",
+      "checks": [
+        "seguranca",
+        "revisao-politica"
+      ]
+    },
+    {
+      "padrao": "agents/scripts/pasta_segura.py",
       "nivel": "critica",
       "area": "controles-fluxo",
       "checks": [
