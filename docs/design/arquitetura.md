@@ -11,7 +11,8 @@ flowchart LR
         codexCli["Codex"]
     end
     subgraph hooksPuck ["Hooks do Puck"]
-        hooks["Hooks PreToolUse (guarda-gate, guarda-escrita-papel)"]
+        hooksClaude["Hooks Claude (guarda-gate, guarda-escrita-papel)"]
+        hooksCodex["Hooks Codex (guarda-gate)"]
     end
     subgraph servicos ["Scripts e servidores"]
         fluxo["fluxo.py"]
@@ -27,10 +28,12 @@ flowchart LR
         plane["Plane"]
         figma["Figma"]
     end
-    claudeCode -->|"Chama ferramentas"| hooks
-    codexCli -->|"Chama ferramentas"| hooks
-    hooks -->|"Confere etapa e gates"| fluxo
-    hooks -->|"Chamadas MCP"| mcpServers
+    claudeCode -->|"Chama ferramentas"| hooksClaude
+    codexCli -->|"Chama ferramentas"| hooksCodex
+    hooksClaude -->|"Confere etapa e gates"| fluxo
+    hooksCodex -->|"Confere etapa e gates"| fluxo
+    hooksClaude -->|"Chamadas MCP"| mcpServers
+    codexCli -->|"Chamadas MCP (prompt)"| mcpServers
     fluxo -->|"Roda gates"| registrarGate
     fluxo -->|"Grava estado e trace"| estadoPuck
     registrarGate -->|"Grava resultado"| estadoPuck

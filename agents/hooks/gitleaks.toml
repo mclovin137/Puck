@@ -2,13 +2,15 @@
 [extend]
 useDefault = true
 
-# v1.13.0 fatia 3 (aprovado pelo dono em 14/12/2026, revisão do Neo pendente): no vínculo do Figma, `file_key`
-# identifica o arquivo e não dá acesso sozinho (o Figma exige permissão da conta). A exceção vale só para a regra
-# genérica, só neste arquivo e só na linha exata do campo; qualquer outro segredo no arquivo continua acusado.
+# v1.13.0 fatia 3 (aprovado pelo dono em 14/12/2026; endurecido conforme parecer do Neo — Opção A):
+# no vínculo do Figma, `file_key` identifica o arquivo e não concede acesso sozinho quando o arquivo exige conta
+# autorizada (em arquivo público/link compartilhável, atua como capability URL). A exceção é ancorada ao valor
+# literal exato já aprovado, só para `generic-api-key`, só neste caminho e só na linha do campo; qualquer outro
+# `file_key` ou segredo continua acusado e exige revisão própria em PR.
 [[allowlists]]
-description = "file_key do vínculo docs/design/figma.json"
+description = "file_key aprovado do vínculo docs/design/figma.json (prova FigJam v1.13.0)"
 targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''^docs/design/figma\.json$''']
 regexTarget = "line"
-regexes = ['''^\s*"file_key": "[0-9A-Za-z]{22,128}",?\s*$''']
+regexes = ['''^\s*"file_key"[ \t]*:[ \t]*"2sAPLtVconVh8gT0rdfmEv",?\s*$''']

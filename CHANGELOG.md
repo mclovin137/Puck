@@ -2,10 +2,10 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
-## Em desenvolvimento — v1.13.0 fatia 3 · prova real no FigJam (rascunho)
+## Em desenvolvimento — v1.13.0 fatia 3 · prova real no FigJam
 
-- **Mudou:** visão de contêineres do Puck em `docs/design/arquitetura.md`, projetada num FigJam pelo MCP do Figma e registrada em `docs/design/figma.json`. O `agents/hooks/gitleaks.toml` ganha uma exceção, aprovada pelo dono, só para a linha `file_key` desse arquivo.
-- **Limites:** a leitura de uma tela para implementar ainda falta; a exceção precisa da revisão do Neo.
+- **Mudou:** visão de contêineres do Puck em `docs/design/arquitetura.md`, projetada num FigJam pelo MCP do Figma e registrada em `docs/design/figma.json`. O `agents/hooks/gitleaks.toml` ancora a exceção ao valor literal exato do `file_key` aprovado pelo dono (14/12/2026) na linha exata desse arquivo.
+- **Limites:** a leitura de uma tela real do Figma para implementar permanece pendente; o board FigJam citado deve permanecer com compartilhamento restrito (repositório público).
 - **Recuperação:** reverter o PR remove o vínculo e a exceção.
 
 ## Em desenvolvimento — v1.13.0 · fatia 1: vínculo com o Figma
