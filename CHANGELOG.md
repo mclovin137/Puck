@@ -2,6 +2,12 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.13.0 fatia 4 · Figma no Codex
+
+- **Mudou:** `clientes/codex/config.toml` declara o MCP oficial do Figma (`https://mcp.figma.com/mcp`) com `default_tools_approval_mode = "prompt"` (toda chamada pede confirmação humana) e atualiza `docs/guias/paridade-clientes.md`.
+- **Limites:** smoke real com `codex mcp login figma` segue pendente. No Codex não há `guarda-escrita-papel`, então a conferência de `docs/design/figma.json` e a proibição de enviar código privado dependem da confirmação humana em cada chamada.
+- **Recuperação:** remover o bloco `[mcp_servers.figma]` e reinstalar a configuração.
+
 ## Em desenvolvimento — v1.13.0 fatia 3 · prova real no FigJam
 
 - **Mudou:** visão de contêineres do Puck em `docs/design/arquitetura.md`, projetada num FigJam pelo MCP do Figma e registrada em `docs/design/figma.json`. O `agents/hooks/gitleaks.toml` ancora a exceção ao valor literal exato do `file_key` aprovado pelo dono (14/12/2026) na linha exata desse arquivo.

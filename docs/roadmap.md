@@ -221,6 +221,8 @@ A [análise técnica completa](analises/puck-roadmap-2026-12-02.md) reúne a ava
 
 Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar o produto. Em 02/12/2026 o dono pediu uma versão para o bloco: fica na v1.12.0, depois da Base de conhecimento (v1.11.0) e antes da v2.0.0. Em 07/12/2026 a v1.11.0 passou a ser a das melhorias da análise, e o bloco foi renumerado para v1.13.0, depois da Base de conhecimento (v1.12.0).
 
+- **Fatia 4 (Codex):** `clientes/codex/config.toml` declara o MCP oficial do Figma (`https://mcp.figma.com/mcp`, login OAuth por `codex mcp login figma`, sem token no arquivo) com `default_tools_approval_mode = "prompt"` para toda chamada (leitura e escrita) até o smoke real no Codex; paridade documentada em `docs/guias/paridade-clientes.md`.
+
 - **Fatia 2 (endurecida com revisão do Neo e Patrick Jane):** o `guarda-escrita-papel` aplica fail-closed em escritas no Figma para todo chamador (inclusive a sessão principal), exigindo `fileKey`/`file_key` presente em `docs/design/figma.json` (lido por descritor sem seguir symlink e sem travar em FIFO). Leitura e `create_new_file` sem chave/URL não dependem do vínculo; `generate_diagram` exige vínculo registrado. O Tyrion recebe allowlist nominal exata (`generate_diagram`, `get_figjam`, `get_metadata`, `get_screenshot`), em paridade com o adaptador; os outros papéis restritos continuam sem Figma.
 
 - **A definir no refinamento:** resolvido em [v1-13-0-refinamento.md](analises/v1-13-0-refinamento.md) (decisões do dono de 12/12/2026).
