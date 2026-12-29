@@ -253,10 +253,47 @@ def shell_command_text(name: Any, raw: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
+GIT_FLAGS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"}
+GH_FLAGS_WITH_ARG = {"-R", "--repo", "--hostname"}
+
+
+def _positional_args(args: list[str], flags_with_arg: set[str]) -> list[str]:
+    positivos: list[str] = []
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a in flags_with_arg:
+            skip = True
+            continue
+        if a.startswith("-"):
+            continue
+        positivos.append(a)
+    return positivos
+
+
 def shell_is_read(command: str) -> bool:
     """Leitura/análise reconhecida só pelo nome do programa e subcomando (nunca pelo conteúdo lido)."""
+    if not command or len(command) > MAX_ARGUMENTS_CHARS:
+        return False
+    lines, delimiter = [], None
+    for raw in command.split("\n"):
+        if delimiter is not None:
+            if raw.strip() == delimiter:
+                delimiter = None
+            continue
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        lines.append(stripped)
+        match = HEREDOC.search(raw)
+        if match:
+            delimiter = match.group(2)
+    if not lines:
+        return False
     try:
-        lexer = shlex.shlex(command.splitlines()[0] if command else "", posix=True, punctuation_chars=True)
+        lexer = shlex.shlex(" ; ".join(lines), posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         tokens = list(lexer)
     except ValueError:
@@ -268,6 +305,8 @@ def shell_is_read(command: str) -> bool:
             continue
         palavras = [w for w in segmento if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w)]
         segmento = []
+        while palavras and palavras[0] in ("sudo", "command", "time"):
+            palavras = palavras[1:]
         if not palavras:
             continue
         nome, args = palavras[0].rsplit("/", 1)[-1], palavras[1:]
@@ -275,11 +314,14 @@ def shell_is_read(command: str) -> bool:
             return True
         if nome == "sed" and "-n" in args and not any(re.fullmatch(r"-[A-Za-z]*i\S*", a) for a in args):
             return True
-        positivos = [a for a in args if not a.startswith("-")]
-        if nome == "git" and positivos and positivos[0] in GIT_READ:
-            return True
-        if nome == "gh" and tuple(positivos[:2]) in GH_READ:
-            return True
+        if nome == "git":
+            positivos = _positional_args(args, GIT_FLAGS_WITH_ARG)
+            if positivos and positivos[0] in GIT_READ:
+                return True
+        if nome == "gh":
+            positivos = _positional_args(args, GH_FLAGS_WITH_ARG)
+            if tuple(positivos[:2]) in GH_READ:
+                return True
     return False
 
 
@@ -777,7 +819,7 @@ def activity_rows(rows: list[dict[str, Any]], with_files: bool = True) -> list[d
 
 
 def sem_escrita_detalhe(group: list[dict[str, Any]]) -> dict[str, Any]:
-    """v1.14.0 fatia 3: análise (houve leitura) x conversa (nenhuma ferramenta); n/d = coletado antes da coluna reads."""
+    """v1.14.0 fatia 3: análise (houve leitura) x conversa (sem leitura/escrita reconhecida); n/d = coletado antes da coluna reads."""
     def sub(r):
         reads = r.get(READ_FIELD)
         return "n/d" if reads is None else "analise" if reads > 0 else "conversa"
@@ -1121,7 +1163,7 @@ def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[st
     """Respostas e tokens por fase atribuídos só pelo trace (janela explícita prevalece)."""
     windows = [w for w in windows_of(flow_rows) if w["phase"] != "entrega"]
     traces = trace_index(trace_rows)
-    by_phase = {phase: {"respostas": 0, "tokens": 0} for phase in PHASES if phase in ETAPA_FASE.values()}
+    by_phase = {phase: {"respostas": 0, "tokens": 0, "por_atividade": {}} for phase in PHASES if phase in ETAPA_FASE.values()}
     for usage in usage_rows:
         if any(in_window(usage, w) for w in windows):
             continue
@@ -1129,6 +1171,11 @@ def trace_phase_report(trace_rows: list[dict[str, Any]], flow_rows: list[dict[st
         if hit:
             by_phase[hit["phase"]]["respostas"] += 1
             by_phase[hit["phase"]]["tokens"] += response_tokens(usage)
+            # v1.14.0: etapa × tipo de trabalho; atividade é a categoria dominante da resposta
+            atividade = usage.get("activity") if usage.get("activity") in ACTIVITIES else "n/d"
+            parte = by_phase[hit["phase"]]["por_atividade"].setdefault(atividade, {"respostas": 0, "tokens": 0})
+            parte["respostas"] += 1
+            parte["tokens"] += response_tokens(usage)
     return {"janelas": sum(len(w) for w in traces.values()), "por_fase": [{"fase": phase, **vals} for phase, vals in by_phase.items()],
             "metodo": "task_id do turno igual ao do trace e horário dentro da janela da etapa; sem task_id, sem atribuição"}
 
