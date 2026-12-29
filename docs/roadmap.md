@@ -225,6 +225,7 @@ Pedido do dono: conectar o MCP do Figma para usar quando for preciso documentar 
 - **Antes de liberar a agentes:** revisão do Neo (credencial, escrita externa e envio de conteúdo do projeto ao Figma).
 - **Ponto de partida:** um conector do Figma já aparece numa sessão do Claude Code (28/11/2026); não foi testado naquela data (prova FigJam registrada na fatia 3).
 - **Refinamento (11–12/12/2026):** [v1-13-0-refinamento.md](analises/v1-13-0-refinamento.md). Decisões do dono de 12/12/2026: upgrade do plano para ler designs; Figma como fonte das telas (`fonte: figma`) e projeção dos diagramas (`fonte: repositorio`); vínculo `docs/design/figma.json` imposto pelo `guarda-escrita-papel` (crítica, Neo); Tyrion com acesso direto às ferramentas de diagrama; Codex entra na versão (fatia 4). Não enviar código de projeto privado ao Figma sem autorização.
+- **Fatia 1 (12/12/2026):** contrato `docs/design/figma.json` com `fonte` por item e `validar-vinculo-figma.py`, validador offline com testes; trecho no texto da Zima Blue e do Tyrion.
 
 ## v1.14.0 — análise de evals, consumo de tokens e retrabalho do fluxo · status: planejado na v1.14.0, não iniciado (registrado em 08/12/2026)
 

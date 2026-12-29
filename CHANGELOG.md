@@ -2,6 +2,11 @@
 
 Uma entrada por versão, escrita no PR que vai à `main` e copiada para a mensagem da tag (o workflow `tag-versao.yml` lê a primeira entrada `## vX.Y.Z`). Curto: o que mudou para quem usa, riscos e limites reais, migrações e recuperação, pendências.
 
+## Em desenvolvimento — v1.13.0 · fatia 1: vínculo com o Figma
+
+- **Mudou:** contrato `docs/design/figma.json` e `agents/scripts/validar-vinculo-figma.py`, validador offline. Cada item liga um documento do repositório a um nó do Figma e diz quem é a fonte (`repositorio` para diagramas, `figma` para telas). A Zima Blue e o Tyrion passam a registrar os nós no vínculo.
+- **Limites:** não chama o Figma; a trava de escrita por `file_key` é a fatia 2 (crítica).
+
 ## Em desenvolvimento — v1.12.0 · lote 2, PR B: retirada de `agents/playbooks/`
 
 - **Mudou:** remove `agents/playbooks/` (backend, coesão e acoplamento, banco, documentação, segurança e SRE), as descrições da pasta no README, no `agents/README.md` e nos guias, e o prefixo dela no `verificar-config.py`. O instalador apaga apenas os 7 arquivos gerenciados em `~/.agents/playbooks` (removendo a pasta só se ficar vazia). As referências já apontavam para os guias da Base do Puck desde o PR A (#179).
