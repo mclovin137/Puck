@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import re
 import shlex
 import stat
@@ -37,6 +38,12 @@ CAPACIDADES = (
     ("memoria-subagent-stop", "memória ao encerrar subagente", "SubagentStop", "subagent-stop"),
     ("autoria-parecer", "autoria do parecer", "SubagentStop", "hooks/registrar-autoria-parecer.py"),
 )
+
+# INC-05: Gemini CLI entra como cliente acompanhado, opcional. Eventos equivalentes conforme a
+# documentação de hooks do gemini-cli; None = o Gemini não tem evento correspondente.
+EVENTOS_GEMINI = {"SessionStart": "SessionStart", "PreToolUse": "BeforeTool", "UserPromptSubmit": "BeforeAgent",
+                  "Stop": "AfterAgent", "SessionEnd": "SessionEnd", "SubagentStart": None, "SubagentStop": None}
+TITULOS = {"claude": "Claude", "codex": "Codex", "gemini": "Gemini"}
 
 
 class EntradaInvalida(ValueError):
@@ -83,8 +90,10 @@ def texto_seguro(texto, limite):
     return texto
 
 
-def adaptadores(raiz, cliente, extensao):
+def adaptadores(raiz, cliente, extensao, opcional=False):
     relativo = f"clientes/{cliente}/agents"
+    if opcional and not os.path.lexists(raiz / relativo):
+        return {"papeis": [], "adaptadores": 0, "evidencias": []}
     pasta = caminho_regular(raiz, relativo, pasta=True)
     arquivos = sorted(islice(pasta.iterdir(), 129))
     exigir(len(arquivos) <= 128)
@@ -95,7 +104,7 @@ def adaptadores(raiz, cliente, extensao):
         nome_seguro(arquivo.stem)
         fonte = f"{relativo}/{arquivo.name}"
         texto = ler(raiz, fonte)
-        if cliente == "claude":
+        if cliente in ("claude", "gemini"):
             partes = texto.split("---", 2)
             exigir(len(partes) == 3 and partes[0] == "")
             nomes = re.findall(r"^name: ([^\n]+)$", partes[1], re.M)
@@ -108,7 +117,7 @@ def adaptadores(raiz, cliente, extensao):
         exigir(papel not in papeis)
         papeis[papel] = fonte
         fontes.append(fonte)
-    exigir(papeis)
+    exigir(papeis or opcional)
     return {"papeis": sorted(papeis), "adaptadores": len(papeis), "evidencias": fontes}
 
 
@@ -188,12 +197,24 @@ def relatorio(raiz):
                 "codex": adaptadores(raiz, "codex", ".toml")}
     config = tomllib.loads(ler(raiz, "clientes/codex/config.toml"))
     clientes["codex"]["aliases"] = aliases_codex(raiz, config)
+    eventos = {"claude": {}, "codex": {}}
+    if os.path.lexists(raiz / "clientes/gemini"):
+        caminho_regular(raiz, "clientes/gemini", pasta=True)
+        fontes["gemini"] = "clientes/gemini/settings.json"
+        hooks["gemini"] = (registros(json.loads(ler(raiz, fontes["gemini"])))
+                           if os.path.lexists(raiz / fontes["gemini"]) else {})
+        clientes["gemini"] = adaptadores(raiz, "gemini", ".md", opcional=True)
+        eventos["gemini"] = EVENTOS_GEMINI
     capacidades = {}
     for identificador, titulo, evento, alvo in CAPACIDADES:
         capacidade = {}
         for cliente in fontes:
-            evidencias = sorted(set(f"{fontes[cliente]}:{evento} (matcher={matcher_publico(matcher)})"
-                                    for matcher, comando in hooks[cliente].get(evento, [])
+            proprio = eventos[cliente].get(evento, evento)
+            if proprio is None:
+                capacidade[cliente] = {"estado": "sem evento", "evidencias": []}
+                continue
+            evidencias = sorted(set(f"{fontes[cliente]}:{proprio} (matcher={matcher_publico(matcher)})"
+                                    for matcher, comando in hooks[cliente].get(proprio, [])
                                     if reconhece(comando, alvo)))
             capacidade[cliente] = {"estado": "registrado" if evidencias else "ausente", "evidencias": evidencias}
         capacidades[identificador] = capacidade
@@ -212,17 +233,21 @@ def celula(texto):
 
 def markdown(dados):
     clientes = dados["clientes"]
-    linhas = ["| Inventário | Claude | Codex |", "| --- | --- | --- |"]
-    linhas.append(f"| Adaptadores | {clientes['claude']['adaptadores']} | {clientes['codex']['adaptadores']} |")
-    linhas.append("| Papéis normalizados | " + " | ".join(", ".join(clientes[c]["papeis"]) for c in clientes) + " |")
-    linhas.append(f"| Aliases com alvo válido | não se aplica | {len(clientes['codex']['aliases'])} |")
+    nomes = [c for c in ("claude", "codex", "gemini") if c in clientes]
+    cabecalho = " | ".join(TITULOS[c] for c in nomes)
+    separador = " | ".join("---" for _ in nomes)
+    linhas = [f"| Inventário | {cabecalho} |", f"| --- | {separador} |"]
+    linhas.append("| Adaptadores | " + " | ".join(str(clientes[c]["adaptadores"]) for c in nomes) + " |")
+    linhas.append("| Papéis normalizados | " + " | ".join(", ".join(clientes[c]["papeis"]) or "nenhum" for c in nomes) + " |")
+    linhas.append("| Aliases com alvo válido | " + " | ".join(str(len(clientes[c]["aliases"])) if c == "codex" else "não se aplica"
+                                                          for c in nomes) + " |")
     linhas += ["", "| Alias Codex | Adaptador |", "| --- | --- |"]
     for nome, alvo in clientes["codex"]["aliases"].items():
         linhas.append(f"| {nome} | {alvo} |")
-    linhas += ["", "| Capacidade | Claude | Codex |", "| --- | --- | --- |"]
+    linhas += ["", f"| Capacidade | {cabecalho} |", f"| --- | {separador} |"]
     for identificador, titulo, evento, alvo in CAPACIDADES:
         colunas = []
-        for cliente in clientes:
+        for cliente in nomes:
             registro = dados["capacidades"][identificador][cliente]
             texto = registro["estado"]
             if registro["evidencias"]:

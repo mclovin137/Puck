@@ -56,7 +56,15 @@ def conferir_cabecalho(evidencia):
     if not all(identificador(evidencia[campo], CONTRATO.NOME)
                for campo in ("modelo", "modelo_avaliador")):
         raise ValueError("identificadores de modelo inválidos")
-    if evidencia["cliente"] != "claude" or evidencia["esforco"] not in ("low", "medium"):
+    cliente = evidencia["cliente"]
+    esforco = evidencia["esforco"]
+    if cliente == "claude":
+        if esforco not in ("low", "medium"):
+            raise ValueError("cliente ou esforço inválido")
+    elif cliente == "gemini":
+        if esforco != "nao-aplicavel":
+            raise ValueError("cliente ou esforço inválido")
+    else:
         raise ValueError("cliente ou esforço inválido")
     if type(evidencia["rodadas"]) is not int or not 2 <= evidencia["rodadas"] <= 10:
         raise ValueError("são necessárias de 2 a 10 rodadas")

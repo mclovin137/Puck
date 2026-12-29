@@ -105,7 +105,8 @@ def gravar_versao(destino: Path, versao: str) -> None:
 def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: bool = False,
          com_detectivo: bool = False, stack: str | None = None,
          com_sandbox: bool = False, com_evals: bool = False,
-         com_estabilidade: bool = False, com_acervo: bool = False) -> list[tuple[Path, str]]:
+         com_estabilidade: bool = False, com_acervo: bool = False,
+         com_iris: bool = False) -> list[tuple[Path, str]]:
     """(origem, destino relativo no projeto). Com `stack`, os scripts de review da stack substituem os
     placeholders (um destino nunca aparece duas vezes) e o esqueleto entra na raiz."""
     proj = templates / "projeto"
@@ -167,6 +168,8 @@ def mapa(templates: Path, com_pentest: bool, com_design: bool = False, com_cd: b
                   (templates / "ci/carga/executar.py", "scripts/ci/carga.py")]
     if com_acervo:
         itens.append((templates / "acervo/acervo.py", "scripts/acervo.py"))
+    if com_iris:
+        itens.append((templates / "iris/mcp.json", ".mcp.json"))
     return itens
 
 
@@ -227,11 +230,12 @@ def _ler_gitignore(caminho: Path) -> str | None:
 
 def aplicar(destino: Path, templates: Path, com_pentest: bool, dry_run: bool, com_design: bool = False, com_cd: bool = False,
             com_detectivo: bool = False, stack: str | None = None, com_sandbox: bool = False,
-            com_evals: bool = False, com_estabilidade: bool = False, com_acervo: bool = False) -> dict:
+            com_evals: bool = False, com_estabilidade: bool = False, com_acervo: bool = False,
+            com_iris: bool = False) -> dict:
     if not destino.is_dir():
         raise SystemExit(f"destino inexistente: {destino}")
     itens = mapa(templates, com_pentest, com_design, com_cd, com_detectivo, stack, com_sandbox, com_evals,
-                 com_estabilidade, com_acervo)
+                 com_estabilidade, com_acervo, com_iris)
     faltando = [str(o) for o, _ in itens if not o.is_file()]
     if faltando:
         raise SystemExit("templates incompletos: " + ", ".join(faltando))
@@ -273,6 +277,7 @@ def main() -> int:
     ap.add_argument("--com-evals", action="store_true", help="inclui o workflow de evidências de evals na promoção")
     ap.add_argument("--com-estabilidade", action="store_true", help="inclui ferramentas locais de estabilidade, restauração, rollback e carga")
     ap.add_argument("--com-acervo", action="store_true", help="instala o leitor offline do acervo fixado em .acervo.json")
+    ap.add_argument("--com-iris", action="store_true", help="liga o projeto ao MCP de leitura da Íris em .mcp.json (chave em IRIS_MCP_TOKEN)")
     ap.add_argument("--stack", choices=STACKS,
                     help="usa os scripts de review da stack e copia o esqueleto mínimo (código, teste e manifesto)")
     ap.add_argument("--dry-run", action="store_true", help="só lista o que faria")
@@ -288,7 +293,7 @@ def main() -> int:
     for aviso in avisos:
         print(f"AVISO: {aviso}", file=sys.stderr)
     rel = aplicar(destino, templates, a.com_pentest, a.dry_run, a.com_design, a.com_cd, a.com_detectivo, a.stack,
-                  a.com_sandbox, a.com_evals, a.com_estabilidade, a.com_acervo)
+                  a.com_sandbox, a.com_evals, a.com_estabilidade, a.com_acervo, a.com_iris)
     if not a.dry_run:
         gravar_versao(destino, versao)
     modo = " (dry-run)" if a.dry_run else ""
@@ -306,6 +311,8 @@ def main() -> int:
               f"code-review.sh e security-review.sh da stack {a.stack} exigem as ferramentas da stack na CI completa.")
     else:
         print("Próximos passos: preencher <...> nos docs, adaptar scripts/ci/*-review.sh à stack (falham até lá) e abrir PR.")
+    if a.com_iris and ".mcp.json" in rel["mantidos"]:
+        print("Íris: .mcp.json já existia e não foi alterado; copie o bloco `iris` de agents/templates/iris/mcp.json.")
     if a.com_detectivo:
         print("Detectivo: historico-merges.yml falha até existir .github/merges-base.json "
               '({"desde": {"main": "<sha>", "dev": "<sha>"}}; o criar-projeto grava no primeiro PR).')

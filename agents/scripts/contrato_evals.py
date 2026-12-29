@@ -5,7 +5,7 @@ import re
 
 
 CASO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
-NOME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}")
+NOME = re.compile(r"(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
 COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 METRICAS = ("input_tokens", "output_tokens", "cache_read_input_tokens",
             "cache_creation_input_tokens")
