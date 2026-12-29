@@ -1,4 +1,4 @@
-"""v1.14.0 fatia 3 (rascunho): `sem_escrita` separado em análise (leitura) e conversa, só por nome de ferramenta."""
+"""v1.14.0 fatia 3: `sem_escrita` separado em análise (leitura) e conversa, só por nome de ferramenta."""
 
 import json
 import sqlite3
@@ -89,6 +89,11 @@ class Separacao(unittest.TestCase):
             got = {k.split(":", 1)[1]: r for k, r in db.execute("SELECT event_id, reads FROM usage")}
             self.assertEqual(got, {"r-read": 1, "r-talk": 0})
             db.close()
+
+    def test_shell_multiline_e_flags_com_argumento(self):
+        self.assertTrue(monitor.shell_is_read("set -e\n# comentario\ngit -C /tmp/repo diff --stat"))
+        self.assertTrue(monitor.shell_is_read("gh -R dono/repo pr view 10 --json state"))
+        self.assertFalse(monitor.shell_is_read("echo ok\npython3 - <<EOF\nrg fake\nEOF"))
 
     def test_banco_antigo_sem_coluna_fica_nd(self):
         rows = [{"activity": "sem_escrita", "input_tokens": 1, "output_tokens": 2, "reads": None}]
