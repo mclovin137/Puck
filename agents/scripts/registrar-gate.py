@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -36,14 +37,15 @@ CI_RAPIDA = ".github/workflows/ci-rapida.yml"
 
 
 def abrir_log(pasta, task, gate):
-    logs = pasta / "logs"
-    if not os.path.lexists(logs):
-        logs.mkdir(mode=0o700, exist_ok=True)
-    exigir(logs.is_dir() and not logs.is_symlink(), "recusado: logs não é diretório real")
-    os.chmod(logs, 0o700)
-    caminho = logs / f"{task}-{gate}-{time.time_ns()}.log"
-    fd = os.open(caminho, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    return caminho, os.fdopen(fd, "w+b")
+    """Log do gate em <estado>/logs, aberto pelo descritor da pasta de estado (N5): sem seguir link."""
+    try:
+        logs = pasta.subpasta("logs", criar=True, modo=0o700)
+    except fluxo.segura.PastaInsegura:
+        logs = None
+    exigir(logs is not None, "recusado: logs não é diretório real")
+    nome = f"{task}-{gate}-{time.time_ns()}.log"
+    fd = logs.abrir(nome, os.O_RDWR | os.O_CREAT | os.O_EXCL)
+    return logs / nome, os.fdopen(fd, "w+b")
 
 
 def rodar(raiz, argv, prazo, log):
@@ -272,23 +274,30 @@ def gate_parecer(ctx):
         recibo = {"task_id": estado["task_id"], "agent_type": agente,
                   "head": ctx["registro"]["head"], "sha256": digest}
         chave = hashlib.sha256(json.dumps(recibo, sort_keys=True).encode("utf-8")).hexdigest()
-        pasta_recibos = principal / ".puck" / "estado" / "autoria-parecer" / "recibos"
-        caminho_recibo = pasta_recibos / f"{chave}.json"
-        componentes = [principal / ".puck", principal / ".puck" / "estado",
-                       principal / ".puck" / "estado" / "autoria-parecer", pasta_recibos]
-        for componente in componentes:
-            exigir(not componente.is_symlink() and componente.is_dir(),
-                   f"recibo de autoria ausente ou diretório inseguro ({componente.name})")
-        exigir(all((componente.stat().st_mode & 0o777) == 0o700 for componente in componentes[2:]),
-               "recibo de autoria em diretório com permissão insegura")
-        exigir(not caminho_recibo.is_symlink() and caminho_recibo.is_file()
-               and (caminho_recibo.stat().st_mode & 0o777) == 0o600
-               and caminho_recibo.stat().st_nlink == 1 and caminho_recibo.stat().st_size <= 1024,
-               "recibo de autoria ausente ou arquivo inseguro")
+        # N5: recibos lidos pelo descritor da pasta de estado, componente a componente, sem seguir link.
         try:
-            registro_autoria = json.loads(caminho_recibo.read_text(encoding="utf-8"))
-        except (OSError, ValueError, UnicodeError) as erro:
-            raise ErroFluxo("recibo de autoria inválido") from erro
+            estado_pasta = fluxo.pasta_estado(principal)
+            autoria = estado_pasta.subpasta("autoria-parecer") if estado_pasta else None
+            pasta_recibos = autoria.subpasta("recibos") if autoria else None
+        except fluxo.segura.PastaInsegura:
+            pasta_recibos = autoria = None
+        exigir(autoria is not None and pasta_recibos is not None,
+               "recibo de autoria ausente ou diretório inseguro (autoria-parecer)")
+        exigir(all((stat.S_IMODE(p.stat().st_mode)) == 0o700 for p in (autoria, pasta_recibos)),
+               "recibo de autoria em diretório com permissão insegura")
+        try:
+            fd = pasta_recibos.abrir(f"{chave}.json", os.O_RDONLY | os.O_NONBLOCK)
+        except OSError as erro:
+            raise ErroFluxo("recibo de autoria ausente ou arquivo inseguro") from erro
+        with os.fdopen(fd, "rb") as arquivo:
+            info = os.fstat(arquivo.fileno())
+            exigir(stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600
+                   and info.st_nlink == 1 and info.st_size <= 1024,
+                   "recibo de autoria ausente ou arquivo inseguro")
+            try:
+                registro_autoria = json.loads(arquivo.read(1025).decode("utf-8"))
+            except (OSError, ValueError, UnicodeError) as erro:
+                raise ErroFluxo("recibo de autoria inválido") from erro
         exigir(registro_autoria == recibo, "recibo de autoria incompatível com tarefa, papel ou commit")
     bloqueantes = re.fullmatch(r"Bloqueantes: ([0-9]{1,4})", linha_unica(linhas, "Bloqueantes"))
     exigir(bloqueantes, "linha Bloqueantes: <número> mal formada")
